@@ -3,7 +3,6 @@ import {
   Camera,
   CheckCircle2,
   ChevronRight,
-  CloudOff,
   CloudUpload,
   Download,
   Languages,
@@ -53,9 +52,14 @@ const App: React.FC = () => {
   const [coldFlag, setColdFlag] = React.useState(true);
   const [recording, setRecording] = React.useState(false);
   const [extraPhotos, setExtraPhotos] = React.useState(0);
-  const [memoText, setMemoText] = React.useState(
-    '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”',
-  );
+  const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
+  const memoText = memoCustom
+    ? isZh
+      ? memoCustom.zh
+      : memoCustom.en
+    : isZh
+      ? '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”'
+      : '“-28°C mounting bolt seized; propane torch thaw took ~0.6h extra.”';
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
   const [rotated, setRotated] = React.useState(false);
@@ -232,14 +236,14 @@ const App: React.FC = () => {
                         ? '车队资产缓存'
                         : 'Fleet Assets'}
               </h1>
-              <p className="truncate font-mono text-[10px] text-muted">
+              <p className="truncate font-mono text-[10px] text-slate-muted">
                 {isZh ? '技师 Dave Kowalski · P6' : 'Tech: Dave Kowalski · P6'}
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded border border-hairline bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted">
+            <span className="inline-flex items-center gap-1 rounded border border-hairline bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-muted">
               <Lock className="h-2.5 w-2.5" />
               {isZh ? '无价格权限' : 'NO PRICING'}
             </span>
@@ -262,13 +266,13 @@ const App: React.FC = () => {
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
                       {isZh ? '设备识别' : 'Asset Identification'}
                     </span>
                     <div className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
                       {asset.serial}
                     </div>
-                    <p className="text-[13px] font-medium text-muted">
+                    <p className="text-[13px] font-medium text-slate-muted">
                       {asset.model} · {isZh ? asset.descZh : asset.descEn}
                     </p>
                   </div>
@@ -316,7 +320,7 @@ const App: React.FC = () => {
                     }
                     className="flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 text-xs font-semibold text-ink hover:bg-well active:scale-[0.98]"
                   >
-                    <ArrowLeftRight className="h-4 w-4 text-muted" />
+                    <ArrowLeftRight className="h-4 w-4 text-slate-muted" />
                     {isZh ? '切换设备' : 'Switch Asset'}
                   </button>
                 </div>
@@ -325,7 +329,7 @@ const App: React.FC = () => {
               {/* Hour Meter & Photos */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
                     {isZh ? '工时表与现场证据' : 'Hour Meter & Evidence'}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
@@ -334,12 +338,12 @@ const App: React.FC = () => {
                 </div>
 
                 <div className="flex items-baseline justify-between rounded-[8px] border border-hairline bg-well px-3.5 py-2.5">
-                  <span className="text-xs text-muted">
+                  <span className="text-xs text-slate-muted">
                     {isZh ? '核验工时读数' : 'Verified Meter'}
                   </span>
                   <span className="font-mono text-[22px] font-bold tabular-nums text-ink">
                     {asset.hoursUsed.toLocaleString()}{' '}
-                    <span className="text-xs font-medium text-muted">HRS</span>
+                    <span className="text-xs font-medium text-slate-muted">HRS</span>
                   </span>
                 </div>
 
@@ -371,7 +375,7 @@ const App: React.FC = () => {
                         isZh ? '已拍摄并离线暂存新照片' : 'Photo captured locally',
                       );
                     }}
-                    className="flex aspect-square flex-col items-center justify-center gap-1 rounded-[8px] border border-dashed border-zinc-400 bg-canvas text-muted active:scale-[0.98]"
+                    className="flex aspect-square flex-col items-center justify-center gap-1 rounded-[8px] border border-dashed border-zinc-400 bg-canvas text-slate-muted active:scale-[0.98]"
                   >
                     <Camera className="h-5 w-5" />
                     <span className="font-mono text-[10px] font-semibold">
@@ -384,7 +388,7 @@ const App: React.FC = () => {
               {/* Fault Component & Voice Memo */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
                     {isZh ? '故障部件与语音手记' : 'Fault Component & Memo'}
                   </span>
                   <span className="font-mono text-[10px] font-semibold text-crimson">
@@ -432,11 +436,10 @@ const App: React.FC = () => {
                       onClick={() => {
                         setRecording((r) => !r);
                         if (recording) {
-                          setMemoText(
-                            isZh
-                              ? '“-28°C 启动马达安装螺栓严重锈死，烤枪解冻拆卸额外耗时 0.6 小时。”'
-                              : '“-28°C starter mount bolt seized, torch thaw required ~0.6h extra.”',
-                          );
+                          setMemoCustom({
+                            zh: '“-28°C 启动马达安装螺栓严重锈死，烤枪解冻拆卸额外耗时 0.6 小时。”',
+                            en: '“-28°C starter mount bolt seized, torch thaw required ~0.6h extra.”',
+                          });
                         }
                       }}
                       className={`flex min-h-[44px] items-center gap-2 rounded-[8px] px-3.5 text-xs font-semibold text-white active:scale-[0.98] ${
@@ -514,7 +517,7 @@ const App: React.FC = () => {
                     }deg)`,
                   }}
                 />
-                <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-muted">
+                <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
                   ISO-CUTAWAY · CACHED v2.4
                 </span>
 
@@ -588,7 +591,7 @@ const App: React.FC = () => {
                     <h2 className="font-display text-base font-semibold text-ink">
                       #{part.id} {isZh ? part.nameZh : part.nameEn}
                     </h2>
-                    <p className="font-mono text-[11px] text-muted">
+                    <p className="font-mono text-[11px] text-slate-muted">
                       {part.code} · {part.owner}
                     </p>
                   </div>
@@ -601,7 +604,7 @@ const App: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-[8px] border border-hairline bg-well p-2.5">
-                    <span className="font-mono text-[10px] text-muted">
+                    <span className="font-mono text-[10px] text-slate-muted">
                       {isZh ? '双维在保' : 'Coverage'}
                     </span>
                     <div className="mt-1 inline-block rounded bg-moss-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-moss">
@@ -609,7 +612,7 @@ const App: React.FC = () => {
                     </div>
                   </div>
                   <div className="rounded-[8px] border border-hairline bg-well p-2.5">
-                    <span className="font-mono text-[10px] text-muted">
+                    <span className="font-mono text-[10px] text-slate-muted">
                       {isZh ? 'SRT 标准工时' : 'SRT Cap'}
                     </span>
                     <div className="mt-1 font-mono text-sm font-bold tabular-nums text-ink">
@@ -618,9 +621,9 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-hairline pt-2.5 text-xs text-muted">
+                <div className="space-y-1.5 border-t border-hairline pt-2.5 text-xs text-slate-muted">
                   <div className="flex items-center gap-1.5 text-ink">
-                    <Package className="h-3.5 w-3.5 text-muted" />
+                    <Package className="h-3.5 w-3.5 text-slate-muted" />
                     <span>
                       RMA：{part.rmaRequired ? (isZh ? '必退' : 'Yes') : (isZh ? '免退' : 'No')} ·{' '}
                       {isZh ? part.rmaNoteZh : part.rmaNoteEn}
@@ -716,7 +719,7 @@ const App: React.FC = () => {
               {/* Queue List */}
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-muted">
+                  <h2 className="text-xs font-semibold text-slate-muted">
                     {isZh ? '待上传离线草稿队列' : 'Pending Upload Queue'}
                   </h2>
                   <button
@@ -746,7 +749,7 @@ const App: React.FC = () => {
                       <span className="font-mono text-[11px] font-semibold text-ink">
                         {item.id} · {item.assetSerial}
                       </span>
-                      <span className="font-mono text-[10px] text-muted">
+                      <span className="font-mono text-[10px] text-slate-muted">
                         {item.createdAt}
                       </span>
                     </div>
@@ -754,7 +757,7 @@ const App: React.FC = () => {
                       {isZh ? item.summaryZh : item.summaryEn}
                     </p>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted">
+                      <span className="text-[11px] text-slate-muted">
                         {isZh ? item.detailZh : item.detailEn} · {item.sizeLabel}
                       </span>
                       {item.status === 'conflict' ? (
@@ -774,7 +777,7 @@ const App: React.FC = () => {
                           {isZh ? '等待信号' : 'WAITING'}
                         </span>
                       ) : (
-                        <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                        <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-muted">
                           {isZh ? '就绪待传' : 'READY'}
                         </span>
                       )}
@@ -786,10 +789,10 @@ const App: React.FC = () => {
               {/* Offline Packs */}
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-muted">
+                  <h2 className="text-xs font-semibold text-slate-muted">
                     {isZh ? '本地预缓存离线参考包' : 'Cached Offline Reference Packs'}
                   </h2>
-                  <span className="font-mono text-[10px] text-muted">
+                  <span className="font-mono text-[10px] text-slate-muted">
                     {isZh ? '零信号就绪' : 'Zero-Signal Ready'}
                   </span>
                 </div>
@@ -803,7 +806,7 @@ const App: React.FC = () => {
                         <div className="truncate text-xs font-medium text-ink">
                           {isZh ? pk.titleZh : pk.titleEn}
                         </div>
-                        <div className="font-mono text-[10px] text-muted">
+                        <div className="font-mono text-[10px] text-slate-muted">
                           {pk.meta}
                         </div>
                       </div>
@@ -836,7 +839,7 @@ const App: React.FC = () => {
           {tab === 'assets' && (
             <div className="space-y-3">
               <div className="flex items-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 py-2">
-                <Search className="h-4 w-4 text-muted" />
+                <Search className="h-4 w-4 text-slate-muted" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -844,7 +847,7 @@ const App: React.FC = () => {
                   placeholder={
                     isZh ? '搜索序列号、型号或井场…' : 'Search serial, model, site...'
                   }
-                  className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+                  className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-slate-muted"
                 />
               </div>
               {filteredAssets.map((a, idx) => (
@@ -879,10 +882,10 @@ const App: React.FC = () => {
                   <p className="mt-1 text-xs font-medium text-ink">
                     {a.model} · {isZh ? a.descZh : a.descEn}
                   </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-muted">
+                  <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
                     {a.site} · {a.tempC}°C · {a.engineOem}
                   </p>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-muted">
+                  <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-slate-muted">
                     <span>
                       {a.monthsUsed}/{a.monthsMax} MOS · {a.hoursUsed}/{a.hoursMax} HRS
                     </span>
@@ -906,7 +909,7 @@ const App: React.FC = () => {
                   {isZh ? '解决小时表读数冲突' : 'Resolve Hour Meter Conflict'}
                 </h3>
               </div>
-              <p className="mt-1.5 text-xs text-muted">
+              <p className="mt-1.5 text-xs text-slate-muted">
                 {conflictItem.assetSerial} ({conflictItem.id})
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -915,7 +918,7 @@ const App: React.FC = () => {
                   onClick={() => handleResolveConflict('local')}
                   className="rounded-[8px] border border-hairline bg-canvas p-3 text-left hover:border-amber-signal"
                 >
-                  <div className="font-mono text-[10px] text-muted">
+                  <div className="font-mono text-[10px] text-slate-muted">
                     {isZh ? '保留本地 OCR' : 'Keep Local OCR'}
                   </div>
                   <div className="mt-1 font-mono text-lg font-bold text-ink">
@@ -927,7 +930,7 @@ const App: React.FC = () => {
                   onClick={() => handleResolveConflict('server')}
                   className="rounded-[8px] border border-hairline bg-canvas p-3 text-left hover:border-amber-signal"
                 >
-                  <div className="font-mono text-[10px] text-muted">
+                  <div className="font-mono text-[10px] text-slate-muted">
                     {isZh ? '采纳云端最新' : 'Use Server Value'}
                   </div>
                   <div className="mt-1 font-mono text-lg font-bold text-ink">
@@ -938,7 +941,7 @@ const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConflictItem(null)}
-                className="mt-3 w-full rounded-[8px] border border-hairline py-2 text-xs font-medium text-muted"
+                className="mt-3 w-full rounded-[8px] border border-hairline py-2 text-xs font-medium text-slate-muted"
               >
                 {isZh ? '稍后处理' : 'Cancel'}
               </button>
@@ -974,7 +977,7 @@ const App: React.FC = () => {
                 type="button"
                 onClick={() => setTab(nav.id)}
                 className={`relative flex flex-col items-center justify-center rounded-[8px] py-1.5 text-[10px] font-semibold transition-colors ${
-                  active ? 'bg-well text-amber-signal' : 'text-muted hover:text-ink'
+                  active ? 'bg-well text-amber-signal' : 'text-slate-muted hover:text-ink'
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -989,10 +992,6 @@ const App: React.FC = () => {
           })}
         </nav>
 
-        {/* Subtle hidden icon usage marker */}
-        <span className="hidden">
-          <CloudOff />
-        </span>
       </div>
     </div>
   );

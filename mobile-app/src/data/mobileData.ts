@@ -63,8 +63,8 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     hoursUsed: 1842.4,
     hoursMax: 2000,
     inWarranty: true,
-    engineOem: 'Kubota V3307-CR-TE4',
-    engineSn: 'KB-V33-992014',
+    engineOem: 'Kubota V3800 Tier-4F',
+    engineSn: 'KB-V38-992014',
   },
   {
     serial: 'PH-LT20-2023-44109',
@@ -83,7 +83,7 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
   },
   {
     serial: 'PH-HT75-2025-11022',
-    model: 'HT750-FL',
+    model: 'LH-750K',
     descEn: '750K BTU Flameless Heater',
     descZh: '75万 BTU 无焰加热器',
     site: 'Fort St. John Site B, BC',
@@ -101,9 +101,9 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
 export const CUTAWAY_PARTS: readonly CutawayPart[] = [
   {
     id: '01',
-    code: 'FT-EN-3307',
-    nameEn: 'Kubota V3307 Engine Block',
-    nameZh: 'Kubota V3307 发动机缸体',
+    code: 'OEM-KB-V3800',
+    nameEn: 'Kubota V3800 Engine Block',
+    nameZh: 'Kubota V3800 发动机缸体',
     owner: 'Kubota Tier-4F',
     srtHours: 4.0,
     rmaRequired: true,
@@ -131,7 +131,7 @@ export const CUTAWAY_PARTS: readonly CutawayPart[] = [
   },
   {
     id: '03',
-    code: 'FT-ST-3307',
+    code: 'ST-4420-12V',
     nameEn: 'Starter Motor Assembly',
     nameZh: '启动马达总成',
     owner: 'Kubota Pass-Through',
@@ -216,8 +216,8 @@ export const OFFLINE_PACKS = [
   },
   {
     id: 'fleet',
-    titleEn: 'PowerHaus Fleet Warranty Clocks (142 Units)',
-    titleZh: 'PowerHaus 车队质保时钟（142 台）',
+    titleEn: 'PowerHaus Fleet Warranty Clocks (184 Units)',
+    titleZh: 'PowerHaus 车队质保时钟（184 台）',
     meta: '420 KB · 06:15 AM',
   },
 ] as const;

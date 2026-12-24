@@ -267,7 +267,7 @@ export const ACTION_QUEUE: readonly ActionQueueItem[] = [
     title: 'PowerHaus FY26 Tier-3 Retroactive Rebate Threshold',
     location: 'Western Canada Exclusive Agreement · $1.42M / $1.50M CAD',
     timestamp: 'Q4 Window Active',
-    financialImpact: '+$38,400 CAD',
+    financialImpact: '+$33,200 CAD',
     routeTo: '/rebates',
     ctaLabel: 'Simulate Cliff',
   },

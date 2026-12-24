@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { FieldEvidencePanel } from '@/components/warranty/FieldEvidencePanel';
 import { AdjudicationVerdictPanel } from '@/components/warranty/AdjudicationVerdictPanel';
@@ -8,6 +8,7 @@ import { EvidenceLightbox } from '@/components/warranty/EvidenceLightbox';
 import { useWarrantyAdjudication } from '@/hooks/useWarrantyAdjudication';
 import { DEALER_CONTEXT } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 
 export interface WarrantyWorkbenchPageProps {
   readonly className?: string;
@@ -16,7 +17,9 @@ export interface WarrantyWorkbenchPageProps {
 export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
   className,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { persona } = usePersona();
+  const isDealerView = persona.id === 'p5';
   const {
     scenario,
     selectScenario,
@@ -54,6 +57,17 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
           <Badge tone="moss">{t.warranty.dualClockVerified}</Badge>
         </div>
       </header>
+
+      {isDealerView && (
+        <div className="flex items-center gap-2.5 rounded-[8px] border border-amber-signal/35 bg-amber-tint px-4 py-2.5 text-xs text-ink">
+          <Eye className="h-4 w-4 shrink-0 text-amber-signal" />
+          <span>
+            {locale === 'zh'
+              ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，最终签发贷项单与人工覆写由主机厂 P1 审批。'
+              : 'Viewing as Dealer Service Manager (P5): inspect rule citations and SRT line items. Final Credit Memo issuance & overrides require OEM P1 sign-off.'}
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">

@@ -31,7 +31,7 @@ export const PersonaSwitcher: React.FC = () => {
             <span className="truncate font-display text-sm font-semibold text-ink">
               {isZh ? persona.roleZh : persona.roleEn}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
+            <span className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-muted">
               <span className={cn('h-1.5 w-1.5 rounded-full', persona.dotClass)} />
               {isZh ? persona.orgLabelZh : persona.orgLabelEn}
             </span>
@@ -41,12 +41,12 @@ export const PersonaSwitcher: React.FC = () => {
               ) : persona.isReadOnly ? (
                 <Lock className="h-3 w-3 text-sky-600" />
               ) : (
-                <Monitor className="h-3 w-3 text-muted" />
+                <Monitor className="h-3 w-3 text-slate-muted" />
               )}
               {isZh ? persona.portalZh : persona.portalEn}
             </span>
           </div>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted">
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-slate-muted">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
             <span className="truncate">
               {isZh ? persona.keyConstraintZh : persona.keyConstraintEn}
@@ -66,7 +66,7 @@ export const PersonaSwitcher: React.FC = () => {
           <span>{isZh ? '切换登录角色（9种）' : 'Switch Login Role (9)'}</span>
           <ChevronDown
             className={cn(
-              'h-3.5 w-3.5 text-muted transition-transform duration-150',
+              'h-3.5 w-3.5 text-slate-muted transition-transform duration-150',
               open && 'rotate-180',
             )}
           />
@@ -84,7 +84,7 @@ export const PersonaSwitcher: React.FC = () => {
               className="absolute right-0 top-full z-50 mt-2 w-[340px] max-w-[92vw] rounded-[10px] border border-hairline bg-paper p-2 shadow-[0_12px_32px_rgba(20,20,22,0.14)] sm:w-[460px]"
             >
               <div className="mb-1.5 flex items-center justify-between border-b border-hairline px-2.5 pb-2 pt-1">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
                   {isZh
                     ? '多组织 B2B 角色视角预览 · 4 类组织 × 9 种角色'
                     : 'Multi-Org B2B Persona Preview · 4 Orgs × 9 Roles'}
@@ -95,7 +95,7 @@ export const PersonaSwitcher: React.FC = () => {
                   const members = PERSONAS.filter((p) => p.orgGroup === group.id);
                   return (
                     <div key={group.id}>
-                      <div className="mb-1 flex items-center gap-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted">
+                      <div className="mb-1 flex items-center gap-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
                         <span className={cn('h-1.5 w-1.5 rounded-full', group.dotClass)} />
                         {isZh ? group.labelZh : group.labelEn}
                       </div>
@@ -117,14 +117,14 @@ export const PersonaSwitcher: React.FC = () => {
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-[10px] font-semibold text-muted">
+                                  <span className="font-mono text-[10px] font-semibold text-slate-muted">
                                     {p.code}
                                   </span>
                                   <span className="truncate text-xs font-semibold text-ink">
                                     {isZh ? p.roleZh : p.roleEn}
                                   </span>
                                 </div>
-                                <div className="mt-0.5 truncate text-[11px] text-muted">
+                                <div className="mt-0.5 truncate text-[11px] text-slate-muted">
                                   {p.name} · {isZh ? p.portalZh : p.portalEn}
                                 </div>
                               </div>

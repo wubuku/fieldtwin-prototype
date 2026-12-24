@@ -45,7 +45,7 @@ const PageHeader: React.FC<{
       <h1 className="mt-1.5 font-display text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
         {title}
       </h1>
-      <p className="mt-1 text-sm text-muted">{desc}</p>
+      <p className="mt-1 text-sm text-slate-muted">{desc}</p>
     </div>
     {action && <div className="shrink-0">{action}</div>}
   </div>
@@ -133,9 +133,9 @@ export const ChannelManagerView: React.FC = () => {
           },
         ].map((kpi) => (
           <Card key={kpi.label} className="p-5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-muted">{kpi.label}</p>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">{kpi.label}</p>
             <p className="mt-2 font-display text-2xl font-semibold tabular-nums text-ink">{kpi.value}</p>
-            <p className="mt-1 text-xs text-muted">{kpi.sub}</p>
+            <p className="mt-1 text-xs text-slate-muted">{kpi.sub}</p>
           </Card>
         ))}
       </div>
@@ -145,13 +145,13 @@ export const ChannelManagerView: React.FC = () => {
           <h2 className="font-display text-sm font-semibold text-ink">
             {isZh ? '管辖经销商 FY26 考核看板' : 'Assigned Dealer FY26 Scorecard'}
           </h2>
-          <span className="font-mono text-[11px] text-muted">
+          <span className="font-mono text-[11px] text-slate-muted">
             {isZh ? '协议主档 × 生效版本切片' : 'Master Agreement × Active Version'}
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-muted">
+            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               <tr>
                 <th className="px-5 py-3">{isZh ? '经销商 / 区域' : 'Dealer / Region'}</th>
                 <th className="px-5 py-3">{isZh ? '生效协议版本' : 'Active Version'}</th>
@@ -166,18 +166,18 @@ export const ChannelManagerView: React.FC = () => {
                 <tr key={d.name} className="hover:bg-well/40">
                   <td className="px-5 py-3.5">
                     <div className="font-medium text-ink">{d.name}</div>
-                    <div className="font-mono text-[11px] text-muted">{d.region}</div>
+                    <div className="font-mono text-[11px] text-slate-muted">{d.region}</div>
                   </td>
                   <td className="px-5 py-3.5 font-mono text-[11px] text-ink">{d.version}</td>
                   <td className="px-5 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
                     {d.ytdNet}
                   </td>
-                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-muted">
+                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-slate-muted">
                     {d.quota}
                   </td>
                   <td className="px-5 py-3.5">
                     <div className="w-32">
-                      <div className="flex justify-between font-mono text-[10px] text-muted">
+                      <div className="flex justify-between font-mono text-[10px] text-slate-muted">
                         <span>{d.pct}%</span>
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-well">
@@ -185,7 +185,7 @@ export const ChannelManagerView: React.FC = () => {
                           className={cn(
                             'h-full rounded-full',
                             d.variant === 'moss'
-                              ? 'bg-emerald-600'
+                              ? 'bg-moss'
                               : d.variant === 'amber'
                                 ? 'bg-amber-signal'
                                 : 'bg-crimson',
@@ -193,7 +193,7 @@ export const ChannelManagerView: React.FC = () => {
                           style={{ width: `${Math.min(100, d.pct)}%` }}
                         />
                       </div>
-                      <div className="mt-1 truncate text-[10px] text-muted">{d.gap}</div>
+                      <div className="mt-1 truncate text-[10px] text-slate-muted">{d.gap}</div>
                     </div>
                   </td>
                   <td className="px-5 py-3.5">
@@ -215,10 +215,11 @@ export const ChannelManagerView: React.FC = () => {
 export const FinanceLedgerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [synced, setSynced] = React.useState(false);
 
   const docs = [
     {
-      docNo: 'CM-2026-0891',
+      docNo: 'CM-2026-4418',
       type: 'CREDIT_MEMO',
       dealer: 'PowerHaus Rentals',
       ref: 'Claim #WC-2026-0891',
@@ -226,7 +227,7 @@ export const FinanceLedgerView: React.FC = () => {
       fx: 'CAD→CAD 1.0000',
       sync: isZh ? '待推送 NetSuite' : 'Ready for NetSuite',
       variant: 'amber' as const,
-      note: isZh ? '含极寒人工覆写 +$142.50' : 'Incl. -$28°C Override +$142.50',
+      note: isZh ? '含极寒人工覆写 +$142.50' : 'Incl. -28°C Override +$142.50',
     },
     {
       docNo: 'DM-2026-0087',
@@ -265,9 +266,15 @@ export const FinanceLedgerView: React.FC = () => {
         badge={isZh ? 'Append-Only 审计强约束' : 'Append-Only Audit'}
         badgeVariant="moss"
         action={
-          <Button size="sm">
-            <FileSpreadsheet className="h-3.5 w-3.5" />
-            {isZh ? '批量推送至 NetSuite' : 'Sync Batch to NetSuite'}
+          <Button size="sm" onClick={() => setSynced(true)}>
+            {synced ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : (
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+            )}
+            {synced
+              ? isZh ? '已推送至 NetSuite' : 'Pushed to NetSuite'
+              : isZh ? '批量推送至 NetSuite' : 'Sync Batch to NetSuite'}
           </Button>
         }
       />
@@ -277,13 +284,13 @@ export const FinanceLedgerView: React.FC = () => {
           <h2 className="font-display text-sm font-semibold text-ink">
             {isZh ? '待同步与已过账凭证（SettlementDocument）' : 'Settlement Document Ledger'}
           </h2>
-          <span className="font-mono text-[11px] text-muted">
+          <span className="font-mono text-[11px] text-slate-muted">
             {isZh ? '历史流水严禁覆写，冲销须发反向凭证' : 'Immutable · Reversals require counter-memo'}
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-muted">
+            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               <tr>
                 <th className="px-5 py-3">{isZh ? '凭证号' : 'Doc #'}</th>
                 <th className="px-5 py-3">{isZh ? '类型' : 'Type'}</th>
@@ -304,12 +311,12 @@ export const FinanceLedgerView: React.FC = () => {
                   </td>
                   <td className="px-5 py-3.5">
                     <div className="font-medium text-ink">{row.ref}</div>
-                    <div className="text-[11px] text-muted">{row.note}</div>
+                    <div className="text-[11px] text-slate-muted">{row.note}</div>
                   </td>
                   <td className="px-5 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
                     {row.amount}
                   </td>
-                  <td className="px-5 py-3.5 font-mono text-[11px] text-muted">{row.fx}</td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] text-slate-muted">{row.fx}</td>
                   <td className="px-5 py-3.5">
                     <Badge tone={row.variant}>{row.sync}</Badge>
                   </td>
@@ -331,9 +338,9 @@ export const EngineeringBomView: React.FC = () => {
   const isZh = locale === 'zh';
 
   const parts = [
-    { pin: '01', code: 'ENG-KV3307', name: 'Kubota V3307 Engine Block', owner: 'Tier-1 OEM Pass-Through', srt: '6.0h', rev: 'Rev 2024.B' },
+    { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Tier-1 OEM Pass-Through', srt: '6.0h', rev: 'Rev 2024.B' },
     { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.2h', rev: 'Rev 2024.B' },
-    { pin: '03', code: 'FT-ST-3307', name: 'Starter Motor Assembly', owner: 'Tier-1 OEM Pass-Through', srt: '1.5h', rev: 'Rev 2024.B' },
+    { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Tier-1 OEM Pass-Through', srt: '1.5h', rev: 'Rev 2024.B' },
     { pin: '04', code: 'FT-CH-118', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '1.0h', rev: 'Rev 2024.B' },
   ];
 
@@ -354,7 +361,7 @@ export const EngineeringBomView: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               G100-T4F · 100kW Generator
             </span>
             <Badge tone="moss">Rev 2024.B (Kubota)</Badge>
@@ -366,7 +373,7 @@ export const EngineeringBomView: React.FC = () => {
               className="aspect-[4/3] w-full object-cover"
             />
           </div>
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-3 text-xs text-slate-muted">
             {isZh
               ? '提示：2025 批次（Rev 2025.A）已切换为 Perkins 发动机，系统按序列号段自动路由对应 BOM 与追偿原厂。'
               : 'Note: 2025 production batch (Rev 2025.A) switches to Perkins; serial ranges auto-route BOM and subrogation OEM.'}
@@ -378,7 +385,7 @@ export const EngineeringBomView: React.FC = () => {
             <h2 className="font-display text-sm font-semibold text-ink">
               {isZh ? '3D 热点绑定与 SRT 标准工时表' : '3D Hotspot Bindings & SRT Caps'}
             </h2>
-            <span className="font-mono text-[11px] text-muted">4 Active Hotspots</span>
+            <span className="font-mono text-[11px] text-slate-muted">4 Active Hotspots</span>
           </div>
           <div className="divide-y divide-hairline">
             {parts.map((p) => (
@@ -389,7 +396,7 @@ export const EngineeringBomView: React.FC = () => {
                   </span>
                   <div>
                     <div className="text-xs font-semibold text-ink">{p.name}</div>
-                    <div className="font-mono text-[11px] text-muted">
+                    <div className="font-mono text-[11px] text-slate-muted">
                       {p.code} · {p.rev}
                     </div>
                   </div>
@@ -470,9 +477,9 @@ export const DealerServiceView: React.FC = () => {
                 <Badge tone={c.variant}>{c.badge}</Badge>
               </div>
               <h3 className="mt-2 font-display text-sm font-semibold text-ink">{c.title}</h3>
-              <p className="mt-1 text-xs text-muted">{c.meta}</p>
+              <p className="mt-1 text-xs text-slate-muted">{c.meta}</p>
             </div>
-            <div className="mt-4 flex items-center gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-muted">
+            <div className="mt-4 flex items-center gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-slate-muted">
               <Package className="h-3.5 w-3.5 text-amber-signal" />
               <span>{c.rma}</span>
             </div>
@@ -533,13 +540,13 @@ export const FieldTechMobileView: React.FC = () => {
                 <span className="font-mono text-[11px] font-semibold text-ink">
                   PH-G100-2024-88412
                 </span>
-                <span className="rounded-[4px] bg-emerald-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700">
+                <span className="rounded-[4px] bg-moss-bg px-1.5 py-0.5 font-mono text-[9px] font-semibold text-moss">
                   {isZh ? '在保 · 18.3/24月' : 'IN WARRANTY'}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-muted">G100-T4F · 100kW Generator</p>
+              <p className="mt-0.5 text-xs text-slate-muted">G100-T4F · 100kW Generator</p>
               <div className="mt-2.5 flex items-center justify-between rounded-[6px] bg-well px-3 py-2 font-mono text-[11px]">
-                <span className="text-muted">{isZh ? '小时表 OCR' : 'Hour Meter OCR'}</span>
+                <span className="text-slate-muted">{isZh ? '小时表 OCR' : 'Hour Meter OCR'}</span>
                 <span className="font-semibold text-ink">1,842.4 HRS (98%)</span>
               </div>
             </div>
@@ -550,13 +557,13 @@ export const FieldTechMobileView: React.FC = () => {
                 <span className="text-xs font-semibold text-ink">
                   {isZh ? '故障证据照片（3/4）' : 'Field Photos (3/4)'}
                 </span>
-                <span className="font-mono text-[10px] text-muted">EXIF + GPS</span>
+                <span className="font-mono text-[10px] text-slate-muted">EXIF + GPS</span>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[isZh ? '铭牌' : 'Plate', isZh ? '表盘' : 'Meter', isZh ? '锈死螺栓' : 'Bolt'].map((lbl) => (
                   <div
                     key={lbl}
-                    className="flex aspect-square flex-col items-center justify-center rounded-[6px] border border-hairline bg-well text-muted"
+                    className="flex aspect-square flex-col items-center justify-center rounded-[6px] border border-hairline bg-well text-slate-muted"
                   >
                     <Camera className="h-4 w-4 text-ink/70" />
                     <span className="mt-1 text-[10px] font-medium">{lbl}</span>
@@ -571,7 +578,7 @@ export const FieldTechMobileView: React.FC = () => {
                 <span className="text-xs font-semibold text-ink">
                   #03 {isZh ? '启动马达总成' : 'Starter Motor'}
                 </span>
-                <span className="font-mono text-[10px] text-muted">SRT 1.5h</span>
+                <span className="font-mono text-[10px] text-slate-muted">SRT 1.5h</span>
               </div>
               <div className="mt-2.5 flex items-center gap-2 rounded-[6px] border border-amber-signal/40 bg-amber-signal/5 p-2.5">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-signal text-white">
@@ -583,17 +590,29 @@ export const FieldTechMobileView: React.FC = () => {
                     : '“-28°C corroded mount bolt seized, torch thaw took ~0.6h extra.”'}
                 </p>
               </div>
-              <label className="mt-3 flex cursor-pointer items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+              <div className="mt-3 flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
                 <span className="text-[11px] font-medium text-ink">
                   {isZh ? '标记极寒腐蚀覆写申请' : 'Flag -28°C Override Request'}
                 </span>
-                <input
-                  type="checkbox"
-                  checked={coldFlag}
-                  onChange={(e) => setColdFlag(e.target.checked)}
-                  className="h-4 w-4 accent-amber-signal"
-                />
-              </label>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={coldFlag}
+                  onClick={() => setColdFlag((v) => !v)}
+                  className={cn(
+                    'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',
+                    coldFlag ? 'bg-amber-signal' : 'bg-zinc-300 dark:bg-zinc-700',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-spring',
+                      coldFlag ? 'translate-x-5' : 'translate-x-0',
+                    )}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* Save CTA */}
@@ -624,17 +643,17 @@ export const FieldTechMobileView: React.FC = () => {
               <Smartphone className="h-4 w-4 text-amber-signal" />
               {isZh ? '移动端专属离线能力（已同步 Stitch 设计稿）' : 'Mobile Offline Capabilities'}
             </h3>
-            <ul className="mt-3 space-y-2 text-xs text-muted">
+            <ul className="mt-3 space-y-2 text-xs text-slate-muted">
               <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                <span>{isZh ? '离线采集包：本地预缓存 G100-T4F 3D 剖面、SRT 工时与 142 台车队质保时钟。' : 'Pre-cached 3D BOM, SRT caps, and 142 fleet warranty clocks.'}</span>
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
+                <span>{isZh ? '离线采集包：本地预缓存 G100-T4F 3D 剖面、SRT 工时与 184 台车队质保时钟。' : 'Pre-cached 3D BOM, SRT caps, and 184 fleet warranty clocks.'}</span>
               </li>
               <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
                 <span>{isZh ? '防冻手套交互：最小 48px 触控热区，支持语音转写免打字。' : 'Glove-friendly 48px+ targets and voice-to-text field memos.'}</span>
               </li>
               <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
                 <span>{isZh ? '同步冲突保护：若服务端小时表读数高于本地缓存，弹出冲突裁决提示。' : 'Sync conflict guard when server hour meter exceeds local read.'}</span>
               </li>
               <li className="flex gap-2">
@@ -642,6 +661,11 @@ export const FieldTechMobileView: React.FC = () => {
                 <span>{isZh ? '权限红线：彻底隐藏采购价、折扣率、阶梯返利与贷项单金额。' : 'Role isolation: purchase prices, rebates, and credit memos are strictly hidden.'}</span>
               </li>
             </ul>
+            <p className="mt-3 border-t border-hairline pt-3 font-mono text-[10px] text-slate-muted">
+              {isZh
+                ? '独立可运行移动端原型已拆分为 mobile-app/ 子项目（端口 5181）。'
+                : 'Standalone runnable mobile prototype is split into the mobile-app/ subproject (port 5181).'}
+            </p>
           </Card>
         </div>
       </div>
@@ -678,11 +702,11 @@ export const DealerExecView: React.FC = () => {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="p-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
             {isZh ? 'FY26 YTD 净采购额' : 'FY26 YTD Net Spend'}
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$1.42M CAD</p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-slate-muted">
             {isZh ? '已扣除退货 CR-2026-0087 (-$68.5K)' : 'Net of return CR-2026-0087 (-$68.5K)'}
           </p>
         </Card>
@@ -691,16 +715,16 @@ export const DealerExecView: React.FC = () => {
             {isZh ? '距第 3 档（6.0%）追溯悬崖' : 'Gap to Tier-3 (6.0%) Cliff'}
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$80,000</p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-slate-muted">
             {isZh ? '达标即全额重算，多拿约 +$33,200 CAD 返利' : 'Unlocks retroactive payout (~+$33,200 CAD)'}
           </p>
         </Card>
         <Card className="p-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
             {isZh ? '年度独家配额达成率' : 'Exclusivity Quota Pace'}
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">78.9%</p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-slate-muted">
             {isZh ? '目标 $1.80M CAD · 仍需 $380K' : 'Target $1.80M CAD · $380K remaining'}
           </p>
         </Card>
@@ -715,6 +739,7 @@ export const DealerExecView: React.FC = () => {
 export const EngineOemSubrogationView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [exported, setExported] = React.useState(false);
 
   return (
     <div>
@@ -729,9 +754,15 @@ export const EngineOemSubrogationView: React.FC = () => {
         badge={isZh ? '只读授权 · 外发脱敏' : 'Read-Only · Redacted'}
         badgeVariant="neutral"
         action={
-          <Button variant="secondary" size="sm">
-            <Download className="h-3.5 w-3.5" />
-            {isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
+          <Button variant="secondary" size="sm" onClick={() => setExported(true)}>
+            {exported ? (
+              <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            {exported
+              ? isZh ? '已导出证据 ZIP' : 'Evidence ZIP Exported'
+              : isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
           </Button>
         }
       />
@@ -743,23 +774,23 @@ export const EngineOemSubrogationView: React.FC = () => {
               <span className="font-mono text-sm font-semibold text-ink">SUB-KB-2026-0891</span>
               <Badge tone="amber">{isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}</Badge>
             </div>
-            <p className="mt-1 text-xs text-muted">
-              Kubota V3307-CR-TE4 · Engine SN: <span className="font-mono">KB-V33-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>
+            <p className="mt-1 text-xs text-slate-muted">
+              Kubota V3800 Tier-4F · Engine SN: <span className="font-mono">KB-V38-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>
             </p>
           </div>
-          <span className="font-mono text-xs text-muted">1,842.4 HRS · OCR 98%</span>
+          <span className="font-mono text-xs text-slate-muted">1,842.4 HRS · OCR 98%</span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               {isZh ? '追偿配件行项目' : 'Pass-Through Line Item'}
             </span>
-            <p className="mt-1 font-semibold text-ink">FT-ST-3307 · Starter Motor Assembly (Qty 1)</p>
-            <p className="mt-0.5 text-muted">{isZh ? '故障现象：低温启动继电器/马达烧蚀' : 'Fault: Cold-start solenoid/motor failure'}</p>
+            <p className="mt-1 font-semibold text-ink">ST-4420-12V · Starter Motor Assembly (Qty 1)</p>
+            <p className="mt-0.5 text-slate-muted">{isZh ? '故障现象：低温启动继电器/马达烧蚀' : 'Fault: Cold-start solenoid/motor failure'}</p>
           </div>
           <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               {isZh ? '隐私脱敏边界' : 'Data Redaction Boundary'}
             </span>
             <p className="mt-1 flex items-center gap-1.5 font-medium text-ink">
@@ -809,7 +840,7 @@ export const ItAdminConsoleView: React.FC = () => {
               <div key={rule.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
                 <div>
                   <div className="font-mono font-semibold text-ink">{rule.name}</div>
-                  <div className="text-[11px] text-muted">{rule.desc}</div>
+                  <div className="text-[11px] text-slate-muted">{rule.desc}</div>
                 </div>
                 <Badge tone="moss">{rule.state}</Badge>
               </div>
@@ -832,13 +863,13 @@ export const ItAdminConsoleView: React.FC = () => {
               <div key={conn.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
                 <div className="flex items-center gap-2 font-medium text-ink">
                   {conn.ok ? (
-                    <Cpu className="h-3.5 w-3.5 text-emerald-600" />
+                    <Cpu className="h-3.5 w-3.5 text-moss" />
                   ) : (
                     <AlertTriangle className="h-3.5 w-3.5 text-amber-signal" />
                   )}
                   <span>{conn.name}</span>
                 </div>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted">
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-muted">
                   <RefreshCw className="h-3 w-3" />
                   {conn.status}
                 </span>

@@ -752,7 +752,7 @@ export const DealerExecView: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* P8: Tier-1 Engine OEM Subrogation (Read-Only)                              */
+/* P8: Tier-1 Component OEM Subrogation (Read-Only)                           */
 /* -------------------------------------------------------------------------- */
 export const EngineOemSubrogationView: React.FC = () => {
   const { locale } = useLocale();
@@ -829,8 +829,8 @@ export const EngineOemSubrogationView: React.FC = () => {
               <Badge tone="moss">{isZh ? '可用' : 'ALLOWED'}</Badge>
               <span className="text-ink">
                 {isZh
-                  ? '仅查看授权追偿证据包、发动机 SN/小时表、导出 ZIP 并回传赔付状态'
-                  : 'Authorized subrogation packet, engine SN/hours, ZIP export & recovery status'}
+                  ? '仅查看授权追偿证据包、部件 SN/小时表、导出 ZIP 并回传赔付状态'
+                  : 'Authorized subrogation packet, component SN/hours, ZIP export & recovery status'}
               </span>
             </div>
             <div className="flex items-start gap-2 rounded-[6px] border border-hairline bg-paper px-3 py-2">
@@ -1222,7 +1222,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '强制 RLS 覆盖率' : 'FORCE RLS Coverage', value: '12 / 12', sub: isZh ? '全部核心业务表' : 'All core tables' },
+          { label: isZh ? '强制 RLS 覆盖率' : 'FORCE RLS Coverage', value: '13 / 13', sub: isZh ? '全部核心业务表' : 'All core tables' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

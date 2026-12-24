@@ -23,6 +23,7 @@ import {
 } from '@/data/mockData';
 import { useRebateSimulator } from '@/hooks/useRebateSimulator';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 
 export interface RebatesQuotaPageProps {
   readonly className?: string;
@@ -32,7 +33,14 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
   className,
 }) => {
   const { locale, t } = useLocale();
+  const { persona } = usePersona();
   const isZh = locale === 'zh';
+  const backLabel =
+    persona.id === 'p1'
+      ? t.rebates.backToHome
+      : isZh
+        ? `返回 ${persona.roleZh}工作台`
+        : `Back to ${persona.roleEn}`;
   const [showRuleJson, setShowRuleJson] = React.useState(false);
   const {
     calcMode,
@@ -55,11 +63,11 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <Link
-            to="/"
+            to={persona.defaultRoute}
             className="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-muted hover:text-ink dark:hover:text-zinc-200"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            {t.rebates.backToHome}
+            {backLabel}
           </Link>
           <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl dark:text-zinc-100">
             {t.rebates.pageTitle}
@@ -297,7 +305,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     cure_period_days: DEALER_CONTEXT.curePeriodDays,
     warranty_stock_grace_months: DEALER_CONTEXT.stockGraceMonths,
     require_maintenance_log_above_hours: 500,
+    retainer_free_radius_km: 200,
     travel_fee_cap_cad: 250,
+    first_line_override_cap_cad: 250,
+    pass_through_component_oems: ['Kubota', 'Stamford'],
   },
   null,
   2,

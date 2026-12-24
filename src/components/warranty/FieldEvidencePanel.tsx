@@ -39,7 +39,8 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
   onSelectScenario,
   onOpenLightbox,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const isZh = locale === 'zh';
 
   return (
     <div className="space-y-5">
@@ -146,7 +147,9 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
               <div className="h-full w-[76.3%] rounded-full bg-moss" />
             </div>
             <p className="mt-1.5 font-mono text-[10px] text-slate-muted">
-              Ship {DEALER_CONTEXT.shippedDate} → PDI {DEALER_CONTEXT.commissioningDate} · 3.0m ≤ {DEALER_CONTEXT.stockGraceMonths}m grace
+              {isZh
+                ? `出厂 ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 在库 3.0 月 ≤ ${DEALER_CONTEXT.stockGraceMonths} 月宽限`
+                : `Ship ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 3.0m ≤ ${DEALER_CONTEXT.stockGraceMonths}m grace`}
             </p>
           </div>
 

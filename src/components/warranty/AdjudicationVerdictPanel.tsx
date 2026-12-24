@@ -5,6 +5,7 @@ import {
   Snowflake,
   FileCheck2,
   ShieldAlert,
+  Lock,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +21,74 @@ export interface AdjudicationVerdictPanelProps {
   readonly finalPayout: number;
   readonly isSettled: boolean;
   readonly onSettle: () => void;
+  readonly canApproveOverride?: boolean;
 }
+
+const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: string }> = {
+  'starter:CHK-01': {
+    label: '日历质保时钟（24 个月）',
+    detail: '自 PDI（2024-06-14）起已运行 18.3 个月；在库 3.0 月 ≤ 6 月宽限',
+  },
+  'starter:CHK-02': {
+    label: '运行小时时钟（2,000 小时）',
+    detail: '石英小时表 OCR 核验 1,842.4 HRS（置信度 99.4%）',
+  },
+  'starter:CHK-03': {
+    label: '部件免责矩阵校验',
+    detail: 'ST-4420-12V 属电气核心件，非易损件耗材',
+  },
+  'starter:CHK-04': {
+    label: '保养记录核验（> 500 HRS 规则）',
+    detail: '500h / 1,000h / 1,500h 定期保养记录已归档通过',
+  },
+  'engine:CHK-01': {
+    label: '核心外购件原厂质保（36 月 / 3,000 小时）',
+    detail: '18.3 个月且 1,842.4 HRS，符合 Kubota 直赔追偿条件',
+  },
+  'engine:CHK-02': {
+    label: '主机厂利润防火墙',
+    detail: '条款 §8.4 防止重复扣减主机厂质保准备金',
+  },
+  'filter:CHK-01': {
+    label: '日历与小时双时钟校验',
+    detail: '整机在保，进入免责清单判定',
+  },
+  'filter:CHK-02': {
+    label: '附件 C §4.2 易损件排除校验',
+    detail: '料号 FLT-G100-PM500 命中 WEAR_AND_TEAR_BLACKLIST',
+  },
+};
+
+const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly ruleNote: string }> = {
+  'ST-4420-12V': {
+    description: '启动马达总成（12V 重载型）',
+    ruleNote: '经销商净价 · 100% 赔付',
+  },
+  'LBR-SRT-442': {
+    description: '现场更换工时（红鹿 14 号井场）',
+    ruleNote: '按 SRT 上限截断（最高 1.5 小时）',
+  },
+  'TRV-RD-PAD14': {
+    description: '现场出车里程费（往返 180 km）',
+    ruleNote: '附件 B §3：≤200 km 由区域保留金承担（封顶 $250）',
+  },
+  'KB-V3800-FR09': {
+    description: 'Kubota V3800 高压共轨总成',
+    ruleNote: '路由至 Kubota 36月/3000h 直赔追偿',
+  },
+  'LBR-ENG-310': {
+    description: '发动机诊断与油轨更换工时',
+    ruleNote: '计入 Kubota 原厂追偿门户（$500）',
+  },
+  'FLT-G100-PM500': {
+    description: '空气主滤与油水分离滤芯套件',
+    ruleNote: '拒赔：易损保养耗材',
+  },
+  'LBR-PM-050': {
+    description: '常规滤芯更换工时',
+    ruleNote: '拒赔：非质保范围定期保养',
+  },
+};
 
 export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> = ({
   scenario,
@@ -29,8 +97,10 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   finalPayout,
   isSettled,
   onSettle,
+  canApproveOverride = true,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
 
   return (
@@ -59,28 +129,31 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             {t.warranty.deterministicEval}
           </div>
           <div className="divide-y divide-hairline rounded-[8px] border border-hairline bg-canvas/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70">
-            {scenario.checklist.map((item) => (
-              <div key={item.ruleId} className="flex items-start gap-3 px-3.5 py-2.5">
-                {item.passed ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
-                ) : (
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-crimson" />
-                )}
-                <div className="min-w-0 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-slate-muted">
-                      {item.ruleId}
-                    </span>
-                    <span className="font-medium text-ink dark:text-zinc-100">
-                      {item.label}
-                    </span>
+            {scenario.checklist.map((item) => {
+              const zhItem = isZh ? CHECKLIST_ZH[`${scenario.id}:${item.ruleId}`] : undefined;
+              return (
+                <div key={item.ruleId} className="flex items-start gap-3 px-3.5 py-2.5">
+                  {item.passed ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
+                  ) : (
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-crimson" />
+                  )}
+                  <div className="min-w-0 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-slate-muted">
+                        {item.ruleId}
+                      </span>
+                      <span className="font-medium text-ink dark:text-zinc-100">
+                        {zhItem ? zhItem.label : item.label}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-slate-muted dark:text-zinc-400">
+                      {zhItem ? zhItem.detail : item.detail}
+                    </p>
                   </div>
-                  <p className="mt-0.5 text-slate-muted dark:text-zinc-400">
-                    {item.detail}
-                  </p>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -98,35 +171,38 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline bg-paper dark:divide-zinc-800 dark:bg-zinc-950">
-                {scenario.lineItems.map((line) => (
-                  <tr key={line.code}>
-                    <td className="px-3 py-2.5">
-                      <div className="font-medium text-ink dark:text-zinc-100">
-                        {line.description}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                        {line.code} · {line.ruleNote}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">
-                      <div>{formatCad(line.claimedAmount)}</div>
-                      <div className="text-[10px]">{line.claimedQty}</div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
-                      <div
-                        className={cn(
-                          line.status === 'CAPPED' && 'text-amber-signal',
-                          line.status === 'REJECTED' && 'text-crimson',
-                        )}
-                      >
-                        {formatCad(line.approvedAmount)}
-                      </div>
-                      <div className="text-[10px] font-normal text-slate-muted">
-                        {line.approvedQty}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {scenario.lineItems.map((line) => {
+                  const zhLine = isZh ? LINE_ITEM_ZH[line.code] : undefined;
+                  return (
+                    <tr key={line.code}>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-ink dark:text-zinc-100">
+                          {zhLine ? zhLine.description : line.description}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                          {line.code} · {zhLine ? zhLine.ruleNote : line.ruleNote}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">
+                        <div>{formatCad(line.claimedAmount)}</div>
+                        <div className="text-[10px]">{line.claimedQty}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
+                        <div
+                          className={cn(
+                            line.status === 'CAPPED' && 'text-amber-signal',
+                            line.status === 'REJECTED' && 'text-crimson',
+                          )}
+                        >
+                          {formatCad(line.approvedAmount)}
+                        </div>
+                        <div className="text-[10px] font-normal text-slate-muted">
+                          {line.approvedQty}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -155,9 +231,18 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                 type="button"
                 role="switch"
                 aria-checked={coldWeatherOverride}
+                disabled={!canApproveOverride}
                 onClick={onToggleOverride}
+                title={
+                  !canApproveOverride
+                    ? isZh
+                      ? '仅主机厂理赔审批人（P1/P10）可操作人工覆写'
+                      : 'Only OEM adjudicators (P1/P10) can authorize overrides'
+                    : undefined
+                }
                 className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',
+                  'relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',
+                  canApproveOverride ? 'cursor-pointer' : 'cursor-not-allowed opacity-50',
                   coldWeatherOverride ? 'bg-amber-signal' : 'bg-zinc-300 dark:bg-zinc-700',
                 )}
               >
@@ -191,7 +276,16 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           </div>
         </div>
 
-        {isSettled ? (
+        {!canApproveOverride ? (
+          <div className="flex items-center gap-2.5 rounded-[6px] border border-hairline bg-well/70 px-4 py-3 text-xs font-medium text-slate-muted dark:border-zinc-800 dark:bg-zinc-900">
+            <Lock className="h-4 w-4 shrink-0 text-amber-signal" />
+            <span>
+              {isZh
+                ? '当前角色仅可核对条款依据与明细；人工覆写与贷项单签发需主机厂 P1 审批。'
+                : 'Read-only for current role; overrides and Credit Memo issuance require OEM P1 sign-off.'}
+            </span>
+          </div>
+        ) : isSettled ? (
           <div className="flex items-center gap-2.5 rounded-[6px] border border-moss/30 bg-moss-bg px-4 py-3 text-xs font-medium text-moss">
             <FileCheck2 className="h-4 w-4 shrink-0" />
             <span>{copy.settledMessage}</span>

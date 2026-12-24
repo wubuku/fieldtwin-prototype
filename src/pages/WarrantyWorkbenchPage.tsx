@@ -19,7 +19,14 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
-  const isDealerView = persona.id === 'p5';
+  const isZh = locale === 'zh';
+  const isReadOnlyRole = !persona.canApproveOverride;
+  const backLabel =
+    persona.id === 'p1'
+      ? t.warranty.backToHome
+      : isZh
+        ? `返回 ${persona.roleZh}工作台`
+        : `Back to ${persona.roleEn}`;
   const {
     scenario,
     selectScenario,
@@ -38,11 +45,11 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Link
-            to="/"
+            to={persona.defaultRoute}
             className="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-muted hover:text-ink dark:hover:text-zinc-200"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            {t.warranty.backToHome}
+            {backLabel}
           </Link>
           <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl dark:text-zinc-100">
             {t.warranty.pageTitle}
@@ -58,13 +65,17 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
         </div>
       </header>
 
-      {isDealerView && (
+      {isReadOnlyRole && (
         <div className="flex items-center gap-2.5 rounded-[8px] border border-amber-signal/35 bg-amber-tint px-4 py-2.5 text-xs text-ink">
           <Eye className="h-4 w-4 shrink-0 text-amber-signal" />
           <span>
-            {locale === 'zh'
-              ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，最终签发贷项单与人工覆写由主机厂 P1 审批。'
-              : 'Viewing as Dealer Service Manager (P5): inspect rule citations and SRT line items. Final Credit Memo issuance & overrides require OEM P1 sign-off.'}
+            {persona.id === 'p11'
+              ? isZh
+                ? '当前为仓库 / RMA 质检员（P11）只读联查视图：可核对返厂配件与工单依据，无权修改赔付金额或签发贷项单。'
+                : 'Viewing as RMA Core Inspector (P11): inspect linked part lines and claim evidence. Payout overrides and Credit Memo issuance are locked.'
+              : isZh
+                ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，最终签发贷项单与人工覆写由主机厂 P1 审批。'
+                : 'Viewing as Dealer Service Manager (P5): inspect rule citations and SRT line items. Final Credit Memo issuance & overrides require OEM P1 sign-off.'}
           </span>
         </div>
       )}
@@ -85,6 +96,7 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             finalPayout={finalPayout}
             isSettled={Boolean(settledScenarios[scenario.id])}
             onSettle={settleCurrentScenario}
+            canApproveOverride={persona.canApproveOverride}
           />
         </div>
       </div>

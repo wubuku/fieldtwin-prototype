@@ -215,10 +215,10 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Serialized Asset Ledger',
     subtitle: 'Physical unit identity, commissioning date & verified hour-meter clock',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'asset_instances.serial_number',
+    schemaKey: 'equipment_assets.serial_number',
     badge: '184 LIVE UNITS',
     liveSnippet:
-      '{ "serial": "PH-G100-2024-88412", "site": "Red Deer Pad #14, AB", "hours": 1842.4, "commissioned": "2024-06-14" }',
+      '{ "serial_number": "PH-G100-2024-88412", "jobsite_region": "Red Deer Pad #14, AB", "latest_engine_hours": 1842.4, "in_service_at": "2024-06-14" }',
   },
   {
     id: 'layer-2',
@@ -226,10 +226,10 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Model-Level 3D BOM Twin',
     subtitle: 'Zero per-unit CAD cost — one model BOM binds parts, SRT caps & wear flags',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'bom_nodes.part_number',
+    schemaKey: 'part_catalogs.part_number',
     badge: 'SHARED ACROSS FLEET',
     liveSnippet:
-      '{ "part_no": "ST-4420-12V", "category": "ELECTRICAL", "srt_cap_hrs": 1.5, "oem_passthrough": false }',
+      '{ "part_number": "ST-4420-12V", "part_category": "ELECTRICAL", "standard_hours": 1.5, "pass_through_oem_name": null }',
   },
   {
     id: 'layer-3',
@@ -237,10 +237,10 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Executable Contract Rules',
     subtitle: 'Turns PDF dealer agreements into deterministic rebate, quota & warranty math',
     routeTo: '/rebates',
-    schemaKey: 'agreement_rules.rule_json',
+    schemaKey: 'agreement_versions.compiled_rule_json',
     badge: 'DETERMINISTIC',
     liveSnippet:
-      '{ "agreement": "AGR-CA-2026-PH01", "tier_mode": "CLIFF_RETROACTIVE", "next_cliff_cad": 1500000, "rate": 0.06 }',
+      '{ "agreement_code": "AGR-CA-2026-PH01", "tier_calc_method": "CLIFF_RETROACTIVE", "next_cliff_cad": 1500000, "discount_rate_pct": 6.0 }',
   },
   {
     id: 'layer-4',
@@ -248,10 +248,10 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Autonomous ERP Settlement',
     subtitle: 'Auditable Credit Memos & OEM subrogation packets with human override trail',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'settlement_ledger.credit_memo_id',
+    schemaKey: 'settlement_documents.doc_number',
     badge: 'AUDIT-READY',
     liveSnippet:
-      '{ "credit_memo": "CM-2026-4418", "payout_cad": 487.50, "override": "AVAILABLE_COLD_WEATHER", "erp_sync": "QUEUED" }',
+      '{ "doc_number": "CM-2026-4418", "doc_type": "CREDIT_MEMO", "settlement_amount": 487.50, "erp_sync_status": "PENDING" }',
   },
 ];
 
@@ -415,7 +415,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', Warrant
     verdictTone: 'amber',
     verdictLabel: 'OEM PASS-THROUGH SUBROGATION',
     verdictSummary:
-      'Powertrain component belongs to Tier-1 Engine OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
+      'Powertrain component belongs to Tier-1 Component OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
     supportsColdWeatherOverride: false,
     overrideDelta: 0,
     overrideReason: '',

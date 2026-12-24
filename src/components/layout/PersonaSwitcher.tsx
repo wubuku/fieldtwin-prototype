@@ -14,6 +14,15 @@ export const PersonaSwitcher: React.FC = () => {
 
   const isZh = locale === 'zh';
 
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   const handleSelect = (id: PersonaId, route: string) => {
     setPersonaId(id);
     setOpen(false);

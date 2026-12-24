@@ -406,7 +406,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         faultCode: 'SPN-157 FMI-18 (Rail Pressure Low)',
         verdictLabel: 'OEM PASS-THROUGH SUBROGATION',
         verdictSummary:
-          'Powertrain component belongs to Tier-1 Engine OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
+          'Powertrain component belongs to Tier-1 Component OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
         overrideReason: '',
         actionLabel: 'Dispatch Kubota OEM Packet',
         settledMessage: 'Subrogation Packet SUB-KB-9921 transmitted to Kubota Canada.',

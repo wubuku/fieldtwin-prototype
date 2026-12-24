@@ -93,7 +93,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
         ];
       case 'p8':
         return [
-          { to: '/role/oem-subrogation', label: isZh ? '发动机追偿证据包' : 'Subrogation Packets', sublabel: isZh ? 'Kubota 只读授权' : 'Kubota Read-Only', icon: Lock, badge: '1' },
+          { to: '/role/oem-subrogation', label: isZh ? '核心件追偿证据包' : 'Subrogation Packets', sublabel: isZh ? 'Kubota 只读授权' : 'Kubota Read-Only', icon: Lock, badge: '1' },
         ];
       case 'eu':
         return [

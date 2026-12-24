@@ -832,12 +832,12 @@ export const ItAdminConsoleView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P9 · 平台治理 · 租户系统管理员' : 'P9 · Platform Governance · Tenant IT Admin'}
+        eyebrow={isZh ? 'P9 · 租户 IT 治理 · 单租户系统管理员' : 'P9 · Tenant IT Governance · Tenant IT Admin'}
         title={isZh ? 'PostgreSQL RLS 隔离策略与连接器配置' : 'RLS Isolation Policies, SSO & Connectors'}
         desc={
           isZh
-            ? '管理 4 类组织 9 种角色的 RBAC 映射、特批覆写审批金额上限，以及 ERP / 发动机 OEM / IoT 集成状态。'
-            : 'Configure RBAC bindings across 4 orgs × 9 roles, override approval thresholds, and ERP / IoT connector health.'
+            ? '在单一 tenant_id 内管理三层主体（11 登录角色 + 3 外部/系统主体）的 RBAC 映射、特批审批阈值与连接器；与 SaaS 平台方运维完全分离。'
+            : 'Manage RBAC bindings for the 3-tier principal model within a single tenant_id, plus override caps and connector health. Separate from Platform Ops.'
         }
         badge={isZh ? 'FORCE RLS 已启用' : 'FORCE RLS Active'}
         badgeVariant="moss"
@@ -895,6 +895,316 @@ export const ItAdminConsoleView: React.FC = () => {
             ))}
           </div>
         </Card>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P10: Warranty Director (Second-Line Four-Eyes Approval)                    */
+/* -------------------------------------------------------------------------- */
+export const WarrantyDirectorView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const [approved, setApproved] = React.useState(false);
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P10 · 设备原厂 · 售后总监 / 二线复核' : 'P10 · Equipment OEM · Warranty Director'}
+        title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
+        desc={
+          isZh
+            ? '满足 V2 DDL requires_second_signoff 与 second_approved_by <> approved_by_principal 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V2 DDL four-eyes constraint (second_approved_by <> approved_by_principal) for overrides exceeding P1 authority.'
+        }
+        badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
+        badgeVariant="amber"
+      />
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm font-semibold text-ink">OVR-2026-0118 · #WC-2026-0891</span>
+              <Badge tone={approved ? 'moss' : 'amber'}>
+                {approved
+                  ? isZh ? '二线已核准' : '2nd Sign-Off Complete'
+                  : isZh ? '待二线复核' : 'Awaiting 2nd Sign-Off'}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '一线初审：Elena Vance (P1) · 基线 $487.50 + 申请覆写 +$340.00（示例超阈值工单）'
+                : '1st Approver: Elena Vance (P1) · Base $487.50 + Override +$340.00 (Escalated Demo)'}
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setApproved((v) => !v)}>
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {approved
+              ? isZh ? '撤销复核' : 'Reset Demo'
+              : isZh ? '以总监身份复核通过' : 'Co-Sign as Director'}
+          </Button>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+          <div className="rounded-[6px] border border-hairline bg-canvas p-3">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? '原因码' : 'Reason Code'}</span>
+            <p className="mt-1 font-mono font-semibold text-ink">SEVERE_COLD_CORROSION</p>
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas p-3">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? 'P1 上限' : 'P1 Cap'}</span>
+            <p className="mt-1 font-mono font-semibold text-ink">$250.00 CAD</p>
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas p-3">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? '约束校验' : 'Constraint Check'}</span>
+            <p className="mt-1 font-mono font-semibold text-moss">P10 ≠ P1 · PASS</p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P11: OEM Warehouse / RMA Inspector                                         */
+/* -------------------------------------------------------------------------- */
+export const RmaInspectorView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  const cores = [
+    {
+      rma: 'RMA-2026-4418',
+      part: 'ST-4420-12V · Starter Motor Assembly',
+      dealer: 'PowerHaus Rentals',
+      due: '2027-01-22',
+      result: 'VERIFIED_DEFECTIVE',
+      tone: 'moss' as const,
+    },
+    {
+      rma: 'RMA-2026-4392',
+      part: 'FT-ECU-402 · Control Panel ECU',
+      dealer: 'Northern Ridge Fleet',
+      due: '2027-01-05',
+      result: 'NO_FAULT_FOUND',
+      tone: 'amber' as const,
+    },
+    {
+      rma: 'RMA-2026-4310',
+      part: 'ST-4420-12V · Starter Core',
+      dealer: 'PrairieLine Field Power',
+      due: '2026-12-18',
+      result: 'NON_OEM_PART',
+      tone: 'crimson' as const,
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P11 · 设备原厂 · 仓库 / RMA 质检员' : 'P11 · Equipment OEM · RMA Core Inspector'}
+        title={isZh ? '旧件返厂验真与 Debit Memo 扣回触发' : 'Core Return Inspection & Clawback Trigger'}
+        desc={
+          isZh
+            ? '仅提交旧件三态验真结论（VERIFIED_DEFECTIVE / NO_FAULT_FOUND / NON_OEM_PART），无权直接修改赔付金额；逾期未退或假件自动联动财务开具 Debit Memo。'
+            : 'Logs 3-state inspection verdicts without editing payout amounts. Failed or overdue returns auto-trigger finance Debit Memo clawbacks.'
+        }
+        badge={isZh ? '无权修改赔付金额' : 'No Payout Edit Rights'}
+        badgeVariant="neutral"
+      />
+      <Card className="overflow-hidden">
+        <div className="divide-y divide-hairline">
+          {cores.map((c) => (
+            <div key={c.rma} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-well/40">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-ink">{c.rma}</span>
+                  <span className="text-xs font-medium text-ink">{c.part}</span>
+                </div>
+                <p className="mt-0.5 font-mono text-[11px] text-slate-muted">
+                  {c.dealer} · {isZh ? '截止日' : 'Due'} {c.due}
+                </p>
+              </div>
+              <Badge tone={c.tone}>{c.result}</Badge>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P12: Dealer Finance & Parts Manager                                        */
+/* -------------------------------------------------------------------------- */
+export const DealerFinancePartsView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P12 · PowerHaus 经销商 · 财务与配件主管' : 'P12 · PowerHaus · Finance & Parts Mgr'}
+        title={isZh ? '贷项单对账与最低备件库存考核' : 'AR Memo Reconciliation & $75K Parts Stock'}
+        desc={
+          isZh
+            ? '与服务经理（P5）分离报修与财务对账职责：跟踪 Credit/Debit Memo 到账及年度最低备件库存考核达标率。'
+            : 'Separates claim submission (P5) from AR memo reconciliation and $75K minimum parts stocking covenant tracking.'
+        }
+        badge={isZh ? '备件库存已达标 109.9%' : 'Parts Covenant Met (109.9%)'}
+        badgeVariant="moss"
+      />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className="p-5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+            {isZh ? 'FY26 最低备件库存考核（Minimum Parts Stock）' : 'Minimum Parts Stock Covenant'}
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$82,400 / $75,000 CAD</p>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
+            <div className="h-full rounded-full bg-moss" style={{ width: '100%' }} />
+          </div>
+          <p className="mt-2 text-xs text-slate-muted">
+            {isZh ? '高出考核基线 +$7,400 CAD，满足独家代理附带条件。' : '+$7,400 CAD buffer above contractual exclusivity requirement.'}
+          </p>
+        </Card>
+        <Card className="p-5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+            {isZh ? '待核销应收贷项单 / 借项单' : 'Pending AR Credit / Debit Memos'}
+          </p>
+          <div className="mt-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+              <span className="font-mono font-semibold text-ink">CM-2026-4418</span>
+              <span className="font-mono font-semibold text-moss">+$630.00 CAD</span>
+            </div>
+            <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+              <span className="font-mono font-semibold text-ink">DM-2026-0087</span>
+              <span className="font-mono font-semibold text-crimson">-$68,500.00 CAD</span>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* EU: End User / House Account (No-Login QR Guest H5)                        */
+/* -------------------------------------------------------------------------- */
+export const EndUserQrView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'EU · 终端用户 / 工地施工方（免登录 H5）' : 'EU · End User / House Account (QR Guest)'}
+        title={isZh ? '扫码查保、PDI 启保签收与停机报修入口' : 'QR Warranty Lookup, PDI Sign-Off & Downtime Report'}
+        desc={
+          isZh
+            ? '补齐 OEM → Dealer → End User 链路末端。施工方无需账号即可扫码查看机器在保状态、签收交付启保或发起停机报修；大客户直采（House Accounts）映射至经销协议例外条款。'
+            : 'Completes the OEM → Dealer → End User chain. Zero-login QR check for warranty clock, PDI commissioning, and downtime dispatch; links House Accounts carve-outs.'
+        }
+        badge={isZh ? '免登录只读 + 报修' : 'No-Login QR Portal'}
+        badgeVariant="neutral"
+      />
+      <Card className="mx-auto max-w-xl p-6">
+        <div className="flex items-center justify-between border-b border-hairline pb-4">
+          <div>
+            <p className="font-mono text-xs font-semibold text-ink">PH-G100-2024-88412</p>
+            <p className="text-xs text-slate-muted">G100-T4F · 100kW Towable Generator · Red Deer Pad #14</p>
+          </div>
+          <Badge tone="moss">{isZh ? '在保有效' : 'IN WARRANTY'}</Badge>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+          <div className="rounded-[6px] border border-hairline bg-canvas p-3">
+            <span className="font-mono text-[10px] text-slate-muted">{isZh ? '日历质保剩余' : 'Calendar Remaining'}</span>
+            <p className="mt-1 font-mono text-sm font-semibold text-ink">5.7 / 24.0 MOS</p>
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas p-3">
+            <span className="font-mono text-[10px] text-slate-muted">{isZh ? '运行小时剩余' : 'Hours Remaining'}</span>
+            <p className="mt-1 font-mono text-sm font-semibold text-ink">157.6 / 2,000 HRS</p>
+          </div>
+        </div>
+        <p className="mt-4 rounded-[6px] bg-well px-3 py-2 text-[11px] text-slate-muted">
+          {isZh
+            ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· 不展示采购价格、返利或内部核赔规则。'
+            : 'Servicing contact: PowerHaus Equipment Rentals. Commercial pricing, rebates, and internal claim rules are never exposed.'}
+        </p>
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* AGT: SYSTEM_AGENT Automated Pre-Screen & Rule Engine Principal             */
+/* -------------------------------------------------------------------------- */
+export const SystemAgentPipelineView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  const events = [
+    { step: '01 · OCR', detail: isZh ? '铭牌/小时表提取完成：PH-G100-2024-88412 / 1,842.4 HRS（置信度 99.4%）' : 'Nameplate & hour-meter extracted: PH-G100-2024-88412 / 1,842.4 HRS (99.4%)' },
+    { step: '02 · RULES', detail: isZh ? '确定性引擎加载 AGR-CA-2026-PH01 v2.1，执行双维在保与 500h 保养校验' : 'Deterministic engine loaded AGR-CA-2026-PH01 v2.1; dual clocks & >500h log passed' },
+    { step: '03 · SRT', detail: isZh ? 'ST-4420-12V 人工截断至 1.5h ($187.50)，180km 出车费按封顶条款核定 $0.00' : 'Labor capped to 1.5h ($187.50); 180 km travel absorbed by retainer ($0.00)' },
+    { step: '04 · AUDIT', detail: isZh ? '写入 rule_evaluation_logs 不可变快照，待人类 P1/P10 裁决人工覆写' : 'Immutable rule_evaluation_logs snapshot committed; awaiting human P1/P10 override' },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'AGT · 系统主体 · principal_type = SYSTEM_AGENT' : 'AGT · System Principal · SYSTEM_AGENT'}
+        title={isZh ? 'AI 预审与确定性规则引擎执行日志' : 'AI Pre-Screen & Deterministic Rule Pipeline'}
+        desc={
+          isZh
+            ? '贯彻「AI 负责看懂，确定性代码负责算准」：SYSTEM_AGENT 无人工登录界面，仅在异步流水线中生成可审计草稿与计算快照。'
+            : 'Embodies "AI parses unstructured evidence, deterministic code computes payouts." Headless principal with immutable audit logs.'
+        }
+        badge="principal_type = SYSTEM_AGENT"
+        badgeVariant="amber"
+      />
+      <Card className="divide-y divide-hairline overflow-hidden">
+        {events.map((e) => (
+          <div key={e.step} className="flex flex-wrap items-center gap-4 px-5 py-3.5 text-xs">
+            <span className="w-24 shrink-0 font-mono font-semibold text-amber-signal">{e.step}</span>
+            <span className="text-ink">{e.detail}</span>
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* OPS: SaaS Platform Ops Admin (Cross-Tenant Plane)                          */
+/* -------------------------------------------------------------------------- */
+export const PlatformOpsView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'OPS · 第三层 · SaaS 平台治理平面' : 'OPS · Layer 3 · SaaS Platform Governance'}
+        title={isZh ? '跨租户运维监控与工单授权隔离' : 'Cross-Tenant Platform Ops & Support Elevation'}
+        desc={
+          isZh
+            ? '严格独立于租户 IT 管理员（P9）。默认无权读取任何 OEM 租户的经销协议、设备或财务明细，仅在授权支持工单时间窗内临时排障。'
+            : 'Strictly separated from Tenant IT Admin (P9). Zero default access to tenant business rows; requires time-boxed support ticket elevation.'
+        }
+        badge={isZh ? '默认零业务数据权限' : 'Zero Default Data Access'}
+        badgeVariant="crimson"
+      />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {[
+          { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
+          { label: isZh ? '强制 RLS 覆盖率' : 'FORCE RLS Coverage', value: '12 / 12', sub: isZh ? '全部核心业务表' : 'All core tables' },
+          { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
+        ].map((k) => (
+          <Card key={k.label} className="p-5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">{k.label}</p>
+            <p className="mt-2 font-display text-2xl font-semibold tabular-nums text-ink">{k.value}</p>
+            <p className="mt-1 text-xs text-slate-muted">{k.sub}</p>
+          </Card>
+        ))}
       </div>
     </div>
   );

@@ -1,13 +1,21 @@
 export type PersonaId =
   | 'p1'
+  | 'p10'
   | 'p2'
   | 'p3'
   | 'p4'
+  | 'p11'
   | 'p5'
   | 'p6'
   | 'p7'
+  | 'p12'
+  | 'p9'
   | 'p8'
-  | 'p9';
+  | 'eu'
+  | 'agt'
+  | 'ops';
+
+export type PersonaTier = 'login' | 'external_system' | 'platform';
 
 export type OrgGroup = 'oem' | 'dealer' | 'ecosystem' | 'platform';
 
@@ -16,14 +24,19 @@ export type PortalFormFactor =
   | 'Dealer Portal (Web)'
   | 'Mobile App (Offline)'
   | 'Subrogation Read-Only'
-  | 'IT Admin Console';
+  | 'QR Guest Portal (H5)'
+  | 'Async Pipeline (No UI)'
+  | 'IT Admin Console'
+  | 'Platform Ops Console';
 
 export interface PersonaDef {
   readonly id: PersonaId;
   readonly code: string;
   readonly name: string;
   readonly initials: string;
+  readonly tier: PersonaTier;
   readonly orgGroup: OrgGroup;
+  readonly roleCode: string;
   readonly orgLabelEn: string;
   readonly orgLabelZh: string;
   readonly roleEn: string;
@@ -42,6 +55,36 @@ export interface PersonaDef {
   readonly keyConstraintEn: string;
   readonly keyConstraintZh: string;
 }
+
+export const TIER_GROUPS: readonly {
+  readonly id: PersonaTier;
+  readonly labelEn: string;
+  readonly labelZh: string;
+  readonly descEn: string;
+  readonly descZh: string;
+}[] = [
+  {
+    id: 'login',
+    labelEn: 'Layer 1 · Phase 1 Login Roles (11)',
+    labelZh: '第一层 · Phase 1 真实登录角色（11）',
+    descEn: 'Tenant-scoped human users enforced by PostgreSQL FORCE RLS',
+    descZh: '租户内真实登录人工角色，受 PostgreSQL FORCE RLS 约束',
+  },
+  {
+    id: 'external_system',
+    labelEn: 'Layer 2 · External & System Principals (3)',
+    labelZh: '第二层 · 非登录外部协作方与系统主体（3）',
+    descEn: 'Export/QR external collaborators & automated AI/rule agent principal',
+    descZh: '导出/扫码外部协作方与自动化 AI / 规则引擎主体',
+  },
+  {
+    id: 'platform',
+    labelEn: 'Layer 3 · SaaS Platform Governance (1)',
+    labelZh: '第三层 · SaaS 平台治理层（1）',
+    descEn: 'Cross-tenant ops strictly separated from tenant IT admin',
+    descZh: '跨租户平台运维，与单租户 P9 管理员彻底分离',
+  },
+];
 
 export const ORG_GROUPS: readonly {
   readonly id: OrgGroup;
@@ -63,14 +106,14 @@ export const ORG_GROUPS: readonly {
   },
   {
     id: 'ecosystem',
-    labelEn: 'Tier-1 Component OEM',
-    labelZh: '一级动力件原厂',
+    labelEn: 'External Partners & Agent',
+    labelZh: '外部协作方与系统主体',
     dotClass: 'bg-sky-500',
   },
   {
     id: 'platform',
-    labelEn: 'Platform Governance',
-    labelZh: '平台治理与运维',
+    labelEn: 'Governance & Ops',
+    labelZh: '治理与平台运维',
     dotClass: 'bg-violet-500',
   },
 ];
@@ -81,7 +124,9 @@ export const PERSONAS: readonly PersonaDef[] = [
     code: 'P1',
     name: 'Elena Vance',
     initials: 'EV',
+    tier: 'login',
     orgGroup: 'oem',
+    roleCode: 'OEM_WARRANTY_ADJUDICATOR',
     orgLabelEn: 'Equipment OEM',
     orgLabelZh: '设备原厂',
     roleEn: 'Warranty Adjudicator',
@@ -96,15 +141,42 @@ export const PERSONAS: readonly PersonaDef[] = [
     canSeePricing: true,
     canSeeRebates: true,
     canApproveOverride: true,
-    keyConstraintEn: 'Every manual override requires reason code & audit snapshot.',
-    keyConstraintZh: '所有人工覆写必须绑定原因码与规则审计快照。',
+    keyConstraintEn: 'First-line override cap ≤ $250 CAD; higher amounts trigger P10 four-eyes sign-off.',
+    keyConstraintZh: '一线特批上限 ≤ $250 CAD；超额强制触发 P10 二线四眼复核。',
+  },
+  {
+    id: 'p10',
+    code: 'P10',
+    name: 'Claire Bennett',
+    initials: 'CB',
+    tier: 'login',
+    orgGroup: 'oem',
+    roleCode: 'OEM_WARRANTY_DIRECTOR',
+    orgLabelEn: 'Equipment OEM',
+    orgLabelZh: '设备原厂',
+    roleEn: 'Warranty Director (2nd Sign-Off)',
+    roleZh: '售后总监 / 二线复核',
+    portalEn: 'OEM Web Workbench',
+    portalZh: 'OEM 桌面工作台',
+    scopeTagEn: 'Four-Eyes Escalations',
+    scopeTagZh: '四眼复核审批队列',
+    defaultRoute: '/role/director',
+    accentClass: 'text-amber-400',
+    dotClass: 'bg-amber-signal',
+    canSeePricing: true,
+    canSeeRebates: true,
+    canApproveOverride: true,
+    keyConstraintEn: 'Enforces second_approved_by <> approved_by_principal on overrides > $250 CAD.',
+    keyConstraintZh: '强制执行四眼原则（second_approved_by <> P1），审批超阈值特批与重大争议。',
   },
   {
     id: 'p2',
     code: 'P2',
     name: 'Marcus Reid',
     initials: 'MR',
+    tier: 'login',
     orgGroup: 'oem',
+    roleCode: 'OEM_CHANNEL_MANAGER',
     orgLabelEn: 'Equipment OEM',
     orgLabelZh: '设备原厂',
     roleEn: 'Regional Channel Manager',
@@ -119,15 +191,17 @@ export const PERSONAS: readonly PersonaDef[] = [
     canSeePricing: true,
     canSeeRebates: true,
     canApproveOverride: false,
-    keyConstraintEn: 'Scoped to assigned dealers; manages agreement versions & cure periods.',
-    keyConstraintZh: '仅看管辖区域经销商；管理协议版本与宽限期。',
+    keyConstraintEn: 'SoD note: commercial chasing separated from legal exclusivity revocation approval.',
+    keyConstraintZh: 'SoD 提示：销售催单发起与法务/商务取消独家权审批需分离。',
   },
   {
     id: 'p3',
     code: 'P3',
     name: 'Sarah Chen',
     initials: 'SC',
+    tier: 'login',
     orgGroup: 'oem',
+    roleCode: 'OEM_FINANCE_AR',
     orgLabelEn: 'Equipment OEM',
     orgLabelZh: '设备原厂',
     roleEn: 'Finance / AR Controller',
@@ -150,7 +224,9 @@ export const PERSONAS: readonly PersonaDef[] = [
     code: 'P4',
     name: 'David Miller',
     initials: 'DM',
+    tier: 'login',
     orgGroup: 'oem',
+    roleCode: 'OEM_SERVICE_ENG_ADMIN',
     orgLabelEn: 'Equipment OEM',
     orgLabelZh: '设备原厂',
     roleEn: 'Service Eng & BOM Admin',
@@ -169,11 +245,38 @@ export const PERSONAS: readonly PersonaDef[] = [
     keyConstraintZh: '变更按机型批次版本生效，避免历史理赔基线漂移。',
   },
   {
+    id: 'p11',
+    code: 'P11',
+    name: 'Hector Alvarez',
+    initials: 'HA',
+    tier: 'login',
+    orgGroup: 'oem',
+    roleCode: 'OEM_RMA_INSPECTOR',
+    orgLabelEn: 'Equipment OEM',
+    orgLabelZh: '设备原厂',
+    roleEn: 'Warehouse / RMA Inspector',
+    roleZh: '仓库 / RMA 质检员',
+    portalEn: 'OEM Web Workbench',
+    portalZh: 'OEM 桌面工作台',
+    scopeTagEn: 'Calgary Core Return Dock',
+    scopeTagZh: '卡尔加里旧件收货仓',
+    defaultRoute: '/role/rma-inspector',
+    accentClass: 'text-amber-400',
+    dotClass: 'bg-amber-signal',
+    canSeePricing: false,
+    canSeeRebates: false,
+    canApproveOverride: false,
+    keyConstraintEn: 'Logs VERIFIED_DEFECTIVE / NO_FAULT_FOUND / NON_OEM_PART; cannot edit payouts.',
+    keyConstraintZh: '仅记录三态质检结论并联动 Debit Memo 扣回，无权直改赔付金额。',
+  },
+  {
     id: 'p5',
     code: 'P5',
     name: 'Tom Kowalski',
     initials: 'TK',
+    tier: 'login',
     orgGroup: 'dealer',
+    roleCode: 'DEALER_SERVICE_MANAGER',
     orgLabelEn: 'PowerHaus Rentals',
     orgLabelZh: 'PowerHaus 经销商',
     roleEn: 'Dealer Service Manager',
@@ -196,7 +299,9 @@ export const PERSONAS: readonly PersonaDef[] = [
     code: 'P6',
     name: 'Dave Kowalski',
     initials: 'DK',
+    tier: 'login',
     orgGroup: 'dealer',
+    roleCode: 'FIELD_SERVICE_TECH',
     orgLabelEn: 'PowerHaus Rentals',
     orgLabelZh: 'PowerHaus 经销商',
     roleEn: 'Field Service Technician',
@@ -211,15 +316,17 @@ export const PERSONAS: readonly PersonaDef[] = [
     canSeePricing: false,
     canSeeRebates: false,
     canApproveOverride: false,
-    keyConstraintEn: 'Offline-first capture; commercial rebates & prices strictly hidden.',
-    keyConstraintZh: '极寒弱网离线优先；严禁暴露商业返利与整机采购价。',
+    keyConstraintEn: 'NO PRICING offline-first; is_subcontractor isolates 3rd-party mechanics.',
+    keyConstraintZh: 'NO PRICING 离线优先；is_subcontractor 隔离自有与第三方外协技师。',
   },
   {
     id: 'p7',
     code: 'P7',
     name: 'Robert Hayes',
     initials: 'RH',
+    tier: 'login',
     orgGroup: 'dealer',
+    roleCode: 'DEALER_PRINCIPAL',
     orgLabelEn: 'PowerHaus Rentals',
     orgLabelZh: 'PowerHaus 经销商',
     roleEn: 'Dealer Principal / VP',
@@ -238,17 +345,69 @@ export const PERSONAS: readonly PersonaDef[] = [
     keyConstraintZh: '仅看本公司净采购与返利推演，无法看到其他代理折扣率。',
   },
   {
+    id: 'p12',
+    code: 'P12',
+    name: 'Natalie Brooks',
+    initials: 'NB',
+    tier: 'login',
+    orgGroup: 'dealer',
+    roleCode: 'DEALER_FINANCE_PARTS',
+    orgLabelEn: 'PowerHaus Rentals',
+    orgLabelZh: 'PowerHaus 经销商',
+    roleEn: 'Dealer Finance & Parts Mgr',
+    roleZh: '经销商财务与配件主管',
+    portalEn: 'Dealer Portal (Web)',
+    portalZh: '经销商门户（Web）',
+    scopeTagEn: 'AR Memos & $75K Stock',
+    scopeTagZh: '应收对账与备件库存',
+    defaultRoute: '/role/dealer-finance',
+    accentClass: 'text-emerald-400',
+    dotClass: 'bg-emerald-500',
+    canSeePricing: true,
+    canSeeRebates: false,
+    canApproveOverride: false,
+    keyConstraintEn: 'Reconciles Credit/Debit Memos & $75K minimum parts stock quota.',
+    keyConstraintZh: '负责贷/借项单对账与 $75K 最低备件库存考核，与报修岗分离。',
+  },
+  {
+    id: 'p9',
+    code: 'P9',
+    name: 'Priya Patel',
+    initials: 'PP',
+    tier: 'login',
+    orgGroup: 'platform',
+    roleCode: 'TENANT_IT_ADMIN',
+    orgLabelEn: 'Tenant IT Ops',
+    orgLabelZh: '租户 IT 运维',
+    roleEn: 'Tenant IT Admin',
+    roleZh: '租户系统管理员',
+    portalEn: 'IT Admin Console',
+    portalZh: '系统管理控制台',
+    scopeTagEn: 'Single Tenant · SSO · RLS',
+    scopeTagZh: '单租户 · SSO · RLS',
+    defaultRoute: '/role/it-admin',
+    accentClass: 'text-violet-400',
+    dotClass: 'bg-violet-500',
+    canSeePricing: false,
+    canSeeRebates: false,
+    canApproveOverride: false,
+    keyConstraintEn: 'Strictly scoped to one tenant_id; separated from SaaS Platform Ops.',
+    keyConstraintZh: '严格限定单一 tenant_id，与 SaaS 跨租户平台运维完全分离。',
+  },
+  {
     id: 'p8',
     code: 'P8',
     name: 'Kenji Sato',
     initials: 'KS',
+    tier: 'external_system',
     orgGroup: 'ecosystem',
+    roleCode: 'ENGINE_OEM_SUBROGATION_RO',
     orgLabelEn: 'Kubota Canada',
     orgLabelZh: 'Kubota 发动机原厂',
     roleEn: 'Subrogation Specialist',
     roleZh: '上游 OEM 质保对接方',
     portalEn: 'Subrogation Read-Only',
-    portalZh: '追偿协同（只读）',
+    portalZh: '追偿协同（只读/导出）',
     scopeTagEn: 'Pass-Through Packets',
     scopeTagZh: '代位追偿授权包',
     defaultRoute: '/role/oem-subrogation',
@@ -258,31 +417,86 @@ export const PERSONAS: readonly PersonaDef[] = [
     canSeeRebates: false,
     canApproveOverride: false,
     isReadOnly: true,
-    keyConstraintEn: 'Read-only access to Kubota-tagged claim lines & meter evidence.',
-    keyConstraintZh: '仅只读查看被授权的发动机追偿明细与小时表证据。',
+    keyConstraintEn: 'Non-login export/email packet early; read-only API/portal in Phase 2.',
+    keyConstraintZh: '早期通过导出包/邮件协作，仅授权查看发动机追偿明细与小时表证据。',
   },
   {
-    id: 'p9',
-    code: 'P9',
-    name: 'Priya Patel',
-    initials: 'PP',
+    id: 'eu',
+    code: 'EU',
+    name: 'Devon Energy Site',
+    initials: 'EU',
+    tier: 'external_system',
+    orgGroup: 'ecosystem',
+    roleCode: 'END_USER_PORTAL_GUEST',
+    orgLabelEn: 'End User / House Account',
+    orgLabelZh: '终端用户 / 大客户',
+    roleEn: 'Site Operator (QR Guest)',
+    roleZh: '工地施工方（扫码查保）',
+    portalEn: 'QR Guest Portal (H5)',
+    portalZh: '免登录扫码端（H5）',
+    scopeTagEn: 'PDI & Downtime Report',
+    scopeTagZh: 'PDI 签收与停机报修',
+    defaultRoute: '/role/end-user-qr',
+    accentClass: 'text-sky-400',
+    dotClass: 'bg-sky-500',
+    canSeePricing: false,
+    canSeeRebates: false,
+    canApproveOverride: false,
+    isReadOnly: true,
+    keyConstraintEn: 'No login required for QR warranty lookup & PDI sign-off; maps House Accounts.',
+    keyConstraintZh: '免登录扫码查保与停机报修，同时映射 House Accounts 大客户直采主数据。',
+  },
+  {
+    id: 'agt',
+    code: 'AGT',
+    name: 'FieldTwin Rule Agent',
+    initials: 'AI',
+    tier: 'external_system',
+    orgGroup: 'ecosystem',
+    roleCode: 'SYSTEM_AGENT',
+    orgLabelEn: 'Automated Pipeline',
+    orgLabelZh: '自动化引擎主体',
+    roleEn: 'AI Pre-Screen & Rule Engine',
+    roleZh: 'AI 预审与规则引擎主体',
+    portalEn: 'Async Pipeline (No UI)',
+    portalZh: '异步流水线（无登录）',
+    scopeTagEn: 'OCR · Draft Rules · Audit',
+    scopeTagZh: 'OCR · 规则草稿 · 留痕',
+    defaultRoute: '/role/system-agent',
+    accentClass: 'text-sky-400',
+    dotClass: 'bg-sky-500',
+    canSeePricing: true,
+    canSeeRebates: true,
+    canApproveOverride: false,
+    isReadOnly: true,
+    keyConstraintEn: 'principal_type = SYSTEM_AGENT: parses OCR/clauses; deterministic code calculates payouts.',
+    keyConstraintZh: 'principal_type = SYSTEM_AGENT：AI 负责看懂，确定性代码负责算准留痕。',
+  },
+  {
+    id: 'ops',
+    code: 'OPS',
+    name: 'FieldTwin Cloud Ops',
+    initials: 'OP',
+    tier: 'platform',
     orgGroup: 'platform',
-    orgLabelEn: 'Tenant IT Ops',
-    orgLabelZh: '租户 IT 运维',
-    roleEn: 'Tenant IT Admin',
-    roleZh: '租户系统管理员',
-    portalEn: 'IT Admin Console',
-    portalZh: '系统管理控制台',
-    scopeTagEn: 'RLS · SSO · Connectors',
-    scopeTagZh: 'RLS · SSO · 连接器',
-    defaultRoute: '/role/it-admin',
+    roleCode: 'PLATFORM_OPS',
+    orgLabelEn: 'SaaS Platform Plane',
+    orgLabelZh: 'SaaS 平台方',
+    roleEn: 'Platform Ops Admin',
+    roleZh: 'SaaS 平台方运维',
+    portalEn: 'Platform Ops Console',
+    portalZh: '平台运维控制台',
+    scopeTagEn: 'Cross-Tenant · Ticket-Scoped',
+    scopeTagZh: '跨租户 · 授权工单访问',
+    defaultRoute: '/role/platform-ops',
     accentClass: 'text-violet-400',
     dotClass: 'bg-violet-500',
     canSeePricing: false,
     canSeeRebates: false,
     canApproveOverride: false,
-    keyConstraintEn: 'Enforces PostgreSQL RLS isolation, SSO & override caps.',
-    keyConstraintZh: '维护 PostgreSQL RLS 行级隔离、SSO 与特批金额阈值。',
+    isReadOnly: true,
+    keyConstraintEn: 'Zero default access to tenant business rows; time-boxed support ticket elevation only.',
+    keyConstraintZh: '默认无权读写业务租户明细，仅在授权工单时间窗内跨租户排障。',
   },
 ];
 

@@ -76,13 +76,40 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
           { to: '/role/dealer-exec', label: isZh ? '本公司返利简报' : 'Executive Brief', sublabel: isZh ? 'PowerHaus 年度配额' : 'PowerHaus Quota', icon: Compass },
           { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
         ];
+      case 'p10':
+        return [
+          { to: '/role/director', label: isZh ? '四眼复核审批' : '2nd Sign-Off Queue', sublabel: isZh ? '超 $250 CAD 特批' : 'Overrides > $250', icon: ShieldCheck, badge: '1' },
+          { to: '/warranty', label: t.nav.warrantyWorkbench, sublabel: t.nav.warrantySub, icon: Compass },
+        ];
+      case 'p11':
+        return [
+          { to: '/role/rma-inspector', label: isZh ? 'RMA 旧件质检' : 'RMA Core Dock', sublabel: isZh ? '三态验真与扣回' : 'Inspect & Clawback', icon: Wrench, badge: '2' },
+          { to: '/warranty', label: isZh ? '关联理赔 #0891' : 'Linked Claim #0891', sublabel: isZh ? '查看返厂清单' : 'View Part Lines', icon: ShieldCheck },
+        ];
+      case 'p12':
+        return [
+          { to: '/role/dealer-finance', label: isZh ? '财务对账与备件' : 'AR & Parts Stock', sublabel: isZh ? '最低库存 $75K' : 'Min Stock $75K', icon: FileSpreadsheet },
+          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
+        ];
       case 'p8':
         return [
           { to: '/role/oem-subrogation', label: isZh ? '发动机追偿证据包' : 'Subrogation Packets', sublabel: isZh ? 'Kubota 只读授权' : 'Kubota Read-Only', icon: Lock, badge: '1' },
         ];
+      case 'eu':
+        return [
+          { to: '/role/end-user-qr', label: isZh ? '扫码查保与报修' : 'QR Warranty Guest', sublabel: isZh ? '免登录 H5 入口' : 'No-Login H5', icon: Smartphone },
+        ];
+      case 'agt':
+        return [
+          { to: '/role/system-agent', label: isZh ? 'AI 预审流水线' : 'Agent Pipeline Log', sublabel: isZh ? 'OCR / 规则草稿' : 'OCR / Rule Drafts', icon: Layers },
+        ];
       case 'p9':
         return [
-          { to: '/role/it-admin', label: isZh ? 'RLS 隔离与连接器' : 'RLS & Connectors', sublabel: isZh ? '4类组织 × 9种角色' : '4 Orgs × 9 Roles', icon: Database },
+          { to: '/role/it-admin', label: isZh ? '单租户 RLS 与 SSO' : 'RLS & Connectors', sublabel: isZh ? '三层主体 / 15视角' : '3-Tier Principals', icon: Database },
+        ];
+      case 'ops':
+        return [
+          { to: '/role/platform-ops', label: isZh ? 'SaaS 平台运维台' : 'Platform Ops Plane', sublabel: isZh ? '跨租户工单授权' : 'Ticket-Scoped Ops', icon: Lock },
         ];
       default:
         return [];

@@ -15,6 +15,12 @@ import {
   DealerExecView,
   EngineOemSubrogationView,
   ItAdminConsoleView,
+  WarrantyDirectorView,
+  RmaInspectorView,
+  DealerFinancePartsView,
+  EndUserQrView,
+  SystemAgentPipelineView,
+  PlatformOpsView,
 } from '@/pages/RoleWorkspaces';
 
 export interface AppProps {
@@ -39,6 +45,12 @@ export const App: React.FC<AppProps> = ({ basename }) => {
               <Route path="/role/dealer-exec" element={<DealerExecView />} />
               <Route path="/role/oem-subrogation" element={<EngineOemSubrogationView />} />
               <Route path="/role/it-admin" element={<ItAdminConsoleView />} />
+              <Route path="/role/director" element={<WarrantyDirectorView />} />
+              <Route path="/role/rma-inspector" element={<RmaInspectorView />} />
+              <Route path="/role/dealer-finance" element={<DealerFinancePartsView />} />
+              <Route path="/role/end-user-qr" element={<EndUserQrView />} />
+              <Route path="/role/system-agent" element={<SystemAgentPipelineView />} />
+              <Route path="/role/platform-ops" element={<PlatformOpsView />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AppLayout>

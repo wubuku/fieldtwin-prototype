@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, ShieldAlert, Smartphone, Monitor, Lock, Users } from 'lucide-react';
+import { Check, ChevronDown, ShieldAlert, Smartphone, Monitor, Lock, Users, Bot, QrCode, Server } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ORG_GROUPS, PERSONAS, type PersonaId } from '@/data/personas';
+import { TIER_GROUPS, PERSONAS, type PersonaId } from '@/data/personas';
 import { usePersona } from '@/context/PersonaContext';
 import { useLocale } from '@/i18n/LocaleContext';
 
@@ -20,10 +20,19 @@ export const PersonaSwitcher: React.FC = () => {
     navigate(route);
   };
 
+  const renderPortalIcon = (id: PersonaId, isReadOnly?: boolean) => {
+    if (id === 'p6') return <Smartphone className="h-3 w-3 text-amber-signal" />;
+    if (id === 'agt') return <Bot className="h-3 w-3 text-amber-signal" />;
+    if (id === 'eu') return <QrCode className="h-3 w-3 text-amber-signal" />;
+    if (id === 'ops') return <Server className="h-3 w-3 text-amber-signal" />;
+    if (isReadOnly) return <Lock className="h-3 w-3 text-amber-signal" />;
+    return <Monitor className="h-3 w-3 text-slate-muted" />;
+  };
+
   return (
     <div className="relative mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-hairline bg-paper px-4 py-3 shadow-[0_1px_2px_rgba(20,20,22,0.03)]">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rail font-mono text-[11px] font-semibold text-white">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rail font-mono text-[10px] font-semibold text-white">
           {persona.code}
         </div>
         <div className="min-w-0">
@@ -36,14 +45,11 @@ export const PersonaSwitcher: React.FC = () => {
               {isZh ? persona.orgLabelZh : persona.orgLabelEn}
             </span>
             <span className="inline-flex items-center gap-1 rounded-[4px] bg-rail/5 px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink">
-              {persona.id === 'p6' ? (
-                <Smartphone className="h-3 w-3 text-amber-signal" />
-              ) : persona.isReadOnly ? (
-                <Lock className="h-3 w-3 text-amber-signal" />
-              ) : (
-                <Monitor className="h-3 w-3 text-slate-muted" />
-              )}
+              {renderPortalIcon(persona.id, persona.isReadOnly)}
               {isZh ? persona.portalZh : persona.portalEn}
+            </span>
+            <span className="hidden rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-slate-muted sm:inline-block">
+              {persona.roleCode}
             </span>
           </div>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-slate-muted">
@@ -63,7 +69,11 @@ export const PersonaSwitcher: React.FC = () => {
           className="inline-flex items-center gap-2 rounded-[6px] border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink/40 hover:bg-well focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal"
         >
           <Users className="h-3.5 w-3.5 text-amber-signal" />
-          <span>{isZh ? '切换登录角色（9种）' : 'Switch Login Role (9)'}</span>
+          <span>
+            {isZh
+              ? `切换主体视角（三层 / ${PERSONAS.length}）`
+              : `Switch Principal (3-Tier / ${PERSONAS.length})`}
+          </span>
           <ChevronDown
             className={cn(
               'h-3.5 w-3.5 text-slate-muted transition-transform duration-150',
@@ -81,23 +91,27 @@ export const PersonaSwitcher: React.FC = () => {
             />
             <div
               role="menu"
-              className="absolute right-0 top-full z-50 mt-2 w-[340px] max-w-[92vw] rounded-[10px] border border-hairline bg-paper p-2 shadow-[0_12px_32px_rgba(20,20,22,0.14)] sm:w-[460px]"
+              className="absolute right-0 top-full z-50 mt-2 w-[340px] max-w-[92vw] rounded-[10px] border border-hairline bg-paper p-2 shadow-[0_12px_32px_rgba(20,20,22,0.14)] sm:w-[540px]"
             >
               <div className="mb-1.5 flex items-center justify-between border-b border-hairline px-2.5 pb-2 pt-1">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
                   {isZh
-                    ? '多组织 B2B 角色视角预览 · 4 类组织 × 9 种角色'
-                    : 'Multi-Org B2B Persona Preview · 4 Orgs × 9 Roles'}
+                    ? '三层主体与角色视角 · 11 登录 + 3 外部/系统 + 1 平台运维'
+                    : '3-Tier Principals · 11 Login + 3 External/Agent + 1 Platform'}
                 </span>
               </div>
-              <div className="max-h-[65vh] space-y-2.5 overflow-y-auto px-1 py-1">
-                {ORG_GROUPS.map((group) => {
-                  const members = PERSONAS.filter((p) => p.orgGroup === group.id);
+              <div className="max-h-[65vh] space-y-3 overflow-y-auto px-1 py-1">
+                {TIER_GROUPS.map((tier) => {
+                  const members = PERSONAS.filter((p) => p.tier === tier.id);
                   return (
-                    <div key={group.id}>
-                      <div className="mb-1 flex items-center gap-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
-                        <span className={cn('h-1.5 w-1.5 rounded-full', group.dotClass)} />
-                        {isZh ? group.labelZh : group.labelEn}
+                    <div key={tier.id}>
+                      <div className="mb-1.5 px-2">
+                        <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink">
+                          {isZh ? tier.labelZh : tier.labelEn}
+                        </div>
+                        <div className="text-[11px] text-slate-muted">
+                          {isZh ? tier.descZh : tier.descEn}
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                         {members.map((p) => {
@@ -117,6 +131,7 @@ export const PersonaSwitcher: React.FC = () => {
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
+                                  <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', p.dotClass)} />
                                   <span className="font-mono text-[10px] font-semibold text-slate-muted">
                                     {p.code}
                                   </span>

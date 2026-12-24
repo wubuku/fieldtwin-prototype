@@ -14,6 +14,21 @@ export const EvidenceLightbox: React.FC<EvidenceLightboxProps> = ({
   onClose,
 }) => {
   const { t } = useLocale();
+
+  React.useEffect(() => {
+    if (!photo) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [photo, onClose]);
+
   if (!photo) return null;
 
   const copy = t.evidence[photo.id];

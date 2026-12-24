@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  PERSONAS,
   type PersonaDef,
   type PersonaId,
   getPersonaById,
@@ -21,7 +22,7 @@ export const PersonaProvider: React.FC<{
   const [personaId, setPersonaIdState] = React.useState<PersonaId>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY) as PersonaId | null;
-      if (saved && /^p[1-9]$/.test(saved)) {
+      if (saved && PERSONAS.some((p) => p.id === saved)) {
         return saved;
       }
     } catch {

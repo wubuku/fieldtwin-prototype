@@ -418,7 +418,7 @@ export const PERSONAS: readonly PersonaDef[] = [
     canApproveOverride: false,
     isReadOnly: true,
     keyConstraintEn: 'Non-login export/email packet early; read-only API/portal in Phase 2.',
-    keyConstraintZh: '早期通过导出包/邮件协作，仅授权查看发动机追偿明细与小时表证据。',
+    keyConstraintZh: '早期通过导出包/邮件协作，仅授权查看核心部件追偿明细与小时表证据。',
   },
   {
     id: 'eu',

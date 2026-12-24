@@ -993,9 +993,16 @@ export const WarrantyDirectorView: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 /* P11: OEM Warehouse / RMA Inspector                                         */
 /* -------------------------------------------------------------------------- */
+type RmaVerdict = 'VERIFIED_DEFECTIVE' | 'NO_FAULT_FOUND' | 'NON_OEM_PART';
+
 export const RmaInspectorView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [verdicts, setVerdicts] = React.useState<Record<string, RmaVerdict>>({
+    'RMA-2026-4418': 'VERIFIED_DEFECTIVE',
+    'RMA-2026-4392': 'NO_FAULT_FOUND',
+    'RMA-2026-4310': 'NON_OEM_PART',
+  });
 
   const cores = [
     {
@@ -1003,25 +1010,26 @@ export const RmaInspectorView: React.FC = () => {
       part: 'ST-4420-12V · Starter Motor Assembly',
       dealer: 'PowerHaus Rentals',
       due: '2027-01-22',
-      result: 'VERIFIED_DEFECTIVE',
-      tone: 'moss' as const,
     },
     {
       rma: 'RMA-2026-4392',
       part: 'FT-ECU-402 · Control Panel ECU',
       dealer: 'Northern Ridge Fleet',
       due: '2027-01-05',
-      result: 'NO_FAULT_FOUND',
-      tone: 'amber' as const,
     },
     {
       rma: 'RMA-2026-4310',
       part: 'ST-4420-12V · Starter Core',
       dealer: 'PrairieLine Field Power',
       due: '2026-12-18',
-      result: 'NON_OEM_PART',
-      tone: 'crimson' as const,
     },
+  ];
+
+  const clawbackCount = Object.values(verdicts).filter((v) => v !== 'VERIFIED_DEFECTIVE').length;
+  const verdictOptions: readonly { readonly value: RmaVerdict; readonly tone: 'moss' | 'amber' | 'crimson' }[] = [
+    { value: 'VERIFIED_DEFECTIVE', tone: 'moss' },
+    { value: 'NO_FAULT_FOUND', tone: 'amber' },
+    { value: 'NON_OEM_PART', tone: 'crimson' },
   ];
 
   return (
@@ -1037,22 +1045,58 @@ export const RmaInspectorView: React.FC = () => {
         badge={isZh ? '无权修改赔付金额' : 'No Payout Edit Rights'}
         badgeVariant="neutral"
       />
+      {clawbackCount > 0 && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-crimson/30 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {isZh
+              ? `当前有 ${clawbackCount} 件异常旧件已自动推送财务（P3）生成 DEBIT_MEMO 扣回队列`
+              : `${clawbackCount} failed core inspection(s) auto-queued to Finance (P3) for DEBIT_MEMO clawback`}
+          </span>
+          <span className="font-mono text-[10px] uppercase">claim_line_items.rma_inspection_status</span>
+        </div>
+      )}
       <Card className="overflow-hidden">
         <div className="divide-y divide-hairline">
-          {cores.map((c) => (
-            <div key={c.rma} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-well/40">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-semibold text-ink">{c.rma}</span>
-                  <span className="text-xs font-medium text-ink">{c.part}</span>
+          {cores.map((c) => {
+            const current = verdicts[c.rma];
+            const tone = current === 'VERIFIED_DEFECTIVE' ? 'moss' : current === 'NO_FAULT_FOUND' ? 'amber' : 'crimson';
+            return (
+              <div key={c.rma} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-well/40">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-ink">{c.rma}</span>
+                    <span className="text-xs font-medium text-ink">{c.part}</span>
+                    <Badge tone={tone}>{current}</Badge>
+                  </div>
+                  <p className="mt-0.5 font-mono text-[11px] text-slate-muted">
+                    {c.dealer} · {isZh ? '截止日' : 'Due'} {c.due}
+                  </p>
                 </div>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-muted">
-                  {c.dealer} · {isZh ? '截止日' : 'Due'} {c.due}
-                </p>
+                <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[10px]">
+                  {verdictOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setVerdicts((prev) => ({ ...prev, [c.rma]: opt.value }))}
+                      className={cn(
+                        'rounded-[4px] px-2 py-1 font-medium transition-colors',
+                        current === opt.value
+                          ? opt.tone === 'moss'
+                            ? 'bg-moss text-white'
+                            : opt.tone === 'amber'
+                              ? 'bg-amber-signal text-white'
+                              : 'bg-crimson text-white'
+                          : 'text-slate-muted hover:text-ink',
+                      )}
+                    >
+                      {opt.value}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <Badge tone={c.tone}>{c.result}</Badge>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
     </div>
@@ -1222,7 +1266,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '强制 RLS 覆盖率' : 'FORCE RLS Coverage', value: '13 / 13', sub: isZh ? '全部核心业务表' : 'All core tables' },
+          { label: isZh ? '强制 RLS 覆盖率' : 'FORCE RLS Coverage', value: '21 / 21', sub: isZh ? '全库租户表（含经销商级隔离）' : 'All 21 tenant tables (dealer-scoped)' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

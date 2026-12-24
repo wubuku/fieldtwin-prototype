@@ -1,11 +1,16 @@
 import * as React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { LocaleProvider } from '@/i18n/LocaleContext';
-import { PersonaProvider } from '@/context/PersonaContext';
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { Lock, ArrowLeft } from 'lucide-react';
+import { LocaleProvider, useLocale } from '@/i18n/LocaleContext';
+import { PersonaProvider, usePersona } from '@/context/PersonaContext';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { HomePage } from '@/pages/HomePage';
 import { WarrantyWorkbenchPage } from '@/pages/WarrantyWorkbenchPage';
 import { RebatesQuotaPage } from '@/pages/RebatesQuotaPage';
+import type { PersonaId } from '@/data/personas';
 import {
   ChannelManagerView,
   FinanceLedgerView,
@@ -23,6 +28,55 @@ import {
   PlatformOpsView,
 } from '@/pages/RoleWorkspaces';
 
+const ALLOWED_SHARED_ROUTES: Record<'/' | '/warranty' | '/rebates', readonly PersonaId[]> = {
+  '/': ['p1', 'p2', 'p4'],
+  '/warranty': ['p1', 'p10', 'p5', 'p11'],
+  '/rebates': ['p1', 'p2', 'p3', 'p7', 'p12'],
+};
+
+const RouteGuard: React.FC<{
+  readonly routeKey: '/' | '/warranty' | '/rebates';
+  readonly children: React.ReactNode;
+}> = ({ routeKey, children }) => {
+  const { persona } = usePersona();
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  if (ALLOWED_SHARED_ROUTES[routeKey].includes(persona.id)) {
+    return <>{children}</>;
+  }
+
+  return (
+    <Card className="mx-auto my-10 max-w-xl border-amber-signal/35 p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="crimson">
+          <Lock className="h-3 w-3" />
+          {isZh ? 'RBAC / RLS 权限边界拦截' : 'RBAC / RLS Access Restricted'}
+        </Badge>
+        <Badge tone="neutral">
+          {persona.code} · {persona.roleCode}
+        </Badge>
+      </div>
+      <h1 className="mt-3 font-display text-xl font-semibold text-ink dark:text-zinc-100">
+        {isZh
+          ? `当前角色「${persona.roleZh}」无权访问 ${routeKey}`
+          : `Role "${persona.roleEn}" cannot access ${routeKey}`}
+      </h1>
+      <p className="mt-2 text-sm leading-relaxed text-slate-muted">
+        {isZh ? persona.keyConstraintZh : persona.keyConstraintEn}
+      </p>
+      <div className="mt-5">
+        <Link to={persona.defaultRoute}>
+          <Button variant="primary" size="md">
+            <ArrowLeft className="h-4 w-4" />
+            {isZh ? `返回 ${persona.roleZh}工作台` : `Return to ${persona.roleEn}`}
+          </Button>
+        </Link>
+      </div>
+    </Card>
+  );
+};
+
 export interface AppProps {
   readonly basename?: string;
 }
@@ -34,9 +88,30 @@ export const App: React.FC<AppProps> = ({ basename }) => {
         <BrowserRouter basename={basename}>
           <AppLayout>
             <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/warranty" element={<WarrantyWorkbenchPage />} />
-              <Route path="/rebates" element={<RebatesQuotaPage />} />
+              <Route
+                path="/"
+                element={
+                  <RouteGuard routeKey="/">
+                    <HomePage />
+                  </RouteGuard>
+                }
+              />
+              <Route
+                path="/warranty"
+                element={
+                  <RouteGuard routeKey="/warranty">
+                    <WarrantyWorkbenchPage />
+                  </RouteGuard>
+                }
+              />
+              <Route
+                path="/rebates"
+                element={
+                  <RouteGuard routeKey="/rebates">
+                    <RebatesQuotaPage />
+                  </RouteGuard>
+                }
+              />
               <Route path="/role/channel" element={<ChannelManagerView />} />
               <Route path="/role/finance" element={<FinanceLedgerView />} />
               <Route path="/role/engineering" element={<EngineeringBomView />} />

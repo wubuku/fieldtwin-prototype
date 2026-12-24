@@ -12,6 +12,7 @@ import {
   type TwinHotspot,
 } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 
 export interface HeroDigitalTwinProps {
   readonly activeHotspot: TwinHotspot;
@@ -29,8 +30,20 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
   activeHotspot,
   onSelectHotspot,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { persona } = usePersona();
+  const isZh = locale === 'zh';
   const activeCopy = t.hotspots[activeHotspot.id];
+  const hideMonetaryValue = !persona.canSeePricing && activeHotspot.metricValue.includes('$');
+  const resolvedMetricValue = hideMonetaryValue
+    ? isZh
+      ? '商业价格已屏蔽'
+      : 'PRICING MASKED'
+    : activeHotspot.metricValue;
+  const canFollowHotspotRoute =
+    activeHotspot.routeTo.startsWith('/rebates')
+      ? persona.canSeeRebates
+      : persona.canSeePricing;
 
   return (
     <section className="space-y-5">
@@ -49,17 +62,21 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link to="/warranty?scenario=starter">
-            <Button variant="primary" size="md">
-              {t.home.openWarrantyBtn}
-              <ArrowUpRight className="h-4 w-4" />
-            </Button>
-          </Link>
-          <Link to="/rebates">
-            <Button variant="secondary" size="md">
-              {t.home.simulateRebatesBtn}
-            </Button>
-          </Link>
+          {persona.canSeePricing && (
+            <Link to="/warranty?scenario=starter">
+              <Button variant="primary" size="md">
+                {t.home.openWarrantyBtn}
+                <ArrowUpRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          )}
+          {persona.canSeeRebates && (
+            <Link to="/rebates">
+              <Button variant="secondary" size="md">
+                {t.home.simulateRebatesBtn}
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -207,7 +224,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                     {activeCopy.metricLabel}
                   </span>
                   <span className="font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
-                    {activeHotspot.metricValue}
+                    {resolvedMetricValue}
                   </span>
                 </div>
                 <div className="mt-2.5 flex items-center gap-1.5 border-t border-hairline pt-2.5 font-mono text-[11px] text-slate-muted dark:border-zinc-800">
@@ -249,12 +266,21 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
               <span className="font-mono text-[11px] text-slate-muted">
                 {t.home.clickPinHint}
               </span>
-              <Link to={activeHotspot.routeTo}>
-                <Button variant="amber" size="md">
-                  {activeCopy.ctaLabel}
-                  <ArrowUpRight className="h-4 w-4" />
-                </Button>
-              </Link>
+              {canFollowHotspotRoute ? (
+                <Link to={activeHotspot.routeTo}>
+                  <Button variant="amber" size="md">
+                    {activeCopy.ctaLabel}
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              ) : (
+                <Link to={persona.defaultRoute}>
+                  <Button variant="secondary" size="md">
+                    {isZh ? '返回工程 BOM 基线' : 'Back to BOM Baseline'}
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>

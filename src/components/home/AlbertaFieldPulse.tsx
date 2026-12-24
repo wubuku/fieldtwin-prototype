@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Snowflake, TrendingUp, Truck } from 'lucide-react';
+import { ArrowRight, Lock, Snowflake, TrendingUp, Truck } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import {
   type ActionQueueItem,
 } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 
 export interface AlbertaFieldPulseProps {
   readonly items?: readonly ActionQueueItem[];
@@ -19,7 +20,9 @@ export interface AlbertaFieldPulseProps {
 export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
   items = ACTION_QUEUE,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { persona } = usePersona();
+  const isZh = locale === 'zh';
 
   return (
     <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -56,6 +59,9 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
         <div className="divide-y divide-hairline dark:divide-zinc-800">
           {items.map((item) => {
             const copy = t.queue[item.id as 'q-1' | 'q-2' | 'q-3'];
+            const canFollow = item.routeTo.startsWith('/rebates')
+              ? persona.canSeeRebates
+              : persona.canSeePricing;
             return (
               <div
                 key={item.id}
@@ -79,15 +85,23 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                 <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
                   <div className="text-right">
                     <div className="font-mono text-sm font-semibold tabular-nums text-ink dark:text-zinc-100">
-                      {item.financialImpact}
+                      {persona.canSeePricing
+                        ? item.financialImpact
+                        : isZh
+                          ? '价格已屏蔽'
+                          : 'MASKED'}
                     </div>
                   </div>
-                  <Link to={item.routeTo}>
-                    <Button variant="secondary" size="sm">
-                      {copy?.ctaLabel ?? item.ctaLabel}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </Link>
+                  {canFollow ? (
+                    <Link to={item.routeTo}>
+                      <Button variant="secondary" size="sm">
+                        {copy?.ctaLabel ?? item.ctaLabel}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+                  ) : (
+                    <Badge tone="neutral">{isZh ? '仅工程视角' : 'Eng View'}</Badge>
+                  )}
                 </div>
               </div>
             );
@@ -95,92 +109,134 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
         </div>
       </Card>
 
-      {/* 38% Right: PowerHaus FY26 Contract Pulse */}
+      {/* 38% Right: PowerHaus FY26 Contract Pulse (Masked for roles without commercial rebate rights) */}
       <Card className="flex flex-col justify-between p-6 lg:col-span-5">
-        <div className="space-y-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                {t.home.contractPulseLabel}
-              </span>
-              <h2 className="mt-1 font-display text-xl font-semibold text-ink dark:text-zinc-100">
-                {DEALER_CONTEXT.dealerName}
+        {!persona.canSeeRebates ? (
+          <div className="flex h-full flex-col justify-between space-y-5">
+            <div className="space-y-3">
+              <Badge tone="neutral">
+                <Lock className="h-3 w-3" />
+                {isZh ? '商业返利与折扣已按角色屏蔽' : 'Commercial Rebates Masked'}
+              </Badge>
+              <h2 className="font-display text-xl font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? `${persona.code} · ${persona.roleZh}数据边界`
+                  : `${persona.code} · ${persona.roleEn} Scope`}
               </h2>
+              <p className="text-sm leading-relaxed text-slate-muted">
+                {isZh
+                  ? '按最小权限原则，当前工程角色仅访问 3D BOM 热点、序列号设备运行小时与 SRT 工时基线，不透出经销商净采购额、阶梯返利与贷项单金额。'
+                  : 'Under least-privilege RBAC, this engineering role sees 3D BOM hotspots, fleet runtime, and SRT standards while commercial spend and rebates stay masked.'}
+              </p>
             </div>
-            <Badge tone="moss">{t.home.activeExclusive}</Badge>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
-                {t.home.ytdNetPurchases}
-              </span>
-              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
-                $1.42M
+            <div className="grid grid-cols-2 divide-x divide-hairline border-t border-hairline pt-4 dark:divide-zinc-800 dark:border-zinc-800">
+              <div className="pr-4">
+                <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  <Truck className="h-3.5 w-3.5 text-ink dark:text-zinc-300" />
+                  {t.home.serializedFleet}
+                </div>
+                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink dark:text-zinc-100">
+                  {DEALER_CONTEXT.activeFleetUnits} {t.home.unitsSuffix}
+                </div>
               </div>
-              <span className="font-mono text-[10px] text-moss">CAD · TIER 2 (4.0%)</span>
-            </div>
-
-            <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
-                {t.home.toTier3Cliff}
-              </span>
-              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-signal">
-                $80,000
-              </div>
-              <span className="font-mono text-[10px] text-slate-muted">
-                {t.home.unlocksRetro}
-              </span>
-            </div>
-          </div>
-
-          <div className="space-y-2 rounded-[8px] border border-hairline bg-paper p-4 dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-100">
-                <TrendingUp className="h-3.5 w-3.5 text-amber-signal" />
-                {t.home.tier3CliffTitle}
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
-                94.7%
-              </span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-              <div className="h-full w-[94.7%] rounded-full bg-amber-signal" />
-            </div>
-            <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-400">
-              {t.home.tier3CliffDesc}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 divide-x divide-hairline border-t border-hairline pt-4 dark:divide-zinc-800 dark:border-zinc-800">
-            <div className="pr-4">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
-                <Truck className="h-3.5 w-3.5 text-ink dark:text-zinc-300" />
-                {t.home.serializedFleet}
-              </div>
-              <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink dark:text-zinc-100">
-                {DEALER_CONTEXT.activeFleetUnits} {t.home.unitsSuffix}
-              </div>
-            </div>
-            <div className="pl-4">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
-                {t.home.autoAdjudicated}
-              </div>
-              <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-moss">
-                {DEALER_CONTEXT.autoAdjudicationRate}
+              <div className="pl-4">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {t.home.autoAdjudicated}
+                </div>
+                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-moss">
+                  {DEALER_CONTEXT.autoAdjudicationRate}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                    {t.home.contractPulseLabel}
+                  </span>
+                  <h2 className="mt-1 font-display text-xl font-semibold text-ink dark:text-zinc-100">
+                    {DEALER_CONTEXT.dealerName}
+                  </h2>
+                </div>
+                <Badge tone="moss">{t.home.activeExclusive}</Badge>
+              </div>
 
-        <div className="mt-5 border-t border-hairline pt-4 dark:border-zinc-800">
-          <Link to="/rebates" className="block">
-            <Button variant="primary" size="md" className="w-full">
-              {t.home.openRebatesSimulatorBtn}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                    {t.home.ytdNetPurchases}
+                  </span>
+                  <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
+                    $1.42M
+                  </div>
+                  <span className="font-mono text-[10px] text-moss">CAD · TIER 2 (4.0%)</span>
+                </div>
+
+                <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                    {t.home.toTier3Cliff}
+                  </span>
+                  <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-signal">
+                    $80,000
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-muted">
+                    {t.home.unlocksRetro}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2 rounded-[8px] border border-hairline bg-paper p-4 dark:border-zinc-800 dark:bg-zinc-950">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-100">
+                    <TrendingUp className="h-3.5 w-3.5 text-amber-signal" />
+                    {t.home.tier3CliffTitle}
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
+                    94.7%
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                  <div className="h-full w-[94.7%] rounded-full bg-amber-signal" />
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-400">
+                  {t.home.tier3CliffDesc}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 divide-x divide-hairline border-t border-hairline pt-4 dark:divide-zinc-800 dark:border-zinc-800">
+                <div className="pr-4">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                    <Truck className="h-3.5 w-3.5 text-ink dark:text-zinc-300" />
+                    {t.home.serializedFleet}
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink dark:text-zinc-100">
+                    {DEALER_CONTEXT.activeFleetUnits} {t.home.unitsSuffix}
+                  </div>
+                </div>
+                <div className="pl-4">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                    {t.home.autoAdjudicated}
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-moss">
+                    {DEALER_CONTEXT.autoAdjudicationRate}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 border-t border-hairline pt-4 dark:border-zinc-800">
+              <Link to="/rebates" className="block">
+                <Button variant="primary" size="md" className="w-full">
+                  {t.home.openRebatesSimulatorBtn}
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </>
+        )}
       </Card>
     </section>
   );

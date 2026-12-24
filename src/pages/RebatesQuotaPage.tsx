@@ -1,0 +1,299 @@
+import * as React from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  PlusCircle,
+  RotateCcw,
+  TrendingUp,
+  Award,
+  AlertTriangle,
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn, formatCad, formatCadCompact } from '@/lib/utils';
+import {
+  ANNUAL_EXCLUSIVITY_QUOTA_CAD,
+  DEALER_CONTEXT,
+  REBATE_TIERS,
+} from '@/data/mockData';
+import { useRebateSimulator } from '@/hooks/useRebateSimulator';
+import { useLocale } from '@/i18n/LocaleContext';
+
+export interface RebatesQuotaPageProps {
+  readonly className?: string;
+}
+
+export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
+  className,
+}) => {
+  const { t } = useLocale();
+  const {
+    calcMode,
+    setCalcMode,
+    hasSimulatedInvoice,
+    toggleSimulatedInvoice,
+    ledgerEntries,
+    netYtdCad,
+    activeTier,
+    rebateEarnedCad,
+    incrementalRebateCad,
+    cliffRebateCad,
+    quotaPct,
+    quotaRemainingCad,
+    nextTierDeltaCad,
+  } = useRebateSimulator();
+
+  return (
+    <div className={className ?? 'space-y-6'}>
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <Link
+            to="/"
+            className="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-muted hover:text-ink dark:hover:text-zinc-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t.rebates.backToHome}
+          </Link>
+          <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl dark:text-zinc-100">
+            {t.rebates.pageTitle}
+          </h1>
+          <p className="mt-1 text-sm text-slate-muted">
+            {DEALER_CONTEXT.dealerName} · {DEALER_CONTEXT.agreementId} · {t.rebates.subtitleSuffix}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-[6px] border border-hairline bg-paper p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+            <button
+              type="button"
+              onClick={() => setCalcMode('INCREMENTAL')}
+              className={cn(
+                'rounded-[4px] px-3 py-1.5 font-mono text-[11px] font-medium transition-colors',
+                calcMode === 'INCREMENTAL'
+                  ? 'bg-rail text-white'
+                  : 'text-slate-muted hover:text-ink',
+              )}
+            >
+              {t.rebates.modeIncremental}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalcMode('CLIFF_RETROACTIVE')}
+              className={cn(
+                'rounded-[4px] px-3 py-1.5 font-mono text-[11px] font-medium transition-colors',
+                calcMode === 'CLIFF_RETROACTIVE'
+                  ? 'bg-rail text-white'
+                  : 'text-slate-muted hover:text-ink',
+              )}
+            >
+              {t.rebates.modeCliff}
+            </button>
+          </div>
+
+          <Button
+            variant={hasSimulatedInvoice ? 'secondary' : 'amber'}
+            size="md"
+            onClick={toggleSimulatedInvoice}
+          >
+            {hasSimulatedInvoice ? (
+              <>
+                <RotateCcw className="h-4 w-4" />
+                {t.rebates.resetSimulated}
+              </>
+            ) : (
+              <>
+                <PlusCircle className="h-4 w-4" />
+                {t.rebates.simulateOrder}
+              </>
+            )}
+          </Button>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Card className="p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                {t.rebates.netYtdLabel}
+              </span>
+              <div className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-ink sm:text-4xl dark:text-zinc-100">
+                {formatCad(netYtdCad)}
+              </div>
+            </div>
+            <Badge tone={activeTier.id === 't3' ? 'moss' : 'amber'}>
+              {activeTier.name} · {activeTier.badge}
+            </Badge>
+          </div>
+
+          <div className="mt-6 grid grid-cols-3 gap-2.5">
+            {REBATE_TIERS.map((tier) => {
+              const reached = netYtdCad >= tier.minCad;
+              const isCurrent = tier.id === activeTier.id;
+              return (
+                <div
+                  key={tier.id}
+                  className={cn(
+                    'rounded-[8px] border p-3 transition-colors',
+                    isCurrent
+                      ? 'border-amber-signal bg-amber-tint/70 dark:bg-amber-signal/15'
+                      : reached
+                        ? 'border-moss/30 bg-moss-bg/60 dark:bg-moss/10'
+                        : 'border-hairline bg-canvas dark:border-zinc-800 dark:bg-zinc-900',
+                  )}
+                >
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span className="font-semibold text-ink dark:text-zinc-100">
+                      {tier.badge}
+                    </span>
+                    <span className="text-[10px] text-slate-muted">
+                      {tier.minCad === 0 ? '$0+' : `${formatCadCompact(tier.minCad)}+`}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-ink dark:text-zinc-200">
+                    {tier.name}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs dark:border-zinc-800">
+            {nextTierDeltaCad > 0 ? (
+              <span className="flex items-center gap-1.5 text-amber-signal">
+                <TrendingUp className="h-4 w-4" />
+                {t.rebates.onlyPrefix}{' '}
+                <strong className="font-mono">{formatCad(nextTierDeltaCad)}</strong>{' '}
+                {t.rebates.neededForTier3}
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 font-medium text-moss">
+                <Award className="h-4 w-4" />
+                {t.rebates.tier3Unlocked}
+              </span>
+            )}
+            <span className="font-mono text-[11px] text-slate-muted">
+              {t.rebates.deltaVsIncremental}{' '}
+              {formatCad(cliffRebateCad - incrementalRebateCad)}
+            </span>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col justify-between p-6 lg:col-span-5">
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                  {t.rebates.accruedRebate} ({calcMode})
+                </span>
+                <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-moss">
+                  {formatCad(rebateEarnedCad)}
+                </div>
+              </div>
+              <Badge tone="neutral">{t.rebates.fy26Accrual}</Badge>
+            </div>
+
+            <div className="space-y-2 rounded-[8px] border border-hairline bg-canvas p-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-ink dark:text-zinc-100">
+                  {t.rebates.exclusivityQuota} ({formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)})
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
+                  {quotaPct.toFixed(1)}%
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                <div
+                  style={{ width: `${quotaPct}%` }}
+                  className={cn(
+                    'h-full rounded-full transition-all duration-500 ease-spring',
+                    quotaPct >= 100 ? 'bg-moss' : 'bg-amber-signal',
+                  )}
+                />
+              </div>
+              <p className="text-[11px] text-slate-muted">
+                {quotaRemainingCad === 0
+                  ? t.rebates.exclusivitySecured
+                  : `${formatCad(quotaRemainingCad)} ${t.rebates.exclusivityRemainingSuffix}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3.5 py-2.5 text-[11px] text-slate-muted dark:border-zinc-800 dark:bg-zinc-950">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+            <span>{t.rebates.creditReturnNotice}</span>
+          </div>
+        </Card>
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5 dark:border-zinc-800">
+          <h2 className="font-display text-base font-semibold text-ink dark:text-zinc-100">
+            {t.rebates.ledgerTitle}
+          </h2>
+          <span className="font-mono text-[11px] text-slate-muted">
+            {ledgerEntries.length} {t.rebates.postedEventsSuffix}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-hairline bg-well font-mono text-[10px] uppercase tracking-wider text-slate-muted dark:border-zinc-800 dark:bg-zinc-900">
+              <tr>
+                <th className="px-5 py-2.5">{t.rebates.colDate}</th>
+                <th className="px-5 py-2.5">{t.rebates.colDoc}</th>
+                <th className="px-5 py-2.5">{t.rebates.colDesc}</th>
+                <th className="px-5 py-2.5 text-right">{t.rebates.colUnits}</th>
+                <th className="px-5 py-2.5 text-right">{t.rebates.colNet}</th>
+                <th className="px-5 py-2.5 text-right">{t.rebates.colStatus}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline bg-paper dark:divide-zinc-800 dark:bg-zinc-950">
+              {ledgerEntries.map((row) => (
+                <tr
+                  key={row.id}
+                  className={cn(
+                    row.status === 'SIMULATED' && 'bg-amber-tint/50 dark:bg-amber-signal/10',
+                  )}
+                >
+                  <td className="whitespace-nowrap px-5 py-3 font-mono text-slate-muted">
+                    {row.date}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-3 font-mono font-medium text-ink dark:text-zinc-100">
+                    {row.invoiceNo}
+                  </td>
+                  <td className="px-5 py-3 text-ink dark:text-zinc-200">{row.model}</td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
+                    {row.units > 0 ? `+${row.units}` : row.units}
+                  </td>
+                  <td
+                    className={cn(
+                      'whitespace-nowrap px-5 py-3 text-right font-mono font-semibold tabular-nums',
+                      row.amountCad < 0 ? 'text-crimson' : 'text-ink dark:text-zinc-100',
+                    )}
+                  >
+                    {formatCad(row.amountCad)}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right">
+                    <Badge
+                      tone={
+                        row.status === 'REVERSED'
+                          ? 'crimson'
+                          : row.status === 'SIMULATED'
+                            ? 'amber'
+                            : 'moss'
+                      }
+                    >
+                      {row.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};

@@ -1,0 +1,19 @@
+import * as React from 'react';
+import { SidebarRail } from './SidebarRail';
+
+export interface AppLayoutProps {
+  readonly children: React.ReactNode;
+}
+
+export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
+  return (
+    <div className="flex min-h-[100dvh] flex-col bg-canvas text-ink lg:flex-row dark:bg-zinc-950 dark:text-zinc-100">
+      <SidebarRail />
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <div className="mx-auto max-w-[1380px] px-5 py-6 sm:px-8 sm:py-8">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+};

@@ -1,0 +1,88 @@
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  WARRANTY_SCENARIOS,
+  EVIDENCE_PHOTOS,
+  type WarrantyScenario,
+  type EvidencePhoto,
+} from '@/data/mockData';
+
+export type ScenarioId = WarrantyScenario['id'];
+
+export interface UseWarrantyAdjudicationResult {
+  readonly scenarioId: ScenarioId;
+  readonly scenario: WarrantyScenario;
+  readonly selectScenario: (id: ScenarioId) => void;
+  readonly coldWeatherOverride: boolean;
+  readonly toggleColdWeatherOverride: () => void;
+  readonly finalPayout: number;
+  readonly settledScenarios: Readonly<Record<string, boolean>>;
+  readonly settleCurrentScenario: () => void;
+  readonly lightboxPhoto: EvidencePhoto | null;
+  readonly openLightbox: (id: EvidencePhoto['id']) => void;
+  readonly closeLightbox: () => void;
+}
+
+export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialParam = searchParams.get('scenario');
+  const validInitial: ScenarioId =
+    initialParam === 'engine' || initialParam === 'filter' ? initialParam : 'starter';
+
+  const [scenarioId, setScenarioId] = useState<ScenarioId>(validInitial);
+  const [coldWeatherOverride, setColdWeatherOverride] = useState<boolean>(false);
+  const [settledScenarios, setSettledScenarios] = useState<Record<string, boolean>>({});
+  const [lightboxId, setLightboxId] = useState<EvidencePhoto['id'] | null>(null);
+
+  useEffect(() => {
+    const p = searchParams.get('scenario');
+    if (p === 'starter' || p === 'engine' || p === 'filter') {
+      setScenarioId(p);
+    }
+  }, [searchParams]);
+
+  const scenario = WARRANTY_SCENARIOS[scenarioId];
+
+  const selectScenario = (id: ScenarioId) => {
+    setScenarioId(id);
+    setSearchParams({ scenario: id }, { replace: true });
+    if (id !== 'starter') {
+      setColdWeatherOverride(false);
+    }
+  };
+
+  const toggleColdWeatherOverride = () => {
+    if (!scenario.supportsColdWeatherOverride) return;
+    setColdWeatherOverride((prev) => !prev);
+  };
+
+  const finalPayout = useMemo(() => {
+    if (scenario.supportsColdWeatherOverride && coldWeatherOverride) {
+      return scenario.standardPayout + scenario.overrideDelta;
+    }
+    return scenario.standardPayout;
+  }, [scenario, coldWeatherOverride]);
+
+  const settleCurrentScenario = () => {
+    setSettledScenarios((prev) => ({ ...prev, [scenario.id]: true }));
+  };
+
+  const lightboxPhoto = useMemo(
+    () => EVIDENCE_PHOTOS.find((p) => p.id === lightboxId) ?? null,
+    [lightboxId],
+  );
+
+  return {
+    scenarioId,
+    scenario,
+    selectScenario,
+    coldWeatherOverride,
+    toggleColdWeatherOverride,
+    finalPayout,
+    settledScenarios,
+    settleCurrentScenario,
+    lightboxPhoto,
+    openLightbox: (id) => setLightboxId(id),
+    closeLightbox: () => setLightboxId(null),
+  };
+}

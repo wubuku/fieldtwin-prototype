@@ -1,0 +1,543 @@
+export interface TwinHotspot {
+  readonly id: 'starter' | 'engine' | 'hourmeter' | 'alternator';
+  readonly label: string;
+  readonly componentCode: string;
+  readonly xPercent: number;
+  readonly yPercent: number;
+  readonly status: 'FAULT_ACTIVE' | 'OEM_PASSTHROUGH' | 'TELEMETRY_OK' | 'COVERED';
+  readonly badgeText: string;
+  readonly summary: string;
+  readonly metricLabel: string;
+  readonly metricValue: string;
+  readonly ruleRef: string;
+  readonly routeTo: string;
+  readonly ctaLabel: string;
+}
+
+export interface SemanticLayerItem {
+  readonly id: string;
+  readonly step: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly schemaKey: string;
+  readonly liveSnippet: string;
+  readonly badge: string;
+}
+
+export interface ActionQueueItem {
+  readonly id: string;
+  readonly tag: string;
+  readonly tone: 'amber' | 'crimson' | 'moss';
+  readonly title: string;
+  readonly location: string;
+  readonly timestamp: string;
+  readonly financialImpact: string;
+  readonly routeTo: string;
+  readonly ctaLabel: string;
+}
+
+export interface WarrantyLineItem {
+  readonly code: string;
+  readonly description: string;
+  readonly claimedQty: string;
+  readonly approvedQty: string;
+  readonly unitRate: number;
+  readonly claimedAmount: number;
+  readonly approvedAmount: number;
+  readonly ruleNote: string;
+  readonly status: 'APPROVED' | 'CAPPED' | 'OEM_PASSTHROUGH' | 'REJECTED';
+}
+
+export interface WarrantyScenario {
+  readonly id: 'starter' | 'engine' | 'filter';
+  readonly claimNumber: string;
+  readonly pinX: number;
+  readonly pinY: number;
+  readonly partTitle: string;
+  readonly partNumber: string;
+  readonly faultCode: string;
+  readonly verdictTone: 'moss' | 'amber' | 'crimson';
+  readonly verdictLabel: string;
+  readonly verdictSummary: string;
+  readonly supportsColdWeatherOverride: boolean;
+  readonly overrideDelta: number;
+  readonly overrideReason: string;
+  readonly standardPayout: number;
+  readonly actionLabel: string;
+  readonly settledMessage: string;
+  readonly lineItems: readonly WarrantyLineItem[];
+  readonly checklist: readonly {
+    readonly ruleId: string;
+    readonly label: string;
+    readonly detail: string;
+    readonly passed: boolean;
+  }[];
+}
+
+export interface EvidencePhoto {
+  readonly id: 'hourmeter' | 'nameplate';
+  readonly title: string;
+  readonly subtitle: string;
+  readonly imageSrc: string;
+  readonly ocrExtracted: string;
+  readonly confidence: string;
+  readonly capturedAt: string;
+}
+
+export interface RebateTier {
+  readonly id: string;
+  readonly name: string;
+  readonly minCad: number;
+  readonly maxCad: number | null;
+  readonly rate: number;
+  readonly badge: string;
+}
+
+export interface LedgerEntry {
+  readonly id: string;
+  readonly date: string;
+  readonly invoiceNo: string;
+  readonly model: string;
+  readonly units: number;
+  readonly type: 'PURCHASE' | 'CREDIT_RETURN';
+  readonly amountCad: number;
+  readonly status: 'POSTED' | 'REVERSED' | 'SIMULATED';
+}
+
+export const OPERATOR_PROFILE = {
+  name: 'Elena Vance',
+  role: 'Lead Warranty Adjudicator',
+  region: 'Calgary HQ · Western Canada',
+  initials: 'EV',
+} as const;
+
+export const DEALER_CONTEXT = {
+  dealerName: 'PowerHaus Equipment Rentals',
+  agreementId: 'AGR-CA-2026-PH01',
+  territory: 'Alberta & Northeastern BC',
+  activeFleetUnits: 184,
+  assetSerial: 'PH-G100-2024-88412',
+  assetModel: 'G100-T4F Towable Diesel Generator (100kW)',
+  commissioningDate: '2024-06-14',
+  monthsElapsed: 18.3,
+  monthsLimit: 24,
+  hoursLogged: 1842.4,
+  hoursLimit: 2000,
+  autoAdjudicationRate: '98.4%',
+} as const;
+
+export const ASSETS = {
+  heroGeneratorTwin: '/assets/hero-generator-twin.jpg',
+  fieldRedDeerPad: '/assets/field-reddeer-pad.jpg',
+  evidenceHourMeter: '/assets/evidence-hour-meter.jpg',
+  evidenceSerialPlate: '/assets/evidence-serial-plate.jpg',
+} as const;
+
+export const TWIN_HOTSPOTS: readonly TwinHotspot[] = [
+  {
+    id: 'starter',
+    label: '12V-HD Starter Assembly',
+    componentCode: 'BOM-ST-4420',
+    xPercent: 54,
+    yPercent: 54,
+    status: 'FAULT_ACTIVE',
+    badgeText: 'CLAIM #WC-2026-0891',
+    summary:
+      'Solenoid binding reported during -28°C cold soak at Red Deer Pad #14. Standard SRT cap applied (1.5 hrs @ $125/hr); Cold-Weather Corrosion Exception available.',
+    metricLabel: 'Deterministic Payout',
+    metricValue: '$487.50 CAD',
+    ruleRef: 'rule://warranty/srts/starter-motor-v2',
+    routeTo: '/warranty?scenario=starter',
+    ctaLabel: 'Open Claim Workbench',
+  },
+  {
+    id: 'engine',
+    label: 'Kubota V3800 Tier-4F Block',
+    componentCode: 'OEM-KB-V3800',
+    xPercent: 46,
+    yPercent: 42,
+    status: 'OEM_PASSTHROUGH',
+    badgeText: 'OEM SUBROGATION',
+    summary:
+      'Covered directly under Kubota Canada 36-month / 3,000-hour pass-through engine warranty. FieldTwin auto-generates OEM subrogation packet without hitting dealer margin.',
+    metricLabel: 'Pass-Through Coverage',
+    metricValue: '36 Mo / 3,000 Hr',
+    ruleRef: 'rule://warranty/oem-passthrough/kubota-ca',
+    routeTo: '/warranty?scenario=engine',
+    ctaLabel: 'Inspect OEM Routing',
+  },
+  {
+    id: 'hourmeter',
+    label: 'Quartz Hour Meter & Telemetry',
+    componentCode: 'SENS-QM-01842',
+    xPercent: 73,
+    yPercent: 32,
+    status: 'TELEMETRY_OK',
+    badgeText: 'OCR 99.4% VERIFIED',
+    summary:
+      'Analog quartz odometer photo verified at 1,842.4 HRS against CAN-bus heartbeat. Dual-dimension warranty clock passes both Calendar (18.3/24m) and Hours (1,842/2,000h).',
+    metricLabel: 'Verified Runtime',
+    metricValue: '1,842.4 HRS',
+    ruleRef: 'rule://clock/dual-dimension-and-gate',
+    routeTo: '/warranty?scenario=starter',
+    ctaLabel: 'Inspect Field Evidence',
+  },
+  {
+    id: 'alternator',
+    label: 'Stamford Brushless Alternator',
+    componentCode: 'BOM-ALT-100KW',
+    xPercent: 64,
+    yPercent: 45,
+    status: 'COVERED',
+    badgeText: 'NOMINAL · IN-WARRANTY',
+    summary:
+      '480/277V 3-phase prime power head operating within thermal tolerance. Tied to PowerHaus FY26 Tiered Distribution Agreement qualifying volume.',
+    metricLabel: 'Unit Qualifying Value',
+    metricValue: '$68,500 CAD',
+    ruleRef: 'rule://rebate/fy26-qualifying-sku',
+    routeTo: '/rebates',
+    ctaLabel: 'View FY26 Rebate Ledger',
+  },
+];
+
+export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
+  {
+    id: 'layer-1',
+    step: '01',
+    title: 'Serialized Asset Ledger',
+    subtitle: 'Physical unit identity, commissioning date & verified hour-meter clock',
+    schemaKey: 'asset_instances.serial_number',
+    badge: '184 LIVE UNITS',
+    liveSnippet:
+      '{ "serial": "PH-G100-2024-88412", "site": "Red Deer Pad #14, AB", "hours": 1842.4, "commissioned": "2024-06-14" }',
+  },
+  {
+    id: 'layer-2',
+    step: '02',
+    title: 'Model-Level 3D BOM Twin',
+    subtitle: 'Zero per-unit CAD cost — one model BOM binds parts, SRT caps & wear flags',
+    schemaKey: 'bom_nodes.part_number',
+    badge: '4-LAYER BINDING',
+    liveSnippet:
+      '{ "part_no": "ST-4420-12V", "category": "ELECTRICAL", "srt_cap_hrs": 1.5, "oem_passthrough": false }',
+  },
+  {
+    id: 'layer-3',
+    step: '03',
+    title: 'Executable Contract Rules',
+    subtitle: 'JSON Schema v1.0.0 evaluates tiered rebates, exclusivity quotas & exclusions',
+    schemaKey: 'agreement_rules.rule_json',
+    badge: 'DETERMINISTIC',
+    liveSnippet:
+      '{ "agreement": "AGR-CA-2026-PH01", "tier_mode": "CLIFF_RETROACTIVE", "next_cliff_cad": 1500000, "rate": 0.06 }',
+  },
+  {
+    id: 'layer-4',
+    step: '04',
+    title: 'Autonomous ERP Settlement',
+    subtitle: 'Auditable Credit Memos & OEM subrogation packets with human override trail',
+    schemaKey: 'settlement_ledger.credit_memo_id',
+    badge: 'AUDIT-READY',
+    liveSnippet:
+      '{ "credit_memo": "CM-2026-4418", "payout_cad": 487.50, "override": "AVAILABLE_COLD_WEATHER", "erp_sync": "QUEUED" }',
+  },
+];
+
+export const ACTION_QUEUE: readonly ActionQueueItem[] = [
+  {
+    id: 'q-1',
+    tag: 'WARRANTY · READY',
+    tone: 'amber',
+    title: 'Claim #WC-2026-0891 — G100-T4F Starter Assembly',
+    location: 'Red Deer Pad #14, AB · Tech Dave Kowalski (-28°C)',
+    timestamp: '14 mins ago',
+    financialImpact: '$487.50 CAD',
+    routeTo: '/warranty?scenario=starter',
+    ctaLabel: 'Adjudicate',
+  },
+  {
+    id: 'q-2',
+    tag: 'QUOTA CLIFF · $80K AWAY',
+    tone: 'moss',
+    title: 'PowerHaus FY26 Tier-3 Retroactive Rebate Threshold',
+    location: 'Western Canada Exclusive Agreement · $1.42M / $1.50M CAD',
+    timestamp: 'Q4 Window Active',
+    financialImpact: '+$38,400 CAD',
+    routeTo: '/rebates',
+    ctaLabel: 'Simulate Cliff',
+  },
+  {
+    id: 'q-3',
+    tag: 'OEM SUBROGATION',
+    tone: 'crimson',
+    title: 'Kubota V3800 Injector Rail — Pass-Through Routing',
+    location: 'Fort McMurray Staging Yard · 2,140 HRS Logged',
+    timestamp: '2 hrs ago',
+    financialImpact: '$2,180.00 CAD',
+    routeTo: '/warranty?scenario=engine',
+    ctaLabel: 'Review Route',
+  },
+];
+
+export const FIELD_DISPATCH_NOTE = {
+  technician: 'Dave Kowalski',
+  truck: 'Service Truck #7 · Red Deer Mobile Unit',
+  site: 'Red Deer Well Pad #14, Alberta',
+  ambientTemp: '-28°C (-18°F) Cold Soak',
+  timestamp: 'Dec 23, 2026 · 06:42 MST',
+  quote:
+    'Arrived at Pad #14 before shift change. Unit sat through 36 hours of blowing snow at -28°C. Starter solenoid housing had ice-salt intrusion at the lower flange—took an extra 45 minutes with a portable propane torch and dielectric prep just to free the rusted mounting bolts safely without stripping the bellhousing.',
+} as const;
+
+export const EVIDENCE_PHOTOS: readonly EvidencePhoto[] = [
+  {
+    id: 'hourmeter',
+    title: 'Quartz Hour Meter',
+    subtitle: 'Control Panel Photo · Frost Bezel',
+    imageSrc: ASSETS.evidenceHourMeter,
+    ocrExtracted: '01842.4 HRS',
+    confidence: 'OCR 99.4% · PASS (< 2,000 HRS)',
+    capturedAt: '2026-12-23 06:48 MST',
+  },
+  {
+    id: 'nameplate',
+    title: 'Riveted Serial Nameplate',
+    subtitle: 'Chassis Frame Plate · G100-T4F',
+    imageSrc: ASSETS.evidenceSerialPlate,
+    ocrExtracted: 'PH-G100-2024-88412',
+    confidence: 'MATCH · 100% VERIFIED',
+    capturedAt: '2026-12-23 06:49 MST',
+  },
+];
+
+export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', WarrantyScenario> = {
+  starter: {
+    id: 'starter',
+    claimNumber: 'WC-2026-0891',
+    pinX: 54,
+    pinY: 54,
+    partTitle: '12V Heavy-Duty Starter Motor Assembly',
+    partNumber: 'ST-4420-12V',
+    faultCode: 'DTC-CRK-04 (Solenoid Binding)',
+    verdictTone: 'amber',
+    verdictLabel: 'APPROVED WITH SRT LABOR CAP',
+    verdictSummary:
+      'Dual-dimension warranty clocks passed. Parts approved at dealer net ($300.00). Claimed labor (2.5 hrs) truncated to published SRT cap (1.5 hrs @ $125/hr) unless Cold-Weather Corrosion Exception is authorized.',
+    supportsColdWeatherOverride: true,
+    overrideDelta: 142.5,
+    overrideReason:
+      'Authorized +0.75 hr rusted-bolt extraction & +$48.75 winter expedite freight under Western Canada Severe Cold Policy (<-25°C).',
+    standardPayout: 487.5,
+    actionLabel: 'Issue Credit Memo',
+    settledMessage: 'Credit Memo CM-2026-4418 issued to PowerHaus ERP Ledger.',
+    lineItems: [
+      {
+        code: 'ST-4420-12V',
+        description: 'Starter Motor Assembly (12V Heavy Duty)',
+        claimedQty: '1 EA',
+        approvedQty: '1 EA',
+        unitRate: 300,
+        claimedAmount: 300,
+        approvedAmount: 300,
+        ruleNote: 'Dealer Net Cost · 100% Covered',
+        status: 'APPROVED',
+      },
+      {
+        code: 'LBR-SRT-442',
+        description: 'Field Replacement Labor (Red Deer Pad #14)',
+        claimedQty: '2.50 HRS',
+        approvedQty: '1.50 HRS',
+        unitRate: 125,
+        claimedAmount: 312.5,
+        approvedAmount: 187.5,
+        ruleNote: 'Truncated to SRT Cap (1.5 hrs max)',
+        status: 'CAPPED',
+      },
+    ],
+    checklist: [
+      {
+        ruleId: 'CHK-01',
+        label: 'Calendar Clock (24 Months)',
+        detail: '18.3 months elapsed since commissioning (2024-06-14)',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-02',
+        label: 'Engine Hour Clock (2,000 Hours)',
+        detail: '1,842.4 HRS verified via Quartz Hour Meter OCR',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-03',
+        label: 'Component Exclusion Matrix',
+        detail: 'ST-4420-12V is Electrical Core — not a wear-and-tear consumable',
+        passed: true,
+      },
+    ],
+  },
+  engine: {
+    id: 'engine',
+    claimNumber: 'WC-2026-0894',
+    pinX: 46,
+    pinY: 42,
+    partTitle: 'Kubota V3800 High-Pressure Fuel Rail',
+    partNumber: 'KB-V3800-FR09',
+    faultCode: 'SPN-157 FMI-18 (Rail Pressure Low)',
+    verdictTone: 'amber',
+    verdictLabel: 'OEM PASS-THROUGH SUBROGATION',
+    verdictSummary:
+      'Powertrain component belongs to Tier-1 Engine OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
+    supportsColdWeatherOverride: false,
+    overrideDelta: 0,
+    overrideReason: '',
+    standardPayout: 0,
+    actionLabel: 'Dispatch Kubota OEM Packet',
+    settledMessage: 'Subrogation Packet SUB-KB-9921 transmitted to Kubota Canada.',
+    lineItems: [
+      {
+        code: 'KB-V3800-FR09',
+        description: 'Kubota V3800 Common Rail Assembly',
+        claimedQty: '1 EA',
+        approvedQty: 'OEM DIRECT',
+        unitRate: 1680,
+        claimedAmount: 1680,
+        approvedAmount: 0,
+        ruleNote: 'Routed to Kubota 36m/3000h Pass-Through',
+        status: 'OEM_PASSTHROUGH',
+      },
+      {
+        code: 'LBR-ENG-310',
+        description: 'Engine Diagnostic & Rail Swap Labor',
+        claimedQty: '4.00 HRS',
+        approvedQty: 'OEM DIRECT',
+        unitRate: 125,
+        claimedAmount: 500,
+        approvedAmount: 0,
+        ruleNote: 'Billed to Kubota OEM Portal ($500)',
+        status: 'OEM_PASSTHROUGH',
+      },
+    ],
+    checklist: [
+      {
+        ruleId: 'CHK-01',
+        label: 'OEM Engine Coverage (36m / 3,000h)',
+        detail: '18.3 months & 1,842.4 HRS — eligible for Kubota direct recovery',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-02',
+        label: 'Distributor Margin Shield',
+        detail: 'Clause §8.4 prevents double-charging distributor warranty reserve',
+        passed: true,
+      },
+    ],
+  },
+  filter: {
+    id: 'filter',
+    claimNumber: 'WC-2026-0899',
+    pinX: 38,
+    pinY: 48,
+    partTitle: 'Primary Air Intake & Diesel Filter Kit',
+    partNumber: 'FLT-G100-PM500',
+    faultCode: 'PM-500 (Scheduled Maintenance)',
+    verdictTone: 'crimson',
+    verdictLabel: 'AUTO-REJECTED · WEAR & TEAR',
+    verdictSummary:
+      'Filters, belts, and routine 500-hour PM consumables are explicitly excluded under Agreement Schedule C §4.2. Zero payout authorized; dealer notified with clause citation.',
+    supportsColdWeatherOverride: false,
+    overrideDelta: 0,
+    overrideReason: '',
+    standardPayout: 0,
+    actionLabel: 'Send Clause C§4.2 Rejection',
+    settledMessage: 'Rejection notice with Schedule C §4.2 citation logged to PowerHaus.',
+    lineItems: [
+      {
+        code: 'FLT-G100-PM500',
+        description: 'Primary Air + Fuel Water Separator Kit',
+        claimedQty: '1 KIT',
+        approvedQty: '0 KIT',
+        unitRate: 185,
+        claimedAmount: 185,
+        approvedAmount: 0,
+        ruleNote: 'Excluded: Wear & Tear Consumable',
+        status: 'REJECTED',
+      },
+      {
+        code: 'LBR-PM-050',
+        description: 'Routine Filter Swap Labor',
+        claimedQty: '0.75 HRS',
+        approvedQty: '0.00 HRS',
+        unitRate: 125,
+        claimedAmount: 93.75,
+        approvedAmount: 0,
+        ruleNote: 'Excluded: Non-Warrantable PM Service',
+        status: 'REJECTED',
+      },
+    ],
+    checklist: [
+      {
+        ruleId: 'CHK-01',
+        label: 'Calendar & Hour Clocks',
+        detail: 'Unit is in-warranty, proceeding to exclusion matrix',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-02',
+        label: 'Schedule C §4.2 Exclusion Check',
+        detail: 'SKU FLT-G100-PM500 matched WEAR_AND_TEAR_BLACKLIST',
+        passed: false,
+      },
+    ],
+  },
+};
+
+export const REBATE_TIERS: readonly RebateTier[] = [
+  { id: 't1', name: 'Tier 1 · Base', minCad: 0, maxCad: 750_000, rate: 0.02, badge: '2.0%' },
+  { id: 't2', name: 'Tier 2 · Regional', minCad: 750_000, maxCad: 1_500_000, rate: 0.04, badge: '4.0%' },
+  { id: 't3', name: 'Tier 3 · Premier', minCad: 1_500_000, maxCad: null, rate: 0.06, badge: '6.0%' },
+];
+
+export const ANNUAL_EXCLUSIVITY_QUOTA_CAD = 1_800_000;
+
+export const INITIAL_LEDGER_ENTRIES: readonly LedgerEntry[] = [
+  {
+    id: 'inv-1',
+    date: '2026-03-18',
+    invoiceNo: 'INV-2026-1042',
+    model: '6x G100-T4F Towable Diesel Generators',
+    units: 6,
+    type: 'PURCHASE',
+    amountCad: 411_000,
+    status: 'POSTED',
+  },
+  {
+    id: 'inv-2',
+    date: '2026-06-09',
+    invoiceNo: 'INV-2026-1198',
+    model: '8x LH-750K Flameless Industrial Heaters',
+    units: 8,
+    type: 'PURCHASE',
+    amountCad: 528_000,
+    status: 'POSTED',
+  },
+  {
+    id: 'inv-3',
+    date: '2026-09-22',
+    invoiceNo: 'INV-2026-1405',
+    model: '10x LT-LED-20K Solar-Hybrid Light Towers',
+    units: 10,
+    type: 'PURCHASE',
+    amountCad: 549_500,
+    status: 'POSTED',
+  },
+  {
+    id: 'inv-4',
+    date: '2026-11-04',
+    invoiceNo: 'CR-2026-0087',
+    model: '1x G100-T4F Transit Damage Credit Return',
+    units: -1,
+    type: 'CREDIT_RETURN',
+    amountCad: -68_500,
+    status: 'REVERSED',
+  },
+];

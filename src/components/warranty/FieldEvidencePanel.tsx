@@ -1,0 +1,244 @@
+import * as React from 'react';
+import {
+  Snowflake,
+  ScanLine,
+  Clock,
+  Calendar,
+  ZoomIn,
+  Wrench,
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import {
+  ASSETS,
+  DEALER_CONTEXT,
+  EVIDENCE_PHOTOS,
+  FIELD_DISPATCH_NOTE,
+  WARRANTY_SCENARIOS,
+  type EvidencePhoto,
+  type WarrantyScenario,
+} from '@/data/mockData';
+import type { ScenarioId } from '@/hooks/useWarrantyAdjudication';
+import { useLocale } from '@/i18n/LocaleContext';
+
+export interface FieldEvidencePanelProps {
+  readonly scenario: WarrantyScenario;
+  readonly onSelectScenario: (id: ScenarioId) => void;
+  readonly onOpenLightbox: (id: EvidencePhoto['id']) => void;
+}
+
+const SCENARIO_LIST: readonly WarrantyScenario[] = [
+  WARRANTY_SCENARIOS.starter,
+  WARRANTY_SCENARIOS.engine,
+  WARRANTY_SCENARIOS.filter,
+];
+
+export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
+  scenario,
+  onSelectScenario,
+  onOpenLightbox,
+}) => {
+  const { t } = useLocale();
+
+  return (
+    <div className="space-y-5">
+      {/* 3D Cutaway Viewport with Interactive Claim Pins */}
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-paper px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="flex items-center gap-2 font-mono text-xs">
+            <span className="font-semibold text-ink dark:text-zinc-100">
+              {DEALER_CONTEXT.assetSerial}
+            </span>
+            <span className="text-slate-muted">·</span>
+            <span className="text-slate-muted">{t.warranty.faultLocalization}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {SCENARIO_LIST.map((item) => {
+              const active = item.id === scenario.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectScenario(item.id)}
+                  className={cn(
+                    'rounded-[5px] px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+                    active
+                      ? 'bg-rail text-white'
+                      : 'border border-hairline bg-canvas text-slate-muted hover:text-ink dark:border-zinc-700 dark:bg-zinc-900',
+                  )}
+                >
+                  {item.id === 'starter'
+                    ? t.warranty.tabStarter
+                    : item.id === 'engine'
+                      ? t.warranty.tabEngine
+                      : t.warranty.tabFilter}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EAE8E2] drafting-grid">
+          <img
+            src={ASSETS.heroGeneratorTwin}
+            alt="G100-T4F 3D Cutaway Fault Pin View"
+            className="h-full w-full object-cover"
+          />
+
+          {SCENARIO_LIST.map((item) => {
+            const isSelected = item.id === scenario.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectScenario(item.id)}
+                style={{ left: `${item.pinX}%`, top: `${item.pinY}%` }}
+                aria-label={`Select fault ${item.partTitle}`}
+                className={cn(
+                  'absolute -translate-x-1/2 -translate-y-1/2 focus-visible:outline-none',
+                  isSelected ? 'z-20' : 'z-10',
+                )}
+              >
+                <span
+                  className={cn(
+                    'relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-elevated transition-transform duration-200 ease-spring',
+                    isSelected ? 'scale-115 bg-crimson' : 'bg-rail/85 hover:scale-110',
+                  )}
+                >
+                  {isSelected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -inset-1.5 rounded-full border-2 border-crimson opacity-60 animate-telemetry"
+                    />
+                  )}
+                  <span className="h-2 w-2 rounded-full bg-white" />
+                </span>
+                {isSelected && (
+                  <span className="pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-rail px-2.5 py-1 font-mono text-[10px] font-medium text-white shadow-sm">
+                    {item.partNumber} · {item.faultCode.split(' ')[0]}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Dual-Dimension Warranty Clocks */}
+        <div className="grid grid-cols-1 divide-y divide-hairline border-t border-hairline bg-paper sm:grid-cols-2 sm:divide-x sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                <Calendar className="h-3.5 w-3.5 text-moss" />
+                {t.warranty.calendarClock}
+              </span>
+              <Badge tone="moss">{t.warranty.inWarranty}</Badge>
+            </div>
+            <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
+              <span className="text-lg font-semibold text-ink dark:text-zinc-100">
+                {DEALER_CONTEXT.monthsElapsed} MOS
+              </span>
+              <span className="text-xs text-slate-muted">
+                {t.warranty.limitPrefix} {DEALER_CONTEXT.monthsLimit}.0 MOS
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+              <div className="h-full w-[76.3%] rounded-full bg-moss" />
+            </div>
+          </div>
+
+          <div className="p-4">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                <Clock className="h-3.5 w-3.5 text-amber-signal" />
+                {t.warranty.engineHourClock}
+              </span>
+              <Badge tone="amber">92.1% {t.warranty.usedSuffix}</Badge>
+            </div>
+            <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
+              <span className="text-lg font-semibold text-ink dark:text-zinc-100">
+                1,842.4 HRS
+              </span>
+              <span className="text-xs text-slate-muted">
+                {t.warranty.limitPrefix} 2,000 HRS
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+              <div className="h-full w-[92.1%] rounded-full bg-amber-signal" />
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Field Evidence Filmstrip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {EVIDENCE_PHOTOS.map((photo) => {
+          const copy = t.evidence[photo.id];
+          return (
+            <Card key={photo.id} className="group overflow-hidden">
+              <button
+                type="button"
+                onClick={() => onOpenLightbox(photo.id)}
+                className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal"
+              >
+                <div className="relative h-36 w-full overflow-hidden bg-rail">
+                  <img
+                    src={photo.imageSrc}
+                    alt={copy.title}
+                    className="h-full w-full object-cover transition-transform duration-300 ease-spring group-hover:scale-[1.03]"
+                  />
+                  <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-[4px] bg-rail/80 px-2 py-1 font-mono text-[10px] text-white backdrop-blur-sm">
+                    <ZoomIn className="h-3 w-3" />
+                    {t.warranty.inspectOcr}
+                  </span>
+                </div>
+                <div className="space-y-1 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
+                      {copy.title}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] font-semibold text-moss">
+                      <ScanLine className="h-3 w-3" />
+                      {photo.ocrExtracted}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[10px] text-slate-muted">
+                    {copy.confidence}
+                  </p>
+                </div>
+              </button>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Human Field Technician Dispatch Note */}
+      <Card recessed className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Wrench className="h-4 w-4 text-amber-signal" />
+            <span className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {t.warranty.fieldDispatchNote} · {FIELD_DISPATCH_NOTE.technician}
+            </span>
+          </div>
+          <Badge tone="amber">
+            <Snowflake className="h-3 w-3" />
+            {t.dispatch.ambientTemp}
+          </Badge>
+        </div>
+
+        <p className="mt-2.5 max-w-[65ch] text-sm leading-relaxed text-ink/90 dark:text-zinc-300">
+          “{t.dispatch.quote}”
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-slate-muted">
+          <span>{FIELD_DISPATCH_NOTE.truck}</span>
+          <span>·</span>
+          <span>{FIELD_DISPATCH_NOTE.site}</span>
+          <span>·</span>
+          <span>{FIELD_DISPATCH_NOTE.timestamp}</span>
+        </div>
+      </Card>
+    </div>
+  );
+};

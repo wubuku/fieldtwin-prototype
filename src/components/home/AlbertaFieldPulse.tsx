@@ -1,0 +1,187 @@
+import * as React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Snowflake, TrendingUp, Truck } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  ACTION_QUEUE,
+  ASSETS,
+  DEALER_CONTEXT,
+  type ActionQueueItem,
+} from '@/data/mockData';
+import { useLocale } from '@/i18n/LocaleContext';
+
+export interface AlbertaFieldPulseProps {
+  readonly items?: readonly ActionQueueItem[];
+}
+
+export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
+  items = ACTION_QUEUE,
+}) => {
+  const { t } = useLocale();
+
+  return (
+    <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* 62% Left: Live Alberta Field Dispatch + Priority Action Queue */}
+      <Card className="overflow-hidden lg:col-span-7">
+        <div className="relative h-44 w-full overflow-hidden border-b border-hairline dark:border-zinc-800">
+          <img
+            src={ASSETS.fieldRedDeerPad}
+            alt="Red Deer Alberta Winter Oilfield Jobsite at -28C"
+            className="h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-rail/90 via-rail/60 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-between p-5 text-white">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-amber-signal px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                <Snowflake className="h-3 w-3" />
+                {t.home.coldAdvisory}
+              </span>
+              <span className="font-mono text-[11px] text-zinc-300">
+                RED DEER PAD #14, AB
+              </span>
+            </div>
+            <div className="max-w-md">
+              <h2 className="font-display text-xl font-semibold leading-snug text-white">
+                {t.home.dispatchQueueTitle}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-200">
+                {t.home.dispatchQueueSub}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="divide-y divide-hairline dark:divide-zinc-800">
+          {items.map((item) => {
+            const copy = t.queue[item.id as 'q-1' | 'q-2' | 'q-3'];
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-canvas/70 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-zinc-900/60"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={item.tone}>{copy?.tag ?? item.tag}</Badge>
+                    <span className="font-mono text-[11px] text-slate-muted">
+                      {copy?.timestamp ?? item.timestamp}
+                    </span>
+                  </div>
+                  <div className="truncate text-sm font-medium text-ink dark:text-zinc-100">
+                    {copy?.title ?? item.title}
+                  </div>
+                  <div className="text-xs text-slate-muted dark:text-zinc-400">
+                    {copy?.location ?? item.location}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+                  <div className="text-right">
+                    <div className="font-mono text-sm font-semibold tabular-nums text-ink dark:text-zinc-100">
+                      {item.financialImpact}
+                    </div>
+                  </div>
+                  <Link to={item.routeTo}>
+                    <Button variant="secondary" size="sm">
+                      {copy?.ctaLabel ?? item.ctaLabel}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* 38% Right: PowerHaus FY26 Contract Pulse */}
+      <Card className="flex flex-col justify-between p-6 lg:col-span-5">
+        <div className="space-y-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                {t.home.contractPulseLabel}
+              </span>
+              <h2 className="mt-1 font-display text-xl font-semibold text-ink dark:text-zinc-100">
+                {DEALER_CONTEXT.dealerName}
+              </h2>
+            </div>
+            <Badge tone="moss">{t.home.activeExclusive}</Badge>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                {t.home.ytdNetPurchases}
+              </span>
+              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
+                $1.42M
+              </div>
+              <span className="font-mono text-[10px] text-moss">CAD · TIER 2 (4.0%)</span>
+            </div>
+
+            <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                {t.home.toTier3Cliff}
+              </span>
+              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-signal">
+                $80,000
+              </div>
+              <span className="font-mono text-[10px] text-slate-muted">
+                {t.home.unlocksRetro}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-[8px] border border-hairline bg-paper p-4 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-100">
+                <TrendingUp className="h-3.5 w-3.5 text-amber-signal" />
+                {t.home.tier3CliffTitle}
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
+                94.7%
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+              <div className="h-full w-[94.7%] rounded-full bg-amber-signal" />
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-400">
+              {t.home.tier3CliffDesc}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 divide-x divide-hairline border-t border-hairline pt-4 dark:divide-zinc-800 dark:border-zinc-800">
+            <div className="pr-4">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                <Truck className="h-3.5 w-3.5 text-ink dark:text-zinc-300" />
+                {t.home.serializedFleet}
+              </div>
+              <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink dark:text-zinc-100">
+                {DEALER_CONTEXT.activeFleetUnits} {t.home.unitsSuffix}
+              </div>
+            </div>
+            <div className="pl-4">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                {t.home.autoAdjudicated}
+              </div>
+              <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-moss">
+                {DEALER_CONTEXT.autoAdjudicationRate}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 border-t border-hairline pt-4 dark:border-zinc-800">
+          <Link to="/rebates" className="block">
+            <Button variant="primary" size="md" className="w-full">
+              {t.home.openRebatesSimulatorBtn}
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+      </Card>
+    </section>
+  );
+};

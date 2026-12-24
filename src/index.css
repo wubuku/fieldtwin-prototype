@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Geist', system-ui, sans-serif;
+    background-color: #F5F4F0;
+    color: #18181B;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Outfit', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes telemetry-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+.animate-telemetry {
+  animation: telemetry-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(226, 224, 216, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 224, 216, 0.55) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

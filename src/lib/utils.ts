@@ -1,0 +1,24 @@
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]): string {
+  return twMerge(clsx(inputs));
+}
+
+export function formatCad(amount: number): string {
+  const absFormatted = Math.abs(amount).toLocaleString('en-CA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return amount < 0 ? `-$${absFormatted} CAD` : `$${absFormatted} CAD`;
+}
+
+export function formatCadCompact(amount: number): string {
+  if (Math.abs(amount) >= 1_000_000) {
+    return `$${(amount / 1_000_000).toFixed(2)}M CAD`;
+  }
+  if (Math.abs(amount) >= 1_000) {
+    return `$${Math.round(amount / 1_000).toLocaleString('en-CA')}K CAD`;
+  }
+  return formatCad(amount);
+}

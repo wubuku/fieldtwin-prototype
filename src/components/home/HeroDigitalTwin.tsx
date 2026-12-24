@@ -4,7 +4,7 @@ import { ArrowUpRight, Cpu, Layers, ShieldAlert, CheckCircle2, Gauge } from 'luc
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, redactMonetaryText } from '@/lib/utils';
 import {
   ASSETS,
   DEALER_CONTEXT,
@@ -34,6 +34,9 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
   const { persona } = usePersona();
   const isZh = locale === 'zh';
   const activeCopy = t.hotspots[activeHotspot.id];
+  const resolvedSummary = persona.canSeePricing
+    ? activeCopy.summary
+    : redactMonetaryText(activeCopy.summary, isZh);
   const hideMonetaryValue = !persona.canSeePricing && activeHotspot.metricValue.includes('$');
   const resolvedMetricValue = hideMonetaryValue
     ? isZh
@@ -215,7 +218,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
               </div>
 
               <p className="text-sm leading-relaxed text-slate-muted dark:text-zinc-400">
-                {activeCopy.summary}
+                {resolvedSummary}
               </p>
 
               <div className="rounded-[8px] border border-hairline bg-canvas p-4 dark:border-zinc-800 dark:bg-zinc-900">

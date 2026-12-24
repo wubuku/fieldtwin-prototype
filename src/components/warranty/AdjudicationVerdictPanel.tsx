@@ -10,7 +10,7 @@ import {
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn, formatCad } from '@/lib/utils';
+import { cn, formatCad, redactMonetaryText } from '@/lib/utils';
 import type { WarrantyScenario } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 
@@ -122,7 +122,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             {t.warranty.faultCodePrefix} {copy.faultCode}
           </p>
           <p className="pt-1 text-sm leading-relaxed text-slate-muted dark:text-zinc-400">
-            {copy.verdictSummary}
+            {canSeePricing ? copy.verdictSummary : redactMonetaryText(copy.verdictSummary, isZh)}
           </p>
         </div>
 
@@ -178,7 +178,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   const rawNote = zhLine ? zhLine.ruleNote : line.ruleNote;
                   const displayNote = canSeePricing
                     ? rawNote
-                    : rawNote.replace(/[+-]?\$[\d,.]+(?:\s*CAD)?/gi, isZh ? '金额已屏蔽' : 'MASKED');
+                    : redactMonetaryText(rawNote, isZh);
                   return (
                     <tr key={line.code}>
                       <td className="px-3 py-2.5">

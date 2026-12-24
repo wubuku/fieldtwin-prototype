@@ -65,7 +65,9 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
         </div>
 
         <div className="divide-y divide-hairline dark:divide-zinc-800">
-          {items.map((item) => {
+          {items
+            .filter((item) => persona.canSeeRebates || !item.routeTo.startsWith('/rebates'))
+            .map((item) => {
             const copy = t.queue[item.id as 'q-1' | 'q-2' | 'q-3'];
             const canFollow = item.routeTo.startsWith('/rebates')
               ? persona.canSeeRebates

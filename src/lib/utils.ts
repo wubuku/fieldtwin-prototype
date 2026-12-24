@@ -22,3 +22,10 @@ export function formatCadCompact(amount: number): string {
   }
   return formatCad(amount);
 }
+
+export function redactMonetaryText(text: string, isZh: boolean): string {
+  return text.replace(
+    /[+-]?\$[\d,.]+(?:[KMB])?(?:\s*\/\s*(?:hr|h|小时))?(?:\s*CAD)?/gi,
+    isZh ? '金额已屏蔽' : 'MASKED',
+  );
+}

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { cn, redactMonetaryText } from '@/lib/utils';
 import { SEMANTIC_LAYERS, type SemanticLayerItem } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
@@ -38,6 +38,19 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
   const resolvedSnippet = maskLayerSnippet
     ? `{ "redacted_for_role": "${persona.roleCode}", "reason": "RBAC_COMMERCIAL_MASK" }`
     : activeLayer.liveSnippet;
+  const resolvedField1Value = persona.canSeePricing
+    ? activeCopy.field1Value
+    : redactMonetaryText(activeCopy.field1Value, isZh);
+  const resolvedField2Value = maskLayerSnippet
+    ? isZh ? '按角色权限屏蔽商业规则/返利细节' : 'Commercial rule & rebate details masked for role'
+    : persona.canSeePricing
+      ? activeCopy.field2Value
+      : redactMonetaryText(activeCopy.field2Value, isZh);
+  const resolvedOutcomeValue = maskLayerSnippet
+    ? isZh ? '仅展示技术语义绑定链路，商业金额与返利条款已脱敏。' : 'Semantic link verified; commercial pricing & rebate terms are masked.'
+    : persona.canSeePricing
+      ? activeCopy.outcomeValue
+      : redactMonetaryText(activeCopy.outcomeValue, isZh);
 
   return (
     <section className="space-y-3">
@@ -137,7 +150,7 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
               <span>{activeCopy.field1Label}</span>
             </div>
             <div className="font-mono text-xs font-semibold text-white">
-              {activeCopy.field1Value}
+              {resolvedField1Value}
             </div>
           </div>
 
@@ -147,7 +160,7 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
               <span>{activeCopy.field2Label}</span>
             </div>
             <div className="text-xs font-medium text-zinc-100">
-              {activeCopy.field2Value}
+              {resolvedField2Value}
             </div>
           </div>
 
@@ -158,7 +171,7 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
                 <span>{activeCopy.outcomeLabel}</span>
               </div>
               <div className="text-xs leading-relaxed text-zinc-200">
-                {activeCopy.outcomeValue}
+                {resolvedOutcomeValue}
               </div>
             </div>
 

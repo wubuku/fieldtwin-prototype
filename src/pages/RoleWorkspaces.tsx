@@ -361,7 +361,7 @@ export const EngineeringBomView: React.FC = () => {
           </div>
           <div className="mt-4 overflow-hidden rounded-[8px] border border-hairline bg-[#EAE8E2]">
             <img
-              src="/assets/generator-cutaway.jpg"
+              src="/assets/hero-generator-twin.jpg"
               alt="G100-T4F 3D Cutaway"
               className="aspect-[4/3] w-full object-cover"
             />

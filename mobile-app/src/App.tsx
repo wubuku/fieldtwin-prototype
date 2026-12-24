@@ -1,0 +1,1001 @@
+import * as React from 'react';
+import {
+  Camera,
+  CheckCircle2,
+  ChevronRight,
+  CloudOff,
+  CloudUpload,
+  Download,
+  Languages,
+  Layers,
+  Lock,
+  Mic,
+  MicOff,
+  Package,
+  QrCode,
+  RefreshCw,
+  RotateCcw,
+  RotateCw,
+  Search,
+  ShieldCheck,
+  Snowflake,
+  ArrowLeftRight,
+  TriangleAlert,
+  Wifi,
+  WifiOff,
+  Box,
+  Wrench,
+} from 'lucide-react';
+import {
+  CUTAWAY_PARTS,
+  INITIAL_SYNC_QUEUE,
+  MOBILE_ASSETS,
+  OFFLINE_PACKS,
+  type CutawayPart,
+  type MobileAsset,
+  type MobileLocale,
+  type SyncQueueItem,
+} from './data/mobileData';
+
+type TabId = 'capture' | 'twin' | 'queue' | 'assets';
+
+const QUEUE_KEY = 'fieldtwin_mobile_sync_queue_v1';
+
+const App: React.FC = () => {
+  const [locale, setLocale] = React.useState<MobileLocale>('zh');
+  const isZh = locale === 'zh';
+
+  const [tab, setTab] = React.useState<TabId>('capture');
+  const [isOnline, setIsOnline] = React.useState(false);
+  const [wifiOnly, setWifiOnly] = React.useState(true);
+  const [assetIdx, setAssetIdx] = React.useState(0);
+  const [partId, setPartId] = React.useState<CutawayPart['id']>('03');
+  const [coldFlag, setColdFlag] = React.useState(true);
+  const [recording, setRecording] = React.useState(false);
+  const [extraPhotos, setExtraPhotos] = React.useState(0);
+  const [memoText, setMemoText] = React.useState(
+    '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”',
+  );
+  const [toast, setToast] = React.useState<string | null>(null);
+  const [exploded, setExploded] = React.useState(false);
+  const [rotated, setRotated] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [conflictItem, setConflictItem] = React.useState<SyncQueueItem | null>(null);
+
+  const [queue, setQueue] = React.useState<SyncQueueItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(QUEUE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SyncQueueItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [...INITIAL_SYNC_QUEUE];
+  });
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    } catch {
+      // ignore storage errors
+    }
+  }, [queue]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2200);
+  };
+
+  const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
+  const part: CutawayPart =
+    CUTAWAY_PARTS.find((p) => p.id === partId) ?? CUTAWAY_PARTS[2];
+  const pendingCount = queue.filter((q) => q.status !== 'synced').length;
+
+  const handleSaveDraft = () => {
+    const nextNum = 20 + queue.length;
+    const newId = `OF-2026-0${nextNum}`;
+    const newItem: SyncQueueItem = {
+      id: newId,
+      assetSerial: asset.serial,
+      summaryEn: `${part.nameEn}${coldFlag ? ' (-28°C Override)' : ''}`,
+      summaryZh: `${part.nameZh}${coldFlag ? '（已标记极寒覆写）' : ''}`,
+      detailEn: `${3 + extraPhotos} photos + 1 voice memo`,
+      detailZh: `${3 + extraPhotos} 张照片 + 1 条语音手记`,
+      sizeLabel: `${(3.8 + extraPhotos * 0.9).toFixed(1)} MB`,
+      status: isOnline ? 'ready' : 'waiting',
+      createdAt: new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+    setQueue((prev) => [newItem, ...prev]);
+    showToast(
+      isZh
+        ? `已存入本地离线队列 · ${newId}`
+        : `Saved to offline queue · ${newId}`,
+    );
+  };
+
+  const handleSyncAll = () => {
+    if (!isOnline) {
+      showToast(
+        isZh
+          ? '当前无信号，已保持本地安全队列'
+          : 'No signal — drafts safely queued locally',
+      );
+      return;
+    }
+    setQueue((prev) =>
+      prev.map((item) =>
+        item.status === 'conflict' ? item : { ...item, status: 'synced' },
+      ),
+    );
+    showToast(
+      isZh ? '已同步所有无冲突草稿至云端' : 'Synced all non-conflict drafts',
+    );
+  };
+
+  const handleResolveConflict = (choice: 'local' | 'server') => {
+    if (!conflictItem) return;
+    setQueue((prev) =>
+      prev.map((item) =>
+        item.id === conflictItem.id
+          ? {
+              ...item,
+              status: isOnline ? 'synced' : 'ready',
+              summaryEn: `Resolved (${choice === 'local' ? '2,104h' : '2,118h'} selected)`,
+              summaryZh: `已解决（选用${choice === 'local' ? '本地 2,104h' : '云端 2,118h'}）`,
+            }
+          : item,
+      ),
+    );
+    setConflictItem(null);
+    showToast(isZh ? '读数冲突已解决' : 'Hour meter conflict resolved');
+  };
+
+  const filteredAssets = MOBILE_ASSETS.filter((a) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      a.serial.toLowerCase().includes(q) ||
+      a.model.toLowerCase().includes(q) ||
+      a.site.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="min-h-[100dvh] bg-[#E8E6E0] sm:flex sm:items-center sm:justify-center sm:py-6">
+      {/* Desktop Showcase Frame */}
+      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-canvas shadow-[0_24px_60px_rgba(20,20,22,0.22)] sm:min-h-[844px] sm:max-h-[880px] sm:rounded-[34px] sm:border-[8px] sm:border-rail">
+        {/* Offline / Online Status Bar */}
+        <div
+          className={`flex items-center justify-between gap-2 px-4 py-2 text-[11px] font-mono ${
+            isOnline ? 'bg-moss text-white' : 'bg-rail text-white'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                isOnline ? 'bg-emerald-200' : 'bg-orange-400'
+              }`}
+            />
+            <span className="truncate tabular-nums">
+              {isOnline
+                ? isZh
+                  ? `LTE 在线 · ${asset.site} · ${asset.tempC}°C`
+                  : `LTE ONLINE · ${asset.site} · ${asset.tempC}°C`
+                : isZh
+                  ? `离线模式 · Red Deer 14号井 · ${asset.tempC}°C · 本地 ${pendingCount} 条`
+                  : `OFFLINE · Red Deer Pad #14 · ${asset.tempC}°C · ${pendingCount} queued`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsOnline((v) => !v)}
+            className="inline-flex shrink-0 items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[10px] font-semibold transition-colors hover:bg-white/25"
+            title="Toggle simulated network"
+          >
+            {isOnline ? (
+              <>
+                <Wifi className="h-3 w-3" /> {isZh ? '模拟断网' : 'Go Offline'}
+              </>
+            ) : (
+              <>
+                <WifiOff className="h-3 w-3 text-orange-300" />{' '}
+                {isZh ? '模拟联网' : 'Go Online'}
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Sticky App Header */}
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-hairline bg-paper px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-rail font-display text-xs font-bold text-white">
+              FT
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-[17px] font-semibold leading-tight tracking-tight text-ink">
+                {tab === 'capture'
+                  ? isZh
+                    ? '现场离线采集'
+                    : 'Field Capture'
+                  : tab === 'twin'
+                    ? '3D Twin · G100-T4F'
+                    : tab === 'queue'
+                      ? isZh
+                        ? '同步队列与离线包'
+                        : 'Sync Queue & Packs'
+                      : isZh
+                        ? '车队资产缓存'
+                        : 'Fleet Assets'}
+              </h1>
+              <p className="truncate font-mono text-[10px] text-muted">
+                {isZh ? '技师 Dave Kowalski · P6' : 'Tech: Dave Kowalski · P6'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded border border-hairline bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted">
+              <Lock className="h-2.5 w-2.5" />
+              {isZh ? '无价格权限' : 'NO PRICING'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
+              className="inline-flex h-7 items-center gap-1 rounded border border-hairline bg-canvas px-2 font-mono text-[10px] font-semibold text-ink hover:bg-well"
+            >
+              <Languages className="h-3 w-3 text-amber-signal" />
+              {isZh ? 'EN' : '中'}
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Content Area */}
+        <main className="flex-1 overflow-y-auto px-3.5 pb-28 pt-3.5">
+          {tab === 'capture' && (
+            <div className="space-y-3.5">
+              {/* Asset Card */}
+              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                      {isZh ? '设备识别' : 'Asset Identification'}
+                    </span>
+                    <div className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
+                      {asset.serial}
+                    </div>
+                    <p className="text-[13px] font-medium text-muted">
+                      {asset.model} · {isZh ? asset.descZh : asset.descEn}
+                    </p>
+                  </div>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-hairline bg-well">
+                    <QrCode className="h-5 w-5 text-ink" />
+                  </div>
+                </div>
+
+                <div
+                  className={`flex items-center gap-2 rounded-[6px] border px-3 py-2 font-mono text-[11px] font-semibold tabular-nums ${
+                    asset.inWarranty
+                      ? 'border-moss/25 bg-moss-bg text-moss'
+                      : 'border-crimson/25 bg-crimson-bg text-crimson'
+                  }`}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>
+                    {asset.inWarranty
+                      ? isZh ? '在保' : 'IN WARRANTY'
+                      : isZh ? '已过保' : 'OUT OF WARRANTY'}{' '}
+                    · {asset.monthsUsed}/{asset.monthsMax} MOS ·{' '}
+                    {asset.hoursUsed.toLocaleString()}/{asset.hoursMax.toLocaleString()} HRS
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      showToast(
+                        isZh
+                          ? `已扫码识别 ${asset.serial}`
+                          : `QR Verified: ${asset.serial}`,
+                      )
+                    }
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] bg-rail px-3 text-xs font-semibold text-white active:scale-[0.98]"
+                  >
+                    <Camera className="h-4 w-4 text-orange-300" />
+                    {isZh ? '扫描铭牌 QR' : 'Scan Nameplate'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAssetIdx((idx) => (idx + 1) % MOBILE_ASSETS.length)
+                    }
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 text-xs font-semibold text-ink hover:bg-well active:scale-[0.98]"
+                  >
+                    <ArrowLeftRight className="h-4 w-4 text-muted" />
+                    {isZh ? '切换设备' : 'Switch Asset'}
+                  </button>
+                </div>
+              </section>
+
+              {/* Hour Meter & Photos */}
+              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    {isZh ? '工时表与现场证据' : 'Hour Meter & Evidence'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                    <CheckCircle2 className="h-3 w-3" /> OCR 98%
+                  </span>
+                </div>
+
+                <div className="flex items-baseline justify-between rounded-[8px] border border-hairline bg-well px-3.5 py-2.5">
+                  <span className="text-xs text-muted">
+                    {isZh ? '核验工时读数' : 'Verified Meter'}
+                  </span>
+                  <span className="font-mono text-[22px] font-bold tabular-nums text-ink">
+                    {asset.hoursUsed.toLocaleString()}{' '}
+                    <span className="text-xs font-medium text-muted">HRS</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { img: '/assets/evidence-serial-plate.jpg', label: isZh ? '1. 铭牌' : '1. Plate' },
+                    { img: '/assets/evidence-hour-meter.jpg', label: isZh ? '2. 表盘' : '2. Meter' },
+                    { img: '/assets/field-reddeer-pad.jpg', label: isZh ? '3. 井场' : '3. Pad' },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="relative aspect-square overflow-hidden rounded-[8px] border border-hairline bg-well"
+                    >
+                      <img
+                        src={item.img}
+                        alt={item.label}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-rail/80 px-1 py-0.5 font-mono text-[9px] text-white">
+                        {item.label}
+                      </span>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExtraPhotos((n) => n + 1);
+                      showToast(
+                        isZh ? '已拍摄并离线暂存新照片' : 'Photo captured locally',
+                      );
+                    }}
+                    className="flex aspect-square flex-col items-center justify-center gap-1 rounded-[8px] border border-dashed border-zinc-400 bg-canvas text-muted active:scale-[0.98]"
+                  >
+                    <Camera className="h-5 w-5" />
+                    <span className="font-mono text-[10px] font-semibold">
+                      +{extraPhotos > 0 ? extraPhotos : isZh ? '拍照' : 'Photo'}
+                    </span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Fault Component & Voice Memo */}
+              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    {isZh ? '故障部件与语音手记' : 'Fault Component & Memo'}
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold text-crimson">
+                    {isZh ? '已锚定热点' : 'PINNED'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('twin')}
+                  className="flex min-h-[50px] w-full items-center justify-between gap-2 rounded-[8px] border border-crimson/25 bg-crimson-bg px-3 py-2 text-left active:scale-[0.99]"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-crimson" />
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-ink">
+                        #{part.id} {isZh ? part.nameZh : part.nameEn}
+                      </div>
+                      <div className="truncate font-mono text-[10px] text-crimson">
+                        {part.code} · SRT {part.srtHours}h
+                      </div>
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-crimson">
+                    {isZh ? '3D 选件' : '3D'}
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
+                </button>
+
+                <div className="space-y-2 rounded-[8px] border border-hairline bg-well p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex h-6 items-center gap-1">
+                      {[10, 18, 24, 14, 20, 12].map((h, i) => (
+                        <span
+                          key={i}
+                          className={`w-1 rounded-full bg-amber-signal ${
+                            recording ? 'wave-bar' : ''
+                          }`}
+                          style={{ height: `${h}px`, animationDelay: `${i * 0.1}s` }}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecording((r) => !r);
+                        if (recording) {
+                          setMemoText(
+                            isZh
+                              ? '“-28°C 启动马达安装螺栓严重锈死，烤枪解冻拆卸额外耗时 0.6 小时。”'
+                              : '“-28°C starter mount bolt seized, torch thaw required ~0.6h extra.”',
+                          );
+                        }
+                      }}
+                      className={`flex min-h-[44px] items-center gap-2 rounded-[8px] px-3.5 text-xs font-semibold text-white active:scale-[0.98] ${
+                        recording ? 'bg-crimson' : 'bg-amber-signal'
+                      }`}
+                    >
+                      {recording ? (
+                        <>
+                          <MicOff className="h-4 w-4" />{' '}
+                          {isZh ? '停止录音' : 'Stop'}
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-4 w-4" />{' '}
+                          {isZh ? '按住语音录入' : 'Voice Memo'}
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-xs leading-relaxed text-ink">{memoText}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setColdFlag((v) => !v)}
+                  className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[8px] border border-hairline bg-canvas px-3.5 py-2 text-left"
+                >
+                  <span className="flex items-center gap-2 text-xs font-medium text-ink">
+                    <Snowflake className="h-4 w-4 text-amber-signal" />
+                    {isZh
+                      ? '标记极寒腐蚀覆写申请（≤ -20°C）'
+                      : 'Flag Cold-Weather Override (≤ -20°C)'}
+                  </span>
+                  <span
+                    className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                      coldFlag ? 'justify-end bg-amber-signal' : 'justify-start bg-zinc-400'
+                    }`}
+                  >
+                    <span className="h-5 w-5 rounded-full bg-white" />
+                  </span>
+                </button>
+              </section>
+
+              {/* Inline Primary Save Button */}
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                className="flex min-h-[52px] w-full flex-col items-center justify-center rounded-[10px] bg-rail px-4 py-2 text-white active:scale-[0.98]"
+              >
+                <span className="text-[13px] font-semibold">
+                  {isZh
+                    ? '保存至离线队列（联网自动同步）'
+                    : 'Save to Offline Queue'}
+                </span>
+                <span className="font-mono text-[10px] text-zinc-400">
+                  {isZh
+                    ? '无信号时加密存于本机 IndexedDB/LocalStorage'
+                    : 'Auto-syncs on LTE / Wi-Fi'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {tab === 'twin' && (
+            <div className="space-y-3.5">
+              {/* Interactive Cutaway */}
+              <section className="relative flex h-[310px] items-center justify-center overflow-hidden rounded-[12px] border border-hairline bg-viewport">
+                <img
+                  src="/assets/hero-generator-twin.jpg"
+                  alt="G100-T4F 3D Cutaway"
+                  className="h-full w-full object-contain p-2 transition-transform duration-300"
+                  style={{
+                    transform: `scale(${exploded ? 1.12 : 1}) rotate(${
+                      rotated ? 6 : 0
+                    }deg)`,
+                  }}
+                />
+                <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-muted">
+                  ISO-CUTAWAY · CACHED v2.4
+                </span>
+
+                {CUTAWAY_PARTS.map((p) => {
+                  const selected = p.id === partId;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPartId(p.id)}
+                      style={{ top: `${p.topPct}%`, left: `${p.leftPct}%` }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 focus:outline-none"
+                    >
+                      {selected && p.isFault && (
+                        <span className="pin-pulse-ring absolute -inset-1 rounded-full bg-crimson" />
+                      )}
+                      <span
+                        className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold shadow ${
+                          p.isFault
+                            ? 'border-white bg-crimson text-white'
+                            : p.isAmber
+                              ? 'border-white bg-amber-signal text-white'
+                              : selected
+                                ? 'border-amber-signal bg-rail text-white'
+                                : 'border-ink bg-paper text-ink'
+                        }`}
+                      >
+                        {p.id}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setExploded((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-semibold ${
+                      exploded
+                        ? 'border-rail bg-rail text-white'
+                        : 'border-hairline bg-paper/95 text-ink'
+                    }`}
+                  >
+                    <Layers className="h-3 w-3" /> {isZh ? '放大' : 'Zoom'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRotated((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded border border-hairline bg-paper/95 px-2 py-1 font-mono text-[10px] font-semibold text-ink"
+                  >
+                    <RotateCw className="h-3 w-3" /> {isZh ? '旋转' : 'Rotate'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExploded(false);
+                      setRotated(false);
+                      setPartId('03');
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-hairline bg-paper/95 px-2 py-1 font-mono text-[10px] font-semibold text-ink"
+                  >
+                    <RotateCcw className="h-3 w-3" /> {isZh ? '重置' : 'Reset'}
+                  </button>
+                </div>
+              </section>
+
+              {/* Selected Part Detail */}
+              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-ink">
+                      #{part.id} {isZh ? part.nameZh : part.nameEn}
+                    </h2>
+                    <p className="font-mono text-[11px] text-muted">
+                      {part.code} · {part.owner}
+                    </p>
+                  </div>
+                  {part.isFault && (
+                    <span className="rounded bg-crimson-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-crimson">
+                      {isZh ? '故障热点' : 'FAULT PIN'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-[8px] border border-hairline bg-well p-2.5">
+                    <span className="font-mono text-[10px] text-muted">
+                      {isZh ? '双维在保' : 'Coverage'}
+                    </span>
+                    <div className="mt-1 inline-block rounded bg-moss-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                      {isZh ? '在保 (18.3/24月)' : 'IN WARRANTY'}
+                    </div>
+                  </div>
+                  <div className="rounded-[8px] border border-hairline bg-well p-2.5">
+                    <span className="font-mono text-[10px] text-muted">
+                      {isZh ? 'SRT 标准工时' : 'SRT Cap'}
+                    </span>
+                    <div className="mt-1 font-mono text-sm font-bold tabular-nums text-ink">
+                      {part.srtHours} HRS
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-hairline pt-2.5 text-xs text-muted">
+                  <div className="flex items-center gap-1.5 text-ink">
+                    <Package className="h-3.5 w-3.5 text-muted" />
+                    <span>
+                      RMA：{part.rmaRequired ? (isZh ? '必退' : 'Yes') : (isZh ? '免退' : 'No')} ·{' '}
+                      {isZh ? part.rmaNoteZh : part.rmaNoteEn}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-1.5">
+                    <Snowflake className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                    <span>{isZh ? part.coldNoteZh : part.coldNoteEn}</span>
+                  </div>
+                </div>
+
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                  {CUTAWAY_PARTS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPartId(p.id)}
+                      className={`shrink-0 rounded border px-2.5 py-1.5 font-mono text-[11px] font-medium ${
+                        p.id === partId
+                          ? 'border-rail bg-rail text-white'
+                          : 'border-hairline bg-well text-ink'
+                      }`}
+                    >
+                      #{p.id} {isZh ? p.nameZh.slice(0, 4) : p.nameEn.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('capture');
+                    showToast(
+                      isZh
+                        ? `已选中 #${part.id} ${part.nameZh}`
+                        : `Selected #${part.id} for claim`,
+                    );
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white active:scale-[0.98]"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  {isZh
+                    ? `选定该配件返回报修 (#${part.id})`
+                    : `Select for Field Capture (#${part.id})`}
+                </button>
+              </section>
+            </div>
+          )}
+
+          {tab === 'queue' && (
+            <div className="space-y-4">
+              {/* Connection Card */}
+              <section className="rounded-[12px] border border-hairline bg-rail p-4 text-white">
+                <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                  <span className="flex items-center gap-2 text-xs font-medium">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isOnline ? 'bg-emerald-400' : 'bg-orange-400'
+                      }`}
+                    />
+                    {isOnline
+                      ? isZh ? 'LTE 信号正常' : 'LTE Connected'
+                      : isZh ? '信号极弱 / 离线' : 'Weak / Offline'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setWifiOnly((v) => !v)}
+                    className="flex items-center gap-1.5 font-mono text-[10px] text-zinc-300"
+                  >
+                    <span>{isZh ? '仅 Wi-Fi 上传' : 'Wi-Fi Only'}</span>
+                    <span
+                      className={`flex h-4 w-8 items-center rounded-full p-0.5 ${
+                        wifiOnly ? 'justify-end bg-amber-signal' : 'justify-start bg-zinc-600'
+                      }`}
+                    >
+                      <span className="h-3 w-3 rounded-full bg-white" />
+                    </span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-3 font-mono text-[11px]">
+                  <div>
+                    <span className="font-semibold text-orange-400">
+                      {pendingCount} {isZh ? '待同步' : 'Pending'}
+                    </span>
+                  </div>
+                  <div className="border-x border-zinc-800 text-center text-zinc-200">
+                    12.4 MB
+                  </div>
+                  <div className="text-right text-zinc-400">06:15 AM</div>
+                </div>
+              </section>
+
+              {/* Queue List */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-muted">
+                    {isZh ? '待上传离线草稿队列' : 'Pending Upload Queue'}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={handleSyncAll}
+                    className="inline-flex items-center gap-1 rounded border border-hairline bg-paper px-2.5 py-1 font-mono text-[10px] font-semibold text-ink hover:bg-well"
+                  >
+                    <RefreshCw className="h-3 w-3 text-amber-signal" />
+                    {isZh ? '立即重试全部' : 'Retry All'}
+                  </button>
+                </div>
+
+                {queue.map((item) => (
+                  <article
+                    key={item.id}
+                    className={`rounded-[10px] border border-hairline border-l-4 bg-paper p-3.5 ${
+                      item.status === 'conflict'
+                        ? 'border-l-crimson'
+                        : item.status === 'waiting'
+                          ? 'border-l-amber-signal'
+                          : item.status === 'synced'
+                            ? 'border-l-moss'
+                            : 'border-l-zinc-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-ink">
+                        {item.id} · {item.assetSerial}
+                      </span>
+                      <span className="font-mono text-[10px] text-muted">
+                        {item.createdAt}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-ink">
+                      {isZh ? item.summaryZh : item.summaryEn}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted">
+                        {isZh ? item.detailZh : item.detailEn} · {item.sizeLabel}
+                      </span>
+                      {item.status === 'conflict' ? (
+                        <button
+                          type="button"
+                          onClick={() => setConflictItem(item)}
+                          className="rounded-[6px] border border-crimson bg-crimson-bg px-2.5 py-1 text-[11px] font-semibold text-crimson"
+                        >
+                          {isZh ? '处理冲突' : 'Resolve'}
+                        </button>
+                      ) : item.status === 'synced' ? (
+                        <span className="rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                          {isZh ? '已同步' : 'SYNCED'}
+                        </span>
+                      ) : item.status === 'waiting' ? (
+                        <span className="rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
+                          {isZh ? '等待信号' : 'WAITING'}
+                        </span>
+                      ) : (
+                        <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                          {isZh ? '就绪待传' : 'READY'}
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </section>
+
+              {/* Offline Packs */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-muted">
+                    {isZh ? '本地预缓存离线参考包' : 'Cached Offline Reference Packs'}
+                  </h2>
+                  <span className="font-mono text-[10px] text-muted">
+                    {isZh ? '零信号就绪' : 'Zero-Signal Ready'}
+                  </span>
+                </div>
+                <div className="divide-y divide-hairline rounded-[12px] border border-hairline bg-paper">
+                  {OFFLINE_PACKS.map((pk) => (
+                    <div
+                      key={pk.id}
+                      className="flex items-center justify-between gap-2 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-medium text-ink">
+                          {isZh ? pk.titleZh : pk.titleEn}
+                        </div>
+                        <div className="font-mono text-[10px] text-muted">
+                          {pk.meta}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                        CACHED
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    showToast(
+                      isZh
+                        ? '已校验全部管辖区域离线包为最新'
+                        : 'All territory packs up to date',
+                    )
+                  }
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"
+                >
+                  <Download className="h-4 w-4 text-orange-300" />
+                  {isZh
+                    ? '更新全部管辖区域离线包'
+                    : 'Download Territory Offline Packs'}
+                </button>
+              </section>
+            </div>
+          )}
+
+          {tab === 'assets' && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 py-2">
+                <Search className="h-4 w-4 text-muted" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    isZh ? '搜索序列号、型号或井场…' : 'Search serial, model, site...'
+                  }
+                  className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+                />
+              </div>
+              {filteredAssets.map((a, idx) => (
+                <button
+                  key={a.serial}
+                  type="button"
+                  onClick={() => {
+                    setAssetIdx(MOBILE_ASSETS.findIndex((x) => x.serial === a.serial));
+                    setTab('capture');
+                    showToast(
+                      isZh ? `已切换至 ${a.serial}` : `Switched to ${a.serial}`,
+                    );
+                  }}
+                  className="w-full rounded-[12px] border border-hairline bg-paper p-4 text-left transition-colors hover:bg-well/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-ink">
+                      {a.serial}
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        a.inWarranty
+                          ? 'bg-moss-bg text-moss'
+                          : 'bg-crimson-bg text-crimson'
+                      }`}
+                    >
+                      {a.inWarranty
+                        ? isZh ? '在保' : 'IN WARRANTY'
+                        : isZh ? '过保' : 'EXPIRED'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium text-ink">
+                    {a.model} · {isZh ? a.descZh : a.descEn}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10px] text-muted">
+                    {a.site} · {a.tempC}°C · {a.engineOem}
+                  </p>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-muted">
+                    <span>
+                      {a.monthsUsed}/{a.monthsMax} MOS · {a.hoursUsed}/{a.hoursMax} HRS
+                    </span>
+                    <span className="text-amber-signal font-semibold">
+                      #{idx + 1} {isZh ? '去报修 →' : 'Capture →'}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </main>
+
+        {/* Conflict Resolution Modal */}
+        {conflictItem && (
+          <div className="absolute inset-0 z-50 flex items-end bg-black/50 p-3 sm:items-center">
+            <div className="w-full rounded-[14px] border border-hairline bg-paper p-4 shadow-xl">
+              <div className="flex items-center gap-2 text-crimson">
+                <TriangleAlert className="h-5 w-5" />
+                <h3 className="font-display text-base font-semibold">
+                  {isZh ? '解决小时表读数冲突' : 'Resolve Hour Meter Conflict'}
+                </h3>
+              </div>
+              <p className="mt-1.5 text-xs text-muted">
+                {conflictItem.assetSerial} ({conflictItem.id})
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleResolveConflict('local')}
+                  className="rounded-[8px] border border-hairline bg-canvas p-3 text-left hover:border-amber-signal"
+                >
+                  <div className="font-mono text-[10px] text-muted">
+                    {isZh ? '保留本地 OCR' : 'Keep Local OCR'}
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-bold text-ink">
+                    2,104 HRS
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResolveConflict('server')}
+                  className="rounded-[8px] border border-hairline bg-canvas p-3 text-left hover:border-amber-signal"
+                >
+                  <div className="font-mono text-[10px] text-muted">
+                    {isZh ? '采纳云端最新' : 'Use Server Value'}
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-bold text-ink">
+                    2,118 HRS
+                  </div>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConflictItem(null)}
+                className="mt-3 w-full rounded-[8px] border border-hairline py-2 text-xs font-medium text-muted"
+              >
+                {isZh ? '稍后处理' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Toast */}
+        {toast && (
+          <div className="pointer-events-none absolute bottom-20 left-1/2 z-40 w-[90%] -translate-x-1/2 rounded-[8px] bg-rail px-3 py-2 text-center font-mono text-[11px] font-medium text-white shadow-lg">
+            {toast}
+          </div>
+        )}
+
+        {/* Bottom 4-Tab Navigation */}
+        <nav className="sticky bottom-0 z-30 grid grid-cols-4 border-t border-hairline bg-paper px-1 py-1.5">
+          {[
+            { id: 'capture' as const, icon: Camera, label: isZh ? '离线采集' : 'Capture' },
+            { id: 'twin' as const, icon: Box, label: isZh ? '3D 选件' : '3D Twin' },
+            {
+              id: 'queue' as const,
+              icon: CloudUpload,
+              label: isZh ? '同步队列' : 'Sync Queue',
+              badge: pendingCount > 0 ? pendingCount : undefined,
+            },
+            { id: 'assets' as const, icon: Wrench, label: isZh ? '车队台账' : 'Assets' },
+          ].map((nav) => {
+            const active = tab === nav.id;
+            const Icon = nav.icon;
+            return (
+              <button
+                key={nav.id}
+                type="button"
+                onClick={() => setTab(nav.id)}
+                className={`relative flex flex-col items-center justify-center rounded-[8px] py-1.5 text-[10px] font-semibold transition-colors ${
+                  active ? 'bg-well text-amber-signal' : 'text-muted hover:text-ink'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="mt-0.5">{nav.label}</span>
+                {nav.badge !== undefined && (
+                  <span className="absolute right-3 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-signal px-1 font-mono text-[9px] font-bold text-white tabular-nums">
+                    {nav.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Subtle hidden icon usage marker */}
+        <span className="hidden">
+          <CloudOff />
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export default App;

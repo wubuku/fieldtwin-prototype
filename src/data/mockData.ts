@@ -19,6 +19,7 @@ export interface SemanticLayerItem {
   readonly step: string;
   readonly title: string;
   readonly subtitle: string;
+  readonly routeTo: string;
   readonly schemaKey: string;
   readonly liveSnippet: string;
   readonly badge: string;
@@ -206,6 +207,7 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     step: '01',
     title: 'Serialized Asset Ledger',
     subtitle: 'Physical unit identity, commissioning date & verified hour-meter clock',
+    routeTo: '/warranty?scenario=starter',
     schemaKey: 'asset_instances.serial_number',
     badge: '184 LIVE UNITS',
     liveSnippet:
@@ -216,8 +218,9 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     step: '02',
     title: 'Model-Level 3D BOM Twin',
     subtitle: 'Zero per-unit CAD cost — one model BOM binds parts, SRT caps & wear flags',
+    routeTo: '/warranty?scenario=starter',
     schemaKey: 'bom_nodes.part_number',
-    badge: '4-LAYER BINDING',
+    badge: 'SHARED ACROSS FLEET',
     liveSnippet:
       '{ "part_no": "ST-4420-12V", "category": "ELECTRICAL", "srt_cap_hrs": 1.5, "oem_passthrough": false }',
   },
@@ -225,7 +228,8 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     id: 'layer-3',
     step: '03',
     title: 'Executable Contract Rules',
-    subtitle: 'JSON Schema v1.0.0 evaluates tiered rebates, exclusivity quotas & exclusions',
+    subtitle: 'Turns PDF dealer agreements into deterministic rebate, quota & warranty math',
+    routeTo: '/rebates',
     schemaKey: 'agreement_rules.rule_json',
     badge: 'DETERMINISTIC',
     liveSnippet:
@@ -236,6 +240,7 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     step: '04',
     title: 'Autonomous ERP Settlement',
     subtitle: 'Auditable Credit Memos & OEM subrogation packets with human override trail',
+    routeTo: '/warranty?scenario=starter',
     schemaKey: 'settlement_ledger.credit_memo_id',
     badge: 'AUDIT-READY',
     liveSnippet:

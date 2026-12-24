@@ -1,5 +1,13 @@
 import * as React from 'react';
-import { Code2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Code2,
+  Layers3,
+  Sparkles,
+} from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -16,10 +24,12 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
   onSelectLayer,
 }) => {
   const { t } = useLocale();
+  const [showXray, setShowXray] = useState<boolean>(false);
+  const activeCopy = t.layers[activeLayer.id as 'layer-1' | 'layer-2' | 'layer-3' | 'layer-4'];
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
             {t.home.archLabel}
@@ -28,9 +38,41 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
             {t.home.archTitle}
           </h2>
         </div>
-        <span className="font-mono text-[11px] text-slate-muted">
-          {t.home.archHint}
-        </span>
+
+        {/* Default-collapsed Architecture X-Ray toggle */}
+        <div className="flex items-center gap-3">
+          <span className="hidden font-mono text-[11px] text-slate-muted xl:inline">
+            {t.home.archHint}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showXray}
+            onClick={() => setShowXray((prev) => !prev)}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-[6px] border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors',
+              showXray
+                ? 'border-amber-signal bg-amber-tint text-amber-signal dark:bg-amber-signal/15'
+                : 'border-hairline bg-paper text-slate-muted hover:text-ink dark:border-zinc-800 dark:bg-zinc-950',
+            )}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            <span>{t.home.archXrayLabel}</span>
+            <span
+              className={cn(
+                'inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors',
+                showXray ? 'bg-amber-signal' : 'bg-zinc-300 dark:bg-zinc-700',
+              )}
+            >
+              <span
+                className={cn(
+                  'h-3 w-3 rounded-full bg-white transition-transform duration-150',
+                  showXray ? 'translate-x-3' : 'translate-x-0',
+                )}
+              />
+            </span>
+          </button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">
@@ -61,29 +103,76 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
                     {layer.step}
                   </span>
                   <Badge tone={isSelected ? 'rail' : 'neutral'}>
-                    {copy?.badge ?? layer.badge}
+                    {copy.badge}
                   </Badge>
                 </div>
                 <div className="mt-2.5 font-display text-sm font-semibold text-ink dark:text-zinc-100">
-                  {copy?.title ?? layer.title}
+                  {copy.title}
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-slate-muted dark:text-zinc-400">
-                  {copy?.subtitle ?? layer.subtitle}
+                  {copy.subtitle}
                 </p>
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-hairline bg-rail px-5 py-3.5 text-zinc-100 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-          <div className="flex items-center gap-2 font-mono text-[11px] text-amber-400">
-            <Code2 className="h-4 w-4 shrink-0" />
-            <span>{activeLayer.schemaKey}</span>
+        {/* Business-Readable Live Summary Strip (Default View) */}
+        <div className="grid grid-cols-1 gap-4 border-t border-hairline bg-rail px-5 py-4 text-zinc-100 md:grid-cols-12 md:items-center dark:border-zinc-800">
+          <div className="space-y-1 md:col-span-3">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-amber-400">
+              <Layers3 className="h-3.5 w-3.5 shrink-0" />
+              <span>{activeCopy.field1Label}</span>
+            </div>
+            <div className="font-mono text-xs font-semibold text-white">
+              {activeCopy.field1Value}
+            </div>
           </div>
-          <code className="overflow-x-auto font-mono text-[11px] text-zinc-200">
-            {activeLayer.liveSnippet}
-          </code>
+
+          <div className="space-y-1 border-t border-zinc-800 pt-3 md:col-span-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span>{activeCopy.field2Label}</span>
+            </div>
+            <div className="text-xs font-medium text-zinc-100">
+              {activeCopy.field2Value}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-zinc-800 pt-3 sm:flex-row sm:items-center sm:justify-between md:col-span-5 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span>{activeCopy.outcomeLabel}</span>
+              </div>
+              <div className="text-xs leading-relaxed text-zinc-200">
+                {activeCopy.outcomeValue}
+              </div>
+            </div>
+
+            <Link
+              to={activeLayer.routeTo}
+              className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-mono text-[11px] font-medium text-white transition-colors hover:border-amber-signal hover:text-amber-300"
+            >
+              {activeCopy.ctaLabel}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
+
+        {/* Optional Collapsible Architecture X-Ray Drawer (OFF by default) */}
+        {showXray && (
+          <div className="flex flex-col gap-2 border-t border-zinc-800 bg-zinc-950 px-5 py-3 text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 font-mono text-[11px] text-amber-400">
+              <Code2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{t.home.archXrayActive}:</span>
+              <span className="text-zinc-100">{activeLayer.schemaKey}</span>
+            </div>
+            <code className="overflow-x-auto font-mono text-[11px] text-zinc-400">
+              {activeLayer.liveSnippet}
+            </code>
+          </div>
+        )}
       </Card>
     </section>
   );

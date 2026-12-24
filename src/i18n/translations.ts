@@ -43,6 +43,8 @@ export interface TranslationDictionary {
     readonly archLabel: string;
     readonly archTitle: string;
     readonly archHint: string;
+    readonly archXrayLabel: string;
+    readonly archXrayActive: string;
   };
   readonly warranty: {
     readonly backToHome: string;
@@ -114,6 +116,13 @@ export interface TranslationDictionary {
       readonly title: string;
       readonly subtitle: string;
       readonly badge: string;
+      readonly field1Label: string;
+      readonly field1Value: string;
+      readonly field2Label: string;
+      readonly field2Value: string;
+      readonly outcomeLabel: string;
+      readonly outcomeValue: string;
+      readonly ctaLabel: string;
     }
   >;
   readonly queue: Record<
@@ -195,9 +204,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       unitsSuffix: 'Units',
       autoAdjudicated: 'Auto-Adjudicated',
       openRebatesSimulatorBtn: 'Open FY26 Rebates & Quota Simulator',
-      archLabel: 'Architecture · 4-Layer Semantic Binding',
-      archTitle: 'How Physical Machine State Drives Deterministic Settlement',
-      archHint: 'Select any layer to inspect live payload',
+      archLabel: 'End-to-End Closed Loop',
+      archTitle: 'From Oilfield Machine State to Settled Credit Memo',
+      archHint: 'Click any step to inspect how this unit flows through FieldTwin',
+      archXrayLabel: 'Architecture X-Ray',
+      archXrayActive: 'Schema Binding Exposed',
     },
     warranty: {
       backToHome: 'Back to Command Overview',
@@ -293,21 +304,49 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         title: 'Serialized Asset Ledger',
         subtitle: 'Physical unit identity, commissioning date & verified hour-meter clock',
         badge: '184 LIVE UNITS',
+        field1Label: 'Live Unit Example',
+        field1Value: 'PH-G100-2024-88412 · G100-T4F',
+        field2Label: 'Verified Field Clock',
+        field2Value: '1,842.4 HRS · Red Deer Pad #14, AB (-28°C)',
+        outcomeLabel: 'Why It Matters',
+        outcomeValue: 'Ends spreadsheet disputes over when warranty coverage started.',
+        ctaLabel: 'Inspect Unit',
       },
       'layer-2': {
         title: 'Model-Level 3D BOM Twin',
         subtitle: 'Zero per-unit CAD cost — one model BOM binds parts, SRT caps & wear flags',
-        badge: '4-LAYER BINDING',
+        badge: 'SHARED ACROSS FLEET',
+        field1Label: 'Selected BOM Part',
+        field1Value: 'ST-4420-12V · 12V-HD Starter',
+        field2Label: 'Bound Repair Policy',
+        field2Value: 'SRT Cap 1.5 HRS @ $125/hr · Core Electrical',
+        outcomeLabel: 'Why It Matters',
+        outcomeValue: 'Build one 3D model per SKU; tap any part to pull exact SRT caps.',
+        ctaLabel: 'Open 3D Twin',
       },
       'layer-3': {
         title: 'Executable Contract Rules',
-        subtitle: 'JSON Schema v1.0.0 evaluates tiered rebates, exclusivity quotas & exclusions',
+        subtitle: 'Turns PDF dealer agreements into deterministic rebate, quota & warranty math',
         badge: 'DETERMINISTIC',
+        field1Label: 'Active Agreement',
+        field1Value: 'PowerHaus FY26 · AGR-CA-2026-PH01',
+        field2Label: 'Live Triggered Clauses',
+        field2Value: 'Dual-Clock PASS + Tier-3 Cliff ($80K away)',
+        outcomeLabel: 'Why It Matters',
+        outcomeValue: 'Zero manual spreadsheet errors on retroactive rebates or exclusions.',
+        ctaLabel: 'Simulate Rules',
       },
       'layer-4': {
         title: 'Autonomous ERP Settlement',
         subtitle: 'Auditable Credit Memos & OEM subrogation packets with human override trail',
         badge: 'AUDIT-READY',
+        field1Label: 'Generated Settlement',
+        field1Value: 'Credit Memo CM-2026-4418 ($487.50)',
+        field2Label: 'Human-in-the-Loop Control',
+        field2Value: 'Optional -28°C Cold Override (+$142.50 CAD)',
+        outcomeLabel: 'Why It Matters',
+        outcomeValue: 'AI computes every dollar; experienced managers still make the final call.',
+        ctaLabel: 'Adjudicate',
       },
     },
     queue: {
@@ -426,9 +465,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       unitsSuffix: '台',
       autoAdjudicated: '规则引擎自动核定率',
       openRebatesSimulatorBtn: '进入 FY26 返利与年度配额推演',
-      archLabel: '核心架构 · 四层语义绑定',
-      archTitle: '物理设备实时状态如何驱动确定性合同结算',
-      archHint: '点击任意层级查看实时 JSON 载荷',
+      archLabel: '端到端业务闭环',
+      archTitle: '一台油田设备如何从现场状态直达财务结算',
+      archHint: '点击任意步骤，查看当前机组在对应环节的实际流转结果',
+      archXrayLabel: '架构透视',
+      archXrayActive: '底层 Schema 映射已展开',
     },
     warranty: {
       backToHome: '返回总览首页',
@@ -524,21 +565,49 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         title: '序列号设备数字账本',
         subtitle: '单台设备唯一身份、投运日期与双维度质保时钟',
         badge: '184 台在网',
+        field1Label: '当前在网实例',
+        field1Value: 'PH-G100-2024-88412 · G100-T4F',
+        field2Label: '现场实测时钟',
+        field2Value: '1,842.4 小时 · Red Deer 14 号井场 (-28°C)',
+        outcomeLabel: '解决什么痛点',
+        outcomeValue: '替代手工 Excel 台账，彻底消除质保起算日与小时数扯皮。',
+        ctaLabel: '查看机组',
       },
       'layer-2': {
         title: '机型级 3D BOM 孪生',
-        subtitle: '零单台建模成本——按机型复用 3D 爆炸图，直绑配件、SRT 上限与易损件标记',
-        badge: '四层语义绑定',
+        subtitle: '零单台建模成本——按机型复用 3D 剖面图，直绑配件、SRT 上限与易损件标记',
+        badge: '全车队复用',
+        field1Label: '选中故障部件',
+        field1Value: 'ST-4420-12V · 12V 重载起动马达',
+        field2Label: '绑定维修标准',
+        field2Value: 'SRT 工时上限 1.5h @ $125/h · 电气核心件',
+        outcomeLabel: '解决什么痛点',
+        outcomeValue: '按机型只建一次 3D 模型，点选部件即出标准工时与保修归属。',
+        ctaLabel: '查看 3D 孪生',
       },
       'layer-3': {
         title: '可执行合同规则引擎',
-        subtitle: 'JSON Schema v1.0.0 确定性计算阶梯返利、独家配额与免责条款',
-        badge: '确定性计算',
+        subtitle: '把静态 PDF 经销合同转化为确定性阶梯返利、独家配额与免责算账逻辑',
+        badge: '确定性算账',
+        field1Label: '当前生效协议',
+        field1Value: 'PowerHaus FY26 · AGR-CA-2026-PH01',
+        field2Label: '实时命中条款',
+        field2Value: '双时钟通过 + 距第 3 档追溯跃迁仅差 $80K',
+        outcomeLabel: '解决什么痛点',
+        outcomeValue: '全额追溯返利、退货冲销与易损件免责全部自动算清，零歧义。',
+        ctaLabel: '推演合同规则',
       },
       'layer-4': {
         title: '自动化 ERP 结算闭环',
-        subtitle: '生成可审计贷项凭证（Credit Memo）与 OEM 追偿包，保留人工覆写轨迹',
+        subtitle: '一键生成可审计贷项凭证与原厂追偿包，保留人工覆写审批轨迹',
         badge: '可审计入账',
+        field1Label: '自动产出凭证',
+        field1Value: '贷项凭证 CM-2026-4418 ($487.50 CAD)',
+        field2Label: '人工拍板覆写',
+        field2Value: '支持授权 -28°C 极寒例外补贴 (+$142.50 CAD)',
+        outcomeLabel: '解决什么痛点',
+        outcomeValue: 'AI 负责算清每一分钱，资深经理结合现场人情味做最终拍板。',
+        ctaLabel: '进入理赔审批',
       },
     },
     queue: {

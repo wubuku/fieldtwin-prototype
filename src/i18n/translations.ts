@@ -667,7 +667,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         faultCode: 'SPN-157 FMI-18（油轨压力偏低）',
         verdictLabel: 'OEM 穿透转嫁（不扣经销储备金）',
         verdictSummary:
-          '动力总成部件属于一级发动机原厂（Kubota Canada）直保范围。经销商准备金支出 $0.00，FieldTwin 自动打包证据链直推久保田质保门户完成代位追偿。',
+          '该部件属于核心外购件原厂（Kubota Canada）穿透质保范围。经销商准备金支出 $0.00，FieldTwin 自动打包证据链直推对应外购件原厂质保门户完成代位追偿。',
         overrideReason: '',
         actionLabel: '发送久保田 OEM 追偿包',
         settledMessage: '代位追偿数据包 SUB-KB-9921 已发送至 Kubota Canada 质保门户。',

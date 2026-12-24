@@ -762,7 +762,7 @@ export const EngineOemSubrogationView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P8 · Kubota 发动机原厂 · 追偿协同' : 'P8 · Kubota Canada · Subrogation Portal'}
+        eyebrow={isZh ? 'P8 · 核心外购件原厂（Kubota）· 追偿协同' : 'P8 · Tier-1 Component OEM (Kubota) · Subrogation'}
         title={isZh ? '授权代位追偿证据包（只读视图）' : 'Authorized Pass-Through Subrogation Packets'}
         desc={
           isZh

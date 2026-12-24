@@ -352,7 +352,7 @@ export const EngineeringBomView: React.FC = () => {
         desc={
           isZh
             ? '按机型批次维护唯一 3D 热点与标准工时，边际成本接近零。该角色默认屏蔽所有商业折扣与返利价格。'
-            : 'Maintain model-revision 3D hotspots, SRT caps, and pass-through engine mappings. Commercial pricing is hidden for this role.'
+            : 'Maintain model-revision 3D hotspots, SRT caps, and pass-through Tier-1 component mappings. Commercial pricing is hidden for this role.'
         }
         badge={isZh ? '已屏蔽商业返利/折扣' : 'Commercial Pricing Hidden'}
         badgeVariant="neutral"
@@ -694,7 +694,7 @@ export const DealerExecView: React.FC = () => {
         badgeVariant="moss"
         action={
           <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
-              {isZh ? '模拟再补货 2 台发电机' : 'Simulate Adding 2 Units'}
+              {isZh ? '打开 Q4 补单返利模拟器' : 'Open Q4 Restock Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
         }

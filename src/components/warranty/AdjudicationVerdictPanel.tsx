@@ -231,18 +231,22 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                 type="button"
                 role="switch"
                 aria-checked={coldWeatherOverride}
-                disabled={!canApproveOverride}
+                disabled={!canApproveOverride || isSettled}
                 onClick={onToggleOverride}
                 title={
-                  !canApproveOverride
+                  isSettled
                     ? isZh
-                      ? '仅主机厂理赔审批人（P1/P10）可操作人工覆写'
-                      : 'Only OEM adjudicators (P1/P10) can authorize overrides'
-                    : undefined
+                      ? '贷项单已签发结案（Append-Only），人工覆写已锁定'
+                      : 'Credit Memo already issued (Append-Only); override is locked'
+                    : !canApproveOverride
+                      ? isZh
+                        ? '仅主机厂理赔审批人（P1/P10）可操作人工覆写'
+                        : 'Only OEM adjudicators (P1/P10) can authorize overrides'
+                      : undefined
                 }
                 className={cn(
                   'relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',
-                  canApproveOverride ? 'cursor-pointer' : 'cursor-not-allowed opacity-50',
+                  canApproveOverride && !isSettled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50',
                   coldWeatherOverride ? 'bg-amber-signal' : 'bg-zinc-300 dark:bg-zinc-700',
                 )}
               >

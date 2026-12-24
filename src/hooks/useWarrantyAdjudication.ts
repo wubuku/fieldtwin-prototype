@@ -52,7 +52,7 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
   };
 
   const toggleColdWeatherOverride = () => {
-    if (!scenario.supportsColdWeatherOverride) return;
+    if (!scenario.supportsColdWeatherOverride || settledScenarios[scenario.id]) return;
     setColdWeatherOverride((prev) => !prev);
   };
 

@@ -77,6 +77,11 @@ const RouteGuard: React.FC<{
   );
 };
 
+const FallbackRedirect: React.FC = () => {
+  const { persona } = usePersona();
+  return <Navigate to={persona.defaultRoute} replace />;
+};
+
 export interface AppProps {
   readonly basename?: string;
 }
@@ -126,7 +131,7 @@ export const App: React.FC<AppProps> = ({ basename }) => {
               <Route path="/role/end-user-qr" element={<EndUserQrView />} />
               <Route path="/role/system-agent" element={<SystemAgentPipelineView />} />
               <Route path="/role/platform-ops" element={<PlatformOpsView />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<FallbackRedirect />} />
             </Routes>
           </AppLayout>
         </BrowserRouter>

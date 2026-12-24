@@ -7,6 +7,10 @@ import {
   TrendingUp,
   Award,
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Code2,
+  ShieldCheck,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,7 +31,9 @@ export interface RebatesQuotaPageProps {
 export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
   className,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const isZh = locale === 'zh';
+  const [showRuleJson, setShowRuleJson] = React.useState(false);
   const {
     calcMode,
     setCalcMode,
@@ -226,6 +232,79 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </div>
         </Card>
       </div>
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-amber-signal" />
+            <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {isZh ? '独家代理治理条款与例外口径' : 'Exclusivity Governance & Carve-Out Rules'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRuleJson((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-[5px] border border-hairline bg-canvas px-2.5 py-1 font-mono text-[11px] font-medium text-ink transition-colors hover:bg-well dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <Code2 className="h-3.5 w-3.5 text-amber-signal" />
+            {isZh ? '可执行规则 JSON' : 'Rule JSON'}
+            {showRuleJson ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '大客户直采例外 (House Accounts)' : 'House Accounts Carve-Out'}
+            </div>
+            <div className="mt-1 font-mono text-xs font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? `${DEALER_CONTEXT.houseAccountCreditPct}% 计入配额 · 返利剔除`
+                : `${DEALER_CONTEXT.houseAccountCreditPct}% Quota Credit · Rebate Excl.`}
+            </div>
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '最低备件库存要求' : 'Minimum Parts Stock'}
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 font-mono text-xs font-semibold text-moss">
+              <span>{formatCadCompact(DEALER_CONTEXT.partsStockCurrentCad)} / {formatCadCompact(DEALER_CONTEXT.partsStockRequiredCad)}</span>
+              <Badge tone="moss">{isZh ? '达标' : 'MET'}</Badge>
+            </div>
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '宽限期与补差保底' : 'Cure Period & Buy-Up'}
+            </div>
+            <div className="mt-1 font-mono text-xs font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? `${DEALER_CONTEXT.curePeriodDays} 天窗口 · 100% 补差保独家`
+                : `${DEALER_CONTEXT.curePeriodDays}-Day Window · 100% Buy-Up`}
+            </div>
+          </div>
+        </div>
+
+        {showRuleJson && (
+          <pre className="mt-4 overflow-x-auto rounded-[6px] border border-hairline bg-rail p-4 font-mono text-[11px] leading-relaxed text-zinc-200">
+{JSON.stringify(
+  {
+    agreement_code: DEALER_CONTEXT.agreementId,
+    version: '2.1',
+    tier_calc_method: calcMode,
+    exclude_house_accounts_from_rebate: true,
+    house_account_attainment_credit_pct: DEALER_CONTEXT.houseAccountCreditPct,
+    minimum_parts_stock_amount: DEALER_CONTEXT.partsStockRequiredCad,
+    cure_period_days: DEALER_CONTEXT.curePeriodDays,
+    warranty_stock_grace_months: DEALER_CONTEXT.stockGraceMonths,
+    require_maintenance_log_above_hours: 500,
+    travel_fee_cap_cad: 250,
+  },
+  null,
+  2,
+)}
+          </pre>
+        )}
+      </Card>
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5 dark:border-zinc-800">

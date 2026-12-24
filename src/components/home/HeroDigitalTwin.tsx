@@ -145,7 +145,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
 
               <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-[6px] border border-white/20 bg-rail/85 px-3 py-1.5 font-mono text-[11px] text-zinc-100 backdrop-blur-sm">
                 <Gauge className="h-3.5 w-3.5 text-amber-signal" />
-                <span className="tabular-nums">1,842.4 HRS</span>
+                <span className="tabular-nums">{DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS</span>
                 <span className="text-zinc-500">/</span>
                 <span className="text-zinc-300">RED DEER PAD #14 (-28°C)</span>
               </div>

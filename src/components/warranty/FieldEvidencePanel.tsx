@@ -145,6 +145,9 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
               <div className="h-full w-[76.3%] rounded-full bg-moss" />
             </div>
+            <p className="mt-1.5 font-mono text-[10px] text-slate-muted">
+              Ship {DEALER_CONTEXT.shippedDate} → PDI {DEALER_CONTEXT.commissioningDate} · 3.0m ≤ {DEALER_CONTEXT.stockGraceMonths}m grace
+            </p>
           </div>
 
           <div className="p-4">
@@ -157,10 +160,10 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
             </div>
             <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
               <span className="text-lg font-semibold text-ink dark:text-zinc-100">
-                1,842.4 HRS
+                {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
               </span>
               <span className="text-xs text-slate-muted">
-                {t.warranty.limitPrefix} 2,000 HRS
+                {t.warranty.limitPrefix} {DEALER_CONTEXT.hoursLimit.toLocaleString('en-US')} HRS
               </span>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">

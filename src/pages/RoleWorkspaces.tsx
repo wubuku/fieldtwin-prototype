@@ -817,6 +817,32 @@ export const EngineOemSubrogationView: React.FC = () => {
             </p>
           </div>
         </div>
+
+        <div className="mt-4 rounded-[8px] border border-hairline bg-well/50 p-3.5 text-xs">
+          <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+            {isZh
+              ? '与设备原厂（Host OEM）的功能边界对比'
+              : 'Functional Boundary vs. Host Equipment OEM'}
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex items-start gap-2 rounded-[6px] border border-hairline bg-paper px-3 py-2">
+              <Badge tone="moss">{isZh ? '可用' : 'ALLOWED'}</Badge>
+              <span className="text-ink">
+                {isZh
+                  ? '仅查看授权追偿证据包、发动机 SN/小时表、导出 ZIP 并回传赔付状态'
+                  : 'Authorized subrogation packet, engine SN/hours, ZIP export & recovery status'}
+              </span>
+            </div>
+            <div className="flex items-start gap-2 rounded-[6px] border border-hairline bg-paper px-3 py-2">
+              <Badge tone="crimson">{isZh ? '禁用' : 'BLOCKED'}</Badge>
+              <span className="text-slate-muted">
+                {isZh
+                  ? '无权访问经销协议、返利阶梯、独家配额、SRT 政策与人工覆写额'
+                  : 'No access to dealer agreements, rebates, quotas, SRT policy, or overrides'}
+              </span>
+            </div>
+          </div>
+        </div>
       </Card>
     </div>
   );

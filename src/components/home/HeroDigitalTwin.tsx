@@ -234,31 +234,52 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
               </div>
 
               <div className="space-y-2.5 border-t border-hairline pt-4 dark:border-zinc-800">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
-                    {t.home.calendarClock}
-                  </span>
-                  <span className="font-mono tabular-nums text-slate-muted">
-                    18.3 / 24.0 MOS
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-                  <div className="h-full w-[76%] rounded-full bg-moss" />
-                </div>
+                {(() => {
+                  const monthsPct = Math.min(
+                    100,
+                    (DEALER_CONTEXT.monthsElapsed / DEALER_CONTEXT.monthsLimit) * 100,
+                  );
+                  const hoursPct = Math.min(
+                    100,
+                    (DEALER_CONTEXT.hoursLogged / DEALER_CONTEXT.hoursLimit) * 100,
+                  );
+                  return (
+                    <>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
+                          {t.home.calendarClock}
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-muted">
+                          {DEALER_CONTEXT.monthsElapsed.toFixed(1)} / {DEALER_CONTEXT.monthsLimit.toFixed(1)} MOS
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                        <div
+                          className="h-full rounded-full bg-moss"
+                          style={{ width: `${monthsPct.toFixed(1)}%` }}
+                        />
+                      </div>
 
-                <div className="flex items-center justify-between pt-1 text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
-                    <ShieldAlert className="h-3.5 w-3.5 text-amber-signal" />
-                    {t.home.engineHourClock}
-                  </span>
-                  <span className="font-mono tabular-nums text-amber-signal">
-                    1,842.4 / 2,000 HRS (92.1%)
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-                  <div className="h-full w-[92%] rounded-full bg-amber-signal" />
-                </div>
+                      <div className="flex items-center justify-between pt-1 text-xs">
+                        <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
+                          <ShieldAlert className="h-3.5 w-3.5 text-amber-signal" />
+                          {t.home.engineHourClock}
+                        </span>
+                        <span className="font-mono tabular-nums text-amber-signal">
+                          {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} /{' '}
+                          {DEALER_CONTEXT.hoursLimit.toLocaleString('en-US')} HRS ({hoursPct.toFixed(1)}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                        <div
+                          className="h-full rounded-full bg-amber-signal"
+                          style={{ width: `${hoursPct.toFixed(1)}%` }}
+                        />
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
 

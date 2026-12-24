@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { SEMANTIC_LAYERS, type SemanticLayerItem } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 
 export interface SemanticBindingRailProps {
   readonly activeLayer: SemanticLayerItem;
@@ -23,9 +24,20 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
   activeLayer,
   onSelectLayer,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { persona } = usePersona();
+  const isZh = locale === 'zh';
   const [showXray, setShowXray] = useState<boolean>(false);
   const activeCopy = t.layers[activeLayer.id as 'layer-1' | 'layer-2' | 'layer-3' | 'layer-4'];
+  const canFollowLayerRoute = activeLayer.routeTo.startsWith('/rebates')
+    ? persona.canSeeRebates
+    : persona.canSeePricing;
+  const maskLayerSnippet =
+    (activeLayer.id === 'layer-3' && !persona.canSeeRebates) ||
+    (activeLayer.id === 'layer-4' && !persona.canSeePricing);
+  const resolvedSnippet = maskLayerSnippet
+    ? `{ "redacted_for_role": "${persona.roleCode}", "reason": "RBAC_COMMERCIAL_MASK" }`
+    : activeLayer.liveSnippet;
 
   return (
     <section className="space-y-3">
@@ -151,10 +163,14 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
             </div>
 
             <Link
-              to={activeLayer.routeTo}
+              to={canFollowLayerRoute ? activeLayer.routeTo : persona.defaultRoute}
               className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-mono text-[11px] font-medium text-white transition-colors hover:border-amber-signal hover:text-amber-300"
             >
-              {activeCopy.ctaLabel}
+              {canFollowLayerRoute
+                ? activeCopy.ctaLabel
+                : isZh
+                  ? '返回工程工作台'
+                  : 'Eng Workspace'}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -169,7 +185,7 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
               <span className="text-zinc-100">{activeLayer.schemaKey}</span>
             </div>
             <code className="overflow-x-auto font-mono text-[11px] text-zinc-400">
-              {activeLayer.liveSnippet}
+              {resolvedSnippet}
             </code>
           </div>
         )}

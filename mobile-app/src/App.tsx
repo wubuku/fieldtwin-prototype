@@ -470,8 +470,8 @@ const App: React.FC = () => {
                   <span className="flex items-center gap-2 text-xs font-medium text-ink">
                     <Snowflake className="h-4 w-4 text-amber-signal" />
                     {isZh
-                      ? '标记极寒腐蚀覆写申请（≤ -20°C）'
-                      : 'Flag Cold-Weather Override (≤ -20°C)'}
+                      ? '标记极寒腐蚀覆写申请（≤ -25°C）'
+                      : 'Flag Cold-Weather Override (≤ -25°C)'}
                   </span>
                   <span
                     className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${

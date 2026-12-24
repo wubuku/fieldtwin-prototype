@@ -449,7 +449,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', Warrant
     checklist: [
       {
         ruleId: 'CHK-01',
-        label: 'OEM Engine Coverage (36m / 3,000h)',
+        label: 'Tier-1 Component OEM Coverage (36m / 3,000h)',
         detail: '18.3 months & 1,842.4 HRS — eligible for Kubota direct recovery',
         passed: true,
       },

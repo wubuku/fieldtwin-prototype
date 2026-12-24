@@ -333,7 +333,7 @@ const App: React.FC = () => {
                     {isZh ? '工时表与现场证据' : 'Hour Meter & Evidence'}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
-                    <CheckCircle2 className="h-3 w-3" /> OCR 98%
+                    <CheckCircle2 className="h-3 w-3" /> OCR 99.4%
                   </span>
                 </div>
 

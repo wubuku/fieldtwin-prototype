@@ -252,7 +252,7 @@ export const PERSONAS: readonly PersonaDef[] = [
     scopeTagEn: 'Pass-Through Packets',
     scopeTagZh: '代位追偿授权包',
     defaultRoute: '/role/oem-subrogation',
-    accentClass: 'text-sky-400',
+    accentClass: 'text-amber-signal',
     dotClass: 'bg-sky-500',
     canSeePricing: false,
     canSeeRebates: false,

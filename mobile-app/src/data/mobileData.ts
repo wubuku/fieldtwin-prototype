@@ -116,7 +116,7 @@ export const CUTAWAY_PARTS: readonly CutawayPart[] = [
   },
   {
     id: '02',
-    code: 'FT-EC-4410',
+    code: 'FT-ECU-402',
     nameEn: 'Control Panel & ECU',
     nameZh: '控制面板与 ECU 模块',
     owner: 'Host OEM Direct',
@@ -134,7 +134,7 @@ export const CUTAWAY_PARTS: readonly CutawayPart[] = [
     code: 'ST-4420-12V',
     nameEn: 'Starter Motor Assembly',
     nameZh: '启动马达总成',
-    owner: 'Kubota Pass-Through',
+    owner: 'Host OEM Direct',
     srtHours: 1.5,
     rmaRequired: true,
     rmaNoteEn: 'Return core within 30 days',

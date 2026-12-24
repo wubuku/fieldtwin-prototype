@@ -225,8 +225,8 @@ export const FinanceLedgerView: React.FC = () => {
       ref: 'Claim #WC-2026-0891',
       amount: '+$630.00 CAD',
       fx: 'CAD→CAD 1.0000',
-      sync: isZh ? '待推送 NetSuite' : 'Ready for NetSuite',
-      variant: 'amber' as const,
+      sync: synced ? (isZh ? '已同步 NetSuite' : 'Synced to NetSuite') : (isZh ? '待推送 NetSuite' : 'Ready for NetSuite'),
+      variant: (synced ? 'moss' : 'amber') as 'moss' | 'amber',
       note: isZh ? '含极寒人工覆写 +$142.50' : 'Incl. -28°C Override +$142.50',
     },
     {
@@ -338,10 +338,10 @@ export const EngineeringBomView: React.FC = () => {
   const isZh = locale === 'zh';
 
   const parts = [
-    { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Tier-1 OEM Pass-Through', srt: '6.0h', rev: 'Rev 2024.B' },
-    { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.2h', rev: 'Rev 2024.B' },
-    { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Tier-1 OEM Pass-Through', srt: '1.5h', rev: 'Rev 2024.B' },
-    { pin: '04', code: 'FT-CH-118', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '1.0h', rev: 'Rev 2024.B' },
+    { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', rev: 'Rev 2024.B' },
+    { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', rev: 'Rev 2024.B' },
+    { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', rev: 'Rev 2024.B' },
+    { pin: '04', code: 'FT-BH-1500', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', rev: 'Rev 2024.B' },
   ];
 
   return (
@@ -402,7 +402,7 @@ export const EngineeringBomView: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge tone={p.owner.includes('Tier-1') ? 'amber' : 'neutral'}>{p.owner}</Badge>
+                  <Badge tone={p.owner.includes('Kubota') ? 'amber' : 'neutral'}>{p.owner}</Badge>
                   <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
                     SRT {p.srt}
                   </span>
@@ -520,7 +520,7 @@ export const FieldTechMobileView: React.FC = () => {
           <div className="bg-rail px-4 py-2 text-white">
             <div className="flex items-center justify-between font-mono text-[10px]">
               <span>09:42 · Red Deer Pad #14</span>
-              <span className="flex items-center gap-1 text-amber-400">
+              <span className="flex items-center gap-1 text-amber-signal">
                 <WifiOff className="h-3 w-3" /> -28°C OFFLINE
               </span>
             </div>
@@ -528,7 +528,7 @@ export const FieldTechMobileView: React.FC = () => {
           <div className="flex items-center justify-between bg-amber-signal/15 px-4 py-2 font-mono text-[10px] font-semibold text-amber-signal">
             <span className="flex items-center gap-1.5">
               <CloudOff className="h-3.5 w-3.5" />
-              {isZh ? '已离线缓存 · 3 条待同步' : 'Offline Mode · 3 queued locally'}
+              {isZh ? `已离线缓存 · ${saved ? 4 : 3} 条待同步` : `Offline Mode · ${saved ? 4 : 3} queued locally`}
             </span>
             <span>LTE 0/4</span>
           </div>
@@ -547,7 +547,7 @@ export const FieldTechMobileView: React.FC = () => {
               <p className="mt-0.5 text-xs text-slate-muted">G100-T4F · 100kW Generator</p>
               <div className="mt-2.5 flex items-center justify-between rounded-[6px] bg-well px-3 py-2 font-mono text-[11px]">
                 <span className="text-slate-muted">{isZh ? '小时表 OCR' : 'Hour Meter OCR'}</span>
-                <span className="font-semibold text-ink">1,842.4 HRS (98%)</span>
+                <span className="font-semibold text-ink">1,842.4 HRS (99.4%)</span>
               </div>
             </div>
 
@@ -618,17 +618,17 @@ export const FieldTechMobileView: React.FC = () => {
             {/* Save CTA */}
             <button
               type="button"
-              onClick={() => setSaved(true)}
+              onClick={() => setSaved((v) => !v)}
               className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-rail py-3 text-xs font-semibold text-white transition-colors hover:bg-zinc-800"
             >
               {saved ? (
                 <>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  {isZh ? '已暂存本地队列 #OF-2026-019' : 'Saved Locally #OF-2026-019'}
+                  <CheckCircle2 className="h-4 w-4 text-moss" />
+                  {isZh ? '已暂存本地队列 #OF-2026-020（点击重置）' : 'Saved Locally #OF-2026-020 (Click to Reset)'}
                 </>
               ) : (
                 <>
-                  <UploadCloud className="h-4 w-4 text-amber-400" />
+                  <UploadCloud className="h-4 w-4 text-amber-signal" />
                   {isZh ? '保存至离线队列（联网自动同步）' : 'Save to Offline Queue'}
                 </>
               )}
@@ -700,34 +700,52 @@ export const DealerExecView: React.FC = () => {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card className="p-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-            {isZh ? 'FY26 YTD 净采购额' : 'FY26 YTD Net Spend'}
-          </p>
-          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$1.42M CAD</p>
-          <p className="mt-1 text-xs text-slate-muted">
-            {isZh ? '已扣除退货 CR-2026-0087 (-$68.5K)' : 'Net of return CR-2026-0087 (-$68.5K)'}
-          </p>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Card className="flex flex-col justify-between border-amber-signal/40 bg-amber-signal/5 p-6 lg:col-span-7">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-amber-signal">
+              {isZh ? '距第 3 档（6.0%）追溯悬崖' : 'Gap to Tier-3 (6.0%) Cliff'}
+            </p>
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+              <p className="font-display text-4xl font-semibold tabular-nums text-ink">$80,000 CAD</p>
+              <Badge tone="amber">{isZh ? '额外释放 +$33,200 CAD' : 'Unlocks +$33,200 CAD'}</Badge>
+            </div>
+            <p className="mt-2 text-xs text-slate-muted">
+              {isZh
+                ? '12 月 31 日前仅需补单 2 台发电机，即可将全年 $1.42M→$1.50M 净采购额从 4.0% 整体追溯至 6.0%。'
+                : 'Add 2 generator units before Dec 31 to retroactively lift full FY26 volume from 4.0% ($56.8K) to 6.0% ($90.0K).'}
+            </p>
+          </div>
+          <div className="mt-5">
+            <div className="flex justify-between font-mono text-[11px] text-slate-muted">
+              <span>$1.42M / $1.50M</span>
+              <span className="font-semibold text-ink">94.7%</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-well">
+              <div className="h-full rounded-full bg-amber-signal" style={{ width: '94.7%' }} />
+            </div>
+          </div>
         </Card>
-        <Card className="border-amber-signal/40 bg-amber-signal/5 p-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-amber-signal">
-            {isZh ? '距第 3 档（6.0%）追溯悬崖' : 'Gap to Tier-3 (6.0%) Cliff'}
-          </p>
-          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$80,000</p>
-          <p className="mt-1 text-xs text-slate-muted">
-            {isZh ? '达标即全额重算，多拿约 +$33,200 CAD 返利' : 'Unlocks retroactive payout (~+$33,200 CAD)'}
-          </p>
-        </Card>
-        <Card className="p-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-            {isZh ? '年度独家配额达成率' : 'Exclusivity Quota Pace'}
-          </p>
-          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">78.9%</p>
-          <p className="mt-1 text-xs text-slate-muted">
-            {isZh ? '目标 $1.80M CAD · 仍需 $380K' : 'Target $1.80M CAD · $380K remaining'}
-          </p>
-        </Card>
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          <Card className="p-5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+              {isZh ? 'FY26 YTD 净采购额' : 'FY26 YTD Net Spend'}
+            </p>
+            <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">$1.42M CAD</p>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh ? '已扣除退货 CR-2026-0087 (-$68.5K)' : 'Net of return CR-2026-0087 (-$68.5K)'}
+            </p>
+          </Card>
+          <Card className="p-5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '年度独家配额达成率' : 'Exclusivity Quota Pace'}
+            </p>
+            <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">78.9%</p>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh ? '目标 $1.80M CAD · 仍需 $380K' : 'Target $1.80M CAD · $380K remaining'}
+            </p>
+          </Card>
+        </div>
       </div>
     </div>
   );
@@ -771,14 +789,14 @@ export const EngineOemSubrogationView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm font-semibold text-ink">SUB-KB-2026-0891</span>
+              <span className="font-mono text-sm font-semibold text-ink">SUB-KB-9921</span>
               <Badge tone="amber">{isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}</Badge>
             </div>
             <p className="mt-1 text-xs text-slate-muted">
               Kubota V3800 Tier-4F · Engine SN: <span className="font-mono">KB-V38-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>
             </p>
           </div>
-          <span className="font-mono text-xs text-slate-muted">1,842.4 HRS · OCR 98%</span>
+          <span className="font-mono text-xs text-slate-muted">1,842.4 HRS · OCR 99.4%</span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -786,15 +804,15 @@ export const EngineOemSubrogationView: React.FC = () => {
             <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               {isZh ? '追偿配件行项目' : 'Pass-Through Line Item'}
             </span>
-            <p className="mt-1 font-semibold text-ink">ST-4420-12V · Starter Motor Assembly (Qty 1)</p>
-            <p className="mt-0.5 text-slate-muted">{isZh ? '故障现象：低温启动继电器/马达烧蚀' : 'Fault: Cold-start solenoid/motor failure'}</p>
+            <p className="mt-1 font-semibold text-ink">KB-V3800-FR09 · High-Pressure Fuel Rail (Qty 1)</p>
+            <p className="mt-0.5 text-slate-muted">{isZh ? '关联工单 #WC-2026-0894 · 故障码 SPN-157 FMI-18（油轨压力偏低）' : 'Claim #WC-2026-0894 · DTC SPN-157 FMI-18 (Rail Pressure Low)'}</p>
           </div>
           <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
             <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               {isZh ? '隐私脱敏边界' : 'Data Redaction Boundary'}
             </span>
             <p className="mt-1 flex items-center gap-1.5 font-medium text-ink">
-              <Lock className="h-3.5 w-3.5 text-sky-600" />
+              <Lock className="h-3.5 w-3.5 text-amber-signal" />
               {isZh ? '已自动剔除主机厂返利、经销商结算价与人工覆写额' : 'Dealer rebates, net pricing, and override amounts redacted'}
             </p>
           </div>

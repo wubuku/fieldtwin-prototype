@@ -199,7 +199,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       unlocksRetro: 'UNLOCKS 6.0% RETRO',
       tier3CliffTitle: 'Tier-3 Retroactive Cliff ($1.50M)',
       tier3CliffDesc:
-        'One 2-unit generator order before Dec 31 retroactively lifts all FY26 volume from 4.0% to 6.0% (+$38.4K credit memo).',
+        'One 2-unit generator order before Dec 31 retroactively lifts all FY26 volume from 4.0% to 6.0% (+$33.2K credit memo).',
       serializedFleet: 'Serialized Fleet',
       unitsSuffix: 'Units',
       autoAdjudicated: 'Auto-Adjudicated',
@@ -367,7 +367,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       'q-3': {
         tag: 'OEM SUBROGATION',
         title: 'Kubota V3800 Injector Rail — Pass-Through Routing',
-        location: 'Fort McMurray Staging Yard · 2,140 HRS Logged',
+        location: 'Fort McMurray Staging Yard · 1,842.4 HRS Logged',
         timestamp: '2 hrs ago',
         ctaLabel: 'Review Route',
       },
@@ -460,7 +460,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       unlocksRetro: '触发 6.0% 全额追溯',
       tier3CliffTitle: '第 3 档全额追溯门槛（$1.50M CAD）',
       tier3CliffDesc:
-        '12 月 31 日前只需再下 2 台发电机订单，即可将全年采购返利从 4.0% 整体追溯提升至 6.0%（额外释放 $38.4K 贷项凭证）。',
+        '12 月 31 日前只需再下 2 台发电机订单，即可将全年采购返利从 4.0% 整体追溯提升至 6.0%（额外释放 $33.2K 贷项凭证）。',
       serializedFleet: '在网序列号设备',
       unitsSuffix: '台',
       autoAdjudicated: '规则引擎自动核定率',
@@ -628,7 +628,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       'q-3': {
         tag: 'OEM 穿透追偿',
         title: '久保田 V3800 高压共轨油轨 — 原厂质保转嫁路由',
-        location: '麦克默里堡设备站场 · 累计 2,140 小时',
+        location: '麦克默里堡设备站场 · 累计 1,842.4 小时',
         timestamp: '2 小时前',
         ctaLabel: '查看路由',
       },

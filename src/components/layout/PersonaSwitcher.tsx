@@ -39,7 +39,7 @@ export const PersonaSwitcher: React.FC = () => {
               {persona.id === 'p6' ? (
                 <Smartphone className="h-3 w-3 text-amber-signal" />
               ) : persona.isReadOnly ? (
-                <Lock className="h-3 w-3 text-sky-600" />
+                <Lock className="h-3 w-3 text-amber-signal" />
               ) : (
                 <Monitor className="h-3 w-3 text-slate-muted" />
               )}

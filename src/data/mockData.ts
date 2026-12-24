@@ -276,7 +276,7 @@ export const ACTION_QUEUE: readonly ActionQueueItem[] = [
     tag: 'OEM SUBROGATION',
     tone: 'crimson',
     title: 'Kubota V3800 Injector Rail — Pass-Through Routing',
-    location: 'Fort McMurray Staging Yard · 2,140 HRS Logged',
+    location: 'Fort McMurray Staging Yard · 1,842.4 HRS Logged',
     timestamp: '2 hrs ago',
     financialImpact: '$2,180.00 CAD',
     routeTo: '/warranty?scenario=engine',

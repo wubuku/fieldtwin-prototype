@@ -1,0 +1,852 @@
+import * as React from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  CloudOff,
+  Cpu,
+  Database,
+  Download,
+  FileSpreadsheet,
+  Lock,
+  Mic,
+  Package,
+  RefreshCw,
+  Smartphone,
+  UploadCloud,
+  WifiOff,
+  Wrench,
+  Camera,
+  Sliders,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { useLocale } from '@/i18n/LocaleContext';
+import { cn } from '@/lib/utils';
+
+const PageHeader: React.FC<{
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly desc: string;
+  readonly badge?: string;
+  readonly badgeVariant?: 'amber' | 'moss' | 'crimson' | 'neutral';
+  readonly action?: React.ReactNode;
+}> = ({ eyebrow, title, desc, badge, badgeVariant = 'neutral', action }) => (
+  <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
+    <div className="max-w-3xl">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-amber-signal">
+          {eyebrow}
+        </span>
+        {badge && <Badge tone={badgeVariant}>{badge}</Badge>}
+      </div>
+      <h1 className="mt-1.5 font-display text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
+        {title}
+      </h1>
+      <p className="mt-1 text-sm text-muted">{desc}</p>
+    </div>
+    {action && <div className="shrink-0">{action}</div>}
+  </div>
+);
+
+/* -------------------------------------------------------------------------- */
+/* P2: Regional Channel Manager                                               */
+/* -------------------------------------------------------------------------- */
+export const ChannelManagerView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  const dealers = [
+    {
+      name: 'PowerHaus Equipment Rentals',
+      region: 'AB / NE BC',
+      version: 'AGR-CA-2026-PH01 v2.1',
+      ytdNet: '$1,420,000',
+      quota: '$1,800,000',
+      pct: 78.9,
+      gap: '$80,000 → Tier 3 (6.0%)',
+      status: isZh ? '距悬崖仅差 $80K' : 'Near Tier-3 Cliff',
+      variant: 'amber' as const,
+    },
+    {
+      name: 'Northern Ridge Fleet Services',
+      region: 'Fort McMurray, AB',
+      version: 'AGR-CA-2026-NR04 v1.0',
+      ytdNet: '$1,910,000',
+      quota: '$1,600,000',
+      pct: 119.4,
+      gap: isZh ? '已达标 · 第 3 档生效' : 'Met · Tier 3 Active',
+      status: isZh ? '健康超额' : 'Healthy',
+      variant: 'moss' as const,
+    },
+    {
+      name: 'PrairieLine Field Power',
+      region: 'Saskatchewan',
+      version: 'AGR-CA-2026-PL02 v1.2',
+      ytdNet: '$640,000',
+      quota: '$1,200,000',
+      pct: 53.3,
+      gap: isZh ? '需启动 30 天宽限期预警' : 'Cure Period Watch',
+      status: isZh ? '低于配额节奏' : 'At Risk',
+      variant: 'crimson' as const,
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P2 · 设备原厂 · 区域渠道管理' : 'P2 · Equipment OEM · Channel Management'}
+        title={isZh ? '经销协议版本与年度配额预警' : 'Agreement Versions & Quota Watchlist'}
+        desc={
+          isZh
+            ? '仅展示管辖大区（AB / BC / SK）经销商的年度净采购进度、协议版本切片与 Q4 返利悬崖催单窗口。'
+            : 'Scoped to your assigned Western Canada territories. Track agreement versions, YTD net spend, and Q4 Tier-3 cliff outreach.'
+        }
+        badge={isZh ? '管辖区域 RLS 隔离' : 'Territory RLS Scoped'}
+        badgeVariant="amber"
+        action={
+          <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+              {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {[
+          {
+            label: isZh ? '管辖活跃独家代理' : 'Assigned Exclusive Dealers',
+            value: '3',
+            sub: 'AB · NE BC · SK',
+          },
+          {
+            label: isZh ? '大区 YTD 净采购额' : 'Territory YTD Net Spend',
+            value: '$3.97M CAD',
+            sub: isZh ? '已扣除退货冲销 $112K' : 'Net of $112K returns',
+          },
+          {
+            label: isZh ? '待续签 / 宽限期预警' : 'Amendments / Cure Watch',
+            value: '2',
+            sub: isZh ? '1 临近返利悬崖 · 1 低于进度' : '1 Tier cliff · 1 Cure watch',
+          },
+        ].map((kpi) => (
+          <Card key={kpi.label} className="p-5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-muted">{kpi.label}</p>
+            <p className="mt-2 font-display text-2xl font-semibold tabular-nums text-ink">{kpi.value}</p>
+            <p className="mt-1 text-xs text-muted">{kpi.sub}</p>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+          <h2 className="font-display text-sm font-semibold text-ink">
+            {isZh ? '管辖经销商 FY26 考核看板' : 'Assigned Dealer FY26 Scorecard'}
+          </h2>
+          <span className="font-mono text-[11px] text-muted">
+            {isZh ? '协议主档 × 生效版本切片' : 'Master Agreement × Active Version'}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-muted">
+              <tr>
+                <th className="px-5 py-3">{isZh ? '经销商 / 区域' : 'Dealer / Region'}</th>
+                <th className="px-5 py-3">{isZh ? '生效协议版本' : 'Active Version'}</th>
+                <th className="px-5 py-3 text-right">{isZh ? 'YTD 净额' : 'YTD Net'}</th>
+                <th className="px-5 py-3 text-right">{isZh ? '年度配额' : 'Annual Quota'}</th>
+                <th className="px-5 py-3">{isZh ? '进度' : 'Pace'}</th>
+                <th className="px-5 py-3">{isZh ? '状态' : 'Status'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {dealers.map((d) => (
+                <tr key={d.name} className="hover:bg-well/40">
+                  <td className="px-5 py-3.5">
+                    <div className="font-medium text-ink">{d.name}</div>
+                    <div className="font-mono text-[11px] text-muted">{d.region}</div>
+                  </td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] text-ink">{d.version}</td>
+                  <td className="px-5 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
+                    {d.ytdNet}
+                  </td>
+                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-muted">
+                    {d.quota}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <div className="w-32">
+                      <div className="flex justify-between font-mono text-[10px] text-muted">
+                        <span>{d.pct}%</span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-well">
+                        <div
+                          className={cn(
+                            'h-full rounded-full',
+                            d.variant === 'moss'
+                              ? 'bg-emerald-600'
+                              : d.variant === 'amber'
+                                ? 'bg-amber-signal'
+                                : 'bg-crimson',
+                          )}
+                          style={{ width: `${Math.min(100, d.pct)}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 truncate text-[10px] text-muted">{d.gap}</div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Badge tone={d.variant}>{d.status}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P3: Finance / AR Controller                                                */
+/* -------------------------------------------------------------------------- */
+export const FinanceLedgerView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  const docs = [
+    {
+      docNo: 'CM-2026-0891',
+      type: 'CREDIT_MEMO',
+      dealer: 'PowerHaus Rentals',
+      ref: 'Claim #WC-2026-0891',
+      amount: '+$630.00 CAD',
+      fx: 'CAD→CAD 1.0000',
+      sync: isZh ? '待推送 NetSuite' : 'Ready for NetSuite',
+      variant: 'amber' as const,
+      note: isZh ? '含极寒人工覆写 +$142.50' : 'Incl. -$28°C Override +$142.50',
+    },
+    {
+      docNo: 'DM-2026-0087',
+      type: 'DEBIT_MEMO',
+      dealer: 'PowerHaus Rentals',
+      ref: 'Return #CR-2026-0087',
+      amount: '-$68,500.00 CAD',
+      fx: 'CAD→CAD 1.0000',
+      sync: isZh ? '已入账（不可修改）' : 'Posted (Immutable)',
+      variant: 'moss' as const,
+      note: isZh ? '退货红字冲减 YTD 返利基数' : 'Return clawback reducing YTD net',
+    },
+    {
+      docNo: 'RA-2026-Q4-PH',
+      type: 'REBATE_ACCRUAL',
+      dealer: 'PowerHaus Rentals',
+      ref: 'Tier-2 (4.0% Accrual)',
+      amount: '$56,800.00 CAD',
+      fx: 'USD→CAD 1.3845',
+      sync: isZh ? '已锁定汇率快照' : 'FX Snapshot Locked',
+      variant: 'moss' as const,
+      note: isZh ? '基于 $1.42M 净采购应计' : 'Accrued on $1.42M net spend',
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P3 · 设备原厂 · 财务与应收结算' : 'P3 · Equipment OEM · Finance / AR'}
+        title={isZh ? '结算凭证账本与 ERP 对账队列' : 'Settlement Documents & ERP Sync Ledger'}
+        desc={
+          isZh
+            ? '追加式（Append-only）财务账本：统一管理贷项单（Credit Memo）、借项单（Debit Memo）、返利应计与汇率快照。'
+            : 'Append-only settlement ledger unifying Credit Memos, Debit Memos, Rebate Accruals, and locked FX snapshots.'
+        }
+        badge={isZh ? 'Append-Only 审计强约束' : 'Append-Only Audit'}
+        badgeVariant="moss"
+        action={
+          <Button size="sm">
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            {isZh ? '批量推送至 NetSuite' : 'Sync Batch to NetSuite'}
+          </Button>
+        }
+      />
+
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+          <h2 className="font-display text-sm font-semibold text-ink">
+            {isZh ? '待同步与已过账凭证（SettlementDocument）' : 'Settlement Document Ledger'}
+          </h2>
+          <span className="font-mono text-[11px] text-muted">
+            {isZh ? '历史流水严禁覆写，冲销须发反向凭证' : 'Immutable · Reversals require counter-memo'}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-muted">
+              <tr>
+                <th className="px-5 py-3">{isZh ? '凭证号' : 'Doc #'}</th>
+                <th className="px-5 py-3">{isZh ? '类型' : 'Type'}</th>
+                <th className="px-5 py-3">{isZh ? '关联业务单' : 'Reference'}</th>
+                <th className="px-5 py-3 text-right">{isZh ? '金额' : 'Amount'}</th>
+                <th className="px-5 py-3">{isZh ? '汇率快照' : 'FX Snapshot'}</th>
+                <th className="px-5 py-3">{isZh ? 'ERP 状态' : 'ERP Status'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {docs.map((row) => (
+                <tr key={row.docNo} className="hover:bg-well/40">
+                  <td className="px-5 py-3.5 font-mono font-semibold text-ink">{row.docNo}</td>
+                  <td className="px-5 py-3.5">
+                    <Badge tone={row.type === 'DEBIT_MEMO' ? 'crimson' : row.type === 'CREDIT_MEMO' ? 'amber' : 'neutral'}>
+                      {row.type}
+                    </Badge>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <div className="font-medium text-ink">{row.ref}</div>
+                    <div className="text-[11px] text-muted">{row.note}</div>
+                  </td>
+                  <td className="px-5 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
+                    {row.amount}
+                  </td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] text-muted">{row.fx}</td>
+                  <td className="px-5 py-3.5">
+                    <Badge tone={row.variant}>{row.sync}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P4: Service Engineering & BOM Admin                                        */
+/* -------------------------------------------------------------------------- */
+export const EngineeringBomView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  const parts = [
+    { pin: '01', code: 'ENG-KV3307', name: 'Kubota V3307 Engine Block', owner: 'Tier-1 OEM Pass-Through', srt: '6.0h', rev: 'Rev 2024.B' },
+    { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.2h', rev: 'Rev 2024.B' },
+    { pin: '03', code: 'FT-ST-3307', name: 'Starter Motor Assembly', owner: 'Tier-1 OEM Pass-Through', srt: '1.5h', rev: 'Rev 2024.B' },
+    { pin: '04', code: 'FT-CH-118', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '1.0h', rev: 'Rev 2024.B' },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P4 · 设备原厂 · 售后工程与 BOM 基线' : 'P4 · Equipment OEM · Service Eng & BOM'}
+        title={isZh ? '机型级 3D 爆炸图与 SRT 工时基线' : 'Model-Level 3D Twin & SRT Standards'}
+        desc={
+          isZh
+            ? '按机型批次维护唯一 3D 热点与标准工时，边际成本接近零。该角色默认屏蔽所有商业折扣与返利价格。'
+            : 'Maintain model-revision 3D hotspots, SRT caps, and pass-through engine mappings. Commercial pricing is hidden for this role.'
+        }
+        badge={isZh ? '已屏蔽商业返利/折扣' : 'Commercial Pricing Hidden'}
+        badgeVariant="neutral"
+      />
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-5">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
+              G100-T4F · 100kW Generator
+            </span>
+            <Badge tone="moss">Rev 2024.B (Kubota)</Badge>
+          </div>
+          <div className="mt-4 overflow-hidden rounded-[8px] border border-hairline bg-[#EAE8E2]">
+            <img
+              src="/assets/generator-cutaway.jpg"
+              alt="G100-T4F 3D Cutaway"
+              className="aspect-[4/3] w-full object-cover"
+            />
+          </div>
+          <p className="mt-3 text-xs text-muted">
+            {isZh
+              ? '提示：2025 批次（Rev 2025.A）已切换为 Perkins 发动机，系统按序列号段自动路由对应 BOM 与追偿原厂。'
+              : 'Note: 2025 production batch (Rev 2025.A) switches to Perkins; serial ranges auto-route BOM and subrogation OEM.'}
+          </p>
+        </Card>
+
+        <Card className="overflow-hidden lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+            <h2 className="font-display text-sm font-semibold text-ink">
+              {isZh ? '3D 热点绑定与 SRT 标准工时表' : '3D Hotspot Bindings & SRT Caps'}
+            </h2>
+            <span className="font-mono text-[11px] text-muted">4 Active Hotspots</span>
+          </div>
+          <div className="divide-y divide-hairline">
+            {parts.map((p) => (
+              <div key={p.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-well/40">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rail font-mono text-[11px] font-semibold text-white">
+                    {p.pin}
+                  </span>
+                  <div>
+                    <div className="text-xs font-semibold text-ink">{p.name}</div>
+                    <div className="font-mono text-[11px] text-muted">
+                      {p.code} · {p.rev}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge tone={p.owner.includes('Tier-1') ? 'amber' : 'neutral'}>{p.owner}</Badge>
+                  <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                    SRT {p.srt}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P5: Dealer Service Manager                                                 */
+/* -------------------------------------------------------------------------- */
+export const DealerServiceView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P5 · PowerHaus 经销商门户（Web）' : 'P5 · PowerHaus Dealer Portal (Web)'}
+        title={isZh ? '本店质保索赔、RMA 退件与工时申诉' : 'PowerHaus Claims, RMA & SRT Disputes'}
+        desc={
+          isZh
+            ? '严格隔离在 PowerHaus 组织边界内。提交前即可预估核定额与条款依据，对截断工时支持举证申诉。'
+            : 'Strictly isolated to PowerHaus via PostgreSQL RLS. Preview estimated payouts before submitting, track RMA cores, and dispute capped labor.'
+        }
+        badge={isZh ? '仅 PowerHaus 可见' : 'RLS: PowerHaus Only'}
+        badgeVariant="moss"
+        action={
+          <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
+              <Wrench className="h-3.5 w-3.5" />
+              {isZh ? '查看工单 #WC-2026-0891 详情' : 'Inspect #WC-2026-0891'}
+            </Link>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {[
+          {
+            title: '#WC-2026-0891 · Starter Motor',
+            asset: 'PH-G100-2024-88412',
+            meta: isZh ? '原厂正在复核 -28°C 人工覆写（+$142.50）' : 'OEM reviewing -28°C override (+$142.50)',
+            badge: isZh ? '待终审 · 预估 $630.00' : 'Pending · Est. $630.00',
+            variant: 'amber' as const,
+            rma: isZh ? 'RMA 旧件需在 30 天内寄回' : 'Core RMA due in 30 days',
+          },
+          {
+            title: '#WC-2026-0874 · ECU Sensor',
+            asset: 'PH-LT20-2023-44109',
+            meta: isZh ? '已签发贷项单 CM-2026-0874' : 'Credit Memo CM-2026-0874 issued',
+            badge: isZh ? '已赔付 $318.00 CAD' : 'Paid $318.00 CAD',
+            variant: 'moss' as const,
+            rma: isZh ? '免退回旧件' : 'Core return waived',
+          },
+          {
+            title: '#WC-2026-0862 · Burner Nozzle',
+            asset: 'PH-HT75-2025-11022',
+            meta: isZh ? 'SRT 上限 1.0h，已补充现场冰堵照片发起申诉' : 'Capped at 1.0h; ice-blockage photo dispute submitted',
+            badge: isZh ? '申诉处理中' : 'Dispute Open',
+            variant: 'crimson' as const,
+            rma: isZh ? '等待原厂裁决' : 'Awaiting OEM verdict',
+          },
+        ].map((c) => (
+          <Card key={c.title} className="flex flex-col justify-between p-5">
+            <div>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-mono text-[11px] font-semibold text-ink">{c.asset}</span>
+                <Badge tone={c.variant}>{c.badge}</Badge>
+              </div>
+              <h3 className="mt-2 font-display text-sm font-semibold text-ink">{c.title}</h3>
+              <p className="mt-1 text-xs text-muted">{c.meta}</p>
+            </div>
+            <div className="mt-4 flex items-center gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-muted">
+              <Package className="h-3.5 w-3.5 text-amber-signal" />
+              <span>{c.rma}</span>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P6: Field Service Technician (Interactive Mobile Offline Frame)            */
+/* -------------------------------------------------------------------------- */
+export const FieldTechMobileView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+  const [coldFlag, setColdFlag] = React.useState(true);
+  const [saved, setSaved] = React.useState(false);
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P6 · 现场维修技师 · 移动端离线采集端' : 'P6 · Field Service Tech · Mobile Offline App'}
+        title={isZh ? '戴着手套 60 秒完成的极寒离线报修体验' : '60-Second Glove-Friendly Offline Capture'}
+        desc={
+          isZh
+            ? '右侧为模拟的移动端视图。弱网/无信号时自动本地暂存证据与语音手记；严禁向技师暴露采购价、折扣率或返利协议。'
+            : 'Simulated mobile app viewport designed for -28°C oilfield pads. Captures evidence locally when offline; commercial pricing & rebates are strictly hidden.'
+        }
+        badge={isZh ? '商业价格已屏蔽 · 离线优先' : 'Pricing Hidden · Offline-First'}
+        badgeVariant="amber"
+      />
+
+      <div className="flex flex-col items-center justify-center gap-8 lg:flex-row lg:items-start">
+        {/* Phone Frame */}
+        <div className="w-full max-w-[390px] overflow-hidden rounded-[28px] border-[6px] border-rail bg-canvas shadow-[0_20px_50px_rgba(20,20,22,0.18)]">
+          {/* Status / Offline Banner */}
+          <div className="bg-rail px-4 py-2 text-white">
+            <div className="flex items-center justify-between font-mono text-[10px]">
+              <span>09:42 · Red Deer Pad #14</span>
+              <span className="flex items-center gap-1 text-amber-400">
+                <WifiOff className="h-3 w-3" /> -28°C OFFLINE
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between bg-amber-signal/15 px-4 py-2 font-mono text-[10px] font-semibold text-amber-signal">
+            <span className="flex items-center gap-1.5">
+              <CloudOff className="h-3.5 w-3.5" />
+              {isZh ? '已离线缓存 · 3 条待同步' : 'Offline Mode · 3 queued locally'}
+            </span>
+            <span>LTE 0/4</span>
+          </div>
+
+          <div className="space-y-3 p-4">
+            {/* Asset Card */}
+            <div className="rounded-[10px] border border-hairline bg-paper p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] font-semibold text-ink">
+                  PH-G100-2024-88412
+                </span>
+                <span className="rounded-[4px] bg-emerald-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700">
+                  {isZh ? '在保 · 18.3/24月' : 'IN WARRANTY'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted">G100-T4F · 100kW Generator</p>
+              <div className="mt-2.5 flex items-center justify-between rounded-[6px] bg-well px-3 py-2 font-mono text-[11px]">
+                <span className="text-muted">{isZh ? '小时表 OCR' : 'Hour Meter OCR'}</span>
+                <span className="font-semibold text-ink">1,842.4 HRS (98%)</span>
+              </div>
+            </div>
+
+            {/* Evidence Strip */}
+            <div className="rounded-[10px] border border-hairline bg-paper p-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-semibold text-ink">
+                  {isZh ? '故障证据照片（3/4）' : 'Field Photos (3/4)'}
+                </span>
+                <span className="font-mono text-[10px] text-muted">EXIF + GPS</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {[isZh ? '铭牌' : 'Plate', isZh ? '表盘' : 'Meter', isZh ? '锈死螺栓' : 'Bolt'].map((lbl) => (
+                  <div
+                    key={lbl}
+                    className="flex aspect-square flex-col items-center justify-center rounded-[6px] border border-hairline bg-well text-muted"
+                  >
+                    <Camera className="h-4 w-4 text-ink/70" />
+                    <span className="mt-1 text-[10px] font-medium">{lbl}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Component & Voice Note */}
+            <div className="rounded-[10px] border border-hairline bg-paper p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-ink">
+                  #03 {isZh ? '启动马达总成' : 'Starter Motor'}
+                </span>
+                <span className="font-mono text-[10px] text-muted">SRT 1.5h</span>
+              </div>
+              <div className="mt-2.5 flex items-center gap-2 rounded-[6px] border border-amber-signal/40 bg-amber-signal/5 p-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-signal text-white">
+                  <Mic className="h-4 w-4" />
+                </div>
+                <p className="text-[11px] leading-snug text-ink">
+                  {isZh
+                    ? '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”'
+                    : '“-28°C corroded mount bolt seized, torch thaw took ~0.6h extra.”'}
+                </p>
+              </div>
+              <label className="mt-3 flex cursor-pointer items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+                <span className="text-[11px] font-medium text-ink">
+                  {isZh ? '标记极寒腐蚀覆写申请' : 'Flag -28°C Override Request'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={coldFlag}
+                  onChange={(e) => setColdFlag(e.target.checked)}
+                  className="h-4 w-4 accent-amber-signal"
+                />
+              </label>
+            </div>
+
+            {/* Save CTA */}
+            <button
+              type="button"
+              onClick={() => setSaved(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-rail py-3 text-xs font-semibold text-white transition-colors hover:bg-zinc-800"
+            >
+              {saved ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  {isZh ? '已暂存本地队列 #OF-2026-019' : 'Saved Locally #OF-2026-019'}
+                </>
+              ) : (
+                <>
+                  <UploadCloud className="h-4 w-4 text-amber-400" />
+                  {isZh ? '保存至离线队列（联网自动同步）' : 'Save to Offline Queue'}
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Design Notes Side Panel */}
+        <div className="w-full max-w-md space-y-4">
+          <Card className="p-5">
+            <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
+              <Smartphone className="h-4 w-4 text-amber-signal" />
+              {isZh ? '移动端专属离线能力（已同步 Stitch 设计稿）' : 'Mobile Offline Capabilities'}
+            </h3>
+            <ul className="mt-3 space-y-2 text-xs text-muted">
+              <li className="flex gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>{isZh ? '离线采集包：本地预缓存 G100-T4F 3D 剖面、SRT 工时与 142 台车队质保时钟。' : 'Pre-cached 3D BOM, SRT caps, and 142 fleet warranty clocks.'}</span>
+              </li>
+              <li className="flex gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>{isZh ? '防冻手套交互：最小 48px 触控热区，支持语音转写免打字。' : 'Glove-friendly 48px+ targets and voice-to-text field memos.'}</span>
+              </li>
+              <li className="flex gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>{isZh ? '同步冲突保护：若服务端小时表读数高于本地缓存，弹出冲突裁决提示。' : 'Sync conflict guard when server hour meter exceeds local read.'}</span>
+              </li>
+              <li className="flex gap-2">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                <span>{isZh ? '权限红线：彻底隐藏采购价、折扣率、阶梯返利与贷项单金额。' : 'Role isolation: purchase prices, rebates, and credit memos are strictly hidden.'}</span>
+              </li>
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P7: Dealer Principal / Procurement VP                                      */
+/* -------------------------------------------------------------------------- */
+export const DealerExecView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P7 · PowerHaus 经销商老板 / 采购总监' : 'P7 · PowerHaus Principal / Procurement VP'}
+        title={isZh ? '本公司年度净采购与阶梯返利冲刺简报' : 'PowerHaus FY26 Rebate & Quota Brief'}
+        desc={
+          isZh
+            ? '仅展示 PowerHaus 自身的采购净额、距第 3 档全额追溯返利差额与应收贷项单，绝对不可见其他经销商数据。'
+            : 'Shows only PowerHaus YTD net spend, retroactive Tier-3 cliff gap, and AR Credit Memos. Blind to other dealers.'
+        }
+        badge={isZh ? 'RLS 隔离 · 商业机密保护' : 'RLS Isolated'}
+        badgeVariant="moss"
+        action={
+          <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
+              {isZh ? '模拟再补货 2 台发电机' : 'Simulate Adding 2 Units'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="p-5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
+            {isZh ? 'FY26 YTD 净采购额' : 'FY26 YTD Net Spend'}
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$1.42M CAD</p>
+          <p className="mt-1 text-xs text-muted">
+            {isZh ? '已扣除退货 CR-2026-0087 (-$68.5K)' : 'Net of return CR-2026-0087 (-$68.5K)'}
+          </p>
+        </Card>
+        <Card className="border-amber-signal/40 bg-amber-signal/5 p-5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-amber-signal">
+            {isZh ? '距第 3 档（6.0%）追溯悬崖' : 'Gap to Tier-3 (6.0%) Cliff'}
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$80,000</p>
+          <p className="mt-1 text-xs text-muted">
+            {isZh ? '达标即全额重算，多拿约 +$33,200 CAD 返利' : 'Unlocks retroactive payout (~+$33,200 CAD)'}
+          </p>
+        </Card>
+        <Card className="p-5">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
+            {isZh ? '年度独家配额达成率' : 'Exclusivity Quota Pace'}
+          </p>
+          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">78.9%</p>
+          <p className="mt-1 text-xs text-muted">
+            {isZh ? '目标 $1.80M CAD · 仍需 $380K' : 'Target $1.80M CAD · $380K remaining'}
+          </p>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P8: Tier-1 Engine OEM Subrogation (Read-Only)                              */
+/* -------------------------------------------------------------------------- */
+export const EngineOemSubrogationView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P8 · Kubota 发动机原厂 · 追偿协同' : 'P8 · Kubota Canada · Subrogation Portal'}
+        title={isZh ? '授权代位追偿证据包（只读视图）' : 'Authorized Pass-Through Subrogation Packets'}
+        desc={
+          isZh
+            ? '仅展示标记为 Kubota 责任件的理赔行与小时表证据，不暴露主机厂定价、人工覆写政策或经销商返利信息。'
+            : 'Read-only access restricted to Kubota-tagged claim lines and meter OCR evidence. Commercial pricing and dealer rebates are hidden.'
+        }
+        badge={isZh ? '只读授权 · 外发脱敏' : 'Read-Only · Redacted'}
+        badgeVariant="neutral"
+        action={
+          <Button variant="secondary" size="sm">
+            <Download className="h-3.5 w-3.5" />
+            {isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
+          </Button>
+        }
+      />
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm font-semibold text-ink">SUB-KB-2026-0891</span>
+              <Badge tone="amber">{isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}</Badge>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              Kubota V3307-CR-TE4 · Engine SN: <span className="font-mono">KB-V33-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>
+            </p>
+          </div>
+          <span className="font-mono text-xs text-muted">1,842.4 HRS · OCR 98%</span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              {isZh ? '追偿配件行项目' : 'Pass-Through Line Item'}
+            </span>
+            <p className="mt-1 font-semibold text-ink">FT-ST-3307 · Starter Motor Assembly (Qty 1)</p>
+            <p className="mt-0.5 text-muted">{isZh ? '故障现象：低温启动继电器/马达烧蚀' : 'Fault: Cold-start solenoid/motor failure'}</p>
+          </div>
+          <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              {isZh ? '隐私脱敏边界' : 'Data Redaction Boundary'}
+            </span>
+            <p className="mt-1 flex items-center gap-1.5 font-medium text-ink">
+              <Lock className="h-3.5 w-3.5 text-sky-600" />
+              {isZh ? '已自动剔除主机厂返利、经销商结算价与人工覆写额' : 'Dealer rebates, net pricing, and override amounts redacted'}
+            </p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* P9: Tenant IT Admin Console                                                */
+/* -------------------------------------------------------------------------- */
+export const ItAdminConsoleView: React.FC = () => {
+  const { locale } = useLocale();
+  const isZh = locale === 'zh';
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={isZh ? 'P9 · 平台治理 · 租户系统管理员' : 'P9 · Platform Governance · Tenant IT Admin'}
+        title={isZh ? 'PostgreSQL RLS 隔离策略与连接器配置' : 'RLS Isolation Policies, SSO & Connectors'}
+        desc={
+          isZh
+            ? '管理 4 类组织 9 种角色的 RBAC 映射、特批覆写审批金额上限，以及 ERP / 发动机 OEM / IoT 集成状态。'
+            : 'Configure RBAC bindings across 4 orgs × 9 roles, override approval thresholds, and ERP / IoT connector health.'
+        }
+        badge={isZh ? 'FORCE RLS 已启用' : 'FORCE RLS Active'}
+        badgeVariant="moss"
+      />
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
+            <Database className="h-4 w-4 text-amber-signal" />
+            {isZh ? '行级安全与审批阈值策略' : 'Row-Level Security & Approval Caps'}
+          </h2>
+          <div className="mt-4 space-y-2.5 text-xs">
+            {[
+              { name: 'dealer_portal_rls', state: 'ENFORCED', desc: isZh ? '经销商仅可见本人 dealer_id 单据与台账' : 'Restricts dealers to own dealer_id rows' },
+              { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
+              { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
+            ].map((rule) => (
+              <div key={rule.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
+                <div>
+                  <div className="font-mono font-semibold text-ink">{rule.name}</div>
+                  <div className="text-[11px] text-muted">{rule.desc}</div>
+                </div>
+                <Badge tone="moss">{rule.state}</Badge>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
+            <Sliders className="h-4 w-4 text-amber-signal" />
+            {isZh ? '外部系统连接器健康度' : 'Connector Health'}
+          </h2>
+          <div className="mt-4 space-y-2.5 text-xs">
+            {[
+              { name: 'NetSuite ERP (AR / Credit Memo)', status: isZh ? '在线 · 延迟 180ms' : 'Online · 180ms', ok: true },
+              { name: 'Azure Entra SSO (SAML 2.0)', status: isZh ? '已连接' : 'Connected', ok: true },
+              { name: 'Kubota Subrogation EDI (Phase 2)', status: isZh ? '暂用 ZIP 导出' : 'ZIP Export Fallback', ok: false },
+              { name: 'Generator Telematics IoT (Phase 2)', status: isZh ? '规划中（暂走 OCR）' : 'Planned (OCR Active)', ok: false },
+            ].map((conn) => (
+              <div key={conn.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
+                <div className="flex items-center gap-2 font-medium text-ink">
+                  {conn.ok ? (
+                    <Cpu className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-signal" />
+                  )}
+                  <span>{conn.name}</span>
+                </div>
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted">
+                  <RefreshCw className="h-3 w-3" />
+                  {conn.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};

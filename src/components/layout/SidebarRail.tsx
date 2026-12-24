@@ -7,40 +7,87 @@ import {
   Radio,
   MapPin,
   Languages,
+  Users,
+  FileSpreadsheet,
+  Wrench,
+  Smartphone,
+  Lock,
+  Database,
+  Layers,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { DEALER_CONTEXT, OPERATOR_PROFILE } from '@/data/mockData';
+import { DEALER_CONTEXT } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 
 export interface SidebarRailProps {
   readonly className?: string;
 }
 
+interface NavEntry {
+  readonly to: string;
+  readonly label: string;
+  readonly sublabel: string;
+  readonly icon: React.ComponentType<{ className?: string }>;
+  readonly badge?: string;
+}
+
 export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
   const location = useLocation();
   const { locale, setLocale, t } = useLocale();
+  const { persona } = usePersona();
+  const isZh = locale === 'zh';
 
-  const navItems = [
-    {
-      to: '/',
-      label: t.nav.commandOverview,
-      sublabel: t.nav.commandSub,
-      icon: Compass,
-    },
-    {
-      to: '/warranty',
-      label: t.nav.warrantyWorkbench,
-      sublabel: t.nav.warrantySub,
-      icon: ShieldCheck,
-      badge: '1',
-    },
-    {
-      to: '/rebates',
-      label: t.nav.rebatesQuota,
-      sublabel: t.nav.rebatesSub,
-      icon: BarChart3,
-    },
-  ] as const;
+  const navItems: readonly NavEntry[] = React.useMemo(() => {
+    switch (persona.id) {
+      case 'p1':
+        return [
+          { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
+          { to: '/warranty', label: t.nav.warrantyWorkbench, sublabel: t.nav.warrantySub, icon: ShieldCheck, badge: '1' },
+          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
+        ];
+      case 'p2':
+        return [
+          { to: '/role/channel', label: isZh ? '渠道配额预警' : 'Channel Watchlist', sublabel: isZh ? 'AB/BC/SK 管辖区' : 'AB/BC/SK Dealers', icon: Users, badge: '2' },
+          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
+          { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
+        ];
+      case 'p3':
+        return [
+          { to: '/role/finance', label: isZh ? '结算账本与 ERP' : 'Settlement Ledger', sublabel: isZh ? '贷项/借项/应计' : 'Credit/Debit/Accrual', icon: FileSpreadsheet, badge: '1' },
+          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
+        ];
+      case 'p4':
+        return [
+          { to: '/role/engineering', label: isZh ? '3D 型号与 SRT 基线' : '3D BOM & SRT Base', sublabel: isZh ? '按批次版本生效' : 'Model Revisions', icon: Layers },
+          { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
+        ];
+      case 'p5':
+        return [
+          { to: '/role/dealer-service', label: isZh ? '本店索赔与 RMA' : 'Claims & RMA', sublabel: isZh ? '仅 PowerHaus 可见' : 'PowerHaus Only', icon: Wrench, badge: '2' },
+          { to: '/warranty', label: isZh ? '工单 #0891 详情' : 'Claim #0891', sublabel: isZh ? '查看核定依据' : 'View Breakdown', icon: ShieldCheck },
+        ];
+      case 'p6':
+        return [
+          { to: '/role/field-mobile', label: isZh ? '移动端离线采集' : 'Mobile Offline App', sublabel: isZh ? '红鹿 14号井 · -28°C' : 'Red Deer · -28°C', icon: Smartphone, badge: '3' },
+        ];
+      case 'p7':
+        return [
+          { to: '/role/dealer-exec', label: isZh ? '本公司返利简报' : 'Executive Brief', sublabel: isZh ? 'PowerHaus 年度配额' : 'PowerHaus Quota', icon: Compass },
+          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
+        ];
+      case 'p8':
+        return [
+          { to: '/role/oem-subrogation', label: isZh ? '发动机追偿证据包' : 'Subrogation Packets', sublabel: isZh ? 'Kubota 只读授权' : 'Kubota Read-Only', icon: Lock, badge: '1' },
+        ];
+      case 'p9':
+        return [
+          { to: '/role/it-admin', label: isZh ? 'RLS 隔离与连接器' : 'RLS & Connectors', sublabel: isZh ? '4类组织 × 9种角色' : '4 Orgs × 9 Roles', icon: Database },
+        ];
+      default:
+        return [];
+    }
+  }, [persona.id, isZh, t]);
 
   return (
     <aside
@@ -52,7 +99,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
       <div>
         <div className="flex items-center justify-between border-b border-zinc-800/90 px-5 py-5">
           <Link
-            to="/"
+            to={persona.defaultRoute}
             className="group flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-amber-signal font-display text-sm font-bold text-white transition-transform duration-150 group-hover:scale-[1.03]">
@@ -111,15 +158,15 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
 
         <div className="border-b border-zinc-800/70 px-5 py-3.5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-telemetry" />
-            <span>{t.nav.activeAgreement}</span>
+            <span className={cn('h-2 w-2 rounded-full', persona.dotClass)} />
+            <span>{isZh ? persona.scopeTagZh : persona.scopeTagEn}</span>
           </div>
           <p className="mt-1 truncate text-xs font-medium text-zinc-100">
-            {DEALER_CONTEXT.dealerName}
+            {persona.orgGroup === 'dealer' ? DEALER_CONTEXT.dealerName : isZh ? persona.orgLabelZh : persona.orgLabelEn}
           </p>
           <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-400">
             <MapPin className="h-3 w-3 shrink-0 text-amber-signal" />
-            <span className="truncate">{t.nav.territory}</span>
+            <span className="truncate">{isZh ? persona.portalZh : persona.portalEn}</span>
           </p>
         </div>
 
@@ -168,7 +215,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
                     </div>
                   </div>
                 </div>
-                {'badge' in item && item.badge && (
+                {item.badge && (
                   <span className="ml-2 rounded-[4px] bg-amber-signal/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-400">
                     {item.badge}
                   </span>
@@ -189,14 +236,14 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
         </div>
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 font-display text-xs font-semibold text-zinc-100">
-            {OPERATOR_PROFILE.initials}
+            {persona.initials}
           </div>
           <div className="min-w-0">
             <div className="truncate text-xs font-medium text-zinc-100">
-              {OPERATOR_PROFILE.name}
+              {persona.name}
             </div>
-            <div className="truncate text-[11px] text-zinc-400">
-              {t.nav.operatorRole}
+            <div className={cn('truncate text-[11px]', persona.accentClass)}>
+              {persona.code} · {isZh ? persona.roleZh : persona.roleEn}
             </div>
           </div>
         </div>

@@ -267,8 +267,8 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             </div>
             <div className="mt-1 font-mono text-xs font-semibold text-ink dark:text-zinc-100">
               {isZh
-                ? `${DEALER_CONTEXT.houseAccountCreditPct}% 计入配额 · 返利剔除`
-                : `${DEALER_CONTEXT.houseAccountCreditPct}% Quota Credit · Rebate Excl.`}
+                ? `${DEALER_CONTEXT.houseAccountCreditPct}% 计入配额 · ${DEALER_CONTEXT.houseAccountCommissionPct}% 服务分佣 · 返利剔除`
+                : `${DEALER_CONTEXT.houseAccountCreditPct}% Quota Credit · ${DEALER_CONTEXT.houseAccountCommissionPct}% Service Comm. · Rebate Excl.`}
             </div>
           </div>
           <div className="rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
@@ -317,6 +317,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       annual_minimum_amount: ANNUAL_EXCLUSIVITY_QUOTA_CAD,
       minimum_parts_stock_amount: DEALER_CONTEXT.partsStockRequiredCad,
       house_account_attainment_credit_pct: DEALER_CONTEXT.houseAccountCreditPct,
+      house_account_commission_pct: DEALER_CONTEXT.houseAccountCommissionPct,
       cure_period_days: DEALER_CONTEXT.curePeriodDays,
     },
     warranty_policy: {

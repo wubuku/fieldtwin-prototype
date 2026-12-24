@@ -63,17 +63,26 @@ const PageHeader: React.FC<{
 export const ChannelManagerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const powerHausNetCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const powerHausQuotaPct = Number(((powerHausNetCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100).toFixed(1));
+  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > powerHausNetCad);
+  const nextTierGapCad = nextTier ? Math.max(0, nextTier.minCad - powerHausNetCad) : 0;
+  const territoryNetCad = powerHausNetCad + 1_910_000 + 640_000;
 
   const dealers = [
     {
-      name: 'PowerHaus Equipment Rentals',
+      name: DEALER_CONTEXT.dealerName,
       region: 'AB / NE BC',
-      version: 'AGR-CA-2026-PH01 v2.1',
-      ytdNet: '$1,420,000',
-      quota: '$1,800,000',
-      pct: 78.9,
-      gap: '$80,000 → Tier 3 (6.0%)',
-      status: isZh ? '距悬崖仅差 $80K' : 'Near Tier-3 Cliff',
+      version: `${DEALER_CONTEXT.agreementId} v2.1`,
+      ytdNet: formatCad(powerHausNetCad).replace(/\.00$/, ''),
+      quota: formatCad(ANNUAL_EXCLUSIVITY_QUOTA_CAD).replace(/\.00$/, ''),
+      pct: powerHausQuotaPct,
+      gap: nextTier
+        ? `${formatCad(nextTierGapCad).replace(/\.00$/, '')} → ${nextTier.name.split(' · ')[0]} (${nextTier.badge})`
+        : isZh ? '已达标 · 第 3 档生效' : 'Met · Tier 3 Active',
+      status: nextTier
+        ? isZh ? `距悬崖仅差 ${formatCadCompact(nextTierGapCad)}` : `Near ${nextTier.name.split(' · ')[0]} Cliff`
+        : isZh ? '健康超额' : 'Healthy',
       variant: 'amber' as const,
     },
     {
@@ -124,12 +133,12 @@ export const ChannelManagerView: React.FC = () => {
         {[
           {
             label: isZh ? '管辖活跃独家代理' : 'Assigned Exclusive Dealers',
-            value: '3',
+            value: String(dealers.length),
             sub: 'AB · NE BC · SK',
           },
           {
             label: isZh ? '大区 YTD 净采购额' : 'Territory YTD Net Spend',
-            value: '$3.97M CAD',
+            value: `${formatCadCompact(territoryNetCad)} CAD`,
             sub: isZh ? '已扣除退货冲销 $112K' : 'Net of $112K returns',
           },
           {
@@ -976,6 +985,12 @@ export const WarrantyDirectorView: React.FC = () => {
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
+        action={
+          <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+            {isZh ? '打开理赔工作台' : 'Open Claim Workbench'}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        }
       />
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
@@ -1074,6 +1089,12 @@ export const RmaInspectorView: React.FC = () => {
         }
         badge={isZh ? '无权修改赔付金额' : 'No Payout Edit Rights'}
         badgeVariant="neutral"
+        action={
+          <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+            {isZh ? '查看关联工单' : 'Inspect Linked Claims'}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        }
       />
       {clawbackCount > 0 && (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-crimson/30 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
@@ -1154,6 +1175,12 @@ export const DealerFinancePartsView: React.FC = () => {
         }
         badge={isZh ? `备件库存已达标 ${partsRatioPct.toFixed(1)}%` : `Parts Covenant Met (${partsRatioPct.toFixed(1)}%)`}
         badgeVariant="moss"
+        action={
+          <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+            {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        }
       />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className="p-5">

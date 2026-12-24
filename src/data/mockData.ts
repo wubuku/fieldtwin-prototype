@@ -130,6 +130,7 @@ export const DEALER_CONTEXT = {
   partsStockRequiredCad: 75_000,
   partsStockCurrentCad: 82_400,
   houseAccountCreditPct: 50,
+  houseAccountCommissionPct: 3,
   curePeriodDays: 30,
   autoAdjudicationRate: '98.4%',
 } as const;

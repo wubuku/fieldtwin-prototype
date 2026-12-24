@@ -97,6 +97,7 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             isSettled={Boolean(settledScenarios[scenario.id])}
             onSettle={settleCurrentScenario}
             canApproveOverride={persona.canApproveOverride}
+            canSeePricing={persona.canSeePricing}
           />
         </div>
       </div>

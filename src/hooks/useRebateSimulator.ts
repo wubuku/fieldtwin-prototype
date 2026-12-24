@@ -78,7 +78,8 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
 
   const quotaPct = Math.min(100, (netYtdCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100);
   const quotaRemainingCad = Math.max(0, ANNUAL_EXCLUSIVITY_QUOTA_CAD - netYtdCad);
-  const nextTierDeltaCad = Math.max(0, 1_500_000 - netYtdCad);
+  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > netYtdCad);
+  const nextTierDeltaCad = nextTier ? Math.max(0, nextTier.minCad - netYtdCad) : 0;
 
   return {
     calcMode,

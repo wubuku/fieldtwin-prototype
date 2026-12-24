@@ -22,6 +22,7 @@ export interface AdjudicationVerdictPanelProps {
   readonly isSettled: boolean;
   readonly onSettle: () => void;
   readonly canApproveOverride?: boolean;
+  readonly canSeePricing?: boolean;
 }
 
 const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: string }> = {
@@ -98,6 +99,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   isSettled,
   onSettle,
   canApproveOverride = true,
+  canSeePricing = true,
 }) => {
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
@@ -184,17 +186,18 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">
-                        <div>{formatCad(line.claimedAmount)}</div>
+                        <div>{canSeePricing ? formatCad(line.claimedAmount) : isZh ? '金额已屏蔽' : 'MASKED'}</div>
                         <div className="text-[10px]">{line.claimedQty}</div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
                         <div
                           className={cn(
-                            line.status === 'CAPPED' && 'text-amber-signal',
-                            line.status === 'REJECTED' && 'text-crimson',
+                            canSeePricing && line.status === 'CAPPED' && 'text-amber-signal',
+                            canSeePricing && line.status === 'REJECTED' && 'text-crimson',
+                            !canSeePricing && 'text-slate-muted',
                           )}
                         >
-                          {formatCad(line.approvedAmount)}
+                          {canSeePricing ? formatCad(line.approvedAmount) : isZh ? '金额已屏蔽' : 'MASKED'}
                         </div>
                         <div className="text-[10px] font-normal text-slate-muted">
                           {line.approvedQty}
@@ -276,7 +279,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             )}
           </div>
           <div className="font-mono text-2xl font-semibold tabular-nums text-ink dark:text-zinc-100">
-            {formatCad(finalPayout)}
+            {canSeePricing ? formatCad(finalPayout) : isZh ? '金额已屏蔽' : 'PRICING MASKED'}
           </div>
         </div>
 

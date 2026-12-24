@@ -126,54 +126,74 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
         </div>
 
         {/* Dual-Dimension Warranty Clocks */}
-        <div className="grid grid-cols-1 divide-y divide-hairline border-t border-hairline bg-paper sm:grid-cols-2 sm:divide-x sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                <Calendar className="h-3.5 w-3.5 text-moss" />
-                {t.warranty.calendarClock}
-              </span>
-              <Badge tone="moss">{t.warranty.inWarranty}</Badge>
-            </div>
-            <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
-              <span className="text-lg font-semibold text-ink dark:text-zinc-100">
-                {DEALER_CONTEXT.monthsElapsed} MOS
-              </span>
-              <span className="text-xs text-slate-muted">
-                {t.warranty.limitPrefix} {DEALER_CONTEXT.monthsLimit}.0 MOS
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-              <div className="h-full w-[76.3%] rounded-full bg-moss" />
-            </div>
-            <p className="mt-1.5 font-mono text-[10px] text-slate-muted">
-              {isZh
-                ? `出厂 ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 在库 3.0 月 ≤ ${DEALER_CONTEXT.stockGraceMonths} 月宽限`
-                : `Ship ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 3.0m ≤ ${DEALER_CONTEXT.stockGraceMonths}m grace`}
-            </p>
-          </div>
+        {(() => {
+          const monthsPct = Math.min(
+            100,
+            (DEALER_CONTEXT.monthsElapsed / DEALER_CONTEXT.monthsLimit) * 100,
+          );
+          const hoursPct = Math.min(
+            100,
+            (DEALER_CONTEXT.hoursLogged / DEALER_CONTEXT.hoursLimit) * 100,
+          );
+          return (
+            <div className="grid grid-cols-1 divide-y divide-hairline border-t border-hairline bg-paper sm:grid-cols-2 sm:divide-x sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
+              <div className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                    <Calendar className="h-3.5 w-3.5 text-moss" />
+                    {t.warranty.calendarClock}
+                  </span>
+                  <Badge tone="moss">{t.warranty.inWarranty}</Badge>
+                </div>
+                <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
+                  <span className="text-lg font-semibold text-ink dark:text-zinc-100">
+                    {DEALER_CONTEXT.monthsElapsed.toFixed(1)} MOS
+                  </span>
+                  <span className="text-xs text-slate-muted">
+                    {t.warranty.limitPrefix} {DEALER_CONTEXT.monthsLimit.toFixed(1)} MOS
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-moss"
+                    style={{ width: `${monthsPct.toFixed(1)}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 font-mono text-[10px] text-slate-muted">
+                  {isZh
+                    ? `出厂 ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 在库 3.0 月 ≤ ${DEALER_CONTEXT.stockGraceMonths} 月宽限`
+                    : `Ship ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 3.0m ≤ ${DEALER_CONTEXT.stockGraceMonths}m grace`}
+                </p>
+              </div>
 
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                <Clock className="h-3.5 w-3.5 text-amber-signal" />
-                {t.warranty.engineHourClock}
-              </span>
-              <Badge tone="amber">92.1% {t.warranty.usedSuffix}</Badge>
+              <div className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                    <Clock className="h-3.5 w-3.5 text-amber-signal" />
+                    {t.warranty.engineHourClock}
+                  </span>
+                  <Badge tone="amber">
+                    {hoursPct.toFixed(1)}% {t.warranty.usedSuffix}
+                  </Badge>
+                </div>
+                <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
+                  <span className="text-lg font-semibold text-ink dark:text-zinc-100">
+                    {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
+                  </span>
+                  <span className="text-xs text-slate-muted">
+                    {t.warranty.limitPrefix} {DEALER_CONTEXT.hoursLimit.toLocaleString('en-US')} HRS
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-amber-signal"
+                    style={{ width: `${hoursPct.toFixed(1)}%` }}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
-              <span className="text-lg font-semibold text-ink dark:text-zinc-100">
-                {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
-              </span>
-              <span className="text-xs text-slate-muted">
-                {t.warranty.limitPrefix} {DEALER_CONTEXT.hoursLimit.toLocaleString('en-US')} HRS
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-              <div className="h-full w-[92.1%] rounded-full bg-amber-signal" />
-            </div>
-          </div>
-        </div>
+          );
+        })()}
       </Card>
 
       {/* Field Evidence Filmstrip */}

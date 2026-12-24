@@ -364,7 +364,7 @@ export const PERSONAS: readonly PersonaDef[] = [
     accentClass: 'text-emerald-400',
     dotClass: 'bg-emerald-500',
     canSeePricing: true,
-    canSeeRebates: false,
+    canSeeRebates: true,
     canApproveOverride: false,
     keyConstraintEn: 'Reconciles Credit/Debit Memos & $75K minimum parts stock quota.',
     keyConstraintZh: '负责贷/借项单对账与 $75K 最低备件库存考核，与报修岗分离。',

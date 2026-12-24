@@ -175,6 +175,10 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               <tbody className="divide-y divide-hairline bg-paper dark:divide-zinc-800 dark:bg-zinc-950">
                 {scenario.lineItems.map((line) => {
                   const zhLine = isZh ? LINE_ITEM_ZH[line.code] : undefined;
+                  const rawNote = zhLine ? zhLine.ruleNote : line.ruleNote;
+                  const displayNote = canSeePricing
+                    ? rawNote
+                    : rawNote.replace(/[+-]?\$[\d,.]+(?:\s*CAD)?/gi, isZh ? '金额已屏蔽' : 'MASKED');
                   return (
                     <tr key={line.code}>
                       <td className="px-3 py-2.5">
@@ -182,7 +186,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                           {zhLine ? zhLine.description : line.description}
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                          {line.code} · {zhLine ? zhLine.ruleNote : line.ruleNote}
+                          {line.code} · {displayNote}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">
@@ -211,7 +215,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           </div>
         </div>
 
-        {scenario.supportsColdWeatherOverride && (
+        {scenario.supportsColdWeatherOverride && canSeePricing && (
           <div
             className={cn(
               'rounded-[8px] border p-4 transition-colors',
@@ -272,7 +276,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <div className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               {t.warranty.finalAuthorized}
             </div>
-            {coldWeatherOverride && (
+            {coldWeatherOverride && canSeePricing && (
               <div className="mt-0.5 font-mono text-[11px] text-amber-signal">
                 {t.warranty.includesOverride}
               </div>
@@ -288,8 +292,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <Lock className="h-4 w-4 shrink-0 text-amber-signal" />
             <span>
               {isZh
-                ? '当前角色仅可核对条款依据与明细；人工覆写与贷项单签发需主机厂 P1 审批。'
-                : 'Read-only for current role; overrides and Credit Memo issuance require OEM P1 sign-off.'}
+                ? '当前角色仅可核对条款依据与明细；人工覆写与贷项单签发需主机厂 P1/P10 审批。'
+                : 'Read-only for current role; overrides and Credit Memo issuance require OEM P1/P10 sign-off.'}
             </span>
           </div>
         ) : isSettled ? (

@@ -95,7 +95,12 @@ const App: React.FC = () => {
   const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
   const part: CutawayPart =
     CUTAWAY_PARTS.find((p) => p.id === partId) ?? CUTAWAY_PARTS[2];
-  const pendingCount = queue.filter((q) => q.status !== 'synced').length;
+  const pendingItems = queue.filter((q) => q.status !== 'synced');
+  const pendingCount = pendingItems.length;
+  const pendingSizeMb = pendingItems.reduce((sum, item) => {
+    const match = item.sizeLabel.match(/([\d.]+)/);
+    return sum + (match ? Number.parseFloat(match[1]) : 0);
+  }, 0);
 
   const handleSaveDraft = () => {
     const nextNum = 20 + queue.length;
@@ -191,8 +196,8 @@ const App: React.FC = () => {
                   ? `LTE 在线 · ${asset.site} · ${asset.tempC}°C`
                   : `LTE ONLINE · ${asset.site} · ${asset.tempC}°C`
                 : isZh
-                  ? `离线模式 · Red Deer 14号井 · ${asset.tempC}°C · 本地 ${pendingCount} 条`
-                  : `OFFLINE · Red Deer Pad #14 · ${asset.tempC}°C · ${pendingCount} queued`}
+                  ? `离线模式 · ${asset.site} · ${asset.tempC}°C · 本地 ${pendingCount} 条`
+                  : `OFFLINE · ${asset.site} · ${asset.tempC}°C · ${pendingCount} queued`}
             </span>
           </div>
           <button
@@ -607,8 +612,18 @@ const App: React.FC = () => {
                     <span className="font-mono text-[10px] text-slate-muted">
                       {isZh ? '双维在保' : 'Coverage'}
                     </span>
-                    <div className="mt-1 inline-block rounded bg-moss-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-moss">
-                      {isZh ? '在保 (18.3/24月)' : 'IN WARRANTY'}
+                    <div
+                      className={`mt-1 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        asset.inWarranty ? 'bg-moss-bg text-moss' : 'bg-crimson-bg text-crimson'
+                      }`}
+                    >
+                      {asset.inWarranty
+                        ? isZh
+                          ? `在保 (${asset.monthsUsed}/${asset.monthsMax}月)`
+                          : `IN WARRANTY (${asset.monthsUsed}/${asset.monthsMax}m)`
+                        : isZh
+                          ? `过保 (${asset.monthsUsed}/${asset.monthsMax}月)`
+                          : `EXPIRED (${asset.monthsUsed}/${asset.monthsMax}m)`}
                     </div>
                   </div>
                   <div className="rounded-[8px] border border-hairline bg-well p-2.5">
@@ -709,8 +724,8 @@ const App: React.FC = () => {
                       {pendingCount} {isZh ? '待同步' : 'Pending'}
                     </span>
                   </div>
-                  <div className="border-x border-zinc-800 text-center text-zinc-200">
-                    12.4 MB
+                  <div className="border-x border-zinc-800 text-center text-zinc-200 tabular-nums">
+                    {pendingSizeMb.toFixed(1)} MB
                   </div>
                   <div className="text-right text-zinc-400">06:15 AM</div>
                 </div>

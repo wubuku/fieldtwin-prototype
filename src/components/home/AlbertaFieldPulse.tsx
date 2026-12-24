@@ -8,8 +8,11 @@ import {
   ACTION_QUEUE,
   ASSETS,
   DEALER_CONTEXT,
+  INITIAL_LEDGER_ENTRIES,
+  REBATE_TIERS,
   type ActionQueueItem,
 } from '@/data/mockData';
+import { formatCad, formatCadCompact } from '@/lib/utils';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 
@@ -23,6 +26,11 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
   const { locale, t } = useLocale();
   const { persona } = usePersona();
   const isZh = locale === 'zh';
+  const netYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
+  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > netYtdCad);
+  const nextTierDeltaCad = nextTier ? Math.max(0, nextTier.minCad - netYtdCad) : 0;
+  const nextTierProgressPct = nextTier ? Math.min(100, (netYtdCad / nextTier.minCad) * 100) : 100;
 
   return (
     <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -170,9 +178,11 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {t.home.ytdNetPurchases}
                   </span>
                   <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
-                    $1.42M
+                    {formatCadCompact(netYtdCad)}
                   </div>
-                  <span className="font-mono text-[10px] text-moss">CAD · TIER 2 (4.0%)</span>
+                  <span className="font-mono text-[10px] text-moss">
+                    CAD · {currentTier.name.split(' · ')[0].toUpperCase()} ({currentTier.badge})
+                  </span>
                 </div>
 
                 <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
@@ -180,7 +190,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {t.home.toTier3Cliff}
                   </span>
                   <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-signal">
-                    $80,000
+                    {formatCad(nextTierDeltaCad).replace(/\.00$/, '')}
                   </div>
                   <span className="font-mono text-[10px] text-slate-muted">
                     {t.home.unlocksRetro}
@@ -195,11 +205,14 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {t.home.tier3CliffTitle}
                   </span>
                   <span className="font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
-                    94.7%
+                    {nextTierProgressPct.toFixed(1)}%
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-                  <div className="h-full w-[94.7%] rounded-full bg-amber-signal" />
+                  <div
+                    className="h-full rounded-full bg-amber-signal"
+                    style={{ width: `${nextTierProgressPct}%` }}
+                  />
                 </div>
                 <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-400">
                   {t.home.tier3CliffDesc}

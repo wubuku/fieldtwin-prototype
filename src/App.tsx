@@ -28,21 +28,35 @@ import {
   PlatformOpsView,
 } from '@/pages/RoleWorkspaces';
 
-const ALLOWED_SHARED_ROUTES: Record<'/' | '/warranty' | '/rebates', readonly PersonaId[]> = {
+const ALLOWED_ROUTES: Record<string, readonly PersonaId[]> = {
   '/': ['p1', 'p2', 'p4'],
   '/warranty': ['p1', 'p10', 'p5', 'p11'],
   '/rebates': ['p1', 'p2', 'p3', 'p7', 'p12'],
+  '/role/channel': ['p2'],
+  '/role/finance': ['p3'],
+  '/role/engineering': ['p4'],
+  '/role/dealer-service': ['p5'],
+  '/role/field-mobile': ['p6'],
+  '/role/dealer-exec': ['p7'],
+  '/role/oem-subrogation': ['p8'],
+  '/role/it-admin': ['p9'],
+  '/role/director': ['p10'],
+  '/role/rma-inspector': ['p11'],
+  '/role/dealer-finance': ['p12'],
+  '/role/end-user-qr': ['eu'],
+  '/role/system-agent': ['agt'],
+  '/role/platform-ops': ['ops'],
 };
 
 const RouteGuard: React.FC<{
-  readonly routeKey: '/' | '/warranty' | '/rebates';
+  readonly routeKey: keyof typeof ALLOWED_ROUTES;
   readonly children: React.ReactNode;
 }> = ({ routeKey, children }) => {
   const { persona } = usePersona();
   const { locale } = useLocale();
   const isZh = locale === 'zh';
 
-  if (ALLOWED_SHARED_ROUTES[routeKey].includes(persona.id)) {
+  if ((ALLOWED_ROUTES[routeKey] ?? []).includes(persona.id)) {
     return <>{children}</>;
   }
 
@@ -117,20 +131,20 @@ export const App: React.FC<AppProps> = ({ basename }) => {
                   </RouteGuard>
                 }
               />
-              <Route path="/role/channel" element={<ChannelManagerView />} />
-              <Route path="/role/finance" element={<FinanceLedgerView />} />
-              <Route path="/role/engineering" element={<EngineeringBomView />} />
-              <Route path="/role/dealer-service" element={<DealerServiceView />} />
-              <Route path="/role/field-mobile" element={<FieldTechMobileView />} />
-              <Route path="/role/dealer-exec" element={<DealerExecView />} />
-              <Route path="/role/oem-subrogation" element={<EngineOemSubrogationView />} />
-              <Route path="/role/it-admin" element={<ItAdminConsoleView />} />
-              <Route path="/role/director" element={<WarrantyDirectorView />} />
-              <Route path="/role/rma-inspector" element={<RmaInspectorView />} />
-              <Route path="/role/dealer-finance" element={<DealerFinancePartsView />} />
-              <Route path="/role/end-user-qr" element={<EndUserQrView />} />
-              <Route path="/role/system-agent" element={<SystemAgentPipelineView />} />
-              <Route path="/role/platform-ops" element={<PlatformOpsView />} />
+              <Route path="/role/channel" element={<RouteGuard routeKey="/role/channel"><ChannelManagerView /></RouteGuard>} />
+              <Route path="/role/finance" element={<RouteGuard routeKey="/role/finance"><FinanceLedgerView /></RouteGuard>} />
+              <Route path="/role/engineering" element={<RouteGuard routeKey="/role/engineering"><EngineeringBomView /></RouteGuard>} />
+              <Route path="/role/dealer-service" element={<RouteGuard routeKey="/role/dealer-service"><DealerServiceView /></RouteGuard>} />
+              <Route path="/role/field-mobile" element={<RouteGuard routeKey="/role/field-mobile"><FieldTechMobileView /></RouteGuard>} />
+              <Route path="/role/dealer-exec" element={<RouteGuard routeKey="/role/dealer-exec"><DealerExecView /></RouteGuard>} />
+              <Route path="/role/oem-subrogation" element={<RouteGuard routeKey="/role/oem-subrogation"><EngineOemSubrogationView /></RouteGuard>} />
+              <Route path="/role/it-admin" element={<RouteGuard routeKey="/role/it-admin"><ItAdminConsoleView /></RouteGuard>} />
+              <Route path="/role/director" element={<RouteGuard routeKey="/role/director"><WarrantyDirectorView /></RouteGuard>} />
+              <Route path="/role/rma-inspector" element={<RouteGuard routeKey="/role/rma-inspector"><RmaInspectorView /></RouteGuard>} />
+              <Route path="/role/dealer-finance" element={<RouteGuard routeKey="/role/dealer-finance"><DealerFinancePartsView /></RouteGuard>} />
+              <Route path="/role/end-user-qr" element={<RouteGuard routeKey="/role/end-user-qr"><EndUserQrView /></RouteGuard>} />
+              <Route path="/role/system-agent" element={<RouteGuard routeKey="/role/system-agent"><SystemAgentPipelineView /></RouteGuard>} />
+              <Route path="/role/platform-ops" element={<RouteGuard routeKey="/role/platform-ops"><PlatformOpsView /></RouteGuard>} />
               <Route path="*" element={<FallbackRedirect />} />
             </Routes>
           </AppLayout>

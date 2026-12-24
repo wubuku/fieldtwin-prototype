@@ -23,8 +23,14 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  ANNUAL_EXCLUSIVITY_QUOTA_CAD,
+  DEALER_CONTEXT,
+  INITIAL_LEDGER_ENTRIES,
+  REBATE_TIERS,
+} from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
-import { cn } from '@/lib/utils';
+import { cn, formatCad, formatCadCompact } from '@/lib/utils';
 
 const PageHeader: React.FC<{
   readonly eyebrow: string;
@@ -679,6 +685,16 @@ export const FieldTechMobileView: React.FC = () => {
 export const DealerExecView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const netYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
+  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > netYtdCad);
+  const nextTierDeltaCad = nextTier ? Math.max(0, nextTier.minCad - netYtdCad) : 0;
+  const nextTierProgressPct = nextTier ? Math.min(100, (netYtdCad / nextTier.minCad) * 100) : 100;
+  const cliffUnlockDeltaCad = nextTier
+    ? nextTier.minCad * nextTier.rate - netYtdCad * currentTier.rate
+    : 0;
+  const quotaPct = Math.min(100, (netYtdCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100);
+  const quotaRemainingCad = Math.max(0, ANNUAL_EXCLUSIVITY_QUOTA_CAD - netYtdCad);
 
   return (
     <div>
@@ -704,25 +720,33 @@ export const DealerExecView: React.FC = () => {
         <Card className="flex flex-col justify-between border-amber-signal/40 bg-amber-signal/5 p-6 lg:col-span-7">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-amber-signal">
-              {isZh ? '距第 3 档（6.0%）追溯悬崖' : 'Gap to Tier-3 (6.0%) Cliff'}
+              {isZh
+                ? `距第 3 档（${nextTier?.badge ?? '6.0%'}）追溯悬崖`
+                : `Gap to Tier-3 (${nextTier?.badge ?? '6.0%'}) Cliff`}
             </p>
             <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-display text-4xl font-semibold tabular-nums text-ink">$80,000 CAD</p>
-              <Badge tone="amber">{isZh ? '额外释放 +$33,200 CAD' : 'Unlocks +$33,200 CAD'}</Badge>
+              <p className="font-display text-4xl font-semibold tabular-nums text-ink">
+                {formatCad(nextTierDeltaCad).replace(/\.00$/, '')} CAD
+              </p>
+              <Badge tone="amber">
+                {isZh
+                  ? `额外释放 +${formatCad(cliffUnlockDeltaCad).replace(/\.00$/, '')} CAD`
+                  : `Unlocks +${formatCad(cliffUnlockDeltaCad).replace(/\.00$/, '')} CAD`}
+              </Badge>
             </div>
             <p className="mt-2 text-xs text-slate-muted">
               {isZh
-                ? '12 月 31 日前仅需补单 2 台发电机，即可将全年 $1.42M→$1.50M 净采购额从 4.0% 整体追溯至 6.0%。'
-                : 'Add 2 generator units before Dec 31 to retroactively lift full FY26 volume from 4.0% ($56.8K) to 6.0% ($90.0K).'}
+                ? `12 月 31 日前仅需补单 2 台发电机，即可将全年 ${formatCadCompact(netYtdCad)}→${formatCadCompact(nextTier?.minCad ?? 1_500_000)} 净采购额从 ${currentTier.badge} 整体追溯至 ${nextTier?.badge ?? '6.0%'}。`
+                : `Add 2 generator units before Dec 31 to retroactively lift full FY26 volume from ${currentTier.badge} (${formatCadCompact(netYtdCad * currentTier.rate)}) to ${nextTier?.badge ?? '6.0%'} (${formatCadCompact((nextTier?.minCad ?? 1_500_000) * (nextTier?.rate ?? 0.06))}).`}
             </p>
           </div>
           <div className="mt-5">
             <div className="flex justify-between font-mono text-[11px] text-slate-muted">
-              <span>$1.42M / $1.50M</span>
-              <span className="font-semibold text-ink">94.7%</span>
+              <span>{formatCadCompact(netYtdCad)} / {formatCadCompact(nextTier?.minCad ?? 1_500_000)}</span>
+              <span className="font-semibold text-ink">{nextTierProgressPct.toFixed(1)}%</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-well">
-              <div className="h-full rounded-full bg-amber-signal" style={{ width: '94.7%' }} />
+              <div className="h-full rounded-full bg-amber-signal" style={{ width: `${nextTierProgressPct}%` }} />
             </div>
           </div>
         </Card>
@@ -731,7 +755,9 @@ export const DealerExecView: React.FC = () => {
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               {isZh ? 'FY26 YTD 净采购额' : 'FY26 YTD Net Spend'}
             </p>
-            <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">$1.42M CAD</p>
+            <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">
+              {formatCadCompact(netYtdCad)} CAD
+            </p>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh ? '已扣除退货 CR-2026-0087 (-$68.5K)' : 'Net of return CR-2026-0087 (-$68.5K)'}
             </p>
@@ -740,9 +766,13 @@ export const DealerExecView: React.FC = () => {
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               {isZh ? '年度独家配额达成率' : 'Exclusivity Quota Pace'}
             </p>
-            <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">78.9%</p>
+            <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">
+              {quotaPct.toFixed(1)}%
+            </p>
             <p className="mt-1 text-xs text-slate-muted">
-              {isZh ? '目标 $1.80M CAD · 仍需 $380K' : 'Target $1.80M CAD · $380K remaining'}
+              {isZh
+                ? `目标 ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} CAD · 仍需 ${formatCadCompact(quotaRemainingCad)}`
+                : `Target ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} CAD · ${formatCadCompact(quotaRemainingCad)} remaining`}
             </p>
           </Card>
         </div>
@@ -1109,18 +1139,20 @@ export const RmaInspectorView: React.FC = () => {
 export const DealerFinancePartsView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const partsRatioPct = (DEALER_CONTEXT.partsStockCurrentCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
+  const partsBufferCad = DEALER_CONTEXT.partsStockCurrentCad - DEALER_CONTEXT.partsStockRequiredCad;
 
   return (
     <div>
       <PageHeader
         eyebrow={isZh ? 'P12 · PowerHaus 经销商 · 财务与配件主管' : 'P12 · PowerHaus · Finance & Parts Mgr'}
-        title={isZh ? '贷项单对账与最低备件库存考核' : 'AR Memo Reconciliation & $75K Parts Stock'}
+        title={isZh ? '贷项单对账与最低备件库存考核' : `AR Memo Reconciliation & ${formatCadCompact(DEALER_CONTEXT.partsStockRequiredCad)} Parts Stock`}
         desc={
           isZh
             ? '与服务经理（P5）分离报修与财务对账职责：跟踪 Credit/Debit Memo 到账及年度最低备件库存考核达标率。'
-            : 'Separates claim submission (P5) from AR memo reconciliation and $75K minimum parts stocking covenant tracking.'
+            : `Separates claim submission (P5) from AR memo reconciliation and ${formatCadCompact(DEALER_CONTEXT.partsStockRequiredCad)} minimum parts stocking covenant tracking.`
         }
-        badge={isZh ? '备件库存已达标 109.9%' : 'Parts Covenant Met (109.9%)'}
+        badge={isZh ? `备件库存已达标 ${partsRatioPct.toFixed(1)}%` : `Parts Covenant Met (${partsRatioPct.toFixed(1)}%)`}
         badgeVariant="moss"
       />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1128,12 +1160,16 @@ export const DealerFinancePartsView: React.FC = () => {
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
             {isZh ? 'FY26 最低备件库存考核（Minimum Parts Stock）' : 'Minimum Parts Stock Covenant'}
           </p>
-          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">$82,400 / $75,000 CAD</p>
+          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">
+            {formatCad(DEALER_CONTEXT.partsStockCurrentCad).replace(/\.00$/, '')} / {formatCad(DEALER_CONTEXT.partsStockRequiredCad).replace(/\.00$/, '')} CAD
+          </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
-            <div className="h-full rounded-full bg-moss" style={{ width: '100%' }} />
+            <div className="h-full rounded-full bg-moss" style={{ width: `${Math.min(100, partsRatioPct)}%` }} />
           </div>
           <p className="mt-2 text-xs text-slate-muted">
-            {isZh ? '高出考核基线 +$7,400 CAD，满足独家代理附带条件。' : '+$7,400 CAD buffer above contractual exclusivity requirement.'}
+            {isZh
+              ? `高出考核基线 +${formatCad(partsBufferCad).replace(/\.00$/, '')} CAD，满足独家代理附带条件。`
+              : `+${formatCad(partsBufferCad).replace(/\.00$/, '')} CAD buffer above contractual exclusivity requirement.`}
           </p>
         </Card>
         <Card className="p-5">
@@ -1162,6 +1198,8 @@ export const DealerFinancePartsView: React.FC = () => {
 export const EndUserQrView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const monthsRemaining = Math.max(0, DEALER_CONTEXT.monthsLimit - DEALER_CONTEXT.monthsElapsed);
+  const hoursRemaining = Math.max(0, DEALER_CONTEXT.hoursLimit - DEALER_CONTEXT.hoursLogged);
 
   return (
     <div>
@@ -1179,19 +1217,23 @@ export const EndUserQrView: React.FC = () => {
       <Card className="mx-auto max-w-xl p-6">
         <div className="flex items-center justify-between border-b border-hairline pb-4">
           <div>
-            <p className="font-mono text-xs font-semibold text-ink">PH-G100-2024-88412</p>
-            <p className="text-xs text-slate-muted">G100-T4F · 100kW Towable Generator · Red Deer Pad #14</p>
+            <p className="font-mono text-xs font-semibold text-ink">{DEALER_CONTEXT.assetSerial}</p>
+            <p className="text-xs text-slate-muted">{DEALER_CONTEXT.assetModel} · Red Deer Pad #14</p>
           </div>
           <Badge tone="moss">{isZh ? '在保有效' : 'IN WARRANTY'}</Badge>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] text-slate-muted">{isZh ? '日历质保剩余' : 'Calendar Remaining'}</span>
-            <p className="mt-1 font-mono text-sm font-semibold text-ink">5.7 / 24.0 MOS</p>
+            <p className="mt-1 font-mono text-sm font-semibold text-ink">
+              {monthsRemaining.toFixed(1)} / {DEALER_CONTEXT.monthsLimit.toFixed(1)} MOS
+            </p>
           </div>
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] text-slate-muted">{isZh ? '运行小时剩余' : 'Hours Remaining'}</span>
-            <p className="mt-1 font-mono text-sm font-semibold text-ink">157.6 / 2,000 HRS</p>
+            <p className="mt-1 font-mono text-sm font-semibold text-ink">
+              {hoursRemaining.toFixed(1)} / {DEALER_CONTEXT.hoursLimit.toLocaleString()} HRS
+            </p>
           </div>
         </div>
         <p className="mt-4 rounded-[6px] bg-well px-3 py-2 text-[11px] text-slate-muted">

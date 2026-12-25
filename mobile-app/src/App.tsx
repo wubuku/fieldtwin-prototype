@@ -49,6 +49,7 @@ const App: React.FC = () => {
   const [wifiOnly, setWifiOnly] = React.useState(true);
   const [assetIdx, setAssetIdx] = React.useState(0);
   const [partId, setPartId] = React.useState<CutawayPart['id']>('03');
+  const [freeformPart, setFreeformPart] = React.useState('IGN-MOD-750');
   const [coldFlag, setColdFlag] = React.useState(true);
   const [recording, setRecording] = React.useState(false);
   const [extraPhotos, setExtraPhotos] = React.useState(0);
@@ -130,11 +131,21 @@ const App: React.FC = () => {
   const handleSaveDraft = () => {
     const nextNum = 20 + queue.length;
     const newId = `OF-2026-0${nextNum}`;
+    const l0LabelEn = freeformPart.trim()
+      ? `L0 Direct Claim · OCR ${freeformPart.trim()}`
+      : `L0 Whole-Unit Claim (${asset.model})`;
+    const l0LabelZh = freeformPart.trim()
+      ? `L0 单品直报 · 自由/OCR 料号 ${freeformPart.trim()}`
+      : `L0 整机直接报修（${asset.model}）`;
     const newItem: SyncQueueItem = {
       id: newId,
       assetSerial: asset.serial,
-      summaryEn: `${part.nameEn}${coldFlag ? ' (-28°C Override)' : ''}`,
-      summaryZh: `${part.nameZh}${coldFlag ? '（已标记极寒覆写）' : ''}`,
+      summaryEn: !asset.hasBom
+        ? l0LabelEn
+        : `${part.nameEn}${coldFlag ? ' (-28°C Override)' : ''}`,
+      summaryZh: !asset.hasBom
+        ? l0LabelZh
+        : `${part.nameZh}${coldFlag ? '（已标记极寒覆写）' : ''}`,
       detailEn: `${3 + extraPhotos} photos + 1 voice memo`,
       detailZh: `${3 + extraPhotos} 张照片 + 1 条语音手记`,
       sizeLabel: `${(3.8 + extraPhotos * 0.9).toFixed(1)} MB`,
@@ -265,7 +276,11 @@ const App: React.FC = () => {
                     ? '现场离线采集'
                     : 'Field Capture'
                   : tab === 'twin'
-                    ? '3D Twin · G100-T4F'
+                    ? asset.has3DModel
+                      ? `3D Twin · ${asset.model}`
+                      : asset.hasBom
+                        ? `${isZh ? '2D BOM 选件' : 'BOM Picker'} · ${asset.model}`
+                        : `${isZh ? 'L0 单品直报' : 'L0 Direct Product'} · ${asset.model}`
                     : tab === 'queue'
                       ? isZh
                         ? '同步队列与离线包'
@@ -423,38 +438,70 @@ const App: React.FC = () => {
                 </div>
               </section>
 
-              {/* Fault Component & Voice Memo */}
+              {/* Fault Component & Voice Memo (L3 3D / L2 BOM List / L0 Direct Product) */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
                     {isZh ? '故障部件与语音手记' : 'Fault Component & Memo'}
                   </span>
-                  <span className="font-mono text-[10px] font-semibold text-crimson">
-                    {isZh ? '已锚定热点' : 'PINNED'}
+                  <span className="font-mono text-[10px] font-semibold text-amber-signal">
+                    {asset.maturityLevel} ·{' '}
+                    {asset.has3DModel
+                      ? isZh ? '3D 热点' : '3D PINNED'
+                      : asset.hasBom
+                        ? isZh ? '2D BOM 列表' : 'BOM LIST'
+                        : isZh ? '无BOM直报' : 'L0 DIRECT'}
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setTab('twin')}
-                  className="flex min-h-[50px] w-full items-center justify-between gap-2 rounded-[8px] border border-crimson/25 bg-crimson-bg px-3 py-2 text-left active:scale-[0.99]"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-crimson" />
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-ink">
-                        #{part.id} {isZh ? part.nameZh : part.nameEn}
-                      </div>
-                      <div className="truncate font-mono text-[10px] text-crimson">
-                        {part.code} · SRT {part.srtHours}h
+                {asset.hasBom ? (
+                  <button
+                    type="button"
+                    onClick={() => setTab('twin')}
+                    className="flex min-h-[50px] w-full items-center justify-between gap-2 rounded-[8px] border border-crimson/25 bg-crimson-bg px-3 py-2 text-left active:scale-[0.99]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-crimson" />
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-semibold text-ink">
+                          #{part.id} {isZh ? part.nameZh : part.nameEn}
+                        </div>
+                        <div className="truncate font-mono text-[10px] text-crimson">
+                          {part.code} · SRT {part.srtHours}h
+                        </div>
                       </div>
                     </div>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-crimson">
+                      {asset.has3DModel
+                        ? isZh ? '3D 选件' : '3D'
+                        : isZh ? 'BOM 列表' : 'BOM'}
+                      <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </button>
+                ) : (
+                  <div className="space-y-2 rounded-[8px] border border-amber-signal/35 bg-amber-tint/50 p-3">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-ink">
+                        {isZh ? '整机/单品直报（无 3D / 无 BOM）' : 'Direct Product Claim (No 3D / No BOM)'}
+                      </span>
+                      <span className="font-mono text-[9px] font-semibold text-amber-signal">
+                        UNCATALOGED
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={freeformPart}
+                      onChange={(e) => setFreeformPart(e.target.value)}
+                      placeholder={isZh ? '手填或拍发票识别配件料号（可留空整机报修）' : 'Manual / OCR part # (leave blank for whole unit)'}
+                      className="w-full rounded-[6px] border border-hairline bg-paper px-2.5 py-2 font-mono text-xs text-ink outline-none focus:border-amber-signal"
+                    />
+                    <p className="font-mono text-[10px] text-slate-muted">
+                      {isZh
+                        ? '提交后按 fallback_policy 自动走双维在保校验并路由 P1 人工审核'
+                        : 'Submits via fallback_policy (dual clocks pass; routes to P1 review)'}
+                    </p>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-crimson">
-                    {isZh ? '3D 选件' : '3D'}
-                    <ChevronRight className="h-4 w-4" />
-                  </span>
-                </button>
+                )}
 
                 <div className="space-y-2 rounded-[8px] border border-hairline bg-well p-3">
                   <div className="flex items-center justify-between gap-3">
@@ -543,7 +590,76 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {tab === 'twin' && (
+          {tab === 'twin' && !asset.has3DModel && (
+            <div className="space-y-3.5">
+              <section className="space-y-2.5 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-signal">
+                    {asset.maturityLevel} ·{' '}
+                    {asset.hasBom
+                      ? isZh ? '无 3D 降级：2D BOM 清单选件' : 'NO 3D FALLBACK · 2D BOM LIST'
+                      : isZh ? 'L0 冷启动：无 3D / 无 BOM' : 'L0 COLD-START · NO 3D / NO BOM'}
+                  </span>
+                </div>
+                <h2 className="font-display text-base font-semibold text-ink">
+                  {asset.model} · {isZh ? asset.descZh : asset.descEn}
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-muted">
+                  {asset.hasBom
+                    ? isZh
+                      ? '该机型尚未上传 3D 剖面，系统自动切换为 ProductAssoc BOM 列表选件，在保与 SRT 核定不受任何影响。'
+                      : 'No 3D cutaway uploaded for this Product; automatically switched to ProductAssoc BOM list picker.'
+                    : isZh
+                      ? '该 Product 既无 3D 也无 BOM 树；技师可直接在采集页以整机或自由录入/发票 OCR 料号提交离线草稿，全链路照常运转。'
+                      : 'No 3D or BOM tree exists for this Product; submit directly in Capture via Whole-Unit or manual/OCR part entry.'}
+                </p>
+              </section>
+
+              {asset.hasBom ? (
+                <section className="space-y-2">
+                  {CUTAWAY_PARTS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setPartId(p.id);
+                        setTab('capture');
+                        showToast(
+                          isZh ? `已从 BOM 列表选中 ${p.code}` : `Selected ${p.code} from BOM list`,
+                        );
+                      }}
+                      className={`flex w-full items-center justify-between rounded-[10px] border p-3.5 text-left ${
+                        p.id === partId
+                          ? 'border-rail bg-paper shadow-sm'
+                          : 'border-hairline bg-paper/80'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-semibold text-ink">
+                          {isZh ? p.nameZh : p.nameEn}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                          {p.code} · {p.owner} · SRT {p.srtHours}h
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-slate-muted" />
+                    </button>
+                  ))}
+                </section>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setTab('capture')}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  {isZh ? '返回离线采集页直接报修' : 'Return to Capture for Direct Claim'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {tab === 'twin' && asset.has3DModel && (
             <div className="space-y-3.5">
               {/* Interactive Cutaway */}
               <section className="relative flex h-[310px] items-center justify-center overflow-hidden rounded-[12px] border border-hairline bg-viewport">
@@ -916,9 +1032,14 @@ const App: React.FC = () => {
                   className="w-full rounded-[12px] border border-hairline bg-paper p-4 text-left transition-colors hover:bg-well/40"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-ink">
-                      {a.serial}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-ink">
+                        {a.serial}
+                      </span>
+                      <span className="rounded bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-muted">
+                        {a.maturityLevel}
+                      </span>
+                    </div>
                     <span
                       className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                         a.inWarranty

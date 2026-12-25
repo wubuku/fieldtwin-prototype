@@ -50,7 +50,14 @@ export interface WarrantyLineItem {
 }
 
 export interface WarrantyScenario {
-  readonly id: 'starter' | 'engine' | 'filter';
+  readonly id: 'starter' | 'engine' | 'filter' | 'heater_l0';
+  readonly maturityLevel: 'L3' | 'L2' | 'L0';
+  readonly has3DModel: boolean;
+  readonly hasBom: boolean;
+  readonly assetSerial: string;
+  readonly productCode: string;
+  readonly catalogMatchStatus: 'BOM_MATCHED' | 'CATALOG_MATCHED' | 'WHOLE_UNIT' | 'UNCATALOGED';
+  readonly supportsBomEnrichment?: boolean;
   readonly claimNumber: string;
   readonly pinX: number;
   readonly pinY: number;
@@ -224,13 +231,13 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
   {
     id: 'layer-2',
     step: '02',
-    title: 'Model-Level 3D BOM Twin',
-    subtitle: 'Zero per-unit CAD cost — one model BOM binds parts, SRT caps & wear flags',
+    title: 'Unified Product & Optional BOM',
+    subtitle: 'L0→L3 progressive: works without 3D/BOM, or binds ProductAssoc + SRT caps',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'part_catalogs.part_number',
-    badge: 'SHARED ACROSS FLEET',
+    schemaKey: 'products / product_assocs',
+    badge: 'L0–L3 FLEXIBLE',
     liveSnippet:
-      '{ "part_number": "ST-4420-12V", "part_category": "ELECTRICAL", "standard_hours": 1.5, "pass_through_oem_name": null }',
+      '{ "product_code": "ST-4420-12V", "assoc_type": "PRODUCT_COMPONENT", "standard_hours": 1.5, "mesh_node_id": "node_starter_12v" }',
   },
   {
     id: 'layer-3',
@@ -323,9 +330,15 @@ export const EVIDENCE_PHOTOS: readonly EvidencePhoto[] = [
   },
 ];
 
-export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', WarrantyScenario> = {
+export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heater_l0', WarrantyScenario> = {
   starter: {
     id: 'starter',
+    maturityLevel: 'L3',
+    has3DModel: true,
+    hasBom: true,
+    assetSerial: 'PH-G100-2024-88412',
+    productCode: 'G100-T4F',
+    catalogMatchStatus: 'BOM_MATCHED',
     claimNumber: 'WC-2026-0891',
     pinX: 54,
     pinY: 54,
@@ -407,6 +420,12 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', Warrant
   },
   engine: {
     id: 'engine',
+    maturityLevel: 'L3',
+    has3DModel: true,
+    hasBom: true,
+    assetSerial: 'PH-G100-2024-88412',
+    productCode: 'G100-T4F',
+    catalogMatchStatus: 'BOM_MATCHED',
     claimNumber: 'WC-2026-0894',
     pinX: 46,
     pinY: 42,
@@ -464,6 +483,12 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', Warrant
   },
   filter: {
     id: 'filter',
+    maturityLevel: 'L3',
+    has3DModel: true,
+    hasBom: true,
+    assetSerial: 'PH-G100-2024-88412',
+    productCode: 'G100-T4F',
+    catalogMatchStatus: 'BOM_MATCHED',
     claimNumber: 'WC-2026-0899',
     pinX: 38,
     pinY: 48,
@@ -516,6 +541,82 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter', Warrant
         label: 'Schedule C §4.2 Exclusion Check',
         detail: 'SKU FLT-G100-PM500 matched WEAR_AND_TEAR_BLACKLIST',
         passed: false,
+      },
+    ],
+  },
+  heater_l0: {
+    id: 'heater_l0',
+    maturityLevel: 'L0',
+    has3DModel: false,
+    hasBom: false,
+    assetSerial: 'PH-HT75-2025-11022',
+    productCode: 'LH-750K',
+    catalogMatchStatus: 'UNCATALOGED',
+    supportsBomEnrichment: true,
+    claimNumber: 'WC-2026-0912',
+    pinX: 0,
+    pinY: 0,
+    partTitle: 'LH-750K Direct Product Claim (No 3D / No BOM)',
+    partNumber: 'LH-750K · OCR: IGN-MOD-750',
+    faultCode: 'WHOLE_UNIT / UNCATALOGED (Burner Ignition Sensor)',
+    verdictTone: 'amber',
+    verdictLabel: 'FALLBACK HUMAN REVIEW · L0 NO-BOM',
+    verdictSummary:
+      'Product LH-750K has no 3D model, no BOM tree, and no SRT baseline (L0 cold-start). Dual-dimension warranty clocks and agreement labor rate still pass deterministically; uncataloged part & missing SRT route to P1 review via fallback_policy (2.0h default cap).',
+    supportsColdWeatherOverride: false,
+    overrideDelta: 0,
+    overrideReason: '',
+    standardPayout: 460,
+    actionLabel: 'Approve L0 Fallback & Issue Memo',
+    settledMessage: 'Credit Memo CM-2026-4425 ($460.00 CAD) issued; IGN-MOD-750 queued for P4 BOM enrichment.',
+    lineItems: [
+      {
+        code: 'IGN-MOD-750',
+        description: 'Burner Ignition Control Module (Invoice OCR · Uncataloged)',
+        claimedQty: '1 EA',
+        approvedQty: '1 EA',
+        unitRate: 210,
+        claimedAmount: 210,
+        approvedAmount: 210,
+        ruleNote: 'UNCATALOGED · Routed via fallback_policy (AI advisory: non-wear)',
+        status: 'APPROVED',
+      },
+      {
+        code: 'LBR-FBK-200',
+        description: 'Field Burner Diagnostic & Swap (No SRT Baseline)',
+        claimedQty: '2.50 HRS',
+        approvedQty: '2.00 HRS',
+        unitRate: 125,
+        claimedAmount: 312.5,
+        approvedAmount: 250,
+        ruleNote: 'fallback_policy.default_labor_cap_hours (2.0h) applied pending P1 review',
+        status: 'CAPPED',
+      },
+    ],
+    checklist: [
+      {
+        ruleId: 'CHK-01',
+        label: 'Dual-Dimension Clocks & 500h PM Log',
+        detail: '9.4/24 mos & 648.2/2,000 HRS on PH-HT75-2025-11022 — PASS',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-02',
+        label: 'fallback_policy.allow_whole_unit_claim',
+        detail: 'Direct Product LH-750K claim accepted with zero BOM dependency',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-03',
+        label: 'unlisted_part_action = ROUTE_TO_HUMAN_REVIEW',
+        detail: 'IGN-MOD-750 marked UNCATALOGED; AI advisory: non-wear electrical module',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-04',
+        label: 'missing_srt_action = APPLY_DEFAULT_CAP_THEN_REVIEW',
+        detail: 'No SRT published — 2.0h fallback cap ($250 @ $125/hr) applied for P1',
+        passed: true,
       },
     ],
   },

@@ -3,6 +3,9 @@ export type MobileLocale = 'zh' | 'en';
 export interface MobileAsset {
   readonly serial: string;
   readonly model: string;
+  readonly maturityLevel: 'L3' | 'L2' | 'L0';
+  readonly has3DModel: boolean;
+  readonly hasBom: boolean;
   readonly descEn: string;
   readonly descZh: string;
   readonly site: string;
@@ -54,6 +57,9 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
   {
     serial: 'PH-G100-2024-88412',
     model: 'G100-T4F',
+    maturityLevel: 'L3',
+    has3DModel: true,
+    hasBom: true,
     descEn: '100kW Towable Diesel Generator',
     descZh: '100kW 拖车式柴油发电机',
     site: 'Red Deer Pad #14, AB',
@@ -69,6 +75,9 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
   {
     serial: 'PH-LT20-2023-44109',
     model: 'LT20-LED',
+    maturityLevel: 'L2',
+    has3DModel: false,
+    hasBom: true,
     descEn: '20kW LED Mobile Light Tower',
     descZh: '20kW LED 移动照明灯塔',
     site: 'Grande Prairie Yard, AB',
@@ -84,6 +93,9 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
   {
     serial: 'PH-HT75-2025-11022',
     model: 'LH-750K',
+    maturityLevel: 'L0',
+    has3DModel: false,
+    hasBom: false,
     descEn: '750K BTU Flameless Heater',
     descZh: '75万 BTU 无焰加热器',
     site: 'Fort St. John Site B, BC',

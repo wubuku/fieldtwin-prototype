@@ -27,7 +27,9 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialParam = searchParams.get('scenario');
   const validInitial: ScenarioId =
-    initialParam === 'engine' || initialParam === 'filter' ? initialParam : 'starter';
+    initialParam === 'engine' || initialParam === 'filter' || initialParam === 'heater_l0'
+      ? initialParam
+      : 'starter';
 
   const [scenarioId, setScenarioId] = useState<ScenarioId>(validInitial);
   const [overrideByScenario, setOverrideByScenario] = useState<Record<string, boolean>>({});
@@ -36,7 +38,7 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
 
   useEffect(() => {
     const p = searchParams.get('scenario');
-    if (p === 'starter' || p === 'engine' || p === 'filter') {
+    if (p === 'starter' || p === 'engine' || p === 'filter' || p === 'heater_l0') {
       setScenarioId(p);
     }
   }, [searchParams]);

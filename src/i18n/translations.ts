@@ -54,6 +54,7 @@ export interface TranslationDictionary {
     readonly tabStarter: string;
     readonly tabEngine: string;
     readonly tabFilter: string;
+    readonly tabHeaterL0: string;
     readonly calendarClock: string;
     readonly inWarranty: string;
     readonly engineHourClock: string;
@@ -148,7 +149,7 @@ export interface TranslationDictionary {
     }
   >;
   readonly scenarios: Record<
-    'starter' | 'engine' | 'filter',
+    'starter' | 'engine' | 'filter' | 'heater_l0',
     {
       readonly partTitle: string;
       readonly faultCode: string;
@@ -218,6 +219,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       tabStarter: 'Starter Motor',
       tabEngine: 'Kubota OEM',
       tabFilter: 'Air Filter',
+      tabHeaterL0: 'LH-750K (L0 No BOM)',
       calendarClock: 'Calendar Clock',
       inWarranty: 'IN WARRANTY',
       engineHourClock: 'Engine Hour Clock',
@@ -421,6 +423,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         actionLabel: 'Send Clause C§4.2 Rejection',
         settledMessage: 'Rejection notice with Schedule C §4.2 citation logged to PowerHaus.',
       },
+      heater_l0: {
+        partTitle: 'LH-750K Direct Product Claim (No 3D / No BOM)',
+        faultCode: 'WHOLE_UNIT / UNCATALOGED (Burner Ignition Sensor)',
+        verdictLabel: 'FALLBACK REVIEW · L0 NO-BOM',
+        verdictSummary:
+          'Product LH-750K has no 3D model, no BOM tree, and no SRT baseline (L0 cold-start). Dual-dimension clocks and labor rate pass deterministically; uncataloged part & missing SRT route to P1 via fallback_policy (2.0h cap).',
+        overrideReason: '',
+        actionLabel: 'Approve L0 Fallback & Issue Memo',
+        settledMessage:
+          'Credit Memo CM-2026-4425 ($460.00 CAD) issued; IGN-MOD-750 queued for P4 BOM enrichment.',
+      },
     },
   },
   zh: {
@@ -479,6 +492,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       tabStarter: '起动马达',
       tabEngine: '久保田 OEM 发动机',
       tabFilter: '空气滤芯',
+      tabHeaterL0: 'LH-750K (无BOM/无3D)',
       calendarClock: '日历质保时钟',
       inWarranty: '在保期内',
       engineHourClock: '小时表质保时钟',
@@ -681,6 +695,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         overrideReason: '',
         actionLabel: '发送附件 C§4.2 拒赔通知',
         settledMessage: '已向 PowerHaus 发送附带条款附件 C §4.2 引用的正式拒赔通知。',
+      },
+      heater_l0: {
+        partTitle: 'LH-750K 单品直接报修（无 3D / 无 BOM）',
+        faultCode: 'WHOLE_UNIT / UNCATALOGED（燃烧器点火传感器）',
+        verdictLabel: '按 fallback_policy 转人工核定 · L0 无BOM',
+        verdictSummary:
+          '产品 LH-750K 尚未建 3D 模型、无 BOM 树且无 SRT 工时基线（L0 冷启动）。双维在保时钟、500h 保养与协议人工费率仍 100% 自动通过；未编目配件与缺省工时按 fallback_policy（默认 2.0h 封顶）路由 P1 人工核定。',
+        overrideReason: '',
+        actionLabel: '核准 L0 兜底赔付并签发贷项单',
+        settledMessage:
+          '贷项凭证 CM-2026-4425（$460.00 CAD）已签发，并将 IGN-MOD-750 推送给 P4 沉淀为 ProductAssoc / SRT 候选。',
       },
     },
   },

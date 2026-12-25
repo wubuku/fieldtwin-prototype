@@ -6,6 +6,7 @@ import {
   FileCheck2,
   ShieldAlert,
   Lock,
+  Sparkles,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +59,22 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
     label: '附件 C §4.2 易损件排除校验',
     detail: '料号 FLT-G100-PM500 命中 WEAR_AND_TEAR_BLACKLIST',
   },
+  'heater_l0:CHK-01': {
+    label: '双维在保时钟与 500h 保养记录',
+    detail: 'PH-HT75-2025-11022 已运行 9.4/24 月且 648.2/2,000 HRS — 通过',
+  },
+  'heater_l0:CHK-02': {
+    label: 'fallback_policy.allow_whole_unit_claim',
+    detail: '允许无 BOM 情况下直接针对 Product LH-750K 发起理赔',
+  },
+  'heater_l0:CHK-03': {
+    label: 'unlisted_part_action = ROUTE_TO_HUMAN_REVIEW',
+    detail: 'IGN-MOD-750 标记 UNCATALOGED；AI 辅助判定非易损耗材，路由 P1 人工审核',
+  },
+  'heater_l0:CHK-04': {
+    label: 'missing_srt_action = APPLY_DEFAULT_CAP_THEN_REVIEW',
+    detail: '无 SRT 基线 — 按默认 2.0h 兜底封顶（$250 @ $125/h）并转 P1 核定',
+  },
 };
 
 const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly ruleNote: string }> = {
@@ -89,6 +106,14 @@ const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly rule
     description: '常规滤芯更换工时',
     ruleNote: '拒赔：非质保范围定期保养',
   },
+  'IGN-MOD-750': {
+    description: '燃烧器点火控制模块（发票 OCR · 未编目）',
+    ruleNote: 'UNCATALOGED · 按 fallback_policy 转人工核定（AI 提示非易损件）',
+  },
+  'LBR-FBK-200': {
+    description: '现场燃烧器诊断与更换工时（无 SRT 基线）',
+    ruleNote: '命中 fallback_policy.default_labor_cap_hours（2.0h 封顶）',
+  },
 };
 
 export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> = ({
@@ -104,6 +129,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
+  const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
 
   return (
     <Card className="flex flex-col justify-between p-6">
@@ -262,6 +288,46 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   className={cn(
                     'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-spring',
                     coldWeatherOverride ? 'translate-x-5' : 'translate-x-0',
+                  )}
+                />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {scenario.supportsBomEnrichment && canApproveOverride && (
+          <div className="rounded-[8px] border border-hairline bg-canvas p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-ink dark:text-zinc-100">
+                  <Sparkles className="h-3.5 w-3.5 text-moss" />
+                  {isZh
+                    ? '边理赔、边沉淀 BOM（推送 P4 工程候选）'
+                    : 'Claim-Driven BOM Enrichment (Push Candidate to P4)'}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-400">
+                  {isZh
+                    ? '结案后自动向 P4 工程管理员推送料号 IGN-MOD-750 与实测 2.0h 工时，沉淀为 LH-750K 的 ProductAssoc 与 SRT。'
+                    : 'On settlement, queue IGN-MOD-750 and 2.0h actual labor for P4 Engineering to promote into LH-750K ProductAssoc & SRT.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={enrichBomOptIn}
+                disabled={isSettled}
+                onClick={() => setEnrichBomOptIn((v) => !v)}
+                className={cn(
+                  'relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-moss',
+                  !isSettled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50',
+                  enrichBomOptIn ? 'bg-moss' : 'bg-zinc-300 dark:bg-zinc-700',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-spring',
+                    enrichBomOptIn ? 'translate-x-5' : 'translate-x-0',
                   )}
                 />
               </button>

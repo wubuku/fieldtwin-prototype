@@ -6,6 +6,8 @@ import {
   Calendar,
   ZoomIn,
   Wrench,
+  FileText,
+  Layers,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +34,7 @@ const SCENARIO_LIST: readonly WarrantyScenario[] = [
   WARRANTY_SCENARIOS.starter,
   WARRANTY_SCENARIOS.engine,
   WARRANTY_SCENARIOS.filter,
+  WARRANTY_SCENARIOS.heater_l0,
 ];
 
 export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
@@ -44,17 +47,30 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* 3D Cutaway Viewport with Interactive Claim Pins */}
+      {/* 3D Cutaway Viewport (L3) or Graceful 2D/Direct-Product Fallback (L0) */}
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-paper px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="flex items-center gap-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <span className="font-semibold text-ink dark:text-zinc-100">
-              {DEALER_CONTEXT.assetSerial}
+              {scenario.assetSerial}
             </span>
-            <span className="text-slate-muted">·</span>
-            <span className="text-slate-muted">{t.warranty.faultLocalization}</span>
+            <Badge tone={scenario.has3DModel ? 'moss' : 'amber'}>
+              {scenario.maturityLevel} ·{' '}
+              {scenario.has3DModel
+                ? '3D + BOM'
+                : isZh
+                  ? '无 3D / 无 BOM'
+                  : 'NO 3D / NO BOM'}
+            </Badge>
+            <span className="text-slate-muted">
+              {scenario.has3DModel
+                ? t.warranty.faultLocalization
+                : isZh
+                  ? '单品直报与发票 OCR 降级视图'
+                  : 'Direct Product & Invoice OCR Fallback'}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {SCENARIO_LIST.map((item) => {
               const active = item.id === scenario.id;
               return (
@@ -73,57 +89,116 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                     ? t.warranty.tabStarter
                     : item.id === 'engine'
                       ? t.warranty.tabEngine
-                      : t.warranty.tabFilter}
+                      : item.id === 'filter'
+                        ? t.warranty.tabFilter
+                        : t.warranty.tabHeaterL0}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EAE8E2] drafting-grid">
-          <img
-            src={ASSETS.heroGeneratorTwin}
-            alt="G100-T4F 3D Cutaway Fault Pin View"
-            className="h-full w-full object-cover"
-          />
+        {scenario.has3DModel ? (
+          <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EAE8E2] drafting-grid">
+            <img
+              src={ASSETS.heroGeneratorTwin}
+              alt="G100-T4F 3D Cutaway Fault Pin View"
+              className="h-full w-full object-cover"
+            />
 
-          {SCENARIO_LIST.map((item) => {
-            const isSelected = item.id === scenario.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectScenario(item.id)}
-                style={{ left: `${item.pinX}%`, top: `${item.pinY}%` }}
-                aria-label={`Select fault ${item.partTitle}`}
-                className={cn(
-                  'absolute -translate-x-1/2 -translate-y-1/2 focus-visible:outline-none',
-                  isSelected ? 'z-20' : 'z-10',
-                )}
-              >
-                <span
+            {SCENARIO_LIST.filter((item) => item.has3DModel).map((item) => {
+              const isSelected = item.id === scenario.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectScenario(item.id)}
+                  style={{ left: `${item.pinX}%`, top: `${item.pinY}%` }}
+                  aria-label={`Select fault ${item.partTitle}`}
                   className={cn(
-                    'relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-elevated transition-transform duration-200 ease-spring',
-                    isSelected ? 'scale-115 bg-crimson' : 'bg-rail/85 hover:scale-110',
+                    'absolute -translate-x-1/2 -translate-y-1/2 focus-visible:outline-none',
+                    isSelected ? 'z-20' : 'z-10',
                   )}
                 >
-                  {isSelected && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -inset-1.5 rounded-full border-2 border-crimson opacity-60 animate-telemetry"
-                    />
-                  )}
-                  <span className="h-2 w-2 rounded-full bg-white" />
-                </span>
-                {isSelected && (
-                  <span className="pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-rail px-2.5 py-1 font-mono text-[10px] font-medium text-white shadow-sm">
-                    {item.partNumber} · {item.faultCode.split(' ')[0]}
+                  <span
+                    className={cn(
+                      'relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-elevated transition-transform duration-200 ease-spring',
+                      isSelected ? 'scale-115 bg-crimson' : 'bg-rail/85 hover:scale-110',
+                    )}
+                  >
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -inset-1.5 rounded-full border-2 border-crimson opacity-60 animate-telemetry"
+                      />
+                    )}
+                    <span className="h-2 w-2 rounded-full bg-white" />
                   </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+                  {isSelected && (
+                    <span className="pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-rail px-2.5 py-1 font-mono text-[10px] font-medium text-white shadow-sm">
+                      {item.partNumber} · {item.faultCode.split(' ')[0]}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="space-y-4 bg-canvas/80 p-5 drafting-grid dark:bg-zinc-900/70">
+            <div className="flex flex-wrap items-start justify-between gap-3 rounded-[8px] border border-hairline bg-paper p-4 dark:border-zinc-800 dark:bg-zinc-950">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-amber-signal" />
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-signal">
+                    {isZh
+                      ? 'L0 冷启动模式 · 零 3D / 零 BOM 依赖'
+                      : 'L0 COLD-START · ZERO 3D / ZERO BOM DEPENDENCY'}
+                  </span>
+                </div>
+                <div className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
+                  {scenario.productCode} ·{' '}
+                  {isZh ? '75万 BTU 无焰工业加热器' : '750K BTU Flameless Industrial Heater'}
+                </div>
+                <p className="text-xs text-slate-muted dark:text-zinc-400">
+                  {isZh
+                    ? '该 Product 尚未维护 ProductAssoc BOM 树或 3D 剖面模型；系统自动降级为单品直报与发票 OCR 行项目表单，全链路照常流转。'
+                    : 'No ProductAssoc BOM tree or 3D cutaway is registered for this Product; UI degrades cleanly to direct Product + invoice OCR intake.'}
+                </p>
+              </div>
+              <Badge tone="amber">{scenario.catalogMatchStatus}</Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-[8px] border border-hairline bg-paper p-3.5 dark:border-zinc-800 dark:bg-zinc-950">
+                <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  <FileText className="h-3.5 w-3.5 text-ink dark:text-zinc-300" />
+                  {isZh ? '自由录入 / 发票 OCR 料号' : 'Free-Form / Invoice OCR Part'}
+                </div>
+                <div className="mt-1.5 font-mono text-sm font-semibold text-ink dark:text-zinc-100">
+                  IGN-MOD-750
+                </div>
+                <p className="mt-1 text-[11px] text-slate-muted">
+                  {isZh
+                    ? 'catalog_match_status = UNCATALOGED · 未阻塞提交'
+                    : 'catalog_match_status = UNCATALOGED · Non-blocking'}
+                </p>
+              </div>
+              <div className="rounded-[8px] border border-hairline bg-paper p-3.5 dark:border-zinc-800 dark:bg-zinc-950">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {isZh ? '生效兜底规则 (fallback_policy)' : 'Active fallback_policy'}
+                </div>
+                <div className="mt-1.5 font-mono text-xs font-semibold text-amber-signal">
+                  default_labor_cap_hours: 2.0h
+                </div>
+                <p className="mt-1 text-[11px] text-slate-muted">
+                  {isZh
+                    ? 'allow_whole_unit_claim = true · 自动路由 P1 复核'
+                    : 'allow_whole_unit_claim = true · Routes to P1 review'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Dual-Dimension Warranty Clocks */}
         {(() => {

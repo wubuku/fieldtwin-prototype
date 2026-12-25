@@ -229,7 +229,7 @@ export const OFFLINE_PACKS = [
   {
     id: 'fleet',
     titleEn: 'PowerHaus Fleet Warranty Clocks (184 Units)',
-    titleZh: 'PowerHaus 车队质保时钟（184 台）',
+    titleZh: 'PowerHaus 在管设备质保时钟（184 台）',
     meta: '420 KB · 06:15 AM',
   },
 ] as const;

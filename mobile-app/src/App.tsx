@@ -286,7 +286,7 @@ const App: React.FC = () => {
                         ? '同步队列与离线包'
                         : 'Sync Queue & Packs'
                       : isZh
-                        ? '车队资产缓存'
+                        ? '在管设备缓存'
                         : 'Fleet Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
@@ -1149,7 +1149,7 @@ const App: React.FC = () => {
               label: isZh ? '同步队列' : 'Sync Queue',
               badge: pendingCount > 0 ? pendingCount : undefined,
             },
-            { id: 'assets' as const, icon: Wrench, label: isZh ? '车队台账' : 'Assets' },
+            { id: 'assets' as const, icon: Wrench, label: isZh ? '设备台账' : 'Assets' },
           ].map((nav) => {
             const active = tab === nav.id;
             const Icon = nav.icon;

@@ -442,7 +442,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       activeAgreement: '当前生效协议',
       territory: '阿尔伯塔 & 不列颠哥伦比亚东北部',
       commandOverview: '总览首页',
-      commandSub: '车队孪生与合同脉动',
+      commandSub: '设备孪生与合同脉动',
       warrantyWorkbench: '质保理赔工作台',
       warrantySub: '3D BOM 与 SRT 工时核定',
       rebatesQuota: '阶梯返利与配额',
@@ -590,7 +590,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       'layer-2': {
         title: '机型级 3D BOM 孪生',
         subtitle: '零单台建模成本——按机型复用 3D 剖面图，直绑配件、SRT 上限与易损件标记',
-        badge: '全车队复用',
+        badge: '全量设备复用',
         field1Label: '选中故障部件',
         field1Value: 'ST-4420-12V · 12V 重载起动马达',
         field2Label: '绑定维修标准',

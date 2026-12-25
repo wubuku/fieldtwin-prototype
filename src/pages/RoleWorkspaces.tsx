@@ -661,7 +661,7 @@ export const FieldTechMobileView: React.FC = () => {
             <ul className="mt-3 space-y-2 text-xs text-slate-muted">
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
-                <span>{isZh ? '离线采集包：本地预缓存 G100-T4F 3D 剖面、SRT 工时与 184 台车队质保时钟。' : 'Pre-cached 3D BOM, SRT caps, and 184 fleet warranty clocks.'}</span>
+                <span>{isZh ? '离线采集包：本地预缓存 G100-T4F 3D 剖面、SRT 工时与 184 台在管设备质保时钟。' : 'Pre-cached 3D BOM, SRT caps, and 184 fleet warranty clocks.'}</span>
               </li>
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />

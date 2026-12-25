@@ -49,13 +49,53 @@ export interface WarrantyLineItem {
   readonly status: 'APPROVED' | 'CAPPED' | 'OEM_PASSTHROUGH' | 'REJECTED';
 }
 
+export interface ScenarioDispatchNote {
+  readonly technician: string;
+  readonly truck: string;
+  readonly siteEn: string;
+  readonly siteZh: string;
+  readonly ambientTempEn: string;
+  readonly ambientTempZh: string;
+  readonly timestamp: string;
+  readonly quoteEn: string;
+  readonly quoteZh: string;
+}
+
+export interface EvidencePhoto {
+  readonly id: 'hourmeter' | 'nameplate';
+  readonly title: string;
+  readonly titleEn?: string;
+  readonly titleZh?: string;
+  readonly subtitle: string;
+  readonly subtitleEn?: string;
+  readonly subtitleZh?: string;
+  readonly imageSrc: string;
+  readonly ocrExtracted: string;
+  readonly confidence: string;
+  readonly confidenceEn?: string;
+  readonly confidenceZh?: string;
+  readonly capturedAt: string;
+}
+
 export interface WarrantyScenario {
   readonly id: 'starter' | 'engine' | 'filter' | 'heater_l0';
   readonly maturityLevel: 'L3' | 'L2' | 'L0';
   readonly has3DModel: boolean;
   readonly hasBom: boolean;
   readonly assetSerial: string;
+  readonly assetModelEn: string;
+  readonly assetModelZh: string;
   readonly productCode: string;
+  readonly shippedDate: string;
+  readonly commissioningDate: string;
+  readonly stockGraceMonths: number;
+  readonly stockWaitMonths: number;
+  readonly monthsElapsed: number;
+  readonly monthsLimit: number;
+  readonly hoursLogged: number;
+  readonly hoursLimit: number;
+  readonly evidencePhotos: readonly EvidencePhoto[];
+  readonly dispatchNote: ScenarioDispatchNote;
   readonly catalogMatchStatus: 'BOM_MATCHED' | 'CATALOG_MATCHED' | 'WHOLE_UNIT' | 'UNCATALOGED';
   readonly supportsBomEnrichment?: boolean;
   readonly claimNumber: string;
@@ -80,16 +120,6 @@ export interface WarrantyScenario {
     readonly detail: string;
     readonly passed: boolean;
   }[];
-}
-
-export interface EvidencePhoto {
-  readonly id: 'hourmeter' | 'nameplate';
-  readonly title: string;
-  readonly subtitle: string;
-  readonly imageSrc: string;
-  readonly ocrExtracted: string;
-  readonly confidence: string;
-  readonly capturedAt: string;
 }
 
 export interface RebateTier {
@@ -330,14 +360,101 @@ export const EVIDENCE_PHOTOS: readonly EvidencePhoto[] = [
   },
 ];
 
+const G100_ASSET_CONTEXT = {
+  assetSerial: 'PH-G100-2024-88412',
+  assetModelEn: 'G100-T4F Towable Diesel Generator (100kW)',
+  assetModelZh: 'G100-T4F 100kW 拖车式柴油发电机',
+  productCode: 'G100-T4F',
+  shippedDate: DEALER_CONTEXT.shippedDate,
+  commissioningDate: DEALER_CONTEXT.commissioningDate,
+  stockGraceMonths: DEALER_CONTEXT.stockGraceMonths,
+  stockWaitMonths: 3.0,
+  monthsElapsed: DEALER_CONTEXT.monthsElapsed,
+  monthsLimit: DEALER_CONTEXT.monthsLimit,
+  hoursLogged: DEALER_CONTEXT.hoursLogged,
+  hoursLimit: DEALER_CONTEXT.hoursLimit,
+  evidencePhotos: EVIDENCE_PHOTOS,
+  dispatchNote: {
+    technician: FIELD_DISPATCH_NOTE.technician,
+    truck: FIELD_DISPATCH_NOTE.truck,
+    siteEn: FIELD_DISPATCH_NOTE.site,
+    siteZh: '阿尔伯塔省红鹿 14 号井场',
+    ambientTempEn: FIELD_DISPATCH_NOTE.ambientTemp,
+    ambientTempZh: '-28°C (-18°F) 极寒冷浸',
+    timestamp: FIELD_DISPATCH_NOTE.timestamp,
+    quoteEn: FIELD_DISPATCH_NOTE.quote,
+    quoteZh:
+      '交接班前抵达 14 号井场。机组在 -28°C 暴风雪中停机静置 36 小时，启动马达电磁开关下法兰处渗入冰雪盐渍，使用便携丙烷喷枪解冻并做绝缘防潮处理，多花了 45 分钟才在免伤飞轮壳前提下安全拆下锈死螺栓。',
+  },
+} as const;
+
+const HEATER_L0_ASSET_CONTEXT = {
+  assetSerial: 'PH-HT75-2025-11022',
+  assetModelEn: 'LH-750K Flameless Industrial Heater (750K BTU)',
+  assetModelZh: 'LH-750K 75万 BTU 无焰工业加热器',
+  productCode: 'LH-750K',
+  shippedDate: '2025-01-18',
+  commissioningDate: '2025-03-12',
+  stockGraceMonths: 6,
+  stockWaitMonths: 1.8,
+  monthsElapsed: 9.4,
+  monthsLimit: 24,
+  hoursLogged: 648.2,
+  hoursLimit: 2000,
+  evidencePhotos: [
+    {
+      id: 'hourmeter',
+      title: 'Quartz Hour Meter',
+      titleEn: 'Quartz Hour Meter',
+      titleZh: '石英小时表',
+      subtitle: 'LH-750K Control Box · Frost Bezel',
+      subtitleEn: 'LH-750K Control Box · Frost Bezel',
+      subtitleZh: 'LH-750K 控制箱 · 低温结霜表盘',
+      imageSrc: ASSETS.evidenceHourMeter,
+      ocrExtracted: '00648.2 HRS',
+      confidence: 'OCR 99.1% · PASS (< 2,000 HRS)',
+      confidenceEn: 'OCR 99.1% · PASS (< 2,000 HRS)',
+      confidenceZh: 'OCR 99.1% · 通过（< 2,000 HRS）',
+      capturedAt: '2026-12-24 07:15 MST',
+    },
+    {
+      id: 'nameplate',
+      title: 'Riveted Serial Nameplate',
+      titleEn: 'Riveted Serial Nameplate',
+      titleZh: '铆接序列号铭牌',
+      subtitle: 'Chassis Frame Plate · LH-750K',
+      subtitleEn: 'Chassis Frame Plate · LH-750K',
+      subtitleZh: '车架铭牌 · LH-750K',
+      imageSrc: ASSETS.evidenceSerialPlate,
+      ocrExtracted: 'PH-HT75-2025-11022',
+      confidence: 'MATCH · 100% VERIFIED',
+      confidenceEn: 'MATCH · 100% VERIFIED',
+      confidenceZh: '匹配 · 100% 核验通过',
+      capturedAt: '2026-12-24 07:16 MST',
+    },
+  ] as readonly EvidencePhoto[],
+  dispatchNote: {
+    technician: 'Dave Kowalski',
+    truck: 'Service Truck #7 · Peace River Mobile Unit',
+    siteEn: 'Fort St. John Site B, BC',
+    siteZh: '不列颠哥伦比亚省 Fort St. John B 站',
+    ambientTempEn: '-31°C (-24°F) Cold Soak',
+    ambientTempZh: '-31°C (-24°F) 极寒冷浸',
+    timestamp: 'Dec 24, 2026 · 07:12 MST',
+    quoteEn:
+      'Heater LH-750K (PH-HT75-2025-11022) tripped burner ignition lockout at -31°C. Replaced ignition control module (invoice OCR: IGN-MOD-750). Model has no 3D cutaway or BOM tree published yet, so filed directly under L0 Product claim with meter & nameplate photos.',
+    quoteZh:
+      '加热器 LH-750K（PH-HT75-2025-11022）在 -31°C 极寒下触发燃烧器点火保护锁机。现场更换点火控制模块（发票 OCR 料号 IGN-MOD-750）。该机型尚未发布 3D 剖面或 BOM 树，已按 L0 单品直报路径上传小时表与铭牌证据提交。',
+  },
+} as const;
+
 export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heater_l0', WarrantyScenario> = {
   starter: {
+    ...G100_ASSET_CONTEXT,
     id: 'starter',
     maturityLevel: 'L3',
     has3DModel: true,
     hasBom: true,
-    assetSerial: 'PH-G100-2024-88412',
-    productCode: 'G100-T4F',
     catalogMatchStatus: 'BOM_MATCHED',
     claimNumber: 'WC-2026-0891',
     pinX: 54,
@@ -419,12 +536,11 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     ],
   },
   engine: {
+    ...G100_ASSET_CONTEXT,
     id: 'engine',
     maturityLevel: 'L3',
     has3DModel: true,
     hasBom: true,
-    assetSerial: 'PH-G100-2024-88412',
-    productCode: 'G100-T4F',
     catalogMatchStatus: 'BOM_MATCHED',
     claimNumber: 'WC-2026-0894',
     pinX: 46,
@@ -482,12 +598,11 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     ],
   },
   filter: {
+    ...G100_ASSET_CONTEXT,
     id: 'filter',
     maturityLevel: 'L3',
     has3DModel: true,
     hasBom: true,
-    assetSerial: 'PH-G100-2024-88412',
-    productCode: 'G100-T4F',
     catalogMatchStatus: 'BOM_MATCHED',
     claimNumber: 'WC-2026-0899',
     pinX: 38,
@@ -545,12 +660,11 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     ],
   },
   heater_l0: {
+    ...HEATER_L0_ASSET_CONTEXT,
     id: 'heater_l0',
     maturityLevel: 'L0',
     has3DModel: false,
     hasBom: false,
-    assetSerial: 'PH-HT75-2025-11022',
-    productCode: 'LH-750K',
     catalogMatchStatus: 'UNCATALOGED',
     supportsBomEnrichment: true,
     claimNumber: 'WC-2026-0912',

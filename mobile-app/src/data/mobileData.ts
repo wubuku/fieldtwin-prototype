@@ -175,6 +175,85 @@ export const CUTAWAY_PARTS: readonly CutawayPart[] = [
   },
 ];
 
+export const LT20_BOM_PARTS: readonly CutawayPart[] = [
+  {
+    id: '01',
+    code: 'LT20-LED-HEAD',
+    nameEn: '4x320W LED Floodlight Fixture Array',
+    nameZh: '4x320W LED 泛光灯头模组',
+    owner: 'Host OEM Direct',
+    srtHours: 1.2,
+    rmaRequired: true,
+    rmaNoteEn: 'Return failed LED driver within 30 days',
+    rmaNoteZh: '需在 30 天内退回故障 LED 驱动电源',
+    coldNoteEn: 'Inspect silicone gasket seal below -20°C.',
+    coldNoteZh: '低温 ≤ -20°C 需检查硅胶防水密封圈。',
+    topPct: 20,
+    leftPct: 50,
+    isFault: true,
+  },
+  {
+    id: '02',
+    code: 'LT20-MAST-WINCH',
+    nameEn: 'Hydraulic Telescoping Mast Winch',
+    nameZh: '液压升降桅杆绞盘总成',
+    owner: 'Host OEM Direct',
+    srtHours: 2.0,
+    rmaRequired: true,
+    rmaNoteEn: 'Core return required for hydraulic valve',
+    rmaNoteZh: '液压控制阀需退回验真',
+    coldNoteEn: 'Switch to arctic ISO VG 15 hydraulic fluid.',
+    coldNoteZh: '极寒工况须使用 ISO VG 15 低温液压油。',
+    topPct: 45,
+    leftPct: 50,
+  },
+  {
+    id: '03',
+    code: 'KB-D1105-ALT',
+    nameEn: 'Kubota D1105 Charging Alternator',
+    nameZh: 'Kubota D1105 充电发电机',
+    owner: 'Kubota Tier-4F',
+    srtHours: 1.5,
+    rmaRequired: true,
+    rmaNoteEn: 'Route to Kubota Canada pass-through',
+    rmaNoteZh: '触发 Kubota 加拿大原厂穿透追偿',
+    coldNoteEn: 'Verify belt tension after -22°C cold soak.',
+    coldNoteZh: '-22°C 冷浸后需复核皮带张紧度。',
+    topPct: 65,
+    leftPct: 45,
+  },
+  {
+    id: '04',
+    code: 'LT20-CTRL-P2',
+    nameEn: 'DeepSea Dusk-to-Dawn Controller',
+    nameZh: '光控自动启停控制器',
+    owner: 'Host OEM Direct',
+    srtHours: 0.8,
+    rmaRequired: false,
+    rmaNoteEn: 'Photo log only; no core return',
+    rmaNoteZh: '拍照归档即可，免退旧件',
+    coldNoteEn: 'Check LCD heater ribbon connector.',
+    coldNoteZh: '检查液晶屏低温加热排线接触。',
+    topPct: 55,
+    leftPct: 70,
+  },
+];
+
+export const DEFAULT_MEMO_BY_MODEL: Record<string, { readonly en: string; readonly zh: string }> = {
+  'G100-T4F': {
+    en: '“-28°C mounting bolt seized; propane torch thaw took ~0.6h extra.”',
+    zh: '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”',
+  },
+  'LT20-LED': {
+    en: '“Mast LED bank #2 flickering at -22°C; selected LT20-LED-HEAD from 2D BOM list.”',
+    zh: '“-22°C 下 2 号灯头闪烁失压，已从 LT20 2D BOM 列表选定灯头模组。”',
+  },
+  'LH-750K': {
+    en: '“Burner ignition lockout at -31°C; no 3D/BOM published — filed L0 direct claim with OCR IGN-MOD-750.”',
+    zh: '“-31°C 燃烧器点火锁机；该机型无 3D/BOM，已按 L0 单品直报录入发票料号 IGN-MOD-750。”',
+  },
+};
+
 export const INITIAL_SYNC_QUEUE: readonly SyncQueueItem[] = [
   {
     id: 'OF-2026-019',

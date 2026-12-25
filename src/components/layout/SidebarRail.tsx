@@ -59,7 +59,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
         ];
       case 'p4':
         return [
-          { to: '/role/engineering', label: isZh ? '3D 型号与 SRT 基线' : '3D BOM & SRT Base', sublabel: isZh ? '按批次版本生效' : 'Model Revisions', icon: Layers },
+          { to: '/role/engineering', label: isZh ? '产品 BOM 与 SRT 基线' : 'Product BOM & SRT', sublabel: isZh ? 'L0→L3 时态渐进演进' : 'L0→L3 Temporal BOM', icon: Layers },
           { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
         ];
       case 'p5':

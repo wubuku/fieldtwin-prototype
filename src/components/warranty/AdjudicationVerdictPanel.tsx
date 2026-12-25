@@ -365,7 +365,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         ) : isSettled ? (
           <div className="flex items-center gap-2.5 rounded-[6px] border border-moss/30 bg-moss-bg px-4 py-3 text-xs font-medium text-moss">
             <FileCheck2 className="h-4 w-4 shrink-0" />
-            <span>{copy.settledMessage}</span>
+            <span>
+              {scenario.id === 'heater_l0' && !enrichBomOptIn
+                ? isZh
+                  ? '贷项凭证 CM-2026-4425（$460.00 CAD）已签发（未推送 P4 BOM 候选）。'
+                  : 'Credit Memo CM-2026-4425 ($460.00 CAD) issued (BOM enrichment skipped).'
+                : copy.settledMessage}
+            </span>
           </div>
         ) : (
           <Button

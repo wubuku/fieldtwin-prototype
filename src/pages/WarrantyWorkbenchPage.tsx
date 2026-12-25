@@ -55,7 +55,8 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             {t.warranty.pageTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-muted">
-            {DEALER_CONTEXT.dealerName} · {DEALER_CONTEXT.assetModel}
+            {DEALER_CONTEXT.dealerName} ·{' '}
+            {isZh ? scenario.assetModelZh : scenario.assetModelEn}
           </p>
         </div>
 

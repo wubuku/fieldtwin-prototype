@@ -27,7 +27,9 @@ import {
 } from 'lucide-react';
 import {
   CUTAWAY_PARTS,
+  DEFAULT_MEMO_BY_MODEL,
   INITIAL_SYNC_QUEUE,
+  LT20_BOM_PARTS,
   MOBILE_ASSETS,
   OFFLINE_PACKS,
   type CutawayPart,
@@ -54,13 +56,6 @@ const App: React.FC = () => {
   const [recording, setRecording] = React.useState(false);
   const [extraPhotos, setExtraPhotos] = React.useState(0);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
-  const memoText = memoCustom
-    ? isZh
-      ? memoCustom.zh
-      : memoCustom.en
-    : isZh
-      ? '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”'
-      : '“-28°C mounting bolt seized; propane torch thaw took ~0.6h extra.”';
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
   const [rotated, setRotated] = React.useState(false);
@@ -119,8 +114,25 @@ const App: React.FC = () => {
   }, [conflictItem]);
 
   const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
+  const activeBomParts: readonly CutawayPart[] =
+    asset.model === 'LT20-LED' ? LT20_BOM_PARTS : CUTAWAY_PARTS;
   const part: CutawayPart =
-    CUTAWAY_PARTS.find((p) => p.id === partId) ?? CUTAWAY_PARTS[2];
+    activeBomParts.find((p) => p.id === partId) ?? activeBomParts[0];
+  const defaultMemo = DEFAULT_MEMO_BY_MODEL[asset.model] ?? DEFAULT_MEMO_BY_MODEL['G100-T4F'];
+  const memoText = memoCustom
+    ? isZh
+      ? memoCustom.zh
+      : memoCustom.en
+    : isZh
+      ? defaultMemo.zh
+      : defaultMemo.en;
+
+  const selectAssetByIndex = (nextIdx: number) => {
+    const nextAsset = MOBILE_ASSETS[nextIdx];
+    setAssetIdx(nextIdx);
+    setPartId(nextAsset.model === 'G100-T4F' ? '03' : '01');
+    setMemoCustom(null);
+  };
   const pendingItems = queue.filter((q) => q.status !== 'synced');
   const pendingCount = pendingItems.length;
   const pendingSizeMb = pendingItems.reduce((sum, item) => {
@@ -369,7 +381,7 @@ const App: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setAssetIdx((idx) => (idx + 1) % MOBILE_ASSETS.length)
+                      selectAssetByIndex((assetIdx + 1) % MOBILE_ASSETS.length)
                     }
                     className="flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 text-xs font-semibold text-ink hover:bg-well active:scale-[0.98]"
                   >
@@ -617,7 +629,7 @@ const App: React.FC = () => {
 
               {asset.hasBom ? (
                 <section className="space-y-2">
-                  {CUTAWAY_PARTS.map((p) => (
+                  {activeBomParts.map((p) => (
                     <button
                       key={p.id}
                       type="button"
@@ -1023,7 +1035,7 @@ const App: React.FC = () => {
                   key={a.serial}
                   type="button"
                   onClick={() => {
-                    setAssetIdx(MOBILE_ASSETS.findIndex((x) => x.serial === a.serial));
+                    selectAssetByIndex(MOBILE_ASSETS.findIndex((x) => x.serial === a.serial));
                     setTab('capture');
                     showToast(
                       isZh ? `已切换至 ${a.serial}` : `Switched to ${a.serial}`,
@@ -1142,7 +1154,15 @@ const App: React.FC = () => {
         <nav className="sticky bottom-0 z-30 grid grid-cols-4 border-t border-hairline bg-paper px-1 py-1.5">
           {[
             { id: 'capture' as const, icon: Camera, label: isZh ? '离线采集' : 'Capture' },
-            { id: 'twin' as const, icon: Box, label: isZh ? '3D 选件' : '3D Twin' },
+            {
+              id: 'twin' as const,
+              icon: Box,
+              label: asset.has3DModel
+                ? isZh ? '3D 选件' : '3D Twin'
+                : asset.hasBom
+                  ? isZh ? 'BOM 选件' : 'BOM List'
+                  : isZh ? 'L0 直报' : 'L0 Direct',
+            },
             {
               id: 'queue' as const,
               icon: CloudUpload,

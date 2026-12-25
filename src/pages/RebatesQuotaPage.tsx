@@ -330,6 +330,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       first_line_override_cap_amount: 250.0,
       rma_required_above_part_cost: 250.0,
       pass_through_oems: ['Kubota (36m/3000h)', 'Stamford (24m/2000h)'],
+      fallback_policy: {
+        allow_whole_unit_claim: true,
+        unlisted_part_action: 'ROUTE_TO_HUMAN_REVIEW',
+        missing_srt_action: 'APPLY_DEFAULT_CAP_THEN_REVIEW',
+        default_labor_cap_hours: 2.0,
+        ai_advisory_wear_check: true,
+      },
     },
   },
   null,

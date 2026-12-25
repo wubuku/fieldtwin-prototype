@@ -14,9 +14,6 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
   ASSETS,
-  DEALER_CONTEXT,
-  EVIDENCE_PHOTOS,
-  FIELD_DISPATCH_NOTE,
   WARRANTY_SCENARIOS,
   type EvidencePhoto,
   type WarrantyScenario,
@@ -204,11 +201,11 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
         {(() => {
           const monthsPct = Math.min(
             100,
-            (DEALER_CONTEXT.monthsElapsed / DEALER_CONTEXT.monthsLimit) * 100,
+            (scenario.monthsElapsed / scenario.monthsLimit) * 100,
           );
           const hoursPct = Math.min(
             100,
-            (DEALER_CONTEXT.hoursLogged / DEALER_CONTEXT.hoursLimit) * 100,
+            (scenario.hoursLogged / scenario.hoursLimit) * 100,
           );
           return (
             <div className="grid grid-cols-1 divide-y divide-hairline border-t border-hairline bg-paper sm:grid-cols-2 sm:divide-x sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
@@ -222,10 +219,10 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 </div>
                 <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
                   <span className="text-lg font-semibold text-ink dark:text-zinc-100">
-                    {DEALER_CONTEXT.monthsElapsed.toFixed(1)} MOS
+                    {scenario.monthsElapsed.toFixed(1)} MOS
                   </span>
                   <span className="text-xs text-slate-muted">
-                    {t.warranty.limitPrefix} {DEALER_CONTEXT.monthsLimit.toFixed(1)} MOS
+                    {t.warranty.limitPrefix} {scenario.monthsLimit.toFixed(1)} MOS
                   </span>
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
@@ -236,8 +233,8 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 </div>
                 <p className="mt-1.5 font-mono text-[10px] text-slate-muted">
                   {isZh
-                    ? `出厂 ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 在库 3.0 月 ≤ ${DEALER_CONTEXT.stockGraceMonths} 月宽限`
-                    : `Ship ${DEALER_CONTEXT.shippedDate} → PDI ${DEALER_CONTEXT.commissioningDate} · 3.0m ≤ ${DEALER_CONTEXT.stockGraceMonths}m grace`}
+                    ? `出厂 ${scenario.shippedDate} → PDI ${scenario.commissioningDate} · 在库 ${scenario.stockWaitMonths.toFixed(1)} 月 ≤ ${scenario.stockGraceMonths} 月宽限`
+                    : `Ship ${scenario.shippedDate} → PDI ${scenario.commissioningDate} · ${scenario.stockWaitMonths.toFixed(1)}m ≤ ${scenario.stockGraceMonths}m grace`}
                 </p>
               </div>
 
@@ -253,10 +250,10 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 </div>
                 <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
                   <span className="text-lg font-semibold text-ink dark:text-zinc-100">
-                    {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
+                    {scenario.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
                   </span>
                   <span className="text-xs text-slate-muted">
-                    {t.warranty.limitPrefix} {DEALER_CONTEXT.hoursLimit.toLocaleString('en-US')} HRS
+                    {t.warranty.limitPrefix} {scenario.hoursLimit.toLocaleString('en-US')} HRS
                   </span>
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
@@ -273,8 +270,14 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
 
       {/* Field Evidence Filmstrip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {EVIDENCE_PHOTOS.map((photo) => {
-          const copy = t.evidence[photo.id];
+        {scenario.evidencePhotos.map((photo) => {
+          const fallbackCopy = t.evidence[photo.id];
+          const photoTitle = isZh
+            ? (photo.titleZh ?? fallbackCopy.title)
+            : (photo.titleEn ?? fallbackCopy.title);
+          const photoConfidence = isZh
+            ? (photo.confidenceZh ?? fallbackCopy.confidence)
+            : (photo.confidenceEn ?? fallbackCopy.confidence);
           return (
             <Card key={photo.id} className="group overflow-hidden">
               <button
@@ -285,7 +288,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 <div className="relative h-36 w-full overflow-hidden bg-rail">
                   <img
                     src={photo.imageSrc}
-                    alt={copy.title}
+                    alt={photoTitle}
                     className="h-full w-full object-cover transition-transform duration-300 ease-spring group-hover:scale-[1.03]"
                   />
                   <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-[4px] bg-rail/80 px-2 py-1 font-mono text-[10px] text-white backdrop-blur-sm">
@@ -296,7 +299,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 <div className="space-y-1 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
-                      {copy.title}
+                      {photoTitle}
                     </span>
                     <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] font-semibold text-moss">
                       <ScanLine className="h-3 w-3" />
@@ -304,7 +307,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                     </span>
                   </div>
                   <p className="font-mono text-[10px] text-slate-muted">
-                    {copy.confidence}
+                    {photoConfidence}
                   </p>
                 </div>
               </button>
@@ -319,25 +322,25 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
           <div className="flex items-center gap-2">
             <Wrench className="h-4 w-4 text-amber-signal" />
             <span className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
-              {t.warranty.fieldDispatchNote} · {FIELD_DISPATCH_NOTE.technician}
+              {t.warranty.fieldDispatchNote} · {scenario.dispatchNote.technician}
             </span>
           </div>
           <Badge tone="amber">
             <Snowflake className="h-3 w-3" />
-            {t.dispatch.ambientTemp}
+            {isZh ? scenario.dispatchNote.ambientTempZh : scenario.dispatchNote.ambientTempEn}
           </Badge>
         </div>
 
         <p className="mt-2.5 max-w-[65ch] text-sm leading-relaxed text-ink/90 dark:text-zinc-300">
-          “{t.dispatch.quote}”
+          “{isZh ? scenario.dispatchNote.quoteZh : scenario.dispatchNote.quoteEn}”
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-slate-muted">
-          <span>{FIELD_DISPATCH_NOTE.truck}</span>
+          <span>{scenario.dispatchNote.truck}</span>
           <span>·</span>
-          <span>{FIELD_DISPATCH_NOTE.site}</span>
+          <span>{isZh ? scenario.dispatchNote.siteZh : scenario.dispatchNote.siteEn}</span>
           <span>·</span>
-          <span>{FIELD_DISPATCH_NOTE.timestamp}</span>
+          <span>{scenario.dispatchNote.timestamp}</span>
         </div>
       </Card>
     </div>

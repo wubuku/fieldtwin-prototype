@@ -2,7 +2,6 @@ import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   WARRANTY_SCENARIOS,
-  EVIDENCE_PHOTOS,
   type WarrantyScenario,
   type EvidencePhoto,
 } from '@/data/mockData';
@@ -73,8 +72,8 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
   };
 
   const lightboxPhoto = useMemo(
-    () => EVIDENCE_PHOTOS.find((p) => p.id === lightboxId) ?? null,
-    [lightboxId],
+    () => scenario.evidencePhotos.find((p) => p.id === lightboxId) ?? null,
+    [scenario, lightboxId],
   );
 
   return {

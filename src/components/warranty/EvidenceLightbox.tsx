@@ -31,7 +31,17 @@ export const EvidenceLightbox: React.FC<EvidenceLightboxProps> = ({
 
   if (!photo) return null;
 
-  const copy = t.evidence[photo.id];
+  const fallbackCopy = t.evidence[photo.id];
+  const isZh = locale === 'zh';
+  const copy = {
+    title: isZh ? (photo.titleZh ?? fallbackCopy.title) : (photo.titleEn ?? fallbackCopy.title),
+    subtitle: isZh
+      ? (photo.subtitleZh ?? fallbackCopy.subtitle)
+      : (photo.subtitleEn ?? fallbackCopy.subtitle),
+    confidence: isZh
+      ? (photo.confidenceZh ?? fallbackCopy.confidence)
+      : (photo.confidenceEn ?? fallbackCopy.confidence),
+  };
 
   return (
     <div

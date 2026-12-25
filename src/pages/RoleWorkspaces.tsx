@@ -346,32 +346,141 @@ export const FinanceLedgerView: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* P4: Service Engineering & BOM Admin                                        */
+/* P4: Service Engineering & BOM Admin (R15 Unified Product x ProductAssoc)   */
 /* -------------------------------------------------------------------------- */
 export const EngineeringBomView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [inboxStatus, setInboxStatus] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+
+  const catalogProducts = [
+    {
+      code: 'G100-T4F',
+      name: isZh ? '100kW 拖车式柴油发电机' : '100kW Towable Diesel Generator',
+      level: 'L3',
+      assocs: isZh ? '4 条活跃边 (from 2024-01-01)' : '4 active edges (from 2024-01-01)',
+      media: 'glTF 3D + 2D',
+      tone: 'moss' as const,
+    },
+    {
+      code: 'LT20-LED',
+      name: isZh ? '20kW LED 移动照明灯塔' : '20kW LED Mobile Light Tower',
+      level: 'L2',
+      assocs: isZh ? '4 条活跃边 (无 3D 节点)' : '4 active edges (no 3D mesh)',
+      media: isZh ? '仅 2D 规格书' : '2D Spec Sheet Only',
+      tone: 'neutral' as const,
+    },
+    {
+      code: 'LH-750K',
+      name: isZh ? '75万 BTU 无焰工业加热器' : '750K BTU Flameless Industrial Heater',
+      level: inboxStatus === 'APPROVED' ? 'L2' : 'L0',
+      assocs:
+        inboxStatus === 'APPROVED'
+          ? isZh
+            ? '1 条已沉淀边 (IGN-MOD-750 · SRT 2.0h)'
+            : '1 promoted edge (IGN-MOD-750 · SRT 2.0h)'
+          : isZh
+            ? '0 条边（L0 冷启动 · 走 fallback_policy）'
+            : '0 edges (L0 Cold-Start · fallback_policy)',
+      media: isZh ? '无 3D 模型' : 'No 3D Asset',
+      tone: (inboxStatus === 'APPROVED' ? 'moss' : 'amber') as 'moss' | 'amber',
+    },
+  ];
 
   const parts = [
-    { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', rev: 'Rev 2024.B' },
-    { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', rev: 'Rev 2024.B' },
-    { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', rev: 'Rev 2024.B' },
-    { pin: '04', code: 'FT-BH-1500', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', rev: 'Rev 2024.B' },
+    { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞' },
+    { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', window: '2024-01-01 → ∞' },
+    { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', window: '2024-01-01 → ∞' },
+    { pin: '04', code: 'FT-BH-1500', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', window: '2024-01-01 → ∞' },
   ];
 
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P4 · 设备原厂 · 售后工程与 BOM 基线' : 'P4 · Equipment OEM · Service Eng & BOM'}
-        title={isZh ? '机型级 3D 爆炸图与 SRT 工时基线' : 'Model-Level 3D Twin & SRT Standards'}
+        eyebrow={isZh ? 'P4 · 设备原厂 · 售后工程与统一产品 BOM' : 'P4 · Equipment OEM · Product & Temporal BOM'}
+        title={isZh ? '统一 Product × ProductAssoc（L0→L3）与 SRT 基线' : 'Unified Product × ProductAssoc (L0→L3) & SRT'}
         desc={
           isZh
-            ? '按机型批次维护唯一 3D 热点与标准工时，边际成本接近零。该角色默认屏蔽所有商业折扣与返利价格。'
-            : 'Maintain model-revision 3D hotspots, SRT caps, and pass-through Tier-1 component mappings. Commercial pricing is hidden for this role.'
+            ? '无静态成品/零件枚举：通过多对多时态 ProductAssoc（from_date/thru_date）渐进维护 BOM、可选 3D 热点与独立 SRT，支持「边理赔、边沉淀」接收 L0 候选料号。'
+            : 'No static finished-good vs part enum. Maintain temporal ProductAssoc BOMs, optional 3D mesh bindings, and uncoupled SRTs — plus claim-driven L0→L2 BOM enrichment.'
         }
         badge={isZh ? '已屏蔽商业返利/折扣' : 'Commercial Pricing Hidden'}
         badgeVariant="neutral"
       />
+
+      {/* Claim-Driven BOM Enrichment Inbox (L0 -> L2) */}
+      <Card className="mb-5 border-amber-signal/35 bg-amber-tint/40 p-5 dark:bg-amber-signal/10">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-signal">
+                {isZh ? '理赔反哺 BOM 候选收件箱（L0 → L2）' : 'Claim-Driven BOM Enrichment Inbox (L0 → L2)'}
+              </span>
+              <Badge tone={inboxStatus === 'APPROVED' ? 'moss' : inboxStatus === 'REJECTED' ? 'crimson' : 'amber'}>
+                {inboxStatus === 'APPROVED'
+                  ? isZh ? '已沉淀为 ProductAssoc + SRT' : 'PROMOTED TO L2'
+                  : inboxStatus === 'REJECTED'
+                    ? isZh ? '已驳回候选' : 'DISMISSED'
+                    : isZh ? '1 条待审核 · 来自 WC-2026-0912' : '1 PENDING · FROM WC-2026-0912'}
+              </Badge>
+            </div>
+            <p className="text-xs font-semibold text-ink">
+              LH-750K → IGN-MOD-750 ({isZh ? '燃烧器点火控制模块' : 'Burner Ignition Control Module'}) ·{' '}
+              <span className="font-mono">PRODUCT_COMPONENT</span> · SRT <span className="font-mono">2.0h</span>
+            </p>
+            <p className="text-xs text-slate-muted">
+              {isZh
+                ? '由 P1 核准 L0 索赔单 #WC-2026-0912 后自动推送：审核通过即可一键创建 products 记录、时态 ProductAssoc 边与标准工时，自动将 LH-750K 升级为 L2。'
+                : 'Queued from P1 L0 Claim #WC-2026-0912: approving creates the Product record, temporal ProductAssoc edge, and 2.0h SRT baseline — promoting LH-750K from L0 to L2.'}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {inboxStatus === 'PENDING' ? (
+              <>
+                <Button size="sm" onClick={() => setInboxStatus('APPROVED')}>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {isZh ? '批准并沉淀为 L2 BOM' : 'Approve & Promote to L2'}
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setInboxStatus('REJECTED')}>
+                  {isZh ? '驳回' : 'Dismiss'}
+                </Button>
+              </>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setInboxStatus('PENDING')}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                {isZh ? '重置演示' : 'Reset Demo'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {/* Unified Product Catalog L0->L3 Table */}
+      <Card className="mb-5 overflow-hidden">
+        <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+          <h2 className="font-display text-sm font-semibold text-ink">
+            {isZh ? '统一产品目录与渐进成熟度（products × product_assocs）' : 'Unified Product Catalog & Maturity (L0→L3)'}
+          </h2>
+          <span className="font-mono text-[11px] text-slate-muted">3 Active Products</span>
+        </div>
+        <div className="divide-y divide-hairline">
+          {catalogProducts.map((prod) => (
+            <div key={prod.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-semibold text-ink">{prod.code}</span>
+                  <span className="font-medium text-ink">{prod.name}</span>
+                </div>
+                <div className="mt-0.5 font-mono text-[11px] text-slate-muted">{prod.assocs}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-slate-muted">{prod.media}</span>
+                <Badge tone={prod.tone}>{prod.level}</Badge>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="p-5 lg:col-span-5">
@@ -379,7 +488,7 @@ export const EngineeringBomView: React.FC = () => {
             <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               G100-T4F · 100kW Generator
             </span>
-            <Badge tone="moss">Rev 2024.B (Kubota)</Badge>
+            <Badge tone="moss">L3 · Temporal BOM</Badge>
           </div>
           <div className="mt-4 overflow-hidden rounded-[8px] border border-hairline bg-[#EAE8E2]">
             <img
@@ -390,17 +499,17 @@ export const EngineeringBomView: React.FC = () => {
           </div>
           <p className="mt-3 text-xs text-slate-muted">
             {isZh
-              ? '提示：2025 批次（Rev 2025.A）已切换为 Perkins 发动机，系统按序列号段自动路由对应 BOM 与追偿原厂。'
-              : 'Note: 2025 production batch (Rev 2025.A) switches to Perkins; serial ranges auto-route BOM and subrogation OEM.'}
+              ? '提示：2025 批次切换为 Perkins 发动机时，无需复制整机目录，仅对 Kubota 边写入 thru_date 并新增 Perkins 的 from_date 生效区间即可。'
+              : 'Note: Switching 2025 units to Perkins requires only setting thru_date on the Kubota ProductAssoc edge and opening a new Perkins from_date window.'}
           </p>
         </Card>
 
         <Card className="overflow-hidden lg:col-span-7">
           <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
             <h2 className="font-display text-sm font-semibold text-ink">
-              {isZh ? '3D 热点绑定与 SRT 标准工时表' : '3D Hotspot Bindings & SRT Caps'}
+              {isZh ? 'ProductAssoc 边热点（mesh_node_id）与独立 SRT 表' : 'ProductAssoc Edge Bindings & Uncoupled SRTs'}
             </h2>
-            <span className="font-mono text-[11px] text-slate-muted">4 Active Hotspots</span>
+            <span className="font-mono text-[11px] text-slate-muted">4 Active Edges</span>
           </div>
           <div className="divide-y divide-hairline">
             {parts.map((p) => (
@@ -412,7 +521,7 @@ export const EngineeringBomView: React.FC = () => {
                   <div>
                     <div className="text-xs font-semibold text-ink">{p.name}</div>
                     <div className="font-mono text-[11px] text-slate-muted">
-                      {p.code} · {p.rev}
+                      {p.code} · {p.window}
                     </div>
                   </div>
                 </div>
@@ -980,8 +1089,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V2 DDL requires_second_signoff 与 second_approved_by <> approved_by_principal 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V2 DDL four-eyes constraint (second_approved_by <> approved_by_principal) for overrides exceeding P1 authority.'
+            ? '满足 V3 (R15) DDL requires_second_signoff 与 second_approved_by <> approved_by_principal 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V3 (R15) DDL four-eyes constraint (second_approved_by <> approved_by_principal) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"

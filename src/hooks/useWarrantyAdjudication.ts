@@ -30,7 +30,7 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
     initialParam === 'engine' || initialParam === 'filter' ? initialParam : 'starter';
 
   const [scenarioId, setScenarioId] = useState<ScenarioId>(validInitial);
-  const [coldWeatherOverride, setColdWeatherOverride] = useState<boolean>(false);
+  const [overrideByScenario, setOverrideByScenario] = useState<Record<string, boolean>>({});
   const [settledScenarios, setSettledScenarios] = useState<Record<string, boolean>>({});
   const [lightboxId, setLightboxId] = useState<EvidencePhoto['id'] | null>(null);
 
@@ -42,18 +42,21 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
   }, [searchParams]);
 
   const scenario = WARRANTY_SCENARIOS[scenarioId];
+  const coldWeatherOverride = Boolean(
+    scenario.supportsColdWeatherOverride && overrideByScenario[scenarioId],
+  );
 
   const selectScenario = (id: ScenarioId) => {
     setScenarioId(id);
     setSearchParams({ scenario: id }, { replace: true });
-    if (id !== 'starter') {
-      setColdWeatherOverride(false);
-    }
   };
 
   const toggleColdWeatherOverride = () => {
     if (!scenario.supportsColdWeatherOverride || settledScenarios[scenario.id]) return;
-    setColdWeatherOverride((prev) => !prev);
+    setOverrideByScenario((prev) => ({
+      ...prev,
+      [scenario.id]: !prev[scenario.id],
+    }));
   };
 
   const finalPayout = useMemo(() => {

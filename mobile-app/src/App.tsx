@@ -87,10 +87,35 @@ const App: React.FC = () => {
     }
   }, [queue]);
 
+  const toastTimerRef = React.useRef<number | null>(null);
+
   const showToast = (msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2200);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2200);
   };
+
+  React.useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!conflictItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConflictItem(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [conflictItem]);
 
   const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
   const part: CutawayPart =
@@ -133,6 +158,14 @@ const App: React.FC = () => {
         isZh
           ? '当前无信号，已保持本地安全队列'
           : 'No signal — drafts safely queued locally',
+      );
+      return;
+    }
+    if (wifiOnly) {
+      showToast(
+        isZh
+          ? '已开启“仅 Wi-Fi 上传”，LTE 下已暂停同步（关闭开关可立即上传）'
+          : 'Wi-Fi Only is enabled — paused over LTE (toggle off to sync now)',
       );
       return;
     }
@@ -469,6 +502,8 @@ const App: React.FC = () => {
 
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={coldFlag}
                   onClick={() => setColdFlag((v) => !v)}
                   className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[8px] border border-hairline bg-canvas px-3.5 py-2 text-left"
                 >
@@ -705,6 +740,8 @@ const App: React.FC = () => {
                   </span>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={wifiOnly}
                     onClick={() => setWifiOnly((v) => !v)}
                     className="flex items-center gap-1.5 font-mono text-[10px] text-zinc-300"
                   >
@@ -916,8 +953,17 @@ const App: React.FC = () => {
 
         {/* Conflict Resolution Modal */}
         {conflictItem && (
-          <div className="absolute inset-0 z-50 flex items-end bg-black/50 p-3 sm:items-center">
-            <div className="w-full rounded-[14px] border border-hairline bg-paper p-4 shadow-xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isZh ? '解决小时表读数冲突' : 'Resolve Hour Meter Conflict'}
+            className="absolute inset-0 z-50 flex items-end bg-black/50 p-3 sm:items-center"
+            onClick={() => setConflictItem(null)}
+          >
+            <div
+              className="w-full rounded-[14px] border border-hairline bg-paper p-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="flex items-center gap-2 text-crimson">
                 <TriangleAlert className="h-5 w-5" />
                 <h3 className="font-display text-base font-semibold">

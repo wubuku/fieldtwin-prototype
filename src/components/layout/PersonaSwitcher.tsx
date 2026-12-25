@@ -75,6 +75,7 @@ export const PersonaSwitcher: React.FC = () => {
           type="button"
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
+          aria-haspopup="menu"
           className="inline-flex items-center gap-2 rounded-[6px] border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink/40 hover:bg-well focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal"
         >
           <Users className="h-3.5 w-3.5 text-amber-signal" />

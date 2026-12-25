@@ -916,7 +916,7 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'dealer_portal_rls', state: 'ENFORCED', desc: isZh ? '经销商仅可见本人 dealer_id 单据与台账' : 'Restricts dealers to own dealer_id rows' },
+              { name: 'rw_split_force_rls', state: '21 / 21', desc: isZh ? '读写分离 FORCE RLS：17 表 OEM 独占写 + 3 维修商可写 + 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 17 OEM-write-only + 3 servicing-dealer + 1 field-appendable' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
             ].map((rule) => (
@@ -1335,7 +1335,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '强制 RLS 覆盖率' : 'FORCE RLS Coverage', value: '21 / 21', sub: isZh ? '全库租户表（含经销商级隔离）' : 'All 21 tenant tables (dealer-scoped)' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '21 / 21', sub: isZh ? '17 OEM 独占写 · 3 维修商可写 · 1 追加' : '17 OEM-only · 3 servicing · 1 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

@@ -13,7 +13,7 @@ export const EvidenceLightbox: React.FC<EvidenceLightboxProps> = ({
   photo,
   onClose,
 }) => {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   React.useEffect(() => {
     if (!photo) return;
@@ -55,7 +55,7 @@ export const EvidenceLightbox: React.FC<EvidenceLightboxProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close evidence lightbox"
+            aria-label={locale === 'zh' ? '关闭证据大图' : 'Close evidence lightbox'}
             className="rounded-[6px] p-1.5 text-slate-muted hover:bg-well hover:text-ink dark:hover:bg-zinc-800"
           >
             <X className="h-4 w-4" />

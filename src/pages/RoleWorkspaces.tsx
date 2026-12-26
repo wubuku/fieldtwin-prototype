@@ -1653,7 +1653,7 @@ export const DealerFinancePartsView: React.FC = () => {
             <Badge tone="neutral">NON_SERIAL_INV_ITEM</Badge>
           </div>
           <span className="font-mono text-[11px] font-semibold tabular-nums text-ink">
-            {isZh ? '汇总估值' : 'Total On-Hand'}: {formatCad(partsStockTotalCad).replace(/\.00$/, '')} CAD
+            {isZh ? '汇总估值' : 'Total On-Hand'}: {formatCad(partsStockTotalCad).replace(/\.00 CAD$/, ' CAD')}
           </span>
         </div>
         <div className="overflow-x-auto">
@@ -1683,10 +1683,10 @@ export const DealerFinancePartsView: React.FC = () => {
                       {item.qoh} / <span className="text-slate-muted">{item.atp}</span>
                     </td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
-                      {formatCad(item.unitCostCad).replace(/\.00$/, '')}
+                      {formatCad(item.unitCostCad).replace(/\.00 CAD$/, '')}
                     </td>
                     <td className="px-5 py-3 text-right font-mono font-semibold tabular-nums text-ink">
-                      {formatCad(subtotal).replace(/\.00$/, '')}
+                      {formatCad(subtotal).replace(/\.00 CAD$/, '')}
                     </td>
                     <td className="px-5 py-3 text-right">
                       <Badge tone={agingTone}>{item.agingDays}d</Badge>

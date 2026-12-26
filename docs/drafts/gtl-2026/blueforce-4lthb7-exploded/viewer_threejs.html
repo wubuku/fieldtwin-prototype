@@ -2,250 +2,664 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BlueForce 4LTHB7+ 移动照明灯塔 — 方案3 (Three.js 深度交互工程查看器)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BlueForce 4LTHB7+ 移动照明灯塔 — 3D 爆炸视图 · 数字孪生</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: rgba(15, 23, 42, 0.90);
-      --border: rgba(56, 189, 248, 0.25);
+      --canvas-bg: #090e1a;
+      --surface: rgba(15, 23, 42, 0.84);
+      --surface-solid: #111827;
+      --surface-elevated: rgba(27, 31, 44, 0.88);
+      --surface-well: rgba(9, 14, 26, 0.65);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --primary: #0e78d5;
+      --primary-hover: #1d8ae8;
       --accent: #38bdf8;
-      --blue: #0e78d5;
+      --accent-tint: rgba(56, 189, 248, 0.14);
       --text: #f1f5f9;
-      --muted: #94a3b8;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
     }
-    * { box-sizing: border-box; }
-    body {
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      padding: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      height: 100vh;
-      width: 100vw;
+      background: var(--canvas-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      overscroll-behavior: none;
     }
+
+    /* Full-bleed 3D Canvas */
     #canvas-container {
-      width: 100vw;
-      height: 100vh;
       position: fixed;
       inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      touch-action: none;
+      z-index: 1;
     }
-    /* Left Sidebar: BOM & Subsystems */
-    .sidebar {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      bottom: 14px;
-      width: 310px;
-      z-index: 10;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
+
+    /* Glass Panel Utility */
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--border);
+    }
+
+    /* ==================== TOP HEADER BAR ==================== */
+    .topbar {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      left: 12px;
+      right: 12px;
+      height: 54px;
+      z-index: 30;
+      border-radius: 14px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(14, 120, 213, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .spec-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 8px;
+    }
+
+    .spec-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-tint);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .seg-group {
+      display: flex;
+      align-items: center;
+      background: var(--surface-well);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: var(--font-ui);
+    }
+
+    .seg-btn:hover { color: var(--text); background: rgba(148, 163, 184, 0.1); }
+    .seg-btn.active { background: var(--primary); color: #fff; }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0;
+    }
+
+    .icon-btn:hover { color: var(--text); border-color: rgba(56, 189, 248, 0.4); background: rgba(30, 41, 59, 0.95); }
+    .icon-btn.active { color: var(--accent); border-color: var(--border-strong); background: var(--accent-tint); }
+
+    .mobile-only { display: none; }
+    .desktop-only { display: flex; }
+
+    /* ==================== MOBILE FLOATING POPOVERS (Camera / Layers) ==================== */
+    .popover {
+      position: fixed;
+      top: calc(74px + var(--safe-top));
+      right: 12px;
+      z-index: 40;
+      width: 224px;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .popover.open { display: flex; }
+    .popover-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 2px 4px 4px;
+      letter-spacing: 0.04em;
+    }
+    .pop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .pop-btn {
+      background: rgba(30, 41, 59, 0.75);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      text-align: center;
+    }
+    .pop-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* ==================== DESKTOP LEFT BOM RAIL ==================== */
+    .bom-rail {
+      position: fixed;
+      top: 78px;
+      left: 12px;
+      bottom: 84px;
+      width: 286px;
+      z-index: 20;
       border-radius: 14px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
-    .side-head {
-      padding: 14px 16px 12px;
+    .bom-rail.collapsed {
+      transform: translateX(calc(-100% - 20px));
+      opacity: 0;
+      pointer-events: none;
+    }
+    .rail-head {
+      padding: 12px 14px 10px;
       border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 600;
-      color: #fff;
-      background: linear-gradient(135deg, #0e78d5, #0284c7);
-      padding: 2px 8px;
-      border-radius: 999px;
-      margin-bottom: 6px;
-    }
-    .side-head h1 {
+    .rail-head h2 {
       margin: 0;
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
     }
-    .side-head p {
-      margin: 4px 0 0;
-      font-size: 11.5px;
-      color: var(--muted);
+    .rail-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-tint);
+      padding: 2px 7px;
+      border-radius: 999px;
     }
-    .bom-scroll {
+    .search-box {
+      padding: 8px 12px 4px;
+    }
+    .search-box input {
+      width: 100%;
+      background: var(--surface-well);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .bom-list {
       flex: 1;
       overflow-y: auto;
-      padding: 10px 12px;
+      padding: 8px 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
-    .bom-card {
+    .bom-item {
       display: flex;
-      gap: 9px;
       align-items: flex-start;
-      padding: 8px 10px;
-      border-radius: 9px;
-      background: rgba(30, 41, 59, 0.65);
+      gap: 9px;
+      padding: 8px 9px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.45);
       border: 1px solid transparent;
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .bom-card:hover {
-      border-color: rgba(56, 189, 248, 0.5);
-      background: rgba(30, 41, 59, 0.95);
+    .bom-item:hover {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(56, 189, 248, 0.3);
     }
-    .bom-card.selected {
+    .bom-item.selected {
+      background: rgba(14, 120, 213, 0.22);
       border-color: var(--accent);
-      background: rgba(14, 120, 213, 0.28);
     }
-    .bom-num {
-      flex: 0 0 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #0e2238;
-      border: 1.5px solid var(--accent);
-      color: #fff;
+    .bom-badge {
+      flex: 0 0 26px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(14, 34, 56, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: var(--accent);
+      font-family: var(--font-mono);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
       display: flex;
       align-items: center;
       justify-content: center;
       margin-top: 1px;
     }
-    .bom-card strong {
-      display: block;
-      font-size: 12.5px;
-      line-height: 1.3;
+    .bom-item.selected .bom-badge {
+      background: var(--primary);
+      border-color: var(--accent);
+      color: #fff;
     }
-    .bom-card span.sub {
-      display: block;
-      font-size: 11px;
-      color: var(--muted);
+    .bom-item-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text);
+    }
+    .bom-item-code {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
       margin-top: 2px;
     }
-    /* Right Top: Selected Part Inspector */
+
+    /* ==================== DESKTOP RIGHT INSPECTOR ==================== */
     .inspector {
       position: fixed;
-      top: 14px;
-      right: 14px;
-      width: 310px;
-      z-index: 10;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
+      top: 78px;
+      right: 12px;
+      width: 308px;
+      max-height: calc(100vh - 170px);
+      overflow-y: auto;
+      z-index: 20;
       border-radius: 14px;
       padding: 14px 16px;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
-    .inspector h2 {
-      margin: 0 0 8px;
-      font-size: 13px;
-      color: var(--accent);
+    .inspector.collapsed {
+      transform: translateX(calc(100% + 20px));
+      opacity: 0;
+      pointer-events: none;
+    }
+    .ins-head {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
     }
-    .ins-body {
-      font-size: 12.5px;
-      line-height: 1.55;
+    .ins-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+    .ins-hero {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .ins-num-pill {
+      flex: 0 0 auto;
+      background: var(--primary);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 7px;
+    }
+    .ins-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .ins-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+    .ins-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .ins-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .ins-chip.accent {
+      background: var(--accent-tint);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--accent);
     }
     .ins-kv {
       display: grid;
-      grid-template-columns: 74px 1fr;
-      gap: 4px 8px;
-      margin-top: 8px;
+      grid-template-columns: 68px 1fr;
+      gap: 7px 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
       font-size: 12px;
+      line-height: 1.5;
     }
-    .ins-k { color: var(--muted); }
-    .ins-v { color: var(--text); font-weight: 500; }
-    /* Right Middle: View & Layer Controls */
-    .tools-box {
+    .ins-k { color: var(--text-secondary); }
+    .ins-v { color: var(--text); }
+    .ins-v.mono { font-family: var(--font-mono); font-size: 11.5px; color: #e2e8f0; }
+
+    /* ==================== GESTURE HINT PILL ==================== */
+    .gesture-hint {
       position: fixed;
-      top: 245px;
       right: 14px;
-      width: 310px;
-      z-index: 10;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+      bottom: 84px;
+      z-index: 15;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
     }
-    .tools-title {
+
+    /* ==================== BOTTOM EXPLOSION SCRUBBER DOCK ==================== */
+    .scrubber-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      border-radius: 16px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      width: min(500px, calc(100vw - 24px));
+    }
+
+    .play-btn {
+      flex: 0 0 42px;
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: var(--primary);
+      border: none;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      box-shadow: 0 4px 14px rgba(14, 120, 213, 0.45);
+    }
+    .play-btn:hover { background: var(--primary-hover); }
+    .play-btn:active { transform: scale(0.95); }
+
+    .scrub-label {
       font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-      margin: 0 0 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
-    .btn-grid {
+
+    .scrub-range {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--accent) var(--val, 85%), rgba(148, 163, 184, 0.25) var(--val, 85%));
+      outline: none;
+      cursor: pointer;
+    }
+    .scrub-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+    }
+    .scrub-range::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+    }
+
+    .pct-pill {
+      flex: 0 0 48px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(14, 34, 56, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 5px 0;
+    }
+
+    /* ==================== MOBILE BOTTOM SHEET ==================== */
+    .mobile-sheet {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(17, 24, 39, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 8px 14px calc(12px + var(--safe-bottom));
+      box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.55);
+      transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-direction: column;
+    }
+    .sheet-handle-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 2px 0 8px;
+      cursor: pointer;
+    }
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.38);
+    }
+    .sheet-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
       margin-bottom: 10px;
     }
-    button {
-      background: rgba(56, 189, 248, 0.12);
-      color: var(--text);
+    .sheet-tab {
+      background: rgba(30, 41, 59, 0.6);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
+      color: var(--text-secondary);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      font-family: var(--font-ui);
     }
-    button:hover {
-      background: rgba(56, 189, 248, 0.25);
+    .sheet-tab.active {
+      background: rgba(14, 120, 213, 0.22);
       border-color: var(--accent);
+      color: var(--accent);
     }
-    button.active {
-      background: var(--blue);
-      color: #fff;
-      border-color: var(--blue);
+    .sheet-content {
+      overflow-y: auto;
+      max-height: 92px;
+      transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    /* Bottom Timeline Bar */
-    .timeline {
-      position: fixed;
-      bottom: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
+    .mobile-sheet.expanded .sheet-content {
+      max-height: 46vh;
+    }
+    .sheet-peek-card {
       display: flex;
       align-items: center;
-      gap: 12px;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.55);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 16px;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
     }
-    .timeline input[type="range"] {
-      width: 240px;
-      accent-color: var(--accent);
+    .sheet-expand-btn {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
+      transition: transform 0.2s ease;
     }
-    .pct-label {
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
+    .mobile-sheet.expanded .sheet-expand-btn {
+      transform: rotate(180deg);
       color: var(--accent);
-      min-width: 40px;
-      text-align: right;
+      border-color: var(--border-strong);
     }
-    .loading {
+
+    /* Loading & CORS Notice */
+    .loading-overlay {
       position: fixed;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      z-index: 50;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      padding: 16px 24px;
-      border-radius: 12px;
-      font-size: 14px;
+      z-index: 60;
+      padding: 16px 22px;
+      border-radius: 14px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
     .cors-warn {
       display: none;
       position: fixed;
@@ -253,21 +667,72 @@
       left: 50%;
       transform: translate(-50%, -50%);
       z-index: 100;
-      background: #1e293b;
-      border: 2px solid #f59e0b;
-      border-radius: 12px;
-      padding: 20px 24px;
-      max-width: 480px;
+      background: #111827;
+      border: 1.5px solid #f59e0b;
+      border-radius: 14px;
+      padding: 20px 22px;
+      width: min(460px, calc(100vw - 32px));
       color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
     }
     .cors-warn code {
       display: block;
       margin-top: 8px;
-      background: #0f172a;
+      background: #090e1a;
       padding: 8px 10px;
-      border-radius: 6px;
-      color: #38bdf8;
-      font-size: 12px;
+      border-radius: 8px;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      word-break: break-all;
+    }
+
+    /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+    /* Tablet (768px - 1100px): Hide spec pills, keep topbar compact */
+    @media (max-width: 1120px) {
+      .spec-pills { display: none; }
+    }
+
+    /* Tablet Portrait & Mobile (< 900px): Switch to clean mobile/tablet HUD + Bottom Sheet */
+    @media (max-width: 900px) {
+      .desktop-only { display: none !important; }
+      .mobile-only { display: inline-flex; }
+      .bom-rail, .inspector { display: none !important; }
+      .mobile-sheet { display: flex; }
+
+      .topbar {
+        height: 52px;
+        padding: 0 10px;
+      }
+      .brand-title { font-size: 14.5px; }
+
+      /* Scrubber sits cleanly above the bottom sheet */
+      .scrubber-dock {
+        bottom: calc(176px + var(--safe-bottom));
+        width: calc(100vw - 24px);
+        padding: 7px 10px;
+        gap: 9px;
+        transition: bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      }
+      body.sheet-expanded .scrubber-dock {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .gesture-hint {
+        bottom: calc(240px + var(--safe-bottom));
+        right: 12px;
+        transition: opacity 0.2s ease;
+      }
+      body.sheet-expanded .gesture-hint { opacity: 0; }
+    }
+
+    /* Small Mobile (< 400px) */
+    @media (max-width: 400px) {
+      .brand-sub { font-size: 10.5px; }
+      .icon-btn { width: 36px; height: 36px; }
+      .play-btn { flex: 0 0 38px; width: 38px; height: 38px; }
+      .pct-pill { flex: 0 0 44px; font-size: 11px; }
     }
   </style>
   <script type="importmap">
@@ -281,59 +746,152 @@
 </head>
 <body>
   <div id="canvas-container"></div>
-  <div class="loading" id="loading">正在加载 BlueForce 4LTHB7+ 三维爆炸模型...</div>
 
-  <div class="sidebar">
-    <div class="side-head">
-      <span class="badge">方案 3 · Three.js 深度交互</span>
-      <h1>BlueForce 4LTHB7+ 爆炸图</h1>
-      <p>点击模型任意部件或下方总成即可高亮查看 BOM 规格</p>
-    </div>
-    <div class="bom-scroll" id="bomScroll"></div>
+  <div class="loading-overlay glass" id="loading">
+    <div class="spinner"></div>
+    <span>正在加载 BlueForce 4LTHB7+ 三维爆炸模型...</span>
   </div>
 
-  <div class="inspector">
-    <h2>
-      <span>部件属性与 BOM 检视器</span>
-      <span id="insNum" style="font-size:11px;opacity:0.85;">未选中</span>
-    </h2>
-    <div class="ins-body" id="insBody">
-      点击左侧 BOM 总成，或直接点击 3D 场景中的任意零部件，查看其型号、数量、材质与技术参数。
+  <!-- TOP HEADER -->
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">BlueForce 4LTHB7+</div>
+        <div class="brand-sub">3D 爆炸视图 · 数字孪生</div>
+      </div>
+      <div class="spec-pills">
+        <span class="spec-pill">18 kW PRP</span>
+        <span class="spec-pill">4×350W LED</span>
+        <span class="spec-pill">7m 液压桅杆</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <!-- Desktop Camera Presets -->
+      <div class="seg-group desktop-only" id="desktopCamGroup">
+        <button class="seg-btn active" data-cam="iso">默认</button>
+        <button class="seg-btn" data-cam="front">正面</button>
+        <button class="seg-btn" data-cam="left">左侧</button>
+        <button class="seg-btn" data-cam="right">右侧</button>
+      </div>
+
+      <!-- Desktop Layer & Panel Toggles -->
+      <div class="desktop-only" style="gap:6px;">
+        <button class="icon-btn active" id="dBtnCallouts" title="3D 编号标注 (01-12)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/></svg>
+        </button>
+        <button class="icon-btn active" id="dBtnGuides" title="爆炸引导线">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20L20 4" stroke-dasharray="3 3"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></svg>
+        </button>
+        <button class="icon-btn" id="dBtnWire" title="线框透视">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
+        </button>
+        <button class="icon-btn" id="dBtnRot" title="自动旋转">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button class="icon-btn active" id="dBtnRail" title="显示/隐藏 BOM 目录">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+      </div>
+
+      <!-- Mobile/Tablet Compact Icon Buttons (Camera, Layers, Reset) -->
+      <button class="icon-btn mobile-only" id="mBtnCam" aria-label="切换视角" title="切换视角">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <button class="icon-btn mobile-only" id="mBtnLayers" aria-label="图层控制" title="图层控制">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      </button>
+      <button class="icon-btn mobile-only" id="mBtnReset" aria-label="重置视角" title="重置视角">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE POPOVERS -->
+  <div class="popover glass" id="popCam">
+    <div class="popover-title">快捷视角</div>
+    <div class="pop-grid">
+      <button class="pop-btn active" data-cam="iso">默认爆炸</button>
+      <button class="pop-btn" data-cam="front">正面牵引</button>
+      <button class="pop-btn" data-cam="left">左侧控制</button>
+      <button class="pop-btn" data-cam="right">右侧散热</button>
+    </div>
+  </div>
+  <div class="popover glass" id="popLayers">
+    <div class="popover-title">图层与渲染</div>
+    <div class="pop-grid">
+      <button class="pop-btn active" id="mToggleCallouts">3D 编号</button>
+      <button class="pop-btn active" id="mToggleGuides">引导线</button>
+      <button class="pop-btn" id="mToggleWire">线框透视</button>
+      <button class="pop-btn" id="mToggleRot">自动旋转</button>
     </div>
   </div>
 
-  <div class="tools-box">
-    <div class="tools-title">图层与渲染控制</div>
-    <div class="btn-grid">
-      <button id="btnCallouts" class="active">3D 编号标注</button>
-      <button id="btnGuides" class="active">爆炸引导线</button>
-      <button id="btnWire">线框透视</button>
-      <button id="btnAutoRot">自动旋转</button>
+  <!-- DESKTOP LEFT BOM RAIL -->
+  <aside class="bom-rail glass" id="bomRail">
+    <div class="rail-head">
+      <h2>BOM 总成目录</h2>
+      <span class="rail-count">01–12</span>
     </div>
-    <div class="tools-title">快速视角预设</div>
-    <div class="btn-grid">
-      <button data-cam="iso">默认爆炸视角</button>
-      <button data-cam="front">正面 (牵引侧)</button>
-      <button data-cam="left">左侧 (控制柜)</button>
-      <button data-cam="right">右侧 (散热网)</button>
+    <div class="search-box">
+      <input type="text" id="bomSearch" placeholder="搜索部件名称或型号..." />
     </div>
+    <div class="bom-list" id="desktopBomList"></div>
+  </aside>
+
+  <!-- DESKTOP RIGHT INSPECTOR -->
+  <aside class="inspector glass" id="desktopInspector">
+    <div class="ins-head">
+      <span class="ins-label">部件属性与 BOM 检视器</span>
+      <button class="icon-btn" id="closeIns" style="width:28px;height:28px;border-radius:7px;" title="收起">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="desktopInsBody"></div>
+  </aside>
+
+  <!-- GESTURE HINT -->
+  <div class="gesture-hint glass" id="gestureHint">单指旋转 · 双指缩放</div>
+
+  <!-- FLOATING EXPLOSION SCRUBBER -->
+  <div class="scrubber-dock glass">
+    <button class="play-btn" id="btnPlay" aria-label="播放或暂停合拢到爆炸动画">
+      <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+    </button>
+    <span class="scrub-label">合拢</span>
+    <input class="scrub-range" id="scrub" type="range" min="0" max="100" step="0.5" value="85" />
+    <span class="scrub-label">爆炸</span>
+    <span class="pct-pill" id="pctLabel">85%</span>
   </div>
 
-  <div class="timeline">
-    <button id="btnPlay">▶ 播放动画</button>
-    <span style="font-size:12px;color:var(--muted);">合拢</span>
-    <input id="scrub" type="range" min="0" max="100" step="0.5" value="85" />
-    <span style="font-size:12px;color:var(--muted);">爆炸</span>
-    <span class="pct-label" id="pctLabel">85%</span>
-  </div>
+  <!-- MOBILE / TABLET BOTTOM SHEET -->
+  <section class="mobile-sheet" id="mobileSheet">
+    <div class="sheet-handle-wrap" id="sheetHandle">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="sheet-tabs">
+      <button class="sheet-tab active" data-tab="detail">部件详情</button>
+      <button class="sheet-tab" data-tab="bom">BOM 总成 01-12</button>
+    </div>
+    <div class="sheet-content" id="sheetContent">
+      <div id="mobileDetailPane"></div>
+      <div id="mobileBomPane" style="display:none;"></div>
+    </div>
+  </section>
 
+  <!-- CORS WARNING -->
   <div class="cors-warn" id="corsWarn">
-    <h3 style="margin:0 0 8px;color:#fbbf24;">请通过本地 HTTP 服务打开本网页</h3>
-    <p style="margin:0;font-size:13px;line-height:1.6;">
-      浏览器会拦截 <code>file://</code> 协议下的 ES 模块与 <code>.glb</code> 加载。请在终端运行：
+    <h3 style="margin:0 0 8px;color:#fbbf24;font-size:15px;">请通过本地 HTTP 服务打开本网页</h3>
+    <p style="margin:0;font-size:12.5px;line-height:1.6;color:#cbd5e1;">
+      浏览器安全策略会拦截 <code>file://</code> 直接加载 ES 模块与 <code>.glb</code> 模型。请双击同目录的「打开3D网页预览.command」，或在终端运行：
     </p>
     <code>cd /Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/drafts/gtl-2026/blueforce-4lthb7-exploded &amp;&amp; python3 -m http.server 8765</code>
-    <p style="margin:10px 0 0;font-size:13px;">然后访问：<strong>http://localhost:8765/viewer_threejs.html</strong></p>
+    <p style="margin:10px 0 0;font-size:12.5px;">然后访问：<strong>http://localhost:8765/viewer_threejs.html</strong></p>
   </div>
 
   <script type="module">
@@ -347,78 +905,89 @@
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-    // BOM Registry mapped to Blender mesh prefixes
     const BOM_GROUPS = [
       {
-        num: "01", title: "LED 泛光灯与 T 型横梁", code: "LT-LMP-001 ~ 006",
-        spec: "4× TG203-350W (CSA 认证)，总光通量 210,000 lm，150 lm/W，IP67，-50~+50°C",
+        num: "01", title: "LED 泛光灯与 T 型横梁", model: "TG203-350W × 4", code: "LT-LMP-001 ~ 006",
+        chips: ["1400 W", "210,000 lm", "IP67"],
+        spec: "4× TG203-350W (CSA 认证)，光效 150 lm/W，寿命 50,000 h，工作温度 -50~+50°C",
         qty: "4 盏灯具 + 1 套 T 型横梁", mat: "压铸铝散热壳体 + 镀锌矩形钢管",
         prefixes: ["LED_Lamp_", "Lamp_Arm_", "Lighting_"]
       },
       {
-        num: "02", title: "6 级液压伸缩桅杆与旋转头", code: "LT-MST-001 ~ 006",
-        spec: "最大举升高度 7 m，抗风 80 km/h，359° 电动旋转头（规格表 340° 手动）+ 电动俯仰推杆",
-        qty: "1 套 6 级伸缩桅杆总成", mat: "热浸镀锌高强度结构钢 + 铝合金减速壳",
+        num: "02", title: "6 级液压伸缩桅杆与旋转头", model: "7m Hydraulic Mast", code: "LT-MST-001 ~ 006",
+        chips: ["7 m 举升", "抗风 80 km/h", "359° 旋转"],
+        spec: "6 级镀锌方管液压升降，配 359° 电动旋转头（规格表 340° 手动）与电动俯仰推杆",
+        qty: "1 套完整液压升降桅杆", mat: "热浸镀锌高强度结构钢 + 铝合金减速壳",
         prefixes: ["Mast_"]
       },
       {
-        num: "03", title: "机罩顶盖、起吊耳与急停", code: "LT-ENCL-001 ~ 002 / LT-CTL-008",
-        spec: "前部斜坡折弯顶盖，预留桅杆圆形通孔、中央双孔重型起吊耳与顶部急停按钮",
-        qty: "1 套顶盖 + 起吊耳 + 急停", mat: "冷轧钢板蓝色粉末喷涂 + 加厚碳钢",
+        num: "03", title: "机罩顶盖、起吊耳与急停", model: "Steel Canopy Roof", code: "LT-ENCL-001 / LT-CTL-008",
+        chips: ["蓝色喷塑", "双孔起吊耳", "急停开关"],
+        spec: "前部斜坡折弯顶盖，预留桅杆圆形防雨通孔、中央双孔重型起吊耳与顶部蘑菇头急停",
+        qty: "1 套顶盖 + 起吊耳 + 急停", mat: "冷轧钢板户外粉末喷涂 + 加厚碳钢",
         prefixes: ["Canopy_Roof_", "Roof_"]
       },
       {
-        num: "04", title: "Kohler 柴油发动机总成", code: "LT-PWR-001 / 003 / 004 / 006",
-        spec: "Kohler KDI1903TCR/G18C，直列 3 缸水冷涡轮增压，1.861 L，37 kW @ 1800 rpm，含寒区进气/油底壳预热包",
-        qty: "1 台 + 消声器 + 散热器", mat: "铸铁缸体 / 工业柴油机（意大利产）",
+        num: "04", title: "Kohler 柴油发动机总成", model: "KDI1903TCR/G18C", code: "LT-PWR-001 / 003 / 004",
+        chips: ["37 kW", "水冷三缸", "涡轮增压"],
+        spec: "Kohler 直列 3 缸 1.861 L 涡轮增压柴油机，1800 rpm，ECU 调速，含寒区进气/油底壳预热包",
+        qty: "1 台 + 消声器 + 龙门架", mat: "铸铁缸体 / 工业柴油机（意大利产）",
         prefixes: ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"]
       },
       {
-        num: "05", title: "Leroy-Somer 无刷发电机", code: "LT-PWR-002",
-        spec: "Nidec Leroy-Somer TAL A42 A-S JM 1/4，4 极，23 kW @ 60 Hz，120/240V 单相，IP23，H 级绝缘",
+        num: "05", title: "Leroy-Somer 无刷发电机", model: "TAL A42 A-S JM 1/4", code: "LT-PWR-002",
+        chips: ["23 kW", "60 Hz", "H 级绝缘"],
+        spec: "Nidec Leroy-Somer 4 极无刷交流发电机，120/240V 单相 (2+N)，IP23 防护，H 级绝缘",
         qty: "1 台", mat: "铸铁/钢壳体 + 纯铜绕组",
         prefixes: ["Alternator_"]
       },
       {
-        num: "06", title: "10 kW 内置智能假负载", code: "LT-LDB-001 ~ 003",
-        spec: "10 kW 自动投切假负载，3 组绿色绕片电阻管 + 双强制风冷风机，防柴油机低载积碳",
+        num: "06", title: "10 kW 内置智能假负载", model: "Smart Load Bank 10kW", code: "LT-LDB-001 ~ 003",
+        chips: ["10 kW", "自动投切", "双风冷"],
+        spec: "3 组绿色绕片电阻管 + 双强制风冷风机，自动负载管理系统防止柴油机低载积碳",
         qty: "1 套", mat: "镍铬电阻丝 + 镀锌喷塑风道箱体",
         prefixes: ["LoadBank_"]
       },
       {
-        num: "07", title: "左侧机罩与 ComAp 控制柜", code: "LT-CTL-001 ~ 007 / LT-ENCL-003 ~ 006",
-        spec: "ComAp IL4-AMF25 + CM2-4G-GPS，2× GFCI + 2× Twist-Lock 插座配 IP44 护罩，5 叶片百叶窗",
-        qty: "1 套左侧围板 + 控制柜总成", mat: "冷轧钢板蓝色喷涂 + PC 视窗",
+        num: "07", title: "左侧机罩与 ComAp 控制柜", model: "ComAp IL4-AMF25", code: "LT-CTL-001 ~ 007",
+        chips: ["4G/GPS", "IP44 插座", "5 叶片百叶"],
+        spec: "ComAp InteliLite4 AMF25 + CM2-4G-GPS，2× GFCI + 2× Twist-Lock 插座与 5 叶片进风百叶",
+        qty: "1 套左侧围板 + 控制柜总成", mat: "冷轧钢板蓝色喷涂 + 透明观察窗",
         prefixes: ["Canopy_Left_", "Control_", "ComAp_", "Left_", "Outlet_", "IP44_"]
       },
       {
-        num: "08", title: "右侧机罩与散热方格网", code: "LT-ENCL-007 ~ 009 / LT-PWR-005",
-        spec: "大面积焊接方格散热护网、内部导风罩与冷却风扇、双检修维护门",
-        qty: "1 套右侧围板 + 散热风扇罩", mat: "冷轧钢板蓝色喷涂 + 钢丝护网",
+        num: "08", title: "右侧机罩与散热方格网", model: "Radiator Exhaust Side", code: "LT-ENCL-007 ~ 009",
+        chips: ["方格散热网", "导风风扇罩", "双检修门"],
+        spec: "大面积焊接方格散热护网、内部水箱导风罩与冷却风扇、中部/前部双维护门",
+        qty: "1 套右侧围板 + 散热罩", mat: "冷轧钢板蓝色喷涂 + 钢丝护网",
         prefixes: ["Canopy_Right_", "Right_", "Radiator_"]
       },
       {
-        num: "09", title: "前部机罩面板与锁扣", code: "LT-ENCL-010",
-        spec: "前上部斜封板、前部主服务面板（双嵌入式锁扣）与前下部裙边饰条",
+        num: "09", title: "前部机罩面板与锁扣", model: "Front Service Fascia", code: "LT-ENCL-010",
+        chips: ["上斜封板", "双锁扣面板", "下裙边"],
+        spec: "面向牵引杆方向的前上部斜封板、前部主服务面板（双嵌入式锁扣）与前下部裙边饰条",
         qty: "1 套（3 件钣金）", mat: "冷轧钢板蓝色粉末喷涂",
         prefixes: ["Front_"]
       },
       {
-        num: "10", title: "后部铰链检修门与尾灯", code: "LT-ENCL-011",
-        spec: "后部全宽铰链维护门、下裙边护板与左右红白尾灯支架",
+        num: "10", title: "后部铰链检修门与尾灯", model: "Rear Access Door", code: "LT-ENCL-011",
+        chips: ["大尺寸维护门", "下裙边", "左右尾灯"],
+        spec: "后部全宽铰链维护门，便于假负载与水箱后端检修，含下裙边护板与左右红白尾灯支架",
         qty: "1 套", mat: "冷轧钢板蓝色粉末喷涂",
         prefixes: ["Rear_"]
       },
       {
-        num: "11", title: "223 L 燃油箱与 12V 液压站", code: "LT-CHS-002 / LT-MST-003 / LT-PWR-008",
-        spec: "223 L (59 Gal) 主燃油箱 + DC 12V 液压动力单元 K5-002 (3000 PSI / 207 Bar) + 12V 低温蓄电池",
+        num: "11", title: "223 L 燃油箱与 12V 液压站", model: "223L Tank + HPU K5-002", code: "LT-CHS-002 / LT-MST-003",
+        chips: ["223 L 油箱", "3000 PSI", "12V 蓄电池"],
+        spec: "223 L (59 Gal) 主燃油箱、DC 12V 液压动力单元 K5-002 (207 Bar) 与低温高冷启动蓄电池",
         qty: "油箱 1 + 液压站 1 + 蓄电池 1", mat: "HDPE/镀锌油箱 + 工业液压泵站",
         prefixes: ["Fuel_Tank_", "HPU_", "Battery_"]
       },
       {
-        num: "12", title: "110% 防漏拖车底盘与支腿", code: "LT-CHS-001 / 003 ~ 009",
-        spec: "北美镀锌工地拖车底盘，110% 防漏容积 280–300 L，双眼板簧，165R13LT 轮胎，4 根手摇支腿，牵引环与黄色轮挡",
-        qty: "1 套完整拖车行走与支撑底盘", mat: "热浸镀锌/黑色喷涂结构钢",
+        num: "12", title: "110% 防漏拖车底盘与支腿", model: "Galvanized Site Trailer", code: "LT-CHS-001 / 003 ~ 009",
+        chips: ["110% 防漏", "165R13LT", "4 支腿+轮挡"],
+        spec: "北美镀锌工地拖车，防漏容积 280–300 L，双眼板簧，165R13LT 轮胎，4 根手摇支腿，牵引环与黄色轮挡",
+        qty: "1 套完整行走与支撑底盘", mat: "热浸镀锌/黑色喷涂结构钢",
         prefixes: ["Chassis_", "Forklift_", "Trailer_", "Leaf_", "Tire_", "Rim_", "Wheel_", "Fender_", "Drawbar_", "Hitch_", "Pintle_", "Tongue_", "Outrigger_"]
       }
     ];
@@ -430,19 +999,17 @@
       return null;
     }
 
-    // Scene, Renderer, PMREM Studio Environment
+    // ==================== THREE.JS SCENE SETUP ====================
     const container = document.getElementById("canvas-container");
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1120);
+    scene.background = new THREE.Color(0x090e1a);
 
-    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 200);
-    camera.position.set(6.4, 4.3, 6.4);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.16;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
@@ -450,7 +1017,6 @@
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    // Studio Lights + Ground Grid
     const dirLight = new THREE.DirectionalLight(0xffffff, 2.2);
     dirLight.position.set(8, 14, 9);
     dirLight.castShadow = true;
@@ -459,18 +1025,44 @@
     scene.add(new THREE.AmbientLight(0xdbeafe, 0.45));
 
     const grid = new THREE.GridHelper(18, 36, 0x38bdf8, 0x1e293b);
-    grid.material.opacity = 0.35;
+    grid.material.opacity = 0.28;
     grid.material.transparent = true;
     scene.add(grid);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.target.set(0, 1.9, 0);
-    controls.minDistance = 2.0;
-    controls.maxDistance = 24.0;
+    controls.minDistance = 2.2;
+    controls.maxDistance = 26.0;
 
-    // State
+    // Responsive camera framing so mobile portrait never clips the exploded model
+    function getCamPreset(name) {
+      const portrait = window.innerHeight > window.innerWidth;
+      const scale = portrait ? 1.48 : 1.0;
+      const tgtY = portrait ? 1.65 : 1.9;
+      const presets = {
+        iso:   { pos: [6.4 * scale, 4.3 * scale, 6.4 * scale], tgt: [0, tgtY, 0] },
+        front: { pos: [8.4 * scale, 2.4 * scale, 0.0],         tgt: [0, tgtY, 0] },
+        left:  { pos: [0.0, 2.4 * scale, 8.6 * scale],         tgt: [0, tgtY, 0] },
+        right: { pos: [0.0, 2.4 * scale, -8.6 * scale],        tgt: [0, tgtY, 0] }
+      };
+      return presets[name] || presets.iso;
+    }
+
+    function applyCamera(name) {
+      const p = getCamPreset(name);
+      camera.fov = window.innerHeight > window.innerWidth ? 44 : 38;
+      camera.updateProjectionMatrix();
+      camera.position.set(...p.pos);
+      controls.target.set(...p.tgt);
+      controls.update();
+      document.querySelectorAll("[data-cam]").forEach(b => {
+        b.classList.toggle("active", b.dataset.cam === name);
+      });
+    }
+    applyCamera("iso");
+
+    // ==================== STATE & UI REFERENCES ====================
     let mixer = null;
     let action = null;
     let animDuration = 6.25;
@@ -479,18 +1071,94 @@
     let calloutMeshes = [];
     let guideMeshes = [];
     let highlighted = [];
+    let currentGroup = BOM_GROUPS[3]; // Default to #04 Kohler Engine like Stitch design
+    let currentMeshName = null;
 
-    // Populate Left BOM Sidebar
-    const bomScroll = document.getElementById("bomScroll");
-    const cardMap = new Map();
-    BOM_GROUPS.forEach(g => {
-      const card = document.createElement("div");
-      card.className = "bom-card";
-      card.innerHTML = `<span class="bom-num">${g.num}</span><div><strong>${g.title}</strong><span class="sub">${g.code}</span></div>`;
-      card.addEventListener("click", () => selectGroup(g, true));
-      bomScroll.appendChild(card);
-      cardMap.set(g.num, card);
-    });
+    const layerState = { callouts: true, guides: true, wire: false, rot: false };
+
+    // ==================== RENDER BOM LISTS (Desktop + Mobile) ====================
+    const desktopBomList = document.getElementById("desktopBomList");
+    const mobileBomPane = document.getElementById("mobileBomPane");
+
+    function renderBomLists(filterText = "") {
+      const q = filterText.trim().toLowerCase();
+      desktopBomList.innerHTML = "";
+      mobileBomPane.innerHTML = "";
+      BOM_GROUPS.forEach(g => {
+        if (q && !(g.title.toLowerCase().includes(q) || g.model.toLowerCase().includes(q) || g.num.includes(q) || g.code.toLowerCase().includes(q))) {
+          return;
+        }
+        const buildCard = (isMobile) => {
+          const el = document.createElement("div");
+          el.className = "bom-item" + (currentGroup && currentGroup.num === g.num ? " selected" : "");
+          el.innerHTML = `
+            <span class="bom-badge">${g.num}</span>
+            <div style="min-width:0;flex:1;">
+              <div class="bom-item-title">${g.title}</div>
+              <div class="bom-item-code">${g.model} · ${g.code}</div>
+            </div>
+          `;
+          el.addEventListener("click", () => {
+            selectGroup(g, null);
+            if (isMobile) {
+              setMobileTab("detail");
+              setSheetExpanded(false);
+            }
+          });
+          return el;
+        };
+        desktopBomList.appendChild(buildCard(false));
+        mobileBomPane.appendChild(buildCard(true));
+      });
+    }
+
+    function renderInspector() {
+      const g = currentGroup;
+      if (!g) return;
+      const chipsHtml = g.chips.map((c, i) => `<span class="ins-chip${i === 0 ? " accent" : ""}">${c}</span>`).join("");
+      const fullKvHtml = `
+        <div class="ins-kv">
+          <div class="ins-k">BOM 编码</div><div class="ins-v mono">${g.code}</div>
+          <div class="ins-k">配置数量</div><div class="ins-v">${g.qty}</div>
+          <div class="ins-k">材质工艺</div><div class="ins-v">${g.mat}</div>
+          <div class="ins-k">技术规格</div><div class="ins-v">${g.spec}</div>
+        </div>
+      `;
+
+      // Desktop Inspector
+      document.getElementById("desktopInsBody").innerHTML = `
+        <div class="ins-hero">
+          <span class="ins-num-pill">#${g.num}</span>
+          <div>
+            <div class="ins-title">${g.title}</div>
+            <div class="ins-sub">${g.model}${currentMeshName ? ` · ${currentMeshName}` : ""}</div>
+          </div>
+        </div>
+        <div class="ins-chips">${chipsHtml}</div>
+        ${fullKvHtml}
+      `;
+
+      // Mobile Sheet Detail Pane (Peek card + expandable full specs)
+      document.getElementById("mobileDetailPane").innerHTML = `
+        <div class="sheet-peek-card">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="ins-num-pill" style="padding:2px 7px;font-size:11px;">#${g.num}</span>
+              <span class="ins-title" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${g.title}</span>
+            </div>
+            <div class="ins-sub" style="margin-top:3px;">${g.model} · ${g.code}</div>
+            <div class="ins-chips" style="margin:6px 0 0;">${chipsHtml}</div>
+          </div>
+          <button class="sheet-expand-btn" id="mExpandBtn" aria-label="展开或收起详情">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"/></svg>
+          </button>
+        </div>
+        <div style="padding:8px 4px 4px;">${fullKvHtml}</div>
+      `;
+      document.getElementById("mExpandBtn").addEventListener("click", () => {
+        setSheetExpanded(!mobileSheet.classList.contains("expanded"));
+      });
+    }
 
     function clearHighlight() {
       highlighted.forEach(({ mesh, origEmissive, origIntensity }) => {
@@ -500,50 +1168,40 @@
         }
       });
       highlighted = [];
-      cardMap.forEach(c => c.classList.remove("selected"));
     }
 
-    function selectGroup(group, scrollCard = false, clickedMeshName = null) {
+    function selectGroup(group, clickedMeshName = null) {
       clearHighlight();
-      if (!group) return;
-      const card = cardMap.get(group.num);
-      if (card) {
-        card.classList.add("selected");
-        if (scrollCard) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-      // Highlight matching meshes
-      allMeshes.forEach(m => {
-        if (group.prefixes.some(p => m.name.startsWith(p))) {
-          if (m.material && m.material.emissive) {
-            if (!m.userData._clonedMat) {
-              m.material = m.material.clone();
-              m.userData._clonedMat = true;
+      currentGroup = group;
+      currentMeshName = clickedMeshName;
+      if (group) {
+        allMeshes.forEach(m => {
+          if (group.prefixes.some(p => m.name.startsWith(p))) {
+            if (m.material && m.material.emissive) {
+              if (!m.userData._clonedMat) {
+                m.material = m.material.clone();
+                m.userData._clonedMat = true;
+              }
+              highlighted.push({
+                mesh: m,
+                origEmissive: m.material.emissive.clone(),
+                origIntensity: m.material.emissiveIntensity ?? 1.0
+              });
+              m.material.emissive.setHex(0x38bdf8);
+              m.material.emissiveIntensity = 0.52;
             }
-            highlighted.push({
-              mesh: m,
-              origEmissive: m.material.emissive.clone(),
-              origIntensity: m.material.emissiveIntensity ?? 1.0
-            });
-            m.material.emissive.setHex(0x38bdf8);
-            m.material.emissiveIntensity = 0.55;
           }
-        }
-      });
-
-      document.getElementById("insNum").textContent = `Callout #${group.num}`;
-      document.getElementById("insBody").innerHTML = `
-        <strong style="font-size:13.5px;color:#fff;">${group.title}</strong>
-        ${clickedMeshName ? `<div style="font-size:11px;color:#38bdf8;margin-top:2px;">当前点击网格：${clickedMeshName}</div>` : ""}
-        <div class="ins-kv">
-          <div class="ins-k">BOM 编码</div><div class="ins-v">${group.code}</div>
-          <div class="ins-k">配置数量</div><div class="ins-v">${group.qty}</div>
-          <div class="ins-k">材质工艺</div><div class="ins-v">${group.mat}</div>
-          <div class="ins-k">技术规格</div><div class="ins-v">${group.spec}</div>
-        </div>
-      `;
+        });
+      }
+      document.getElementById("desktopInspector").classList.remove("collapsed");
+      renderBomLists(document.getElementById("bomSearch").value);
+      renderInspector();
     }
 
-    // Load GLB
+    renderBomLists();
+    renderInspector();
+
+    // ==================== LOAD UNIFIED GLB MODEL ====================
     const loader = new GLTFLoader();
     loader.load(
       "./BlueForce_4LTHB7+_Exploded.glb?v=2",
@@ -554,13 +1212,9 @@
           if (obj.isMesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
-            if (obj.name.startsWith("Callout_")) {
-              calloutMeshes.push(obj);
-            } else if (obj.name.startsWith("Guide_")) {
-              guideMeshes.push(obj);
-            } else {
-              allMeshes.push(obj);
-            }
+            if (obj.name.startsWith("Callout_")) calloutMeshes.push(obj);
+            else if (obj.name.startsWith("Guide_")) guideMeshes.push(obj);
+            else allMeshes.push(obj);
           }
         });
         scene.add(root);
@@ -574,24 +1228,27 @@
           action.paused = true;
           mixer.setTime(animDuration * 0.85);
         }
+        // Highlight initial #04 group once meshes are ready
+        selectGroup(currentGroup, null);
       },
       undefined,
       (err) => {
         console.error(err);
-        document.getElementById("loading").textContent = "模型加载失败，请确认已通过本地 HTTP 服务打开本页面。";
+        document.getElementById("loading").innerHTML = "<span>模型加载失败，请通过本地 HTTP 服务打开本页面。</span>";
       }
     );
 
-    // Raycasting click-to-inspect
+    // ==================== RAYCASTING CLICK / TAP PICKING ====================
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downPos = { x: 0, y: 0 };
 
     renderer.domElement.addEventListener("pointerdown", e => {
       downPos = { x: e.clientX, y: e.clientY };
+      closePopovers();
     });
     renderer.domElement.addEventListener("pointerup", e => {
-      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
@@ -599,74 +1256,153 @@
       if (hits.length > 0) {
         const mesh = hits[0].object;
         const g = matchGroup(mesh.name);
-        if (g) selectGroup(g, true, mesh.name);
+        if (g) selectGroup(g, mesh.name);
       }
     });
 
-    // Timeline Controls
+    // ==================== EXPLOSION TIMELINE CONTROLS ====================
     const btnPlay = document.getElementById("btnPlay");
+    const playIcon = document.getElementById("playIcon");
     const scrub = document.getElementById("scrub");
     const pctLabel = document.getElementById("pctLabel");
 
+    function updateScrubVisual(pct) {
+      scrub.style.setProperty("--val", `${pct}%`);
+      pctLabel.textContent = `${Math.round(pct)}%`;
+    }
+    updateScrubVisual(85);
+
+    function setPlaying(val) {
+      isPlaying = val;
+      if (action) action.paused = !isPlaying;
+      playIcon.innerHTML = isPlaying
+        ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+        : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    }
+
     btnPlay.addEventListener("click", () => {
       if (!action) return;
-      isPlaying = !isPlaying;
-      action.paused = !isPlaying;
-      if (isPlaying && action.time >= animDuration * 0.96) {
+      if (!isPlaying && action.time >= animDuration * 0.96) {
         mixer.setTime(0);
       }
-      btnPlay.textContent = isPlaying ? "⏸ 暂停动画" : "▶ 播放动画";
-      btnPlay.classList.toggle("active", isPlaying);
+      setPlaying(!isPlaying);
     });
 
     scrub.addEventListener("input", () => {
       if (!mixer || !action) return;
-      isPlaying = false;
-      action.paused = true;
-      btnPlay.textContent = "▶ 播放动画";
-      btnPlay.classList.remove("active");
+      setPlaying(false);
       const pct = parseFloat(scrub.value);
-      pctLabel.textContent = `${Math.round(pct)}%`;
+      updateScrubVisual(pct);
       mixer.setTime((pct / 100) * animDuration);
     });
 
-    // Layer & Camera Controls
-    document.getElementById("btnCallouts").addEventListener("click", (e) => {
-      const on = e.currentTarget.classList.toggle("active");
-      calloutMeshes.forEach(m => (m.visible = on));
-    });
-    document.getElementById("btnGuides").addEventListener("click", (e) => {
-      const on = e.currentTarget.classList.toggle("active");
-      guideMeshes.forEach(m => (m.visible = on));
-    });
-    document.getElementById("btnWire").addEventListener("click", (e) => {
-      const on = e.currentTarget.classList.toggle("active");
-      allMeshes.forEach(m => { if (m.material) m.material.wireframe = on; });
-    });
-    document.getElementById("btnAutoRot").addEventListener("click", (e) => {
-      const on = e.currentTarget.classList.toggle("active");
-      controls.autoRotate = on;
-      controls.autoRotateSpeed = 1.6;
-    });
+    // ==================== LAYER & PANEL CONTROLS ====================
+    function syncLayerButtons() {
+      calloutMeshes.forEach(m => (m.visible = layerState.callouts));
+      guideMeshes.forEach(m => (m.visible = layerState.guides));
+      allMeshes.forEach(m => { if (m.material) m.material.wireframe = layerState.wire; });
+      controls.autoRotate = layerState.rot;
+      controls.autoRotateSpeed = 1.5;
 
-    const CAM_PRESETS = {
-      iso:   { pos: [6.4, 4.3, 6.4],  tgt: [0, 1.9, 0] },
-      front: { pos: [8.5, 2.4, 0.0],  tgt: [0, 1.8, 0] },
-      left:  { pos: [0.0, 2.4, 8.8],  tgt: [0, 1.8, 0] },
-      right: { pos: [0.0, 2.4, -8.8], tgt: [0, 1.8, 0] }
+      document.getElementById("dBtnCallouts").classList.toggle("active", layerState.callouts);
+      document.getElementById("mToggleCallouts").classList.toggle("active", layerState.callouts);
+      document.getElementById("dBtnGuides").classList.toggle("active", layerState.guides);
+      document.getElementById("mToggleGuides").classList.toggle("active", layerState.guides);
+      document.getElementById("dBtnWire").classList.toggle("active", layerState.wire);
+      document.getElementById("mToggleWire").classList.toggle("active", layerState.wire);
+      document.getElementById("dBtnRot").classList.toggle("active", layerState.rot);
+      document.getElementById("mToggleRot").classList.toggle("active", layerState.rot);
+    }
+
+    const bindToggle = (ids, key) => {
+      ids.forEach(id => document.getElementById(id).addEventListener("click", () => {
+        layerState[key] = !layerState[key];
+        syncLayerButtons();
+      }));
     };
-    document.querySelectorAll("button[data-cam]").forEach(btn => {
+    bindToggle(["dBtnCallouts", "mToggleCallouts"], "callouts");
+    bindToggle(["dBtnGuides", "mToggleGuides"], "guides");
+    bindToggle(["dBtnWire", "mToggleWire"], "wire");
+    bindToggle(["dBtnRot", "mToggleRot"], "rot");
+
+    document.getElementById("dBtnRail").addEventListener("click", (e) => {
+      const rail = document.getElementById("bomRail");
+      const hidden = rail.classList.toggle("collapsed");
+      e.currentTarget.classList.toggle("active", !hidden);
+    });
+    document.getElementById("closeIns").addEventListener("click", () => {
+      document.getElementById("desktopInspector").classList.add("collapsed");
+    });
+    document.getElementById("bomSearch").addEventListener("input", e => renderBomLists(e.target.value));
+
+    // Camera buttons
+    document.querySelectorAll("[data-cam]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const p = CAM_PRESETS[btn.dataset.cam];
-        camera.position.set(...p.pos);
-        controls.target.set(...p.tgt);
-        controls.update();
+        applyCamera(btn.dataset.cam);
+        closePopovers();
       });
     });
+    document.getElementById("mBtnReset").addEventListener("click", () => {
+      applyCamera("iso");
+      closePopovers();
+    });
 
-    // Resize & Render Loop
+    // Mobile Popovers
+    const popCam = document.getElementById("popCam");
+    const popLayers = document.getElementById("popLayers");
+    function closePopovers() {
+      popCam.classList.remove("open");
+      popLayers.classList.remove("open");
+      document.getElementById("mBtnCam").classList.remove("active");
+      document.getElementById("mBtnLayers").classList.remove("active");
+    }
+    document.getElementById("mBtnCam").addEventListener("click", (e) => {
+      const wasOpen = popCam.classList.contains("open");
+      closePopovers();
+      if (!wasOpen) { popCam.classList.add("open"); e.currentTarget.classList.add("active"); }
+    });
+    document.getElementById("mBtnLayers").addEventListener("click", (e) => {
+      const wasOpen = popLayers.classList.contains("open");
+      closePopovers();
+      if (!wasOpen) { popLayers.classList.add("open"); e.currentTarget.classList.add("active"); }
+    });
+
+    // ==================== MOBILE BOTTOM SHEET LOGIC ====================
+    const mobileSheet = document.getElementById("mobileSheet");
+    function setSheetExpanded(exp) {
+      mobileSheet.classList.toggle("expanded", exp);
+      document.body.classList.toggle("sheet-expanded", exp);
+    }
+    function setMobileTab(tab) {
+      document.querySelectorAll(".sheet-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+      document.getElementById("mobileDetailPane").style.display = tab === "detail" ? "block" : "none";
+      document.getElementById("mobileBomPane").style.display = tab === "bom" ? "flex" : "none";
+      document.getElementById("mobileBomPane").style.flexDirection = "column";
+      document.getElementById("mobileBomPane").style.gap = "6px";
+      if (tab === "bom") setSheetExpanded(true);
+    }
+    document.querySelectorAll(".sheet-tab").forEach(btn => {
+      btn.addEventListener("click", () => setMobileTab(btn.dataset.tab));
+    });
+    document.getElementById("sheetHandle").addEventListener("click", () => {
+      setSheetExpanded(!mobileSheet.classList.contains("expanded"));
+    });
+
+    // Touch swipe gesture on sheet handle
+    let touchStartY = 0;
+    document.getElementById("sheetHandle").addEventListener("touchstart", e => {
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    document.getElementById("sheetHandle").addEventListener("touchend", e => {
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (dy < -25) setSheetExpanded(true);
+      else if (dy > 25) setSheetExpanded(false);
+    }, { passive: true });
+
+    // ==================== RESIZE & RENDER LOOP ====================
     window.addEventListener("resize", () => {
       camera.aspect = window.innerWidth / window.innerHeight;
+      camera.fov = window.innerHeight > window.innerWidth ? 44 : 38;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
@@ -679,7 +1415,7 @@
         mixer.update(dt);
         const pct = Math.min(100, (action.time / animDuration) * 100);
         scrub.value = pct.toFixed(1);
-        pctLabel.textContent = `${Math.round(pct)}%`;
+        updateScrubVisual(pct);
       }
       controls.update();
       renderer.render(scene, camera);

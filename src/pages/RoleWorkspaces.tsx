@@ -527,7 +527,7 @@ export const EngineeringBomView: React.FC = () => {
           <h2 className="font-display text-sm font-semibold text-ink">
             {isZh ? '统一产品目录与渐进成熟度（products × product_assocs）' : 'Unified Product Catalog & Maturity (L0→L3)'}
           </h2>
-          <span className="font-mono text-[11px] text-slate-muted">4 Active Products</span>
+          <span className="font-mono text-[11px] text-slate-muted">{isZh ? '4 个在册 Product' : '4 Active Products'}</span>
         </div>
         <div className="divide-y divide-hairline">
           {catalogProducts.map((prod) => {
@@ -661,7 +661,7 @@ export const EngineeringBomView: React.FC = () => {
               <h2 className="font-display text-sm font-semibold text-ink">
                 {isZh ? 'ProductAssoc 多前缀绑定（mesh_binding_json）与 SRT' : 'ProductAssoc Multi-Prefix Bindings & SRT'}
               </h2>
-              <span className="font-mono text-[11px] text-slate-muted">12 / 12 Groups</span>
+              <span className="font-mono text-[11px] text-slate-muted">{isZh ? '12 / 12 组' : '12 / 12 Groups'}</span>
             </div>
             <div className="divide-y divide-hairline">
               {blueForceParts.map((p) => {
@@ -1277,8 +1277,8 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '38 / 38', desc: isZh ? '读写分离 FORCE RLS：28 表 OEM 独占写 + 9 经销商/收件方受控写（含 fixed_asset_maints 与 operational_notifications）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 28 OEM-write-only + 9 dealer/recipient-controlled (incl. fixed_asset_maints & operational_notifications) + 1 field-appendable (acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.4 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / Geo & GeoAssoc / Agreement / GoodIdentification / Facility / InventoryItem / FixedAsset & FixedAssetMaint / DataResource / ReturnHeader / OperationalNotification' : 'Apache OFBiz × FFV canonical models: Party / Geo & GeoAssoc / Agreement / GoodIdentification / Facility / InventoryItem / FixedAsset & FixedAssetMaint / DataResource / ReturnHeader / OperationalNotification' },
+              { name: 'rw_split_force_rls', state: '41 / 41', desc: isZh ? '读写分离 FORCE RLS（42 表）：29 表 OEM 独占写 + 9 经销商/收件方受控写 + 3 现场追加（fixed_asset_meters、geo_points、fixed_asset_geo_points；无环 DAG）' : 'Read/Write-Split FORCE RLS (42 tables): 29 OEM-write-only + 9 dealer/recipient-controlled + 3 field-appendable (fixed_asset_meters, geo_points, fixed_asset_geo_points; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.5 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' : 'Apache OFBiz × FFV canonical models: Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '8 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 8 mutable aggregates (If-Match / expectedVersion): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
@@ -1730,6 +1730,9 @@ export const EndUserQrView: React.FC = () => {
           <div>
             <p className="font-mono text-xs font-semibold text-ink">{DEALER_CONTEXT.assetSerial}</p>
             <p className="text-xs text-slate-muted">{DEALER_CONTEXT.assetModel} · Red Deer Pad #14</p>
+            <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
+              GeoPoint · 54.41° N, 118.80° W
+            </p>
           </div>
           <Badge tone="moss">{isZh ? '在保有效' : 'IN WARRANTY'}</Badge>
         </div>
@@ -1750,13 +1753,14 @@ export const EndUserQrView: React.FC = () => {
         <div className="mt-4 rounded-[8px] border border-hairline bg-canvas p-3.5">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
-              {isZh ? 'PDI 启保与 500h 预防性维保记录（fixed_asset_maints）' : 'PDI & 500h Preventive Maintenance Log (fixed_asset_maints)'}
+              {isZh ? 'ProductMaint 模板 · PDI 与 250h/500h/1000h 维保（fixed_asset_maints）' : 'ProductMaint Templates · PDI & 250h/500h/1000h PM (fixed_asset_maints)'}
             </span>
             <Badge tone="moss">FAM_COMPLETED</Badge>
           </div>
           <div className="space-y-1.5 text-[11px]">
             {[
-              { type: 'PDI_COMMISSIONING', date: '2024-06-14', meter: '12.0 HRS', note: isZh ? '交付启保签收 · 锁定 24月/2,000h 质保快照' : 'PDI sign-off · 24m/2,000h warranty locked' },
+              { type: 'PDI_INSPECTION', date: '2024-06-14', meter: '12.0 HRS', note: isZh ? '交付启保签收 · 锁定 24月/2,000h 质保快照' : 'PDI sign-off · 24m/2,000h warranty locked' },
+              { type: 'PREVENTIVE_250H', date: '2024-08-22', meter: '254.0 HRS', note: isZh ? '250h ProductMaint 模板 · 首保机油/滤芯已核验' : '250h ProductMaint template · first oil/filter service verified' },
               { type: 'PREVENTIVE_500H', date: '2024-11-08', meter: '512.0 HRS', note: isZh ? '500h 机油/滤芯保养完成 · 通过质保前置核验' : '500h oil/filter service logged · warranty gate passed' },
               { type: 'PREVENTIVE_1000H', date: '2025-07-19', meter: '1,024.5 HRS', note: isZh ? '1,000h 冷却液与电控巡检完成' : '1,000h coolant & electrical inspection completed' },
             ].map((m) => (
@@ -1892,7 +1896,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '38 / 38', sub: isZh ? '28 OEM 独占写 · 9 经销商/收件受控写 · 1 追加' : '28 OEM-only · 9 dealer/recipient · 1 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '41 / 41', sub: isZh ? '42 表 · 29 OEM 独占写 · 9 受控写 · 3 现场追加' : '42 tables · 29 OEM-only · 9 controlled · 3 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

@@ -26,7 +26,9 @@ export function formatCadCompact(amount: number): string {
     return `$${(amount / 1_000_000).toFixed(2)}M CAD`;
   }
   if (Math.abs(amount) >= 1_000) {
-    return `$${Math.round(amount / 1_000).toLocaleString('en-CA')}K CAD`;
+    const k = amount / 1_000;
+    const text = Number.isInteger(k) ? Math.abs(k).toLocaleString('en-CA') : Math.abs(k).toFixed(1);
+    return `${amount < 0 ? '-' : ''}$${text}K CAD`;
   }
   return formatCad(amount);
 }

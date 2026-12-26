@@ -49,8 +49,9 @@ const App: React.FC = () => {
   const isZh = locale === 'zh';
 
   const [tab, setTab] = React.useState<TabId>('capture');
-  const [isOnline, setIsOnline] = React.useState(false);
+  const [networkMode, setNetworkMode] = React.useState<'offline' | 'lte' | 'wifi'>('offline');
   const [wifiOnly, setWifiOnly] = React.useState(true);
+  const isOnline = networkMode !== 'offline';
   const [assetIdx, setAssetIdx] = React.useState(0);
   const [partId, setPartId] = React.useState<CutawayPart['id']>('07');
   const [freeformPart, setFreeformPart] = React.useState('IGN-MOD-750');
@@ -191,7 +192,7 @@ const App: React.FC = () => {
   };
 
   const handleSyncAll = () => {
-    if (!isOnline) {
+    if (networkMode === 'offline') {
       showToast(
         isZh
           ? '当前无信号，已保持本地安全队列'
@@ -199,11 +200,11 @@ const App: React.FC = () => {
       );
       return;
     }
-    if (wifiOnly) {
+    if (networkMode === 'lte' && wifiOnly) {
       showToast(
         isZh
-          ? '已开启“仅 Wi-Fi 上传”，LTE 下已暂停同步（关闭开关可立即上传）'
-          : 'Wi-Fi Only is enabled — paused over LTE (toggle off to sync now)',
+          ? '已开启“仅 Wi-Fi 上传”，LTE 下已暂停同步（切换至 Wi-Fi 或关闭开关可上传）'
+          : 'Wi-Fi Only is enabled — paused over LTE (switch to Wi-Fi or toggle off to sync)',
       );
       return;
     }
@@ -213,7 +214,13 @@ const App: React.FC = () => {
       ),
     );
     showToast(
-      isZh ? '已同步所有无冲突草稿至云端' : 'Synced all non-conflict drafts',
+      networkMode === 'wifi'
+        ? isZh
+          ? '已通过 Wi-Fi 同步所有无冲突草稿至云端'
+          : 'Synced all non-conflict drafts over Wi-Fi'
+        : isZh
+          ? '已通过 LTE 同步所有无冲突草稿至云端'
+          : 'Synced all non-conflict drafts over LTE',
     );
   };
 
@@ -262,31 +269,35 @@ const App: React.FC = () => {
               }`}
             />
             <span className="truncate tabular-nums">
-              {isOnline
+              {networkMode === 'wifi'
                 ? isZh
-                  ? `LTE 在线 · ${asset.site} · ${asset.tempC}°C`
-                  : `LTE ONLINE · ${asset.site} · ${asset.tempC}°C`
-                : isZh
-                  ? `离线模式 · ${asset.site} · ${asset.tempC}°C · 本地 ${pendingCount} 条`
-                  : `OFFLINE · ${asset.site} · ${asset.tempC}°C · ${pendingCount} queued`}
+                  ? `Wi-Fi 在线 · ${asset.site} · ${asset.tempC}°C`
+                  : `WI-FI ONLINE · ${asset.site} · ${asset.tempC}°C`
+                : networkMode === 'lte'
+                  ? isZh
+                    ? `LTE 在线 · ${asset.site} · ${asset.tempC}°C`
+                    : `LTE ONLINE · ${asset.site} · ${asset.tempC}°C`
+                  : isZh
+                    ? `离线模式 · ${asset.site} · ${asset.tempC}°C · 本地 ${pendingCount} 条`
+                    : `OFFLINE · ${asset.site} · ${asset.tempC}°C · ${pendingCount} queued`}
             </span>
           </div>
           <button
             type="button"
-            onClick={() => setIsOnline((v) => !v)}
+            onClick={() =>
+              setNetworkMode((m) =>
+                m === 'offline' ? 'lte' : m === 'lte' ? 'wifi' : 'offline',
+              )
+            }
             className="inline-flex shrink-0 items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[10px] font-semibold transition-colors hover:bg-white/25"
-            title="Toggle simulated network"
+            title="Cycle simulated network: Offline / LTE / Wi-Fi"
           >
             {isOnline ? (
-              <>
-                <Wifi className="h-3 w-3" /> {isZh ? '模拟断网' : 'Go Offline'}
-              </>
+              <Wifi className="h-3 w-3" />
             ) : (
-              <>
-                <WifiOff className="h-3 w-3 text-orange-300" />{' '}
-                {isZh ? '模拟联网' : 'Go Online'}
-              </>
-            )}
+              <WifiOff className="h-3 w-3 text-orange-300" />
+            )}{' '}
+            {isZh ? '切换网络' : 'Switch Net'}
           </button>
         </div>
 
@@ -898,9 +909,11 @@ const App: React.FC = () => {
                         isOnline ? 'bg-emerald-400' : 'bg-orange-400'
                       }`}
                     />
-                    {isOnline
-                      ? isZh ? 'LTE 信号正常' : 'LTE Connected'
-                      : isZh ? '信号极弱 / 离线' : 'Weak / Offline'}
+                    {networkMode === 'wifi'
+                      ? isZh ? 'Wi-Fi 已连接' : 'Wi-Fi Connected'
+                      : networkMode === 'lte'
+                        ? isZh ? 'LTE 信号正常' : 'LTE Connected'
+                        : isZh ? '信号极弱 / 离线' : 'Weak / Offline'}
                   </span>
                   <button
                     type="button"
@@ -918,6 +931,27 @@ const App: React.FC = () => {
                       <span className="h-3 w-3 rounded-full bg-white" />
                     </span>
                   </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1 pt-3 font-mono text-[10px]">
+                  {(['offline', 'lte', 'wifi'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={networkMode === mode}
+                      onClick={() => setNetworkMode(mode)}
+                      className={`min-h-[36px] rounded border px-1 font-semibold transition-colors ${
+                        networkMode === mode
+                          ? 'border-amber-signal bg-amber-signal text-white'
+                          : 'border-zinc-700 bg-zinc-900 text-zinc-300'
+                      }`}
+                    >
+                      {mode === 'offline'
+                        ? isZh ? '离线' : 'Offline'
+                        : mode === 'lte'
+                          ? 'LTE'
+                          : 'Wi-Fi'}
+                    </button>
+                  ))}
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-3 font-mono text-[11px]">
                   <div>

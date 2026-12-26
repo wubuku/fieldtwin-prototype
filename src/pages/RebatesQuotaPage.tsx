@@ -162,7 +162,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                       {tier.badge}
                     </span>
                     <span className="text-[10px] text-slate-muted">
-                      {tier.minCad === 0 ? '$0+' : `${formatCadCompact(tier.minCad)}+`}
+                      {tier.minCad === 0 ? '$0 CAD+' : `${formatCadCompact(tier.minCad)}+`}
                     </span>
                   </div>
                   <div className="mt-1 text-xs font-medium text-ink dark:text-zinc-200">

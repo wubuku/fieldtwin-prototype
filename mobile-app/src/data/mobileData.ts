@@ -507,7 +507,7 @@ export const OFFLINE_PACKS = [
     id: 'bf-glb',
     titleEn: 'BF-4LTHB7P Three.js 3D Exploded GLB',
     titleZh: 'BF-4LTHB7P Three.js 3D 爆炸模型包',
-    meta: 'PG_BYTEA · 1.37 MB',
+    meta: 'PG_BYTEA · 1.37 MiB',
   },
   {
     id: 'bom',

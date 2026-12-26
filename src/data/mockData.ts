@@ -167,7 +167,7 @@ export const DEALER_CONTEXT = {
   hoursLogged: 1842.4,
   hoursLimit: 2000,
   partsStockRequiredCad: 75_000,
-  partsStockCurrentCad: 82_400,
+  partsStockCurrentCad: 84_200,
   houseAccountCreditPct: 50,
   houseAccountCommissionPct: 3,
   curePeriodDays: 30,
@@ -574,8 +574,8 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     checklist: [
       {
         ruleId: 'CHK-01',
-        label: 'Calendar Clock (12 Months · Light Tower Policy)',
-        detail: '6.2 months elapsed since PDI (2026-06-18); 2.2m stock ≤ 6m grace',
+        label: 'Calendar Clock / GeoPoint Pad GPS',
+        detail: '6.2 months since PDI (2026-06-18); GeoPoint 54.41° N, 118.80° W',
         passed: true,
       },
       {
@@ -678,8 +678,8 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       },
       {
         ruleId: 'CHK-04',
-        label: 'Maintenance Log (> 500 HRS Rule)',
-        detail: '500h / 1,000h / 1,500h PM service records verified on file',
+        label: 'ProductMaint / FixedAssetMaint (250h/500h/1000h)',
+        detail: 'FixedAssetMaint logs match ProductMaint templates & >500h PM gate',
         passed: true,
       },
     ],
@@ -859,7 +859,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     checklist: [
       {
         ruleId: 'CHK-01',
-        label: 'Dual-Dimension Clocks & 500h PM Log',
+        label: 'Dual Clocks & FixedAssetMaint PM Log',
         detail: '9.4/24 mos & 648.2/2,000 HRS on PH-HT75-2025-11022 — PASS',
         passed: true,
       },

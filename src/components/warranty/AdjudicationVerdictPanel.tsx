@@ -40,8 +40,8 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
     detail: 'ST-4420-12V 属电气核心件，非易损件耗材',
   },
   'starter:CHK-04': {
-    label: '保养记录核验（> 500 HRS 规则）',
-    detail: '500h / 1,000h / 1,500h 定期保养记录已归档通过',
+    label: 'ProductMaint / FixedAssetMaint 保养核验',
+    detail: '250h/500h/1000h 模板与 FixedAssetMaint 维保日志已归档通过',
   },
   'engine:CHK-01': {
     label: '核心外购件原厂质保（36 月 / 3,000 小时）',
@@ -60,7 +60,7 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
     detail: '料号 FLT-G100-PM500 命中 WEAR_AND_TEAR_BLACKLIST',
   },
   'heater_l0:CHK-01': {
-    label: '双维在保时钟与 500h 保养记录',
+    label: '双维在保时钟与 FixedAssetMaint 记录',
     detail: 'PH-HT75-2025-11022 已运行 9.4/24 月且 648.2/2,000 HRS — 通过',
   },
   'heater_l0:CHK-02': {
@@ -76,8 +76,8 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
     detail: '无 SRT 基线 — 按默认 2.0h 兜底封顶（$250 @ $125/h）并转 P1 核定',
   },
   'lighttower_3d:CHK-01': {
-    label: '日历质保时钟（12 个月 · 照明灯塔政策）',
-    detail: '自 PDI（2026-06-18）起已运行 6.2 个月；在库 2.2 月 ≤ 6 月宽限',
+    label: '日历时钟与 GeoPoint 井场坐标',
+    detail: '自 PDI（2026-06-18）起 6.2 月；GeoPoint 54.41° N, 118.80° W',
   },
   'lighttower_3d:CHK-02': {
     label: '运行小时时钟（1,500 小时）',

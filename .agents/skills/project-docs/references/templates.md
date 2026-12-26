@@ -39,7 +39,7 @@
 ## 3. 快速命令
 
     desktop: npm run typecheck && npm run build && npm run dev   # 5179
-    mobile:  cd mobile-app && npm run typecheck && npm run build && npm run dev  # 5180
+    mobile:  cd mobile-app && npm run typecheck && npm run build && npm run dev  # 5181
     poc:     cd docs/drafts/product-twin-poc && ./start-poc.command              # 18701/18702
 ```
 

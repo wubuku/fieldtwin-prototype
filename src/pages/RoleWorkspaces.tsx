@@ -376,6 +376,7 @@ export const EngineeringBomView: React.FC = () => {
   const catalogProducts = [
     {
       code: 'BF-4LTHB7P',
+      goodIdent: 'ERP_ITEM_NO: NS-BF-4LTHB7P',
       name: isZh ? 'BlueForce 4LTHB7+ 移动照明灯塔' : 'BlueForce 4LTHB7+ Mobile Light Tower',
       level: 'L3',
       assocs: isZh ? '12 条分组边 · 19 项子件 (from 2026-01-01)' : '12 BOM groups · 19 leaf parts (from 2026-01-01)',
@@ -385,6 +386,7 @@ export const EngineeringBomView: React.FC = () => {
     },
     {
       code: 'G100-T4F',
+      goodIdent: 'ERP_ITEM_NO: NS-G100-T4F · DEALER_SKU: PH-GEN100',
       name: isZh ? '100kW 拖车式柴油发电机' : '100kW Towable Diesel Generator',
       level: 'L3',
       assocs: isZh ? '4 条活跃边 (from 2024-01-01)' : '4 active edges (from 2024-01-01)',
@@ -394,6 +396,7 @@ export const EngineeringBomView: React.FC = () => {
     },
     {
       code: 'LT20-LED',
+      goodIdent: 'ERP_ITEM_NO: NS-LT20-LED',
       name: isZh ? '20kW LED 移动照明灯塔' : '20kW LED Mobile Light Tower',
       level: 'L2',
       assocs: isZh ? '4 条活跃边 (无 3D 节点)' : '4 active edges (no 3D mesh)',
@@ -403,6 +406,7 @@ export const EngineeringBomView: React.FC = () => {
     },
     {
       code: 'LH-750K',
+      goodIdent: 'SUPPLIER_PART_NO: FH-750K-NA',
       name: isZh ? '75万 BTU 无焰工业加热器' : '750K BTU Flameless Industrial Heater',
       level: inboxStatus === 'APPROVED' ? 'L2' : 'L0',
       assocs:
@@ -544,7 +548,7 @@ export const EngineeringBomView: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-slate-muted">{prod.assocs}</div>
+                  <div className="mt-0.5 font-mono text-[11px] text-slate-muted">{prod.assocs} · <span className="text-ink/75">{prod.goodIdent}</span></div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[11px] text-slate-muted">{prod.media}</span>
@@ -1265,8 +1269,8 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '30 / 30', desc: isZh ? '读写分离 FORCE RLS：23 表 OEM 独占写 + 6 维修商可写（含 CLAIM_SCOPED data_resources）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 23 OEM-write-only + 6 servicing-dealer + 1 field-appendable (acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.0 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz 规范：Party / Agreement / FixedAsset / DataResource / ReturnHeader / UomConversionDated' : 'Apache OFBiz canonical models: Party / Agreement / FixedAsset / DataResource / ReturnHeader / UomConversionDated' },
+              { name: 'rw_split_force_rls', state: '33 / 33', desc: isZh ? '读写分离 FORCE RLS：26 表 OEM 独占写 + 6 维修商可写（含 CLAIM_SCOPED data_resources）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 26 OEM-write-only + 6 servicing-dealer + 1 field-appendable (acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.2 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz 规范：Party / Agreement / GoodIdentification / Facility / FixedAsset / DataResource / ReturnHeader / DocumentNumberGenerator' : 'Apache OFBiz canonical models: Party / Agreement / GoodIdentification / Facility / FixedAsset / DataResource / ReturnHeader / DocumentNumberGenerator' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
@@ -1331,8 +1335,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V4.0 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V4.0 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V4.2 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V4.2 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1406,6 +1410,7 @@ export const RmaInspectorView: React.FC = () => {
       returnType: 'CUSTOMER_RETURN' as const,
       part: 'ST-4420-12V · Starter Motor Assembly',
       dealer: 'PowerHaus Rentals',
+      facility: 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       due: '2027-01-22',
     },
     {
@@ -1413,6 +1418,7 @@ export const RmaInspectorView: React.FC = () => {
       returnType: 'VENDOR_RETURN' as const,
       part: 'KB-V3800-FR09 · Kubota Fuel Rail (Subrogation)',
       dealer: 'Kubota Canada (Tier-1 OEM)',
+      facility: 'FAC-COEM-KB-ON · Kubota Canada Return Dock',
       due: '2027-01-05',
     },
     {
@@ -1420,6 +1426,7 @@ export const RmaInspectorView: React.FC = () => {
       returnType: 'CUSTOMER_RETURN' as const,
       part: 'ST-4420-12V · Starter Core',
       dealer: 'PrairieLine Field Power',
+      facility: 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       due: '2026-12-18',
     },
   ];
@@ -1476,7 +1483,7 @@ export const RmaInspectorView: React.FC = () => {
                     <Badge tone={tone}>{current}</Badge>
                   </div>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-muted">
-                    {c.dealer} · {isZh ? '截止日' : 'Due'} {c.due}
+                    {c.dealer} · {c.facility} · {isZh ? '截止日' : 'Due'} {c.due}
                   </p>
                 </div>
                 <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[10px]">
@@ -1690,7 +1697,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '30 / 30', sub: isZh ? '23 OEM 独占写 · 6 维修商可写 · 1 追加' : '23 OEM-only · 6 servicing · 1 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '33 / 33', sub: isZh ? '26 OEM 独占写 · 6 维修商可写 · 1 追加' : '26 OEM-only · 6 servicing · 1 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

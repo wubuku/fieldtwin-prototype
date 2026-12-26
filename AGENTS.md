@@ -4,7 +4,7 @@
 - **类型**：油田与工地设备经销资产孪生（FieldTwin）双端前端原型 + 独立 3D 包驱动 PoC
 - **技术栈**：React 18 / Vite 6 / TypeScript 5.7 / Tailwind CSS 3 / 原生 Three.js `0.185.1`；独立 PoC 为零依赖 Node.js (`>= 18`) + 原生 Three.js `0.170.0`
 - **设计系统**：Industrial Swiss Edition（Warm Stone `#F5F4F0` / Graphite Rail `#141416` / Signal Amber `#C25E00`）
-- **状态**：V4.1 OFBiz 领域模型对齐完成（R21 已推送）；Product Twin PoC 已完成架构概览沉淀（`c8e2cc5`）
+- **状态**：V4.2 OFBiz 领域模型对齐完成（R22 已推送）；Product Twin PoC 已完成架构概览沉淀（`c8e2cc5`）
 
 ## 2. 文档索引
 - [文档导航中心](docs/README.md) — 三分钟找到所需文档
@@ -22,7 +22,7 @@
 npm run typecheck && npm run build
 npm run dev
 
-# 移动端原型（端口 5180）
+# 移动端原型（端口 5181）
 cd mobile-app && npm run typecheck && npm run build
 npm run dev
 
@@ -40,10 +40,10 @@ curl -s 127.0.0.1:18701/api/health
 |-------------|------|------|------|
 | 桌面端原型 | `src/` | `5179` | 14 角色 RBAC 工作台、Three.js 3D 首页与质保理赔工作台、返利计算器 |
 | 桌面端 3D 资产 | `public/twins/blueforce-4lthb7/` | — | 运行时加载的 BlueForce 4LTHB7+ `.glb` 与相关静态资产 |
-| 移动端原型 | `mobile-app/` | `5180` | 现场技师离线设备台账、移动端原生 Three.js 故障部件 3D 点选 |
+| 移动端原型 | `mobile-app/` | `5181` | 现场技师离线设备台账、移动端原生 Three.js 故障部件 3D 点选 |
 | Product Twin PoC | `docs/drafts/product-twin-poc/` | `18701` / `18702` | 包驱动（`.zip`）前后端分离 3D 数字孪生原型与验收示例包 |
 | GTL 2026 源资产 | `docs/drafts/gtl-2026/` | — | 规格书 PDF、实拍图、Blender `.blend`/`.glb`/`.fbx`/`.step` 与 BOM |
-| 伴生领域设计仓 | `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/` | — | V4.1 Apache OFBiz 31 表 DDL（30/30 `FORCE RLS`）、术语表、Archify |
+| 伴生领域设计仓 | `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/` | — | V4.2 Apache OFBiz 34 表 DDL（33/33 `FORCE RLS`）、术语表、Archify |
 
 ## 5. Agent 约束
 - **原生 Three.js，禁用 `<iframe>`**：3D 渲染统一使用 React + Three.js（`WebGLRenderer` + `GLTFLoader` + `OrbitControls` + `RoomEnvironment`），禁止用 `<iframe>` 嵌入。

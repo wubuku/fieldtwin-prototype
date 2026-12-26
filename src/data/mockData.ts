@@ -258,7 +258,7 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     schemaKey: 'fixed_assets.serial_number',
     badge: '184 LIVE UNITS',
     liveSnippet:
-      '{ "serial_number": "PH-G100-2024-88412", "jobsite_geo_id": "CA-AB-REDDEER-14", "latest_meter_value": 1842.4, "in_service_at": "2024-06-14" }',
+      '{ "serial_number": "PH-G100-2024-88412", "current_facility_id": "FAC-AB-REDDEER-14", "jobsite_geo_id": "CA-AB", "latest_meter_value": 1842.4, "in_service_at": "2024-06-14" }',
   },
   {
     id: 'layer-2',
@@ -266,7 +266,7 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Unified Product, PG 3D & Optional BOM',
     subtitle: 'L0→L3 progressive: works without 3D/BOM, or binds PG BYTEA 3D + ProductAssoc',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'products / product_contents / data_resources / product_assocs',
+    schemaKey: 'products / good_identifications / product_contents / data_resources / product_assocs',
     badge: 'L0–L3 · PG BYTEA',
     liveSnippet:
       '{ "product_code": "BF-4LTHB7P-ASM04", "storage_provider": "PG_BYTEA", "callout_code": "04", "mesh_binding_json": { "match_mode": "PREFIX", "patterns": ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"] } }',

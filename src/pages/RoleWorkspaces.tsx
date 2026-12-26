@@ -18,7 +18,10 @@ import {
   WifiOff,
   Wrench,
   Camera,
+  Layers,
+  Maximize2,
   Sliders,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -346,14 +349,45 @@ export const FinanceLedgerView: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* P4: Service Engineering & BOM Admin (R15 Unified Product x ProductAssoc)   */
+/* P4: Service Engineering & BOM Admin (R15/R17 Unified Product × PG 3D Twin) */
 /* -------------------------------------------------------------------------- */
 export const EngineeringBomView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [inboxStatus, setInboxStatus] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+  const [selectedModel, setSelectedModel] = React.useState<'BF-4LTHB7P' | 'G100-T4F'>('BF-4LTHB7P');
+  const [activeCallout, setActiveCallout] = React.useState<string>('#04');
+  const [fullscreen3D, setFullscreen3D] = React.useState(false);
+  const iframeRef = React.useRef<HTMLIFrameElement>(null);
+  const modalIframeRef = React.useRef<HTMLIFrameElement>(null);
+
+  React.useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'fieldtwin:calloutSelected' && typeof event.data.callout === 'string') {
+        setActiveCallout(event.data.callout);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  const handleSelectCallout = React.useCallback((callout: string) => {
+    setActiveCallout(callout);
+    const payload = { type: 'fieldtwin:selectCallout', callout };
+    iframeRef.current?.contentWindow?.postMessage(payload, '*');
+    modalIframeRef.current?.contentWindow?.postMessage(payload, '*');
+  }, []);
 
   const catalogProducts = [
+    {
+      code: 'BF-4LTHB7P',
+      name: isZh ? 'BlueForce 4LTHB7+ 移动照明灯塔' : 'BlueForce 4LTHB7+ Mobile Light Tower',
+      level: 'L3',
+      assocs: isZh ? '12 条分组边 · 19 项子件 (from 2026-01-01)' : '12 BOM groups · 19 leaf parts (from 2026-01-01)',
+      media: 'GLB 1.37 MiB (PG BYTEA)',
+      tone: 'moss' as const,
+      selectable: true,
+    },
     {
       code: 'G100-T4F',
       name: isZh ? '100kW 拖车式柴油发电机' : '100kW Towable Diesel Generator',
@@ -361,6 +395,7 @@ export const EngineeringBomView: React.FC = () => {
       assocs: isZh ? '4 条活跃边 (from 2024-01-01)' : '4 active edges (from 2024-01-01)',
       media: 'glTF 3D + 2D',
       tone: 'moss' as const,
+      selectable: true,
     },
     {
       code: 'LT20-LED',
@@ -369,6 +404,7 @@ export const EngineeringBomView: React.FC = () => {
       assocs: isZh ? '4 条活跃边 (无 3D 节点)' : '4 active edges (no 3D mesh)',
       media: isZh ? '仅 2D 规格书' : '2D Spec Sheet Only',
       tone: 'neutral' as const,
+      selectable: false,
     },
     {
       code: 'LH-750K',
@@ -384,10 +420,29 @@ export const EngineeringBomView: React.FC = () => {
             : '0 edges (L0 Cold-Start · fallback_policy)',
       media: isZh ? '无 3D 模型' : 'No 3D Asset',
       tone: (inboxStatus === 'APPROVED' ? 'moss' : 'amber') as 'moss' | 'amber',
+      selectable: false,
     },
   ];
 
-  const parts = [
+  const pgMediaAssets = [
+    { role: '3D_MODEL_GLB', file: 'BlueForce_4LTHB7+_Exploded.glb', size: '1.37 MiB', sha: 'cd46ac5e…0b6e0a' },
+    { role: 'PREVIEW_PNG', file: 'BlueForce_4LTHB7+_Exploded_Preview.png', size: '1.75 MiB', sha: '8fc8339e…3e930e' },
+    { role: 'CAD_STEP', file: 'BlueForce_4LTHB7+_Exploded.step', size: '0.98 MiB', sha: 'b2fb582c…43a4a' },
+    { role: 'CAD_FBX', file: 'BlueForce_4LTHB7+_Exploded.fbx', size: '1.21 MiB', sha: 'b9bf0337…201408' },
+  ];
+
+  const blueForceParts = [
+    { callout: '#01', code: 'BF-LED-4X350', name: isZh ? 'LED 照明灯具总成 (4×350W)' : 'LED Lighting Assembly (4×350W)', prefixes: 'LED_Lamp_ · Lamp_Arm_ · Lighting_', owner: 'Host OEM Direct', srt: '1.2h' },
+    { callout: '#02', code: 'BF-MAST-8M', name: isZh ? '液压伸缩桅杆系统 (8.5m)' : 'Hydraulic Telescopic Mast (8.5m)', prefixes: 'Mast_', owner: 'Host OEM Direct', srt: '2.5h' },
+    { callout: '#04', code: 'OEM-KOH-KDW1003', name: isZh ? 'Kohler KDW1003 柴油动力总成' : 'Kohler KDW1003 Diesel Engine', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h' },
+    { callout: '#05', code: 'OEM-LS-TAL040', name: isZh ? 'Leroy-Somer 交流发电机 (7kW)' : 'Nidec Leroy-Somer Alternator (7kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '2.5h' },
+    { callout: '#06', code: 'BF-LB-2400', name: isZh ? '顶部防湿堆集成假负载箱' : 'Integrated Roof Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h' },
+    { callout: '#07', code: 'OEM-COMAP-IL4', name: isZh ? 'ComAp InteliLite 4 控制系统' : 'ComAp InteliLite 4 Control Panel', prefixes: 'Canopy_Left_ · Control_ · ComAp_ · IP44_', owner: 'ComAp Pass-Through', srt: '1.0h' },
+    { callout: '#11', code: 'BF-FUEL-114L', name: isZh ? '114L 燃油箱 · 液压泵站 · 蓄电池' : '114L Fuel Tank · HPU · Battery', prefixes: 'Fuel_Tank_ · HPU_ · Battery_', owner: 'Host OEM Direct', srt: '1.8h' },
+    { callout: '#12', code: 'BF-CHASSIS-TRL', name: isZh ? '拖车底盘 · 车轴 · 支腿系统' : 'Trailer Chassis · Axle · Outriggers', prefixes: 'Chassis_ · Trailer_ · Tire_ · Outrigger_', owner: 'Host OEM Direct', srt: '2.0h' },
+  ];
+
+  const g100Parts = [
     { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞' },
     { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', window: '2024-01-01 → ∞' },
     { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', window: '2024-01-01 → ∞' },
@@ -398,14 +453,14 @@ export const EngineeringBomView: React.FC = () => {
     <div>
       <PageHeader
         eyebrow={isZh ? 'P4 · 设备原厂 · 售后工程与统一产品 BOM' : 'P4 · Equipment OEM · Product & Temporal BOM'}
-        title={isZh ? '统一 Product × ProductAssoc（L0→L3）与 SRT 基线' : 'Unified Product × ProductAssoc (L0→L3) & SRT'}
+        title={isZh ? '统一 Product × ProductAssoc（L0→L3）与 PG 3D 孪生资产' : 'Unified Product × ProductAssoc (L0→L3) & PG 3D Twins'}
         desc={
           isZh
-            ? '无静态成品/零件枚举：通过多对多时态 ProductAssoc（from_date/thru_date）渐进维护 BOM、可选 3D 热点与独立 SRT，支持「边理赔、边沉淀」接收 L0 候选料号。'
-            : 'No static finished-good vs part enum. Maintain temporal ProductAssoc BOMs, optional 3D mesh bindings, and uncoupled SRTs — plus claim-driven L0→L2 BOM enrichment.'
+            ? '无静态成品/零件枚举：通过时态 ProductAssoc 维护 BOM，并将 GLB/预览图/CAD 资产以 PostgreSQL BYTEA（STORAGE EXTERNAL + ETag）统一托管，支持前端按需动态加载与双向联动。'
+            : 'No static finished-good vs part enum. Maintain temporal ProductAssoc BOMs and PostgreSQL BYTEA (STORAGE EXTERNAL + ETag) 3D assets with dynamic on-demand Three.js viewing.'
         }
-        badge={isZh ? '已屏蔽商业返利/折扣' : 'Commercial Pricing Hidden'}
-        badgeVariant="neutral"
+        badge={isZh ? 'PG_BYTEA 零 S3 依赖' : 'PG_BYTEA · Zero S3'}
+        badgeVariant="moss"
       />
 
       {/* Claim-Driven BOM Enrichment Inbox (L0 -> L2) */}
@@ -461,81 +516,266 @@ export const EngineeringBomView: React.FC = () => {
           <h2 className="font-display text-sm font-semibold text-ink">
             {isZh ? '统一产品目录与渐进成熟度（products × product_assocs）' : 'Unified Product Catalog & Maturity (L0→L3)'}
           </h2>
-          <span className="font-mono text-[11px] text-slate-muted">3 Active Products</span>
+          <span className="font-mono text-[11px] text-slate-muted">4 Active Products</span>
         </div>
         <div className="divide-y divide-hairline">
-          {catalogProducts.map((prod) => (
-            <div key={prod.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold text-ink">{prod.code}</span>
-                  <span className="font-medium text-ink">{prod.name}</span>
+          {catalogProducts.map((prod) => {
+            const isSelected = prod.selectable && selectedModel === prod.code;
+            return (
+              <div
+                key={prod.code}
+                onClick={() => {
+                  if (prod.code === 'BF-4LTHB7P' || prod.code === 'G100-T4F') {
+                    setSelectedModel(prod.code);
+                  }
+                }}
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs transition-colors',
+                  prod.selectable && 'cursor-pointer hover:bg-well/40',
+                  isSelected && 'bg-amber-signal/5',
+                )}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-ink">{prod.code}</span>
+                    <span className="font-medium text-ink">{prod.name}</span>
+                    {isSelected && (
+                      <span className="rounded-[4px] bg-amber-signal/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
+                        {isZh ? '当前检视' : 'ACTIVE'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-slate-muted">{prod.assocs}</div>
                 </div>
-                <div className="mt-0.5 font-mono text-[11px] text-slate-muted">{prod.assocs}</div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-slate-muted">{prod.media}</span>
+                  <Badge tone={prod.tone}>{prod.level}</Badge>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-slate-muted">{prod.media}</span>
-                <Badge tone={prod.tone}>{prod.level}</Badge>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Card className="p-5 lg:col-span-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-              G100-T4F · 100kW Generator
-            </span>
-            <Badge tone="moss">L3 · Temporal BOM</Badge>
-          </div>
-          <div className="mt-4 overflow-hidden rounded-[8px] border border-hairline bg-[#EAE8E2]">
-            <img
-              src="/assets/hero-generator-twin.jpg"
-              alt="G100-T4F 3D Cutaway"
-              className="aspect-[4/3] w-full object-cover"
-            />
-          </div>
-          <p className="mt-3 text-xs text-slate-muted">
-            {isZh
-              ? '提示：2025 批次切换为 Perkins 发动机时，无需复制整机目录，仅对 Kubota 边写入 thru_date 并新增 Perkins 的 from_date 生效区间即可。'
-              : 'Note: Switching 2025 units to Perkins requires only setting thru_date on the Kubota ProductAssoc edge and opening a new Perkins from_date window.'}
-          </p>
-        </Card>
+      {/* Model Switcher Bar */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[11px]">
+          <button
+            type="button"
+            onClick={() => setSelectedModel('BF-4LTHB7P')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-medium transition-colors',
+              selectedModel === 'BF-4LTHB7P' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
+            )}
+          >
+            <Layers className="h-3.5 w-3.5 text-amber-signal" />
+            BF-4LTHB7P · {isZh ? '实时 Three.js 3D 爆炸图' : 'Live Three.js 3D Exploded'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedModel('G100-T4F')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-medium transition-colors',
+              selectedModel === 'G100-T4F' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
+            )}
+          >
+            G100-T4F · {isZh ? '静态剖面示例' : 'Static Cutaway'}
+          </button>
+        </div>
+        {selectedModel === 'BF-4LTHB7P' && (
+          <span className="font-mono text-[11px] text-slate-muted">
+            API: <code className="text-ink">GET /api/v1/products/BF-4LTHB7P/twin-manifest</code> → <code className="text-ink">ETag / 304</code>
+          </span>
+        )}
+      </div>
 
-        <Card className="overflow-hidden lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
-            <h2 className="font-display text-sm font-semibold text-ink">
-              {isZh ? 'ProductAssoc 边热点（mesh_node_id）与独立 SRT 表' : 'ProductAssoc Edge Bindings & Uncoupled SRTs'}
-            </h2>
-            <span className="font-mono text-[11px] text-slate-muted">4 Active Edges</span>
-          </div>
-          <div className="divide-y divide-hairline">
-            {parts.map((p) => (
-              <div key={p.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-well/40">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rail font-mono text-[11px] font-semibold text-white">
-                    {p.pin}
+      {selectedModel === 'BF-4LTHB7P' ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-6">
+            <Card className="overflow-hidden">
+              <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
+                    BF-4LTHB7P · BlueForce 4LTHB7+
                   </span>
-                  <div>
-                    <div className="text-xs font-semibold text-ink">{p.name}</div>
-                    <div className="font-mono text-[11px] text-slate-muted">
-                      {p.code} · {p.window}
+                  <Badge tone="moss">L3 · Live GLB</Badge>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => setFullscreen3D(true)}>
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  {isZh ? '全屏检视' : 'Fullscreen'}
+                </Button>
+              </div>
+              <iframe
+                ref={iframeRef}
+                src="/twins/blueforce-4lthb7/viewer_threejs.html?embed=1&manifest=/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json"
+                title="BlueForce 4LTHB7+ Interactive 3D Exploded Twin"
+                className="h-[380px] w-full border-0 bg-[#0d1117]"
+              />
+              <div className="border-t border-hairline bg-canvas px-4 py-2 text-[11px] text-slate-muted">
+                {isZh
+                  ? '点击右侧 BOM 分组行或直接点选 3D 部件，均可双向高亮联动并同步展示标准工时与外购追偿归属。'
+                  : 'Click any BOM row on the right or a 3D mesh in the viewport for bidirectional highlight sync.'}
+              </div>
+            </Card>
+
+            {/* PostgreSQL BYTEA Media Asset Registry */}
+            <Card className="overflow-hidden">
+              <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-4 py-2.5">
+                <span className="flex items-center gap-1.5 font-display text-xs font-semibold text-ink">
+                  <Database className="h-3.5 w-3.5 text-amber-signal" />
+                  {isZh ? 'PostgreSQL 媒体资产登记（product_media_assets × media_asset_blobs）' : 'PostgreSQL Media Registry (BYTEA · STORAGE EXTERNAL)'}
+                </span>
+                <span className="font-mono text-[10px] text-slate-muted">PG_BYTEA ≤ 50 MiB</span>
+              </div>
+              <div className="divide-y divide-hairline">
+                {pgMediaAssets.map((asset) => (
+                  <div key={asset.role} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px]">
+                    <div className="flex items-center gap-2">
+                      <Badge tone={asset.role === '3D_MODEL_GLB' ? 'moss' : 'neutral'}>{asset.role}</Badge>
+                      <span className="font-mono text-ink">{asset.file}</span>
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-[10px] text-slate-muted">
+                      <span>{asset.size}</span>
+                      <span className="rounded bg-well px-1.5 py-0.5 text-ink">sha256:{asset.sha}</span>
                     </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge tone={p.owner.includes('Kubota') ? 'amber' : 'neutral'}>{p.owner}</Badge>
-                  <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
-                    SRT {p.srt}
-                  </span>
-                </div>
+                ))}
               </div>
-            ))}
+            </Card>
           </div>
-        </Card>
-      </div>
+
+          <Card className="overflow-hidden lg:col-span-6">
+            <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                {isZh ? 'ProductAssoc 多前缀绑定（mesh_binding_json）与 SRT' : 'ProductAssoc Multi-Prefix Bindings & SRT'}
+              </h2>
+              <span className="font-mono text-[11px] text-slate-muted">8 Key / 12 Groups</span>
+            </div>
+            <div className="divide-y divide-hairline">
+              {blueForceParts.map((p) => {
+                const isActive = activeCallout === p.callout;
+                return (
+                  <button
+                    key={p.callout}
+                    type="button"
+                    onClick={() => handleSelectCallout(p.callout)}
+                    className={cn(
+                      'flex w-full flex-wrap items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-well/40',
+                      isActive && 'bg-amber-signal/10',
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={cn(
+                          'flex h-6 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold',
+                          isActive ? 'bg-amber-signal text-white' : 'bg-rail text-white',
+                        )}
+                      >
+                        {p.callout}
+                      </span>
+                      <div>
+                        <div className="text-xs font-semibold text-ink">{p.name}</div>
+                        <div className="font-mono text-[10px] text-slate-muted">
+                          {p.code} · <span className="text-ink/80">{p.prefixes}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={p.owner === 'Host OEM Direct' ? 'neutral' : 'amber'}>{p.owner}</Badge>
+                      <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                        SRT {p.srt}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <Card className="p-5 lg:col-span-5">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+                G100-T4F · 100kW Generator
+              </span>
+              <Badge tone="moss">L3 · Temporal BOM</Badge>
+            </div>
+            <div className="mt-4 overflow-hidden rounded-[8px] border border-hairline bg-[#EAE8E2]">
+              <img
+                src="/assets/hero-generator-twin.jpg"
+                alt="G100-T4F 3D Cutaway"
+                className="aspect-[4/3] w-full object-cover"
+              />
+            </div>
+            <p className="mt-3 text-xs text-slate-muted">
+              {isZh
+                ? '提示：2025 批次切换为 Perkins 发动机时，无需复制整机目录，仅对 Kubota 边写入 thru_date 并新增 Perkins 的 from_date 生效区间即可。'
+                : 'Note: Switching 2025 units to Perkins requires only setting thru_date on the Kubota ProductAssoc edge and opening a new Perkins from_date window.'}
+            </p>
+          </Card>
+
+          <Card className="overflow-hidden lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                {isZh ? 'ProductAssoc 边热点（mesh_binding_json）与独立 SRT 表' : 'ProductAssoc Edge Bindings & Uncoupled SRTs'}
+              </h2>
+              <span className="font-mono text-[11px] text-slate-muted">4 Active Edges</span>
+            </div>
+            <div className="divide-y divide-hairline">
+              {g100Parts.map((p) => (
+                <div key={p.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-well/40">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rail font-mono text-[11px] font-semibold text-white">
+                      {p.pin}
+                    </span>
+                    <div>
+                      <div className="text-xs font-semibold text-ink">{p.name}</div>
+                      <div className="font-mono text-[11px] text-slate-muted">
+                        {p.code} · {p.window}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={p.owner.includes('Kubota') ? 'amber' : 'neutral'}>{p.owner}</Badge>
+                    <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                      SRT {p.srt}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Fullscreen 3D Modal */}
+      {fullscreen3D && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/80 p-4 backdrop-blur-sm">
+          <div className="flex items-center justify-between rounded-t-[10px] border border-b-0 border-white/15 bg-[#121720] px-4 py-2.5 text-white">
+            <div className="flex items-center gap-2.5">
+              <Layers className="h-4 w-4 text-amber-signal" />
+              <span className="font-mono text-xs font-semibold">
+                BF-4LTHB7P · BlueForce 4LTHB7+ Interactive 3D Exploded Twin (PG_BYTEA Manifest)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullscreen3D(false)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-white/15 bg-white/5 text-white/80 hover:bg-white/15 hover:text-white"
+              aria-label="Close fullscreen 3D viewer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <iframe
+            ref={modalIframeRef}
+            src="/twins/blueforce-4lthb7/viewer_threejs.html?manifest=/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json"
+            title="BlueForce 4LTHB7+ Fullscreen 3D Exploded Twin"
+            className="h-full w-full flex-1 rounded-b-[10px] border border-white/15 bg-[#0d1117]"
+          />
+        </div>
+      )}
     </div>
   );
 };
@@ -1025,7 +1265,7 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '21 / 21', desc: isZh ? '读写分离 FORCE RLS：17 表 OEM 独占写 + 3 维修商可写 + 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 17 OEM-write-only + 3 servicing-dealer + 1 field-appendable' },
+              { name: 'rw_split_force_rls', state: '23 / 23', desc: isZh ? '读写分离 FORCE RLS：19 表 OEM 独占写 + 3 维修商可写 + 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 19 OEM-write-only + 3 servicing-dealer + 1 field-appendable' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
             ].map((rule) => (
@@ -1444,7 +1684,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '21 / 21', sub: isZh ? '17 OEM 独占写 · 3 维修商可写 · 1 追加' : '17 OEM-only · 3 servicing · 1 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '23 / 23', sub: isZh ? '19 OEM 独占写 · 3 维修商可写 · 1 追加' : '19 OEM-only · 3 servicing · 1 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

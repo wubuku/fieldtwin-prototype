@@ -261,13 +261,13 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
   {
     id: 'layer-2',
     step: '02',
-    title: 'Unified Product & Optional BOM',
-    subtitle: 'L0→L3 progressive: works without 3D/BOM, or binds ProductAssoc + SRT caps',
+    title: 'Unified Product, PG 3D & Optional BOM',
+    subtitle: 'L0→L3 progressive: works without 3D/BOM, or binds PG BYTEA 3D + ProductAssoc',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'products / product_assocs',
-    badge: 'L0–L3 FLEXIBLE',
+    schemaKey: 'products / product_media_assets / product_assocs',
+    badge: 'L0–L3 · PG BYTEA',
     liveSnippet:
-      '{ "product_code": "ST-4420-12V", "assoc_type": "PRODUCT_COMPONENT", "standard_hours": 1.5, "mesh_node_id": "node_starter_12v" }',
+      '{ "product_code": "BF-4LTHB7P-ASM04", "storage_provider": "PG_BYTEA", "callout_code": "04", "mesh_binding_json": { "match_mode": "PREFIX", "patterns": ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"] } }',
   },
   {
     id: 'layer-3',

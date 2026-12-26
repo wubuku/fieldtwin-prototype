@@ -1,0 +1,437 @@
+{
+  "schema_version": "fieldtwin.twin-manifest.v1",
+  "api_endpoint_contract": "GET /api/v1/products/BF-4LTHB7P/twin-manifest?asOfDate=2026-12-25",
+  "maturity_level": "L3",
+  "product": {
+    "product_code": "BF-4LTHB7P",
+    "product_name": "BlueForce 4LTHB7+ 移动液压 LED 照明灯塔",
+    "product_name_en": "BlueForce 4LTHB7+ Mobile Hydraulic LED Lighting Tower",
+    "product_type": "GOOD",
+    "is_serialized": true,
+    "category_tags": ["WHOLEGOODS", "LIGHT_TOWER", "HYDRAULIC_MAST", "COLD_WEATHER"],
+    "specs_json": {
+      "rated_power_kw": 18,
+      "aux_output_kw": 13,
+      "load_bank_kw": 10,
+      "voltage_hz": "120/240V 1Φ 60Hz",
+      "led_lumens": 210000,
+      "mast_height_m": 7.0,
+      "fuel_tank_l": 223,
+      "containment_pct": 110,
+      "dry_weight_kg": 1570,
+      "transport_mm": "2150 × 1550 × 2550",
+      "deployed_mm": "3230 × 1550 × 7000",
+      "warranty_policy": "1 Year or 1,500 Hours (Whichever Comes First)",
+      "derating_rules": {
+        "altitude": "1% / 100m",
+        "temperature": "2% / 5°C above +25°C"
+      }
+    }
+  },
+  "primary_3d_media": {
+    "media_asset_id": "a7b4c9e0-417b-4f8a-9c2d-000100000001",
+    "asset_role": "EXPLODED_3D_GLB",
+    "storage_provider": "PG_BYTEA",
+    "toast_storage_strategy": "STORAGE EXTERNAL",
+    "file_name": "BlueForce_4LTHB7+_Exploded.glb",
+    "mime_type": "model/gltf-binary",
+    "byte_size": 1438556,
+    "content_sha256": "cd46ac5e1863ad0a51af21889a89725f59a8a92367be2072410781e58a0b6e0a",
+    "etag": "\"cd46ac5e1863ad0a51af21889a89725f59a8a92367be2072410781e58a0b6e0a\"",
+    "api_content_path": "/api/v1/media-assets/a7b4c9e0-417b-4f8a-9c2d-000100000001/content",
+    "content_url": "./BlueForce_4LTHB7+_Exploded.glb",
+    "viewer_config_json": {
+      "default_scrub": 0.85,
+      "animation_fps": 24,
+      "animation_frames": 150,
+      "portrait_distance_scale": 1.48,
+      "callout_prefix": "Callout_",
+      "guide_prefix": "Guide_",
+      "camera_presets": {
+        "iso": { "pos": [6.8, 4.9, 6.9], "target": [0.0, 2.0, 0.0] },
+        "front": { "pos": [0.0, 3.0, 9.8], "target": [0.0, 2.0, 0.0] },
+        "left": { "pos": [-9.6, 3.0, 0.4], "target": [0.0, 2.0, 0.0] },
+        "right": { "pos": [9.6, 3.0, 0.4], "target": [0.0, 2.0, 0.0] }
+      }
+    }
+  },
+  "media_assets": [
+    {
+      "media_asset_id": "a7b4c9e0-417b-4f8a-9c2d-000100000001",
+      "asset_role": "EXPLODED_3D_GLB",
+      "storage_provider": "PG_BYTEA",
+      "file_name": "BlueForce_4LTHB7+_Exploded.glb",
+      "mime_type": "model/gltf-binary",
+      "byte_size": 1438556,
+      "content_sha256": "cd46ac5e1863ad0a51af21889a89725f59a8a92367be2072410781e58a0b6e0a",
+      "is_primary": true
+    },
+    {
+      "media_asset_id": "a7b4c9e0-417b-4f8a-9c2d-000100000002",
+      "asset_role": "PREVIEW_IMAGE",
+      "storage_provider": "PG_BYTEA",
+      "file_name": "BlueForce_4LTHB7+_Exploded_Preview.png",
+      "mime_type": "image/png",
+      "byte_size": 1834343,
+      "content_sha256": "8fc8339ee28ab7e9ccdec50c0537fa83385c0e148a46da99d833193e930e7469",
+      "is_primary": true
+    },
+    {
+      "media_asset_id": "a7b4c9e0-417b-4f8a-9c2d-000100000003",
+      "asset_role": "CAD_STEP",
+      "storage_provider": "PG_BYTEA",
+      "file_name": "BlueForce_4LTHB7+_Exploded.step",
+      "mime_type": "application/step",
+      "byte_size": 1023672,
+      "content_sha256": "b2fb582c771853c835462bfe2374e9796f8a022ba90f430056ffdf6944f43a4a",
+      "is_primary": true
+    },
+    {
+      "media_asset_id": "a7b4c9e0-417b-4f8a-9c2d-000100000004",
+      "asset_role": "CAD_FBX",
+      "storage_provider": "PG_BYTEA",
+      "file_name": "BlueForce_4LTHB7+_Exploded.fbx",
+      "mime_type": "application/octet-stream",
+      "byte_size": 1264076,
+      "content_sha256": "b9bf03373def5832809968ed36d406862f4db7340b0396599060c7e0e3201408",
+      "is_primary": true
+    }
+  ],
+  "bom_groups": [
+    {
+      "callout_code": "01",
+      "product_code": "BF-4LTHB7P-ASM01",
+      "title": "4× LED 泛光灯与 T 型横梁",
+      "title_en": "4× LED Floodlights & T-Crossbar",
+      "sub": "TG203-350W × 4 · 210,000 lm · IP67",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 1.2,
+      "specs_json": {
+        "model": "TG203-350W × 4 + T型方管横梁",
+        "material": "压铸铝散热器 / 高强碳钢横梁 / 304不锈钢U型支架",
+        "spec": "总功率 1.4 kW，光通量 210,000 lm，显色指数 >70，防护 IP67，工作温度 -50~+50°C",
+        "chips": ["210,000 lm", "IP67 防护", "-50~+50°C"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["LED_Lamp_", "Lamp_Arm_", "Lighting_"],
+        "callout_mesh": "Callout_01",
+        "guide_mesh": "Guide_01"
+      },
+      "sub_parts": [
+        { "product_code": "LT-LMP-001", "name": "LED 泛光灯头 (TG203-350W)", "qty": 4, "uom": "EA" },
+        { "product_code": "LT-LMP-002", "name": "恒流 LED 驱动电源 (IP67)", "qty": 4, "uom": "EA" },
+        { "product_code": "LT-LMP-004", "name": "T 型灯具横梁组件", "qty": 1, "uom": "SET" }
+      ]
+    },
+    {
+      "callout_code": "02",
+      "product_code": "BF-4LTHB7P-ASM02",
+      "title": "6 级液压伸缩桅杆与旋转头",
+      "title_en": "6-Stage Hydraulic Mast & 359° Rotator",
+      "sub": "最大 7 m · 抗风 80 km/h · 359° 旋转",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 3.5,
+      "specs_json": {
+        "model": "6级热镀锌液压升降桅杆 + 359°旋转头",
+        "material": "Q345高强结构钢热镀锌 / 尼龙滑块 / 镀铬液压缸",
+        "spec": "举升高度 7 m，15 秒快速升降，抗风 80 km/h，含螺旋电缆与机械防坠安全锁",
+        "chips": ["7m 举升", "抗风 80km/h", "359° 旋转"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Mast_"],
+        "callout_mesh": "Callout_02",
+        "guide_mesh": "Guide_02"
+      },
+      "sub_parts": [
+        { "product_code": "LT-MST-001", "name": "6 级镀锌方管伸缩桅杆总成", "qty": 1, "uom": "SET" },
+        { "product_code": "LT-MST-002", "name": "液压升降主油缸 (带安全锁)", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-MST-005", "name": "防风螺旋伸缩供电电缆", "qty": 1, "uom": "EA" }
+      ]
+    },
+    {
+      "callout_code": "03",
+      "product_code": "BF-4LTHB7P-ASM03",
+      "title": "机罩顶盖、起吊耳与急停",
+      "title_en": "Canopy Roof, Lifting Eye & E-Stop",
+      "sub": "冷轧钢板蓝色喷塑 · 双孔起吊耳",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 1.0,
+      "specs_json": {
+        "model": "户外防雨静音机罩顶盖组件",
+        "material": "冷轧钢板 + 户外聚酯粉末喷涂（品牌蓝）",
+        "spec": "集成中置单点双孔重型起吊耳、排烟防雨帽及顶部检修防水密封槽",
+        "chips": ["蓝色喷塑", "重型起吊耳", "防雨密封"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Canopy_Roof_", "Roof_"],
+        "callout_mesh": "Callout_03",
+        "guide_mesh": "Guide_03"
+      },
+      "sub_parts": [
+        { "product_code": "LT-ENCL-001", "name": "冲压防水顶盖 (蓝色喷塑)", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-ENCL-002", "name": "中置单点重型起吊耳", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-ENCL-003", "name": "不锈钢排烟防雨帽", "qty": 1, "uom": "EA" }
+      ]
+    },
+    {
+      "callout_code": "04",
+      "product_code": "BF-4LTHB7P-ASM04",
+      "title": "Kohler 柴油发动机总成",
+      "title_en": "Kohler Diesel Engine Assembly",
+      "sub": "KDI1903TCR/G18C · 37 kW · 寒区预热包",
+      "quantity": 1,
+      "uom_code": "EA",
+      "pass_through_oem_name": "Kohler",
+      "srt_hours": 4.5,
+      "specs_json": {
+        "model": "Kohler KDI1903TCR/G18C (1861 cc)",
+        "material": "铸铁缸体 / 高压共轨直喷 / 涡轮增压",
+        "spec": "额定 37 kW @1800 rpm，水冷三缸，配寒区水套加热器、电子燃油泵及双级空滤",
+        "chips": ["37 kW", "Kohler 穿透质保", "寒区预热"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"],
+        "callout_mesh": "Callout_04",
+        "guide_mesh": "Guide_04"
+      },
+      "sub_parts": [
+        { "product_code": "LT-PWR-001", "name": "Kohler KDI1903TCR/G18C 发动机", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-PWR-004", "name": "寒区缸体水套预热器 (120V)", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-PWR-005", "name": "高静音工业消音器与隔热包", "qty": 1, "uom": "SET" }
+      ]
+    },
+    {
+      "callout_code": "05",
+      "product_code": "BF-4LTHB7P-ASM05",
+      "title": "Leroy-Somer 无刷发电机",
+      "title_en": "Leroy-Somer Brushless Alternator",
+      "sub": "TAL A42 A-S JM 1/4 · 23 kW · H 级绝缘",
+      "quantity": 1,
+      "uom_code": "EA",
+      "pass_through_oem_name": "Nidec Leroy-Somer",
+      "srt_hours": 3.0,
+      "specs_json": {
+        "model": "Nidec Leroy-Somer TAL A42 A-S JM 1/4",
+        "material": "无刷四极铜绕组 / H 级绝缘 / IP23 防护",
+        "spec": "单相 120/240V 60Hz，23 kW @1800 rpm，自带 AVR 自动稳压与防冷凝加热带",
+        "chips": ["23 kW 铜绕组", "Leroy-Somer 穿透", "AVR 稳压"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Alternator_"],
+        "callout_mesh": "Callout_05",
+        "guide_mesh": "Guide_05"
+      },
+      "sub_parts": [
+        { "product_code": "LT-PWR-002", "name": "Leroy-Somer TAL A42 发电机头", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-PWR-003", "name": "R120/R150 AVR 自动稳压模块", "qty": 1, "uom": "EA" }
+      ]
+    },
+    {
+      "callout_code": "06",
+      "product_code": "BF-4LTHB7P-ASM06",
+      "title": "10 kW 内置智能假负载",
+      "title_en": "10 kW Built-In Smart Load Bank",
+      "sub": "3 组绿色散热电阻管 · 自动负载管理",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 1.5,
+      "specs_json": {
+        "model": "10 kW 自动投切干式电阻假负载模块",
+        "material": "不锈钢翅片电阻管（耐高温绿釉）+ 镀锌散热腔体",
+        "spec": "轻载自动投入防发动机积碳湿堆（Wet-Stacking），支持 3 组阶梯温控投切",
+        "chips": ["10 kW 智能投切", "防积碳湿堆", "3 组阶梯"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["LoadBank_"],
+        "callout_mesh": "Callout_06",
+        "guide_mesh": "Guide_06"
+      },
+      "sub_parts": [
+        { "product_code": "LT-LDB-001", "name": "10 kW 翅片电阻假负载总成", "qty": 1, "uom": "SET" },
+        { "product_code": "LT-LDB-002", "name": "3 路交流接触器与过温保护开关", "qty": 3, "uom": "EA" }
+      ]
+    },
+    {
+      "callout_code": "07",
+      "product_code": "BF-4LTHB7P-ASM07",
+      "title": "左侧机罩与 ComAp 控制柜",
+      "title_en": "Left Canopy & ComAp Control Cabinet",
+      "sub": "IL4-AMF25 + 4G/GPS · IP44 插座 · 百叶窗",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": "ComAp",
+      "srt_hours": 1.5,
+      "specs_json": {
+        "model": "ComAp InteliLite4 AMF25 + CM2-4G-GPS",
+        "material": "防尘防水控制箱 + 亚克力观察窗 + 防雨百叶",
+        "spec": "远程 4G/GPS 监控与自动启停，集成 13 kW 辅助输出插座、GFCI 漏保与主断路器",
+        "chips": ["ComAp 穿透", "4G / GPS", "13 kW 辅助输出"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Canopy_Left_", "Control_", "ComAp_", "Left_", "Outlet_", "IP44_"],
+        "callout_mesh": "Callout_07",
+        "guide_mesh": "Guide_07"
+      },
+      "sub_parts": [
+        { "product_code": "LT-CTL-001", "name": "ComAp IL4-AMF25 主控制器", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-CTL-002", "name": "CM2-4G-GPS 远程遥测通信模块", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-CTL-004", "name": "120/240V IP44 辅助插座面板", "qty": 1, "uom": "SET" }
+      ]
+    },
+    {
+      "callout_code": "08",
+      "product_code": "BF-4LTHB7P-ASM08",
+      "title": "右侧机罩与散热方格网",
+      "title_en": "Right Canopy & Cooling Louver Mesh",
+      "sub": "大面积散热网 · 导风罩 · 检修门",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 1.0,
+      "specs_json": {
+        "model": "右侧高通流降噪侧板总成",
+        "material": "2 mm 冷轧钢板 + 冲孔散热方格网 + 阻燃吸音棉",
+        "spec": "大面积导风散热窗口配合防风沙隔音棉，整机 7 m 处噪声低至 ≤ 68 dB(A)",
+        "chips": ["≤68 dB(A)", "高通流散热", "阻燃吸音棉"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Canopy_Right_", "Right_", "Radiator_"],
+        "callout_mesh": "Callout_08",
+        "guide_mesh": "Guide_08"
+      },
+      "sub_parts": [
+        { "product_code": "LT-ENCL-006", "name": "右侧静音检修门总成", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-ENCL-007", "name": "冲孔散热方格网与导风罩", "qty": 1, "uom": "SET" }
+      ]
+    },
+    {
+      "callout_code": "09",
+      "product_code": "BF-4LTHB7P-ASM09",
+      "title": "前部机罩面板与锁扣",
+      "title_en": "Front Canopy Panel & T-Latches",
+      "sub": "上斜封板 · 主服务面板 · 下裙边",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 0.8,
+      "specs_json": {
+        "model": "前向分段式快拆服务面板",
+        "material": "冷轧钢板蓝色喷塑 + 不锈钢暗藏式 T 型门锁",
+        "spec": "上/中/下三段式防雨搭接设计，便捷维护散热器水箱及电池接线柱",
+        "chips": ["分段快拆", "不锈钢锁扣", "维护便捷"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Front_"],
+        "callout_mesh": "Callout_09",
+        "guide_mesh": "Guide_09"
+      },
+      "sub_parts": [
+        { "product_code": "LT-ENCL-009", "name": "前部三段式服务面板", "qty": 1, "uom": "SET" },
+        { "product_code": "LT-ENCL-010", "name": "304 不锈钢 T 型防水门锁", "qty": 2, "uom": "EA" }
+      ]
+    },
+    {
+      "callout_code": "10",
+      "product_code": "BF-4LTHB7P-ASM10",
+      "title": "后部铰链检修门与尾灯",
+      "title_en": "Rear Hinged Access Door & Tail Lamps",
+      "sub": "大尺寸维护门 · 左右尾灯支架",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 0.8,
+      "specs_json": {
+        "model": "后置大开度维护门 + DOT 公路尾灯组",
+        "material": "冷轧钢板 + 180° 重型不锈钢铰链 + LED 组合尾灯",
+        "spec": "宽敞后部维护通道直达发电机后端及液压管路，标配北美公路合规尾灯与反光牌",
+        "chips": ["180° 开合", "DOT 尾灯", "后部通道"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Rear_"],
+        "callout_mesh": "Callout_10",
+        "guide_mesh": "Guide_10"
+      },
+      "sub_parts": [
+        { "product_code": "LT-ENCL-011", "name": "后部大开度检修门", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-ENCL-012", "name": "DOT LED 组合尾灯与牌照灯", "qty": 1, "uom": "SET" }
+      ]
+    },
+    {
+      "callout_code": "11",
+      "product_code": "BF-4LTHB7P-ASM11",
+      "title": "223 L 燃油箱与 12V 液压站",
+      "title_en": "223 L Fuel Tank & 12V HPU",
+      "sub": "223 L 油箱 · K5-002 液压站 · 12V 蓄电池",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 2.0,
+      "specs_json": {
+        "model": "223 L 防腐油箱 + K5-002 液压动力单元 + 12V 电瓶",
+        "material": "滚塑/防腐钢油箱 / 12V 直流液压泵站 (3000 PSI)",
+        "spec": "单次加满连续照明超 100 小时，集成手动应急降杆阀、浮球液位计及 12V 低温启动电池",
+        "chips": ["223 L 长续航", "3000 PSI 液压站", "应急降杆"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": ["Fuel_Tank_", "HPU_", "Battery_"],
+        "callout_mesh": "Callout_11",
+        "guide_mesh": "Guide_11"
+      },
+      "sub_parts": [
+        { "product_code": "LT-PWR-006", "name": "223 L 滚塑燃油箱总成", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-MST-003", "name": "K5-002 12V 液压动力单元 (3000 PSI)", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-PWR-008", "name": "12V 低温高 CCA 启动蓄电池", "qty": 1, "uom": "EA" }
+      ]
+    },
+    {
+      "callout_code": "12",
+      "product_code": "BF-4LTHB7P-ASM12",
+      "title": "110% 防漏拖车底盘与支腿",
+      "title_en": "110% Containment Chassis & Outriggers",
+      "sub": "280-300 L 防漏 · 165R13LT 轮胎 · 四角支腿",
+      "quantity": 1,
+      "uom_code": "SET",
+      "pass_through_oem_name": null,
+      "srt_hours": 2.5,
+      "specs_json": {
+        "model": "110% 全封闭防漏底盘 + 公路单轴拖车系统",
+        "material": "热镀锌槽钢主梁 + 防漏集液底盘（280-300 L）",
+        "spec": "内置双向叉车孔、四角伸缩调平支腿、165R13LT 载重胎及可调高度牵引钩",
+        "chips": ["110% 防漏", "双向叉车孔", "四角支腿"]
+      },
+      "mesh_binding_json": {
+        "match_mode": "PREFIX",
+        "patterns": [
+          "Chassis_", "Forklift_", "Trailer_", "Leaf_", "Tire_",
+          "Rim_", "Wheel_", "Fender_", "Drawbar_", "Hitch_",
+          "Pintle_", "Tongue_", "Outrigger_"
+        ],
+        "callout_mesh": "Callout_12",
+        "guide_mesh": "Guide_12"
+      },
+      "sub_parts": [
+        { "product_code": "LT-CHS-001", "name": "110% 防漏热镀锌拖车底盘", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-CHS-003", "name": "单轴扭力桥与 165R13LT 轮胎组", "qty": 1, "uom": "SET" },
+        { "product_code": "LT-CHS-006", "name": "四角机械调平支腿总成", "qty": 4, "uom": "EA" }
+      ]
+    }
+  ]
+}

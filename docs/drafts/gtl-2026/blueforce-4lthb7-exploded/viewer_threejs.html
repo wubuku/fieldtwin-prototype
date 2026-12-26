@@ -734,6 +734,31 @@
       .play-btn { flex: 0 0 38px; width: 38px; height: 38px; }
       .pct-pill { flex: 0 0 44px; font-size: 11px; }
     }
+
+    /* Embedded Workbench Mode (?embed=1) */
+    body.embed-mode .bom-rail,
+    body.embed-mode .inspector,
+    body.embed-mode .mobile-sheet,
+    body.embed-mode .gesture-hint,
+    body.embed-mode .spec-pills {
+      display: none !important;
+    }
+    body.embed-mode .topbar {
+      height: 44px;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      padding: 0 10px;
+    }
+    body.embed-mode .brand-icon { width: 28px; height: 28px; flex: 0 0 28px; }
+    body.embed-mode .brand-title { font-size: 13px; }
+    body.embed-mode .brand-sub { font-size: 10px; }
+    body.embed-mode .scrubber-dock {
+      bottom: 10px !important;
+      width: min(440px, calc(100vw - 20px));
+      padding: 6px 10px;
+    }
+    body.embed-mode .play-btn { flex: 0 0 34px; width: 34px; height: 34px; }
   </style>
   <script type="importmap">
     {
@@ -905,92 +930,57 @@
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-    const BOM_GROUPS = [
-      {
-        num: "01", title: "LED 泛光灯与 T 型横梁", model: "TG203-350W × 4", code: "LT-LMP-001 ~ 006",
-        chips: ["1400 W", "210,000 lm", "IP67"],
-        spec: "4× TG203-350W (CSA 认证)，光效 150 lm/W，寿命 50,000 h，工作温度 -50~+50°C",
-        qty: "4 盏灯具 + 1 套 T 型横梁", mat: "压铸铝散热壳体 + 镀锌矩形钢管",
-        prefixes: ["LED_Lamp_", "Lamp_Arm_", "Lighting_"]
-      },
-      {
-        num: "02", title: "6 级液压伸缩桅杆与旋转头", model: "7m Hydraulic Mast", code: "LT-MST-001 ~ 006",
-        chips: ["7 m 举升", "抗风 80 km/h", "359° 旋转"],
-        spec: "6 级镀锌方管液压升降，配 359° 电动旋转头（规格表 340° 手动）与电动俯仰推杆",
-        qty: "1 套完整液压升降桅杆", mat: "热浸镀锌高强度结构钢 + 铝合金减速壳",
-        prefixes: ["Mast_"]
-      },
-      {
-        num: "03", title: "机罩顶盖、起吊耳与急停", model: "Steel Canopy Roof", code: "LT-ENCL-001 / LT-CTL-008",
-        chips: ["蓝色喷塑", "双孔起吊耳", "急停开关"],
-        spec: "前部斜坡折弯顶盖，预留桅杆圆形防雨通孔、中央双孔重型起吊耳与顶部蘑菇头急停",
-        qty: "1 套顶盖 + 起吊耳 + 急停", mat: "冷轧钢板户外粉末喷涂 + 加厚碳钢",
-        prefixes: ["Canopy_Roof_", "Roof_"]
-      },
-      {
-        num: "04", title: "Kohler 柴油发动机总成", model: "KDI1903TCR/G18C", code: "LT-PWR-001 / 003 / 004",
-        chips: ["37 kW", "水冷三缸", "涡轮增压"],
-        spec: "Kohler 直列 3 缸 1.861 L 涡轮增压柴油机，1800 rpm，ECU 调速，含寒区进气/油底壳预热包",
-        qty: "1 台 + 消声器 + 龙门架", mat: "铸铁缸体 / 工业柴油机（意大利产）",
-        prefixes: ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"]
-      },
-      {
-        num: "05", title: "Leroy-Somer 无刷发电机", model: "TAL A42 A-S JM 1/4", code: "LT-PWR-002",
-        chips: ["23 kW", "60 Hz", "H 级绝缘"],
-        spec: "Nidec Leroy-Somer 4 极无刷交流发电机，120/240V 单相 (2+N)，IP23 防护，H 级绝缘",
-        qty: "1 台", mat: "铸铁/钢壳体 + 纯铜绕组",
-        prefixes: ["Alternator_"]
-      },
-      {
-        num: "06", title: "10 kW 内置智能假负载", model: "Smart Load Bank 10kW", code: "LT-LDB-001 ~ 003",
-        chips: ["10 kW", "自动投切", "双风冷"],
-        spec: "3 组绿色绕片电阻管 + 双强制风冷风机，自动负载管理系统防止柴油机低载积碳",
-        qty: "1 套", mat: "镍铬电阻丝 + 镀锌喷塑风道箱体",
-        prefixes: ["LoadBank_"]
-      },
-      {
-        num: "07", title: "左侧机罩与 ComAp 控制柜", model: "ComAp IL4-AMF25", code: "LT-CTL-001 ~ 007",
-        chips: ["4G/GPS", "IP44 插座", "5 叶片百叶"],
-        spec: "ComAp InteliLite4 AMF25 + CM2-4G-GPS，2× GFCI + 2× Twist-Lock 插座与 5 叶片进风百叶",
-        qty: "1 套左侧围板 + 控制柜总成", mat: "冷轧钢板蓝色喷涂 + 透明观察窗",
-        prefixes: ["Canopy_Left_", "Control_", "ComAp_", "Left_", "Outlet_", "IP44_"]
-      },
-      {
-        num: "08", title: "右侧机罩与散热方格网", model: "Radiator Exhaust Side", code: "LT-ENCL-007 ~ 009",
-        chips: ["方格散热网", "导风风扇罩", "双检修门"],
-        spec: "大面积焊接方格散热护网、内部水箱导风罩与冷却风扇、中部/前部双维护门",
-        qty: "1 套右侧围板 + 散热罩", mat: "冷轧钢板蓝色喷涂 + 钢丝护网",
-        prefixes: ["Canopy_Right_", "Right_", "Radiator_"]
-      },
-      {
-        num: "09", title: "前部机罩面板与锁扣", model: "Front Service Fascia", code: "LT-ENCL-010",
-        chips: ["上斜封板", "双锁扣面板", "下裙边"],
-        spec: "面向牵引杆方向的前上部斜封板、前部主服务面板（双嵌入式锁扣）与前下部裙边饰条",
-        qty: "1 套（3 件钣金）", mat: "冷轧钢板蓝色粉末喷涂",
-        prefixes: ["Front_"]
-      },
-      {
-        num: "10", title: "后部铰链检修门与尾灯", model: "Rear Access Door", code: "LT-ENCL-011",
-        chips: ["大尺寸维护门", "下裙边", "左右尾灯"],
-        spec: "后部全宽铰链维护门，便于假负载与水箱后端检修，含下裙边护板与左右红白尾灯支架",
-        qty: "1 套", mat: "冷轧钢板蓝色粉末喷涂",
-        prefixes: ["Rear_"]
-      },
-      {
-        num: "11", title: "223 L 燃油箱与 12V 液压站", model: "223L Tank + HPU K5-002", code: "LT-CHS-002 / LT-MST-003",
-        chips: ["223 L 油箱", "3000 PSI", "12V 蓄电池"],
-        spec: "223 L (59 Gal) 主燃油箱、DC 12V 液压动力单元 K5-002 (207 Bar) 与低温高冷启动蓄电池",
-        qty: "油箱 1 + 液压站 1 + 蓄电池 1", mat: "HDPE/镀锌油箱 + 工业液压泵站",
-        prefixes: ["Fuel_Tank_", "HPU_", "Battery_"]
-      },
-      {
-        num: "12", title: "110% 防漏拖车底盘与支腿", model: "Galvanized Site Trailer", code: "LT-CHS-001 / 003 ~ 009",
-        chips: ["110% 防漏", "165R13LT", "4 支腿+轮挡"],
-        spec: "北美镀锌工地拖车，防漏容积 280–300 L，双眼板簧，165R13LT 轮胎，4 根手摇支腿，牵引环与黄色轮挡",
-        qty: "1 套完整行走与支撑底盘", mat: "热浸镀锌/黑色喷涂结构钢",
-        prefixes: ["Chassis_", "Forklift_", "Trailer_", "Leaf_", "Tire_", "Rim_", "Wheel_", "Fender_", "Drawbar_", "Hitch_", "Pintle_", "Tongue_", "Outrigger_"]
+    const urlParams = new URLSearchParams(window.location.search);
+    const isEmbed = urlParams.get("embed") === "1";
+    if (isEmbed) document.body.classList.add("embed-mode");
+    const manifestUrl = urlParams.get("manifest") || "./blueforce-4lthb7-twin-manifest.json";
+
+    let BOM_GROUPS = [];
+    let modelGlbUrl = "./BlueForce_4LTHB7+_Exploded.glb";
+    let defaultScrub = 0.85;
+    let calloutPrefix = "Callout_";
+    let guidePrefix = "Guide_";
+
+    function normalizeManifestGroups(manifest) {
+      const groups = manifest?.bom_groups || [];
+      return groups.map(item => ({
+        num: item.callout_code,
+        productCode: item.product_code,
+        title: item.title,
+        model: item.specs_json?.model || item.sub || item.product_code,
+        code: item.product_code,
+        chips: item.specs_json?.chips || [],
+        spec: item.specs_json?.spec || item.sub || "",
+        qty: `${item.quantity} ${item.uom_code || "EA"}`,
+        mat: item.specs_json?.material || "—",
+        passThroughOem: item.pass_through_oem_name || null,
+        srtHours: item.srt_hours ?? null,
+        subParts: item.sub_parts || [],
+        prefixes: item.mesh_binding_json?.patterns || []
+      }));
+    }
+
+    async function loadManifest() {
+      const res = await fetch(manifestUrl, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const manifest = await res.json();
+      BOM_GROUPS = normalizeManifestGroups(manifest);
+      const media = manifest?.primary_3d_media;
+      if (media?.content_url) {
+        modelGlbUrl = new URL(media.content_url, new URL(manifestUrl, window.location.href)).href;
       }
-    ];
+      if (media?.viewer_config_json?.default_scrub != null) {
+        defaultScrub = Number(media.viewer_config_json.default_scrub);
+      }
+      if (media?.viewer_config_json?.callout_prefix) calloutPrefix = media.viewer_config_json.callout_prefix;
+      if (media?.viewer_config_json?.guide_prefix) guidePrefix = media.viewer_config_json.guide_prefix;
+      if (manifest?.product?.product_code) {
+        const titleEl = document.querySelector(".brand-title");
+        const subEl = document.querySelector(".brand-sub");
+        if (titleEl) titleEl.textContent = `${manifest.product.product_code} · BlueForce 4LTHB7+`;
+        if (subEl && media) subEl.textContent = `${media.storage_provider} (${(media.byte_size / 1048576).toFixed(2)} MiB) · Manifest API 动态渲染`;
+      }
+    }
 
     function matchGroup(meshName) {
       for (const g of BOM_GROUPS) {
@@ -1071,7 +1061,7 @@
     let calloutMeshes = [];
     let guideMeshes = [];
     let highlighted = [];
-    let currentGroup = BOM_GROUPS[3]; // Default to #04 Kohler Engine like Stitch design
+    let currentGroup = null;
     let currentMeshName = null;
 
     const layerState = { callouts: true, guides: true, wire: false, rot: false };
@@ -1116,12 +1106,17 @@
       const g = currentGroup;
       if (!g) return;
       const chipsHtml = g.chips.map((c, i) => `<span class="ins-chip${i === 0 ? " accent" : ""}">${c}</span>`).join("");
+      const subPartsHtml = g.subParts && g.subParts.length
+        ? `<div class="ins-k">下级子件</div><div class="ins-v mono">${g.subParts.map(sp => `${sp.product_code} ×${sp.qty} (${sp.name})`).join("<br/>")}</div>`
+        : "";
       const fullKvHtml = `
         <div class="ins-kv">
-          <div class="ins-k">BOM 编码</div><div class="ins-v mono">${g.code}</div>
-          <div class="ins-k">配置数量</div><div class="ins-v">${g.qty}</div>
+          <div class="ins-k">产品编码</div><div class="ins-v mono">${g.code}</div>
+          <div class="ins-k">配置数量</div><div class="ins-v">${g.qty}${g.srtHours ? ` · SRT ${g.srtHours}h` : ""}</div>
+          <div class="ins-k">穿透原厂</div><div class="ins-v">${g.passThroughOem || "主机厂直赔"}</div>
           <div class="ins-k">材质工艺</div><div class="ins-v">${g.mat}</div>
           <div class="ins-k">技术规格</div><div class="ins-v">${g.spec}</div>
+          ${subPartsHtml}
         </div>
       `;
 
@@ -1196,47 +1191,75 @@
       document.getElementById("desktopInspector").classList.remove("collapsed");
       renderBomLists(document.getElementById("bomSearch").value);
       renderInspector();
+      if (group && window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: "fieldtwin:calloutSelected",
+          callout_code: group.num,
+          product_code: group.productCode,
+          mesh_name: clickedMeshName
+        }, "*");
+      }
     }
 
-    renderBomLists();
-    renderInspector();
-
-    // ==================== LOAD UNIFIED GLB MODEL ====================
-    const loader = new GLTFLoader();
-    loader.load(
-      "./BlueForce_4LTHB7+_Exploded.glb?v=2",
-      (gltf) => {
-        document.getElementById("loading").style.display = "none";
-        const root = gltf.scene;
-        root.traverse(obj => {
-          if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            if (obj.name.startsWith("Callout_")) calloutMeshes.push(obj);
-            else if (obj.name.startsWith("Guide_")) guideMeshes.push(obj);
-            else allMeshes.push(obj);
-          }
-        });
-        scene.add(root);
-
-        if (gltf.animations && gltf.animations.length > 0) {
-          mixer = new THREE.AnimationMixer(root);
-          const clip = gltf.animations[0];
-          animDuration = clip.duration || 6.25;
-          action = mixer.clipAction(clip);
-          action.play();
-          action.paused = true;
-          mixer.setTime(animDuration * 0.85);
-        }
-        // Highlight initial #04 group once meshes are ready
-        selectGroup(currentGroup, null);
-      },
-      undefined,
-      (err) => {
-        console.error(err);
-        document.getElementById("loading").innerHTML = "<span>模型加载失败，请通过本地 HTTP 服务打开本页面。</span>";
+    window.addEventListener("message", (event) => {
+      const data = event?.data;
+      if (data?.type === "fieldtwin:selectCallout" && data.callout_code) {
+        const target = BOM_GROUPS.find(g => g.num === String(data.callout_code));
+        if (target) selectGroup(target, null);
       }
-    );
+    });
+
+    // ==================== BOOTSTRAP: MANIFEST -> STREAMED GLB ====================
+    async function bootstrapTwin() {
+      try {
+        await loadManifest();
+        currentGroup = BOM_GROUPS.find(g => g.num === "04") || BOM_GROUPS[0] || null;
+        renderBomLists();
+        renderInspector();
+        const initialPct = Math.round(defaultScrub * 100);
+        scrub.value = String(initialPct);
+        updateScrubVisual(initialPct);
+
+        const loader = new GLTFLoader();
+        loader.load(
+          modelGlbUrl,
+          (gltf) => {
+            document.getElementById("loading").style.display = "none";
+            const root = gltf.scene;
+            root.traverse(obj => {
+              if (obj.isMesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+                if (obj.name.startsWith(calloutPrefix)) calloutMeshes.push(obj);
+                else if (obj.name.startsWith(guidePrefix)) guideMeshes.push(obj);
+                else allMeshes.push(obj);
+              }
+            });
+            scene.add(root);
+
+            if (gltf.animations && gltf.animations.length > 0) {
+              mixer = new THREE.AnimationMixer(root);
+              const clip = gltf.animations[0];
+              animDuration = clip.duration || 6.25;
+              action = mixer.clipAction(clip);
+              action.play();
+              action.paused = true;
+              mixer.setTime(animDuration * defaultScrub);
+            }
+            if (currentGroup) selectGroup(currentGroup, null);
+          },
+          undefined,
+          (err) => {
+            console.error(err);
+            document.getElementById("loading").innerHTML = "<span>模型加载失败，请通过本地 HTTP 服务打开本页面。</span>";
+          }
+        );
+      } catch (err) {
+        console.error("Failed to load twin manifest:", err);
+        document.getElementById("loading").innerHTML = "<span>Twin Manifest 加载失败，请检查 API 或本地 HTTP 服务。</span>";
+      }
+    }
+    bootstrapTwin();
 
     // ==================== RAYCASTING CLICK / TAP PICKING ====================
     const raycaster = new THREE.Raycaster();

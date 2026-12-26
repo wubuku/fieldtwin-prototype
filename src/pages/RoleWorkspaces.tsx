@@ -34,7 +34,7 @@ import {
   REBATE_TIERS,
 } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
-import { cn, formatCad, formatCadCompact } from '@/lib/utils';
+import { cn, formatCadCompact, formatCadWhole } from '@/lib/utils';
 
 const PageHeader: React.FC<{
   readonly eyebrow: string;
@@ -79,11 +79,11 @@ export const ChannelManagerView: React.FC = () => {
       region: 'AB / NE BC',
       geoCode: 'CA-AB-NEBC → CA-AB + CA-BC-NE',
       version: `${DEALER_CONTEXT.agreementId} v2.1`,
-      ytdNet: formatCad(powerHausNetCad).replace(/\.00$/, ''),
-      quota: formatCad(ANNUAL_EXCLUSIVITY_QUOTA_CAD).replace(/\.00$/, ''),
+      ytdNet: formatCadWhole(powerHausNetCad, false),
+      quota: formatCadWhole(ANNUAL_EXCLUSIVITY_QUOTA_CAD, false),
       pct: powerHausQuotaPct,
       gap: nextTier
-        ? `${formatCad(nextTierGapCad).replace(/\.00$/, '')} → ${nextTier.name.split(' · ')[0]} (${nextTier.badge})`
+        ? `${formatCadWhole(nextTierGapCad, false)} → ${nextTier.name.split(' · ')[0]} (${nextTier.badge})`
         : isZh ? '已达标 · 第 3 档生效' : 'Met · Tier 3 Active',
       status: nextTier
         ? isZh ? `距悬崖仅差 ${formatCadCompact(nextTierGapCad)}` : `Near ${nextTier.name.split(' · ')[0]} Cliff`
@@ -145,7 +145,7 @@ export const ChannelManagerView: React.FC = () => {
           },
           {
             label: isZh ? '大区 YTD 净采购额' : 'Territory YTD Net Spend',
-            value: `${formatCadCompact(territoryNetCad)} CAD`,
+            value: formatCadCompact(territoryNetCad),
             sub: isZh ? '已扣除退货冲销 $112K' : 'Net of $112K returns',
           },
           {
@@ -1096,12 +1096,12 @@ export const DealerExecView: React.FC = () => {
             </p>
             <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-display text-4xl font-semibold tabular-nums text-ink">
-                {formatCad(nextTierDeltaCad).replace(/\.00$/, '')} CAD
+                {formatCadWhole(nextTierDeltaCad)}
               </p>
               <Badge tone="amber">
                 {isZh
-                  ? `额外释放 +${formatCad(cliffUnlockDeltaCad).replace(/\.00$/, '')} CAD`
-                  : `Unlocks +${formatCad(cliffUnlockDeltaCad).replace(/\.00$/, '')} CAD`}
+                  ? `额外释放 +${formatCadWhole(cliffUnlockDeltaCad)}`
+                  : `Unlocks +${formatCadWhole(cliffUnlockDeltaCad)}`}
               </Badge>
             </div>
             <p className="mt-2 text-xs text-slate-muted">
@@ -1126,7 +1126,7 @@ export const DealerExecView: React.FC = () => {
               {isZh ? 'FY26 YTD 净采购额' : 'FY26 YTD Net Spend'}
             </p>
             <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">
-              {formatCadCompact(netYtdCad)} CAD
+              {formatCadCompact(netYtdCad)}
             </p>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh ? '已扣除退货 CR-2026-0087 (-$68.5K)' : 'Net of return CR-2026-0087 (-$68.5K)'}
@@ -1141,8 +1141,8 @@ export const DealerExecView: React.FC = () => {
             </p>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh
-                ? `目标 ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} CAD · 仍需 ${formatCadCompact(quotaRemainingCad)}`
-                : `Target ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} CAD · ${formatCadCompact(quotaRemainingCad)} remaining`}
+                ? `目标 ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} · 仍需 ${formatCadCompact(quotaRemainingCad)}`
+                : `Target ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} · ${formatCadCompact(quotaRemainingCad)} remaining`}
             </p>
           </Card>
         </div>
@@ -1277,8 +1277,9 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '36 / 36', desc: isZh ? '读写分离 FORCE RLS：28 表 OEM 独占写 + 7 经销商受控写（含 NON_SERIAL inventory_items 与 CLAIM_SCOPED data_resources）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 28 OEM-write-only + 7 dealer-controlled (incl. NON_SERIAL inventory_items & CLAIM_SCOPED data_resources) + 1 field-appendable (acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.3 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / Geo & GeoAssoc / Agreement / GoodIdentification / Facility / InventoryItem / FixedAsset / DataResource / ReturnHeader / DocumentNumberGenerator' : 'Apache OFBiz × FFV canonical models: Party / Geo & GeoAssoc / Agreement / GoodIdentification / Facility / InventoryItem / FixedAsset / DataResource / ReturnHeader / DocumentNumberGenerator' },
+              { name: 'rw_split_force_rls', state: '38 / 38', desc: isZh ? '读写分离 FORCE RLS：28 表 OEM 独占写 + 9 经销商/收件方受控写（含 fixed_asset_maints 与 operational_notifications）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 28 OEM-write-only + 9 dealer/recipient-controlled (incl. fixed_asset_maints & operational_notifications) + 1 field-appendable (acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.4 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / Geo & GeoAssoc / Agreement / GoodIdentification / Facility / InventoryItem / FixedAsset & FixedAssetMaint / DataResource / ReturnHeader / OperationalNotification' : 'Apache OFBiz × FFV canonical models: Party / Geo & GeoAssoc / Agreement / GoodIdentification / Facility / InventoryItem / FixedAsset & FixedAssetMaint / DataResource / ReturnHeader / OperationalNotification' },
+              { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '8 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 8 mutable aggregates (If-Match / expectedVersion): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
@@ -1343,8 +1344,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V4.3 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V4.3 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V4.4 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V4.4 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1616,15 +1617,15 @@ export const DealerFinancePartsView: React.FC = () => {
             {isZh ? 'FY26 最低备件库存考核（Minimum Parts Stock）' : 'Minimum Parts Stock Covenant'}
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">
-            {formatCad(DEALER_CONTEXT.partsStockCurrentCad).replace(/\.00$/, '')} / {formatCad(DEALER_CONTEXT.partsStockRequiredCad).replace(/\.00$/, '')} CAD
+            {formatCadWhole(DEALER_CONTEXT.partsStockCurrentCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
             <div className="h-full rounded-full bg-moss" style={{ width: `${Math.min(100, partsRatioPct)}%` }} />
           </div>
           <p className="mt-2 text-xs text-slate-muted">
             {isZh
-              ? `高出考核基线 +${formatCad(partsBufferCad).replace(/\.00$/, '')} CAD，满足独家代理附带条件。`
-              : `+${formatCad(partsBufferCad).replace(/\.00$/, '')} CAD buffer above contractual exclusivity requirement.`}
+              ? `高出考核基线 +${formatCadWhole(partsBufferCad)}，满足独家代理附带条件。`
+              : `+${formatCadWhole(partsBufferCad)} buffer above contractual exclusivity requirement.`}
           </p>
         </Card>
         <Card className="p-5">
@@ -1653,7 +1654,7 @@ export const DealerFinancePartsView: React.FC = () => {
             <Badge tone="neutral">NON_SERIAL_INV_ITEM</Badge>
           </div>
           <span className="font-mono text-[11px] font-semibold tabular-nums text-ink">
-            {isZh ? '汇总估值' : 'Total On-Hand'}: {formatCad(partsStockTotalCad).replace(/\.00 CAD$/, ' CAD')}
+            {isZh ? '汇总估值' : 'Total On-Hand'}: {formatCadWhole(partsStockTotalCad)}
           </span>
         </div>
         <div className="overflow-x-auto">
@@ -1683,10 +1684,10 @@ export const DealerFinancePartsView: React.FC = () => {
                       {item.qoh} / <span className="text-slate-muted">{item.atp}</span>
                     </td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
-                      {formatCad(item.unitCostCad).replace(/\.00 CAD$/, '')}
+                      {formatCadWhole(item.unitCostCad, false)}
                     </td>
                     <td className="px-5 py-3 text-right font-mono font-semibold tabular-nums text-ink">
-                      {formatCad(subtotal).replace(/\.00 CAD$/, '')}
+                      {formatCadWhole(subtotal, false)}
                     </td>
                     <td className="px-5 py-3 text-right">
                       <Badge tone={agingTone}>{item.agingDays}d</Badge>
@@ -1746,6 +1747,29 @@ export const EndUserQrView: React.FC = () => {
             </p>
           </div>
         </div>
+        <div className="mt-4 rounded-[8px] border border-hairline bg-canvas p-3.5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+              {isZh ? 'PDI 启保与 500h 预防性维保记录（fixed_asset_maints）' : 'PDI & 500h Preventive Maintenance Log (fixed_asset_maints)'}
+            </span>
+            <Badge tone="moss">FAM_COMPLETED</Badge>
+          </div>
+          <div className="space-y-1.5 text-[11px]">
+            {[
+              { type: 'PDI_COMMISSIONING', date: '2024-06-14', meter: '12.0 HRS', note: isZh ? '交付启保签收 · 锁定 24月/2,000h 质保快照' : 'PDI sign-off · 24m/2,000h warranty locked' },
+              { type: 'PREVENTIVE_500H', date: '2024-11-08', meter: '512.0 HRS', note: isZh ? '500h 机油/滤芯保养完成 · 通过质保前置核验' : '500h oil/filter service logged · warranty gate passed' },
+              { type: 'PREVENTIVE_1000H', date: '2025-07-19', meter: '1,024.5 HRS', note: isZh ? '1,000h 冷却液与电控巡检完成' : '1,000h coolant & electrical inspection completed' },
+            ].map((m) => (
+              <div key={m.type} className="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] font-semibold text-ink">{m.type}</span>
+                  <span className="text-slate-muted">{m.note}</span>
+                </div>
+                <span className="font-mono text-[10px] text-slate-muted">{m.date} · {m.meter}</span>
+              </div>
+            ))}
+          </div>
+        </div>
         <p className="mt-4 rounded-[6px] bg-well px-3 py-2 text-[11px] text-slate-muted">
           {isZh
             ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· 不展示采购价格、返利或内部核赔规则。'
@@ -1799,6 +1823,7 @@ export const SystemAgentPipelineView: React.FC = () => {
           </h2>
           <div className="flex items-center gap-2">
             <Badge tone="moss">FORCE RLS</Badge>
+            <Badge tone="amber">expectedVersion · 412/409</Badge>
             <Badge tone="neutral">Idempotent UUID</Badge>
           </div>
         </div>
@@ -1823,6 +1848,11 @@ export const SystemAgentPipelineView: React.FC = () => {
               endpoint: 'GET /api/v1/dealers/{id}/inventory-covenant',
               guard: 'Tier A RLS',
               desc: isZh ? '聚合 inventory_items 核定经销商 $75K 备件库存达标率与高库龄预警' : 'Aggregates inventory_items for $75K minimum parts stock & aging covenant checks',
+            },
+            {
+              endpoint: 'POST /api/v1/assets/{sn}/maint-logs',
+              guard: 'If-Match / row_version',
+              desc: isZh ? '写入 OFBiz fixed_asset_maints（PDI/500h 维保）供确定性规则引擎校验，冲突严格区分 412 与 409' : 'Logs OFBiz fixed_asset_maints (PDI/500h service) for deterministic rule checks with 412 vs 409 concurrency guards',
             },
           ].map((tool) => (
             <div key={tool.endpoint} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
@@ -1862,7 +1892,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '36 / 36', sub: isZh ? '28 OEM 独占写 · 7 经销商受控写 · 1 追加' : '28 OEM-only · 7 dealer · 1 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '38 / 38', sub: isZh ? '28 OEM 独占写 · 9 经销商/收件受控写 · 1 追加' : '28 OEM-only · 9 dealer/recipient · 1 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

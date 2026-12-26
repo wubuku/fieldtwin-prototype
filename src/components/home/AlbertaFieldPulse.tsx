@@ -12,7 +12,7 @@ import {
   REBATE_TIERS,
   type ActionQueueItem,
 } from '@/data/mockData';
-import { formatCad, formatCadCompact } from '@/lib/utils';
+import { formatCadCompact, formatCadWhole } from '@/lib/utils';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 
@@ -183,7 +183,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {formatCadCompact(netYtdCad)}
                   </div>
                   <span className="font-mono text-[10px] text-moss">
-                    CAD · {currentTier.name.split(' · ')[0].toUpperCase()} ({currentTier.badge})
+                    {currentTier.name.split(' · ')[0].toUpperCase()} ({currentTier.badge})
                   </span>
                 </div>
 
@@ -192,7 +192,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {t.home.toTier3Cliff}
                   </span>
                   <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-signal">
-                    {formatCad(nextTierDeltaCad).replace(/\.00$/, '')}
+                    {formatCadWhole(nextTierDeltaCad)}
                   </div>
                   <span className="font-mono text-[10px] text-slate-muted">
                     {t.home.unlocksRetro}

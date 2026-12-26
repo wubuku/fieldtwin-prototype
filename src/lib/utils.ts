@@ -13,6 +13,14 @@ export function formatCad(amount: number): string {
   return amount < 0 ? `-$${absFormatted} CAD` : `$${absFormatted} CAD`;
 }
 
+export function formatCadWhole(amount: number, withCode = true): string {
+  const absFormatted = Math.round(Math.abs(amount)).toLocaleString('en-CA', {
+    maximumFractionDigits: 0,
+  });
+  const prefix = amount < 0 ? '-$' : '$';
+  return withCode ? `${prefix}${absFormatted} CAD` : `${prefix}${absFormatted}`;
+}
+
 export function formatCadCompact(amount: number): string {
   if (Math.abs(amount) >= 1_000_000) {
     return `$${(amount / 1_000_000).toFixed(2)}M CAD`;

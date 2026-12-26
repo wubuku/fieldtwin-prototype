@@ -7,18 +7,92 @@
 
 ---
 
+## 架构设计（面向开发者）
+
+本 PoC 的核心设计目标是验证**「包契约驱动（Package-Driven）的前后端分离 3D 数字孪生架构」**：前端彻底剥离业务数据与硬编码模型，退化为一个通用的声明式渲染壳；所有产品主数据、BOM 关联、3D 视口配置与二进制模型资产均通过标准化 `.zip` 包注入后端，再由 REST API 动态驱动前端状态与 WebGL 渲染管线。
+
+### 1. 系统拓扑与解耦边界
+
+```mermaid
+flowchart LR
+    subgraph Browser["浏览器（独立前端 SPA · 端口 18702）"]
+        UI["响应式 UI 壳<br/>Empty Studio / Desktop Rail / Mobile Sheet"]
+        State["应用状态机<br/>products[] / activeProductId / activeGroup"]
+        Three["Three.js 渲染管线<br/>GLTFLoader / AnimationMixer / Raycaster"]
+    end
+
+    subgraph Backend["Node.js REST API（零依赖 · 端口 18701）"]
+        Router["HTTP Router + CORS<br/>backend/server.mjs"]
+        Zip["纯 Node ZIP 解析器<br/>backend/zip-parser.mjs"]
+        Store["Storage Adapter 接口<br/>backend/storage.mjs"]
+    end
+
+    subgraph Storage["持久化层（可插拔）"]
+        FS["当前：LocalFileSystemStorage<br/>catalog.json + products/&lt;id&gt;/"]
+        PG["生产演进：PostgreSQL + S3 / BYTEA<br/>product / product_assoc / data_resource"]
+    end
+
+    UI -->|"上传 .zip (multipart / raw)"| Router
+    Router --> Zip
+    Zip -->|"校验 JSON + 防 Zip Slip"| Store
+    Store --> FS
+    Store -. "替换适配器即可迁移" .-> PG
+    State -->|"GET /api/products, /detail, /bom"| Router
+    Three -->|"GET /api/products/:id/assets/*.glb"| Router
+    State <-->|"meshPrefixes 双向联动"| Three
+    State <--> UI
+```
+
+- **物理进程隔离**：`frontend/serve.mjs`（`18702`）仅充当纯静态资源服务器，`backend/server.mjs`（`18701`）提供带 CORS 头的无状态 REST API；两者可独立部署，前端通过 `?api=<后端API根路径>` 运行时注入后端地址。
+- **零第三方运行时依赖**：后端仅使用 Node.js 内置模块（`node:http`、`node:fs`、`node:path`、`node:zlib`），前端通过原生 ES Modules + `importmap` 加载 Three.js `0.170.0`，规避了构建链路与 `node_modules` 噪音，使 PoC 的控制流与数据契约一览无余。
+
+### 2. 核心数据流（上传 → 持久化 → 渲染 → 切换回收）
+
+1. **Ingest（包上传与解析）**：前端以 `FormData`（或 `curl` 以 `multipart/form-data` / 原始 `application/zip`）提交至 `POST /api/packages/upload`。`server.mjs` 限制单包上限 100 MB，提取二进制载荷后交给 `zip-parser.mjs`：
+   - 从尾部逆向扫描 EOCD（`0x06054b50`）读取 Central Directory，支持 Stored（`0`）与 Deflate（`8`，`zlib.inflateRawSync`）；
+   - 自动忽略 `__MACOSX/` 与 `._*`，自动剥离单层顶层目录（`normalizeZipRoot`），并对所有条目执行 Zip Slip 路径穿越拦截；
+   - 强校验 `product.json`、`bom.json` 以及 `manifest.entrypoints.model` 指向的模型文件是否存在。
+2. **Persist（仓储抽象与幂等覆盖）**：`LocalFileSystemStorage.savePackage()` 将 `productId` 规范化后写入 `backend/data/products/<safeId>/`（结构化 JSON 与 `assets/` 分离存放），并原子更新 `catalog.json` 摘要索引。重复上传同一 `productId` 时按幂等覆盖语义更新。
+3. **Hydrate（并发拉取与声明式绑定）**：前端启动或切换模型时，先拉取 `GET /api/products` 决定进入 `Empty Studio` 还是 `Active Viewer`；选中某个 `productId` 后并发请求 `/api/products/:id` 与 `/api/products/:id/bom`，用返回数据动态填充顶栏标题、规格徽章、相机预设、环境曝光与 BOM 列表，再由 `GLTFLoader` 流式加载 `/api/products/:id/assets/<modelAsset>`。
+4. **Interact（数据驱动的 3D ↔ BOM 双向联动）**：
+   - **语义绑定**：`bom.json` 中每条 `associations` 记录通过 `meshPrefixes` 声明其对应的 3D 网格命名前缀；
+   - **正向联动（BOM → 3D）**：点击 BOM 项遍历 `allMeshes`，克隆材质并点亮 `emissive` 高亮对应子网格；
+   - **反向联动（3D → BOM）**：`THREE.Raycaster` 命中网格后通过 `matchBomItem(mesh.name)` 反查对应 BOM 总成并同步桌面 Inspector / 移动端 Bottom Sheet；
+   - **动画解耦**：若 `.glb` 包含 `AnimationClip`，自动挂载 `AnimationMixer` 并接管底部爆炸滑块（`0%–100%` 时间轴插值）；若无动画则自动隐藏滑块。
+5. **Dispose（多模型切换的显式 GPU 资源回收）**：每次切换或删除模型前，调用 `disposeCurrentModel()` 停止动画混合器、从场景移除根节点并递归 `dispose()` 所有 Mesh 的 `geometry` 与 `material`，防止多模型反复切换造成 WebGL 显存泄漏。
+
+### 3. 响应式 UI 架构
+
+前端采用**单状态源 + 双端视图投影**模式（无 iframe、无两套业务代码）：
+
+- **Desktop（`> 900px`）**：左侧可折叠 BOM 树（`#bomRail`）+ 右侧属性检视器（`#desktopInspector`）+ 顶栏分段视角/图层工具条。
+- **Mobile / Tablet（`<= 900px`）**：通过 `@media (max-width: 900px)` 切换为全屏 WebGL 触控视口 + 紧凑顶栏（仅保留模型选择器、上传按钮与视角/图层 Popover 图标）+ 底部可手势拖拉展开的 `Bottom Sheet`（部件详情 / BOM 双标签），展开时自动隐去底部滑块避免遮挡。
+
+### 4. PoC 边界与生产化演进清单
+
+当前实现刻意保持轻量以验证架构闭环；若将该 PoC 升级为生产模块，可按以下明确边界逐项替换：
+
+| 关注点 | 当前 PoC 实现 | 生产化演进方向 |
+| :--- | :--- | :--- |
+| **存储与索引** | `LocalFileSystemStorage`（本地 JSON + 文件） | 替换 `storage.mjs` 为 PostgreSQL（`product` / `product_assoc` / `data_resource`）+ 对象存储或 PG `BYTEA` |
+| **并发与事务** | 单进程同步读写 `catalog.json` | 数据库事务 + 乐观锁，异步队列处理大包解压校验 |
+| **上传与分发** | 100 MB 内存缓冲上传、单次整包流式下载 | 分片/预签名直传、HTTP `Range` / `ETag` 缓存、Draco / KTX2 模型压缩 |
+| **安全与多租户** | 开放 CORS、无鉴权 | JWT/OIDC 鉴权、租户隔离（PostgreSQL `FORCE RLS`）、MIME 与 glTF 结构深度校验 |
+
+---
+
 ## 目录结构
 
 ```text
 product-twin-poc/
-├── README.md                                  # 本运行与验收说明
-├── start-poc.command                          # macOS 双击一键启动脚本（同时拉起前后端并打开浏览器）
+├── README.md                                  # 本架构、运行与验收说明
+├── start-poc.command                          # macOS 双击一键启动脚本（含端口冲突检测）
 ├── backend/
 │   ├── package.json                           # ESM 清单（零 npm 依赖，Node >= 18）
 │   ├── server.mjs                             # Node.js HTTP REST API 服务（默认端口 18701，开启 CORS）
 │   ├── storage.mjs                            # 可插拔存储层实现（LocalFileSystemStorage）
 │   ├── zip-parser.mjs                         # 纯 Node 内置 zlib 的 ZIP 解压与 Zip Slip 安全校验器
-│   └── data/                                  # 运行时持久化目录（初始为空，上传后自动生成）
+│   └── data/                                  # 运行时持久化目录（.gitignore 忽略运行时数据，初始为空）
 ├── frontend/
 │   ├── serve.mjs                              # 独立前端静态服务（默认端口 18702，模拟跨域前后端分离）
 │   ├── index.html                             # 响应式 UI 页面（Desktop / Tablet / Mobile）
@@ -33,7 +107,7 @@ product-twin-poc/
 ## 环境要求
 
 - **Node.js**：`v18.0.0` 及以上（推荐 `v20+`），检查命令：`node -v`
-- **浏览器**：Chrome / Safari / Edge / Firefox（需支持 WebGL 与 ES Modules；前端通过 CDN 加载 Three.js `0.169.0`，运行页面时浏览器需可访问公网 CDN）
+- **浏览器**：Chrome / Safari / Edge / Firefox（需支持 WebGL 与 ES Modules；前端通过 CDN 加载 Three.js `0.170.0`，运行页面时浏览器需可访问公网 CDN）
 - **无需执行 `npm install`**
 
 ---

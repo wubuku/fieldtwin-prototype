@@ -1,0 +1,13 @@
+{
+  "name": "fieldtwin-product-twin-poc-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Decoupled Node.js backend for uploading and serving Product + BOM (ProductAssoc) + 3D GLB twin packages.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

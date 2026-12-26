@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlueForce 4LTHB7+ 移动照明灯塔 — 方案3 (Three.js 深度交互工程查看器)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: rgba(15, 23, 42, 0.90);
+      --border: rgba(56, 189, 248, 0.25);
+      --accent: #38bdf8;
+      --blue: #0e78d5;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: fixed;
+      inset: 0;
+    }
+    /* Left Sidebar: BOM & Subsystems */
+    .sidebar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      bottom: 14px;
+      width: 310px;
+      z-index: 10;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    .side-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #0e78d5, #0284c7);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .side-head h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .side-head p {
+      margin: 4px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .bom-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bom-card {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .bom-card:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(30, 41, 59, 0.95);
+    }
+    .bom-card.selected {
+      border-color: var(--accent);
+      background: rgba(14, 120, 213, 0.28);
+    }
+    .bom-num {
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0e2238;
+      border: 1.5px solid var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .bom-card strong {
+      display: block;
+      font-size: 12.5px;
+      line-height: 1.3;
+    }
+    .bom-card span.sub {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    /* Right Top: Selected Part Inspector */
+    .inspector {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 310px;
+      z-index: 10;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    .inspector h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ins-body {
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .ins-kv {
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      gap: 4px 8px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .ins-k { color: var(--muted); }
+    .ins-v { color: var(--text); font-weight: 500; }
+    /* Right Middle: View & Layer Controls */
+    .tools-box {
+      position: fixed;
+      top: 245px;
+      right: 14px;
+      width: 310px;
+      z-index: 10;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    .tools-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    button {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
+    button.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    /* Bottom Timeline Bar */
+    .timeline {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    .timeline input[type="range"] {
+      width: 240px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .pct-label {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--accent);
+      min-width: 40px;
+      text-align: right;
+    }
+    .loading {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 16px 24px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    .cors-warn {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 100;
+      background: #1e293b;
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      padding: 20px 24px;
+      max-width: 480px;
+      color: #f8fafc;
+    }
+    .cors-warn code {
+      display: block;
+      margin-top: 8px;
+      background: #0f172a;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #38bdf8;
+      font-size: 12px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="loading" id="loading">正在加载 BlueForce 4LTHB7+ 三维爆炸模型...</div>
+
+  <div class="sidebar">
+    <div class="side-head">
+      <span class="badge">方案 3 · Three.js 深度交互</span>
+      <h1>BlueForce 4LTHB7+ 爆炸图</h1>
+      <p>点击模型任意部件或下方总成即可高亮查看 BOM 规格</p>
+    </div>
+    <div class="bom-scroll" id="bomScroll"></div>
+  </div>
+
+  <div class="inspector">
+    <h2>
+      <span>部件属性与 BOM 检视器</span>
+      <span id="insNum" style="font-size:11px;opacity:0.85;">未选中</span>
+    </h2>
+    <div class="ins-body" id="insBody">
+      点击左侧 BOM 总成，或直接点击 3D 场景中的任意零部件，查看其型号、数量、材质与技术参数。
+    </div>
+  </div>
+
+  <div class="tools-box">
+    <div class="tools-title">图层与渲染控制</div>
+    <div class="btn-grid">
+      <button id="btnCallouts" class="active">3D 编号标注</button>
+      <button id="btnGuides" class="active">爆炸引导线</button>
+      <button id="btnWire">线框透视</button>
+      <button id="btnAutoRot">自动旋转</button>
+    </div>
+    <div class="tools-title">快速视角预设</div>
+    <div class="btn-grid">
+      <button data-cam="iso">默认爆炸视角</button>
+      <button data-cam="front">正面 (牵引侧)</button>
+      <button data-cam="left">左侧 (控制柜)</button>
+      <button data-cam="right">右侧 (散热网)</button>
+    </div>
+  </div>
+
+  <div class="timeline">
+    <button id="btnPlay">▶ 播放动画</button>
+    <span style="font-size:12px;color:var(--muted);">合拢</span>
+    <input id="scrub" type="range" min="0" max="100" step="0.5" value="85" />
+    <span style="font-size:12px;color:var(--muted);">爆炸</span>
+    <span class="pct-label" id="pctLabel">85%</span>
+  </div>
+
+  <div class="cors-warn" id="corsWarn">
+    <h3 style="margin:0 0 8px;color:#fbbf24;">请通过本地 HTTP 服务打开本网页</h3>
+    <p style="margin:0;font-size:13px;line-height:1.6;">
+      浏览器会拦截 <code>file://</code> 协议下的 ES 模块与 <code>.glb</code> 加载。请在终端运行：
+    </p>
+    <code>cd /Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/drafts/gtl-2026/blueforce-4lthb7-exploded &amp;&amp; python3 -m http.server 8765</code>
+    <p style="margin:10px 0 0;font-size:13px;">然后访问：<strong>http://localhost:8765/viewer_threejs.html</strong></p>
+  </div>
+
+  <script type="module">
+    if (window.location.protocol === "file:") {
+      document.getElementById("corsWarn").style.display = "block";
+      document.getElementById("loading").style.display = "none";
+    }
+
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    // BOM Registry mapped to Blender mesh prefixes
+    const BOM_GROUPS = [
+      {
+        num: "01", title: "LED 泛光灯与 T 型横梁", code: "LT-LMP-001 ~ 006",
+        spec: "4× TG203-350W (CSA 认证)，总光通量 210,000 lm，150 lm/W，IP67，-50~+50°C",
+        qty: "4 盏灯具 + 1 套 T 型横梁", mat: "压铸铝散热壳体 + 镀锌矩形钢管",
+        prefixes: ["LED_Lamp_", "Lamp_Arm_", "Lighting_"]
+      },
+      {
+        num: "02", title: "6 级液压伸缩桅杆与旋转头", code: "LT-MST-001 ~ 006",
+        spec: "最大举升高度 7 m，抗风 80 km/h，359° 电动旋转头（规格表 340° 手动）+ 电动俯仰推杆",
+        qty: "1 套 6 级伸缩桅杆总成", mat: "热浸镀锌高强度结构钢 + 铝合金减速壳",
+        prefixes: ["Mast_"]
+      },
+      {
+        num: "03", title: "机罩顶盖、起吊耳与急停", code: "LT-ENCL-001 ~ 002 / LT-CTL-008",
+        spec: "前部斜坡折弯顶盖，预留桅杆圆形通孔、中央双孔重型起吊耳与顶部急停按钮",
+        qty: "1 套顶盖 + 起吊耳 + 急停", mat: "冷轧钢板蓝色粉末喷涂 + 加厚碳钢",
+        prefixes: ["Canopy_Roof_", "Roof_"]
+      },
+      {
+        num: "04", title: "Kohler 柴油发动机总成", code: "LT-PWR-001 / 003 / 004 / 006",
+        spec: "Kohler KDI1903TCR/G18C，直列 3 缸水冷涡轮增压，1.861 L，37 kW @ 1800 rpm，含寒区进气/油底壳预热包",
+        qty: "1 台 + 消声器 + 散热器", mat: "铸铁缸体 / 工业柴油机（意大利产）",
+        prefixes: ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"]
+      },
+      {
+        num: "05", title: "Leroy-Somer 无刷发电机", code: "LT-PWR-002",
+        spec: "Nidec Leroy-Somer TAL A42 A-S JM 1/4，4 极，23 kW @ 60 Hz，120/240V 单相，IP23，H 级绝缘",
+        qty: "1 台", mat: "铸铁/钢壳体 + 纯铜绕组",
+        prefixes: ["Alternator_"]
+      },
+      {
+        num: "06", title: "10 kW 内置智能假负载", code: "LT-LDB-001 ~ 003",
+        spec: "10 kW 自动投切假负载，3 组绿色绕片电阻管 + 双强制风冷风机，防柴油机低载积碳",
+        qty: "1 套", mat: "镍铬电阻丝 + 镀锌喷塑风道箱体",
+        prefixes: ["LoadBank_"]
+      },
+      {
+        num: "07", title: "左侧机罩与 ComAp 控制柜", code: "LT-CTL-001 ~ 007 / LT-ENCL-003 ~ 006",
+        spec: "ComAp IL4-AMF25 + CM2-4G-GPS，2× GFCI + 2× Twist-Lock 插座配 IP44 护罩，5 叶片百叶窗",
+        qty: "1 套左侧围板 + 控制柜总成", mat: "冷轧钢板蓝色喷涂 + PC 视窗",
+        prefixes: ["Canopy_Left_", "Control_", "ComAp_", "Left_", "Outlet_", "IP44_"]
+      },
+      {
+        num: "08", title: "右侧机罩与散热方格网", code: "LT-ENCL-007 ~ 009 / LT-PWR-005",
+        spec: "大面积焊接方格散热护网、内部导风罩与冷却风扇、双检修维护门",
+        qty: "1 套右侧围板 + 散热风扇罩", mat: "冷轧钢板蓝色喷涂 + 钢丝护网",
+        prefixes: ["Canopy_Right_", "Right_", "Radiator_"]
+      },
+      {
+        num: "09", title: "前部机罩面板与锁扣", code: "LT-ENCL-010",
+        spec: "前上部斜封板、前部主服务面板（双嵌入式锁扣）与前下部裙边饰条",
+        qty: "1 套（3 件钣金）", mat: "冷轧钢板蓝色粉末喷涂",
+        prefixes: ["Front_"]
+      },
+      {
+        num: "10", title: "后部铰链检修门与尾灯", code: "LT-ENCL-011",
+        spec: "后部全宽铰链维护门、下裙边护板与左右红白尾灯支架",
+        qty: "1 套", mat: "冷轧钢板蓝色粉末喷涂",
+        prefixes: ["Rear_"]
+      },
+      {
+        num: "11", title: "223 L 燃油箱与 12V 液压站", code: "LT-CHS-002 / LT-MST-003 / LT-PWR-008",
+        spec: "223 L (59 Gal) 主燃油箱 + DC 12V 液压动力单元 K5-002 (3000 PSI / 207 Bar) + 12V 低温蓄电池",
+        qty: "油箱 1 + 液压站 1 + 蓄电池 1", mat: "HDPE/镀锌油箱 + 工业液压泵站",
+        prefixes: ["Fuel_Tank_", "HPU_", "Battery_"]
+      },
+      {
+        num: "12", title: "110% 防漏拖车底盘与支腿", code: "LT-CHS-001 / 003 ~ 009",
+        spec: "北美镀锌工地拖车底盘，110% 防漏容积 280–300 L，双眼板簧，165R13LT 轮胎，4 根手摇支腿，牵引环与黄色轮挡",
+        qty: "1 套完整拖车行走与支撑底盘", mat: "热浸镀锌/黑色喷涂结构钢",
+        prefixes: ["Chassis_", "Forklift_", "Trailer_", "Leaf_", "Tire_", "Rim_", "Wheel_", "Fender_", "Drawbar_", "Hitch_", "Pintle_", "Tongue_", "Outrigger_"]
+      }
+    ];
+
+    function matchGroup(meshName) {
+      for (const g of BOM_GROUPS) {
+        if (g.prefixes.some(p => meshName.startsWith(p))) return g;
+      }
+      return null;
+    }
+
+    // Scene, Renderer, PMREM Studio Environment
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 200);
+    camera.position.set(6.4, 4.3, 6.4);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    // Studio Lights + Ground Grid
+    const dirLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    dirLight.position.set(8, 14, 9);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    scene.add(dirLight);
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.45));
+
+    const grid = new THREE.GridHelper(18, 36, 0x38bdf8, 0x1e293b);
+    grid.material.opacity = 0.35;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 1.9, 0);
+    controls.minDistance = 2.0;
+    controls.maxDistance = 24.0;
+
+    // State
+    let mixer = null;
+    let action = null;
+    let animDuration = 6.25;
+    let isPlaying = false;
+    let allMeshes = [];
+    let calloutMeshes = [];
+    let guideMeshes = [];
+    let highlighted = [];
+
+    // Populate Left BOM Sidebar
+    const bomScroll = document.getElementById("bomScroll");
+    const cardMap = new Map();
+    BOM_GROUPS.forEach(g => {
+      const card = document.createElement("div");
+      card.className = "bom-card";
+      card.innerHTML = `<span class="bom-num">${g.num}</span><div><strong>${g.title}</strong><span class="sub">${g.code}</span></div>`;
+      card.addEventListener("click", () => selectGroup(g, true));
+      bomScroll.appendChild(card);
+      cardMap.set(g.num, card);
+    });
+
+    function clearHighlight() {
+      highlighted.forEach(({ mesh, origEmissive, origIntensity }) => {
+        if (mesh.material && mesh.material.emissive) {
+          mesh.material.emissive.copy(origEmissive);
+          mesh.material.emissiveIntensity = origIntensity;
+        }
+      });
+      highlighted = [];
+      cardMap.forEach(c => c.classList.remove("selected"));
+    }
+
+    function selectGroup(group, scrollCard = false, clickedMeshName = null) {
+      clearHighlight();
+      if (!group) return;
+      const card = cardMap.get(group.num);
+      if (card) {
+        card.classList.add("selected");
+        if (scrollCard) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      // Highlight matching meshes
+      allMeshes.forEach(m => {
+        if (group.prefixes.some(p => m.name.startsWith(p))) {
+          if (m.material && m.material.emissive) {
+            if (!m.userData._clonedMat) {
+              m.material = m.material.clone();
+              m.userData._clonedMat = true;
+            }
+            highlighted.push({
+              mesh: m,
+              origEmissive: m.material.emissive.clone(),
+              origIntensity: m.material.emissiveIntensity ?? 1.0
+            });
+            m.material.emissive.setHex(0x38bdf8);
+            m.material.emissiveIntensity = 0.55;
+          }
+        }
+      });
+
+      document.getElementById("insNum").textContent = `Callout #${group.num}`;
+      document.getElementById("insBody").innerHTML = `
+        <strong style="font-size:13.5px;color:#fff;">${group.title}</strong>
+        ${clickedMeshName ? `<div style="font-size:11px;color:#38bdf8;margin-top:2px;">当前点击网格：${clickedMeshName}</div>` : ""}
+        <div class="ins-kv">
+          <div class="ins-k">BOM 编码</div><div class="ins-v">${group.code}</div>
+          <div class="ins-k">配置数量</div><div class="ins-v">${group.qty}</div>
+          <div class="ins-k">材质工艺</div><div class="ins-v">${group.mat}</div>
+          <div class="ins-k">技术规格</div><div class="ins-v">${group.spec}</div>
+        </div>
+      `;
+    }
+
+    // Load GLB
+    const loader = new GLTFLoader();
+    loader.load(
+      "./BlueForce_4LTHB7+_Exploded.glb?v=2",
+      (gltf) => {
+        document.getElementById("loading").style.display = "none";
+        const root = gltf.scene;
+        root.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            if (obj.name.startsWith("Callout_")) {
+              calloutMeshes.push(obj);
+            } else if (obj.name.startsWith("Guide_")) {
+              guideMeshes.push(obj);
+            } else {
+              allMeshes.push(obj);
+            }
+          }
+        });
+        scene.add(root);
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(root);
+          const clip = gltf.animations[0];
+          animDuration = clip.duration || 6.25;
+          action = mixer.clipAction(clip);
+          action.play();
+          action.paused = true;
+          mixer.setTime(animDuration * 0.85);
+        }
+      },
+      undefined,
+      (err) => {
+        console.error(err);
+        document.getElementById("loading").textContent = "模型加载失败，请确认已通过本地 HTTP 服务打开本页面。";
+      }
+    );
+
+    // Raycasting click-to-inspect
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener("pointerdown", e => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener("pointerup", e => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(allMeshes, false);
+      if (hits.length > 0) {
+        const mesh = hits[0].object;
+        const g = matchGroup(mesh.name);
+        if (g) selectGroup(g, true, mesh.name);
+      }
+    });
+
+    // Timeline Controls
+    const btnPlay = document.getElementById("btnPlay");
+    const scrub = document.getElementById("scrub");
+    const pctLabel = document.getElementById("pctLabel");
+
+    btnPlay.addEventListener("click", () => {
+      if (!action) return;
+      isPlaying = !isPlaying;
+      action.paused = !isPlaying;
+      if (isPlaying && action.time >= animDuration * 0.96) {
+        mixer.setTime(0);
+      }
+      btnPlay.textContent = isPlaying ? "⏸ 暂停动画" : "▶ 播放动画";
+      btnPlay.classList.toggle("active", isPlaying);
+    });
+
+    scrub.addEventListener("input", () => {
+      if (!mixer || !action) return;
+      isPlaying = false;
+      action.paused = true;
+      btnPlay.textContent = "▶ 播放动画";
+      btnPlay.classList.remove("active");
+      const pct = parseFloat(scrub.value);
+      pctLabel.textContent = `${Math.round(pct)}%`;
+      mixer.setTime((pct / 100) * animDuration);
+    });
+
+    // Layer & Camera Controls
+    document.getElementById("btnCallouts").addEventListener("click", (e) => {
+      const on = e.currentTarget.classList.toggle("active");
+      calloutMeshes.forEach(m => (m.visible = on));
+    });
+    document.getElementById("btnGuides").addEventListener("click", (e) => {
+      const on = e.currentTarget.classList.toggle("active");
+      guideMeshes.forEach(m => (m.visible = on));
+    });
+    document.getElementById("btnWire").addEventListener("click", (e) => {
+      const on = e.currentTarget.classList.toggle("active");
+      allMeshes.forEach(m => { if (m.material) m.material.wireframe = on; });
+    });
+    document.getElementById("btnAutoRot").addEventListener("click", (e) => {
+      const on = e.currentTarget.classList.toggle("active");
+      controls.autoRotate = on;
+      controls.autoRotateSpeed = 1.6;
+    });
+
+    const CAM_PRESETS = {
+      iso:   { pos: [6.4, 4.3, 6.4],  tgt: [0, 1.9, 0] },
+      front: { pos: [8.5, 2.4, 0.0],  tgt: [0, 1.8, 0] },
+      left:  { pos: [0.0, 2.4, 8.8],  tgt: [0, 1.8, 0] },
+      right: { pos: [0.0, 2.4, -8.8], tgt: [0, 1.8, 0] }
+    };
+    document.querySelectorAll("button[data-cam]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = CAM_PRESETS[btn.dataset.cam];
+        camera.position.set(...p.pos);
+        controls.target.set(...p.tgt);
+        controls.update();
+      });
+    });
+
+    // Resize & Render Loop
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      if (mixer && isPlaying) {
+        mixer.update(dt);
+        const pct = Math.min(100, (action.time / animDuration) * 100);
+        scrub.value = pct.toFixed(1);
+        pctLabel.textContent = `${Math.round(pct)}%`;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

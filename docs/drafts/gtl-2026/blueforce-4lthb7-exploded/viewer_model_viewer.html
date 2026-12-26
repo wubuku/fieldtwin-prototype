@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlueForce 4LTHB7+ 移动照明灯塔 — 方案1 (model-viewer 3D 预览)</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.86);
+      --border: rgba(56, 189, 248, 0.28);
+      --accent: #38bdf8;
+      --blue: #0e78d5;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    body.light {
+      --bg: #eef2f6;
+      --panel: rgba(255, 255, 255, 0.90);
+      --border: rgba(14, 120, 213, 0.25);
+      --accent: #0e78d5;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, var(--bg) 75%);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      transition: background 0.25s ease;
+    }
+    body.light {
+      background: radial-gradient(circle at 50% 35%, #ffffff 0%, #dce4ee 80%);
+    }
+    model-viewer {
+      width: 100vw;
+      height: 100vh;
+      --poster-color: transparent;
+    }
+    .header {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      max-width: 390px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--blue);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      letter-spacing: 0.4px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .header p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      max-width: calc(100vw - 32px);
+    }
+    button {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--accent);
+    }
+    button.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input[type="range"] {
+      width: 150px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .bom-drawer {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      width: 300px;
+      max-height: calc(100vh - 110px);
+      overflow-y: auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .bom-drawer.collapsed {
+      max-height: 46px;
+      overflow: hidden;
+    }
+    .bom-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .bom-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bom-item {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(148, 163, 184, 0.08);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .bom-num {
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0e2238;
+      border: 1.5px solid #38bdf8;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bom-sub {
+      color: var(--muted);
+      font-size: 11px;
+      display: block;
+    }
+    .cors-warn {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 100;
+      background: #1e293b;
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      padding: 20px 24px;
+      max-width: 480px;
+      color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .cors-warn code {
+      display: block;
+      margin-top: 8px;
+      background: #0f172a;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #38bdf8;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="badge">方案 1 · &lt;model-viewer&gt;</span>
+    <h1>BlueForce 4LTHB7+ 移动照明灯塔</h1>
+    <p>18 kW PRP · 4×350W LED (210,000 lm) · 7m 液压桅杆 · Kohler KDI1903TCR · 10 kW 假负载<br>左键旋转 · 滚轮缩放 · 右键平移</p>
+  </div>
+
+  <div class="bom-drawer" id="bomDrawer">
+    <div class="bom-title" id="bomToggle">
+      <span>3D 编号标注对照表（01–12）</span>
+      <span id="bomArrow">▾</span>
+    </div>
+    <ul class="bom-list" id="bomList"></ul>
+  </div>
+
+  <model-viewer
+    id="viewer"
+    src="./BlueForce_4LTHB7+_Exploded.glb?v=2"
+    alt="BlueForce 4LTHB7+ 移动照明灯塔 3D 爆炸图"
+    camera-controls
+    touch-action="pan-y"
+    camera-orbit="45deg 68deg 9.5m"
+    camera-target="0m 1.8m 0m"
+    min-camera-orbit="auto auto 2.5m"
+    max-camera-orbit="auto auto 25m"
+    shadow-intensity="1"
+    exposure="1.15"
+    environment-image="neutral"
+    ar>
+  </model-viewer>
+
+  <div class="controls">
+    <button id="btnPlay" class="active">▶ 播放合拢→爆炸</button>
+    <div class="slider-group">
+      <span>合拢</span>
+      <input id="scrub" type="range" min="0" max="100" step="0.5" value="85" />
+      <span>爆炸</span>
+    </div>
+    <button id="btnRotate">⟳ 自动旋转</button>
+    <button id="btnReset">⌖ 重置视角</button>
+    <button id="btnTheme">☀ 浅色背景</button>
+  </div>
+
+  <div class="cors-warn" id="corsWarn">
+    <h3 style="margin:0 0 8px;color:#fbbf24;">请通过本地 HTTP 服务打开本网页</h3>
+    <p style="margin:0;font-size:13px;line-height:1.6;">
+      浏览器安全策略会阻止 <code>file://</code> 直接读取本地 <code>.glb</code> 模型。请在终端运行以下命令后访问：
+    </p>
+    <code>cd /Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/drafts/gtl-2026/blueforce-4lthb7-exploded &amp;&amp; python3 -m http.server 8765</code>
+    <p style="margin:10px 0 0;font-size:13px;">然后打开：<strong>http://localhost:8765/viewer_model_viewer.html</strong></p>
+  </div>
+
+  <script>
+    if (window.location.protocol === "file:") {
+      document.getElementById("corsWarn").style.display = "block";
+    }
+
+    const BOM = [
+      ["01", "4× LED 泛光灯与 T 型横梁", "TG203-350W × 4 · 210,000 lm · IP67"],
+      ["02", "6 级液压伸缩桅杆与旋转头", "最大 7 m · 抗风 80 km/h · 359° 旋转"],
+      ["03", "机罩顶盖、起吊耳与急停", "冷轧钢板蓝色喷塑 · 双孔起吊耳"],
+      ["04", "Kohler 柴油发动机总成", "KDI1903TCR/G18C · 37 kW · 寒区预热包"],
+      ["05", "Leroy-Somer 无刷发电机", "TAL A42 A-S JM 1/4 · 23 kW · H 级绝缘"],
+      ["06", "10 kW 内置智能假负载", "3 组绿色散热电阻管 · 自动负载管理"],
+      ["07", "左侧机罩与 ComAp 控制柜", "IL4-AMF25 + 4G/GPS · IP44 插座 · 百叶窗"],
+      ["08", "右侧机罩与散热方格网", "大面积散热网 · 导风罩 · 检修门"],
+      ["09", "前部机罩面板与锁扣", "上斜封板 · 主服务面板 · 下裙边"],
+      ["10", "后部铰链检修门与尾灯", "大尺寸维护门 · 左右尾灯支架"],
+      ["11", "223 L 燃油箱与 12V 液压站", "223 L 油箱 · K5-002 液压站 · 12V 蓄电池"],
+      ["12", "110% 防漏拖车底盘与支腿", "280-300 L 防漏 · 165R13LT 轮胎 · 四角支腿"]
+    ];
+
+    const listEl = document.getElementById("bomList");
+    BOM.forEach(([num, title, sub]) => {
+      const li = document.createElement("li");
+      li.className = "bom-item";
+      li.innerHTML = `<span class="bom-num">${num}</span><div><strong>${title}</strong><span class="bom-sub">${sub}</span></div>`;
+      listEl.appendChild(li);
+    });
+
+    const drawer = document.getElementById("bomDrawer");
+    const arrow = document.getElementById("bomArrow");
+    document.getElementById("bomToggle").addEventListener("click", () => {
+      drawer.classList.toggle("collapsed");
+      arrow.textContent = drawer.classList.contains("collapsed") ? "▸" : "▾";
+    });
+
+    const viewer = document.getElementById("viewer");
+    const btnPlay = document.getElementById("btnPlay");
+    const scrub = document.getElementById("scrub");
+    const btnRotate = document.getElementById("btnRotate");
+    const btnReset = document.getElementById("btnReset");
+    const btnTheme = document.getElementById("btnTheme");
+
+    let isPlaying = false;
+
+    viewer.addEventListener("load", () => {
+      if (viewer.availableAnimations && viewer.availableAnimations.length > 0) {
+        viewer.animationName = viewer.availableAnimations[0];
+        // Start paused at 85% (Full Exploded View with 3D Callouts visible)
+        viewer.pause();
+        const dur = viewer.duration || 6.25;
+        viewer.currentTime = dur * 0.85;
+        scrub.value = 85;
+        btnPlay.classList.remove("active");
+      }
+    });
+
+    btnPlay.addEventListener("click", () => {
+      if (!viewer.duration) return;
+      if (isPlaying) {
+        viewer.pause();
+        isPlaying = false;
+        btnPlay.textContent = "▶ 播放合拢→爆炸";
+        btnPlay.classList.remove("active");
+      } else {
+        if (viewer.currentTime >= viewer.duration * 0.96) {
+          viewer.currentTime = 0;
+        }
+        viewer.play({ repetitions: 0 });
+        isPlaying = true;
+        btnPlay.textContent = "⏸ 暂停动画";
+        btnPlay.classList.add("active");
+      }
+    });
+
+    // Keep scrubber synced while playing
+    setInterval(() => {
+      if (isPlaying && viewer.duration) {
+        scrub.value = ((viewer.currentTime / viewer.duration) * 100).toFixed(1);
+      }
+    }, 60);
+
+    scrub.addEventListener("input", () => {
+      if (!viewer.duration) return;
+      viewer.pause();
+      isPlaying = false;
+      btnPlay.textContent = "▶ 播放合拢→爆炸";
+      btnPlay.classList.remove("active");
+      viewer.currentTime = (parseFloat(scrub.value) / 100) * viewer.duration;
+    });
+
+    btnRotate.addEventListener("click", () => {
+      viewer.autoRotate = !viewer.autoRotate;
+      btnRotate.classList.toggle("active", viewer.autoRotate);
+    });
+
+    btnReset.addEventListener("click", () => {
+      viewer.cameraOrbit = "45deg 68deg 9.5m";
+      viewer.cameraTarget = "0m 1.8m 0m";
+      viewer.fieldOfView = "auto";
+    });
+
+    btnTheme.addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      const isLight = document.body.classList.contains("light");
+      btnTheme.textContent = isLight ? "☾ 深色背景" : "☀ 浅色背景";
+    });
+  </script>
+</body>
+</html>

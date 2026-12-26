@@ -77,7 +77,7 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
   },
   'lighttower_3d:CHK-01': {
     label: '日历时钟与 GeoPoint 井场坐标',
-    detail: '自 PDI（2026-06-18）起 6.2 月；GeoPoint 54.41° N, 118.80° W',
+    detail: '自 PDI（2026-06-18）起 6.2 月；GeoPoint 55.17° N, 118.79° W',
   },
   'lighttower_3d:CHK-02': {
     label: '运行小时时钟（1,500 小时）',

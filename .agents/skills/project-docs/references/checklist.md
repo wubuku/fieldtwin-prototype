@@ -32,7 +32,7 @@
 - [ ] 双端原型 + 独立 Product Twin PoC 架构边界
 - [ ] 14 个角色路由与 RBAC 映射（以 `src/App.tsx` 为准）
 - [ ] 原生 Three.js 管线与 `product-twin-poc` 包驱动数据流索引
-- [ ] 跨仓 V4.6 Apache OFBiz × FFV 领域模型引用（不整段复制）
+- [ ] 跨仓 V4.7 Apache OFBiz × FFV 领域模型引用（不整段复制）
 
 ## 文档索引与链接检查
 

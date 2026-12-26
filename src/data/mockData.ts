@@ -497,7 +497,7 @@ const LIGHTTOWER_3D_ASSET_CONTEXT = {
   ] as readonly EvidencePhoto[],
   dispatchNote: {
     technician: 'Dave Kowalski',
-    truck: 'Service Truck #7 · Red Deer Mobile Unit',
+    truck: 'Service Truck #11 · Grande Prairie Mobile Unit',
     siteEn: 'Grande Prairie Drilling Pad #08, AB',
     siteZh: '阿尔伯塔省 Grande Prairie 8 号钻井平台',
     ambientTempEn: '-26°C (-15°F) Night Shift',
@@ -575,7 +575,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       {
         ruleId: 'CHK-01',
         label: 'Calendar Clock / GeoPoint Pad GPS',
-        detail: '6.2 months since PDI (2026-06-18); GeoPoint 54.41° N, 118.80° W',
+        detail: '6.2 months since PDI (2026-06-18); GeoPoint 55.17° N, 118.79° W',
         passed: true,
       },
       {

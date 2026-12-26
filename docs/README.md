@@ -35,7 +35,7 @@
 
 ### 领域模型与跨仓设计
 - [伴生设计仓 README](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/README.md) — R1–R21 架构演进索引
-- [V4.6 PostgreSQL DDL](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/04-postgresql-ddl-draft.sql) — 45 张表、44/44 `FORCE RLS`
+- [V4.7 PostgreSQL DDL](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/04-postgresql-ddl-draft.sql) — 50 张表、49/49 `FORCE RLS`
 - [领域术语表 GLOSSARY](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/GLOSSARY.md) — `Fleet` 等术语红线
 
 ### 索引与维护

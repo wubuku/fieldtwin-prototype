@@ -1277,8 +1277,8 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '44 / 44', desc: isZh ? '读写分离 FORCE RLS（42 表）：29 表 OEM 独占写 + 9 经销商/收件方受控写 + 3 现场追加（fixed_asset_meters、geo_points、fixed_asset_geo_points；无环 DAG）' : 'Read/Write-Split FORCE RLS (45 tables): 29 OEM-write-only + 9 dealer/recipient-controlled + 3 field-appendable (fixed_asset_meters, geo_points, fixed_asset_geo_points; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.6 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' : 'Apache OFBiz × FFV canonical models: Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' },
+              { name: 'rw_split_force_rls', state: '49 / 49', desc: isZh ? '读写分离 FORCE RLS（50 表）：35 表 OEM 独占写 + 11 经销商/收件方受控写 + 3 现场追加（fixed_asset_meters、geo_points、fixed_asset_geo_points；无环 DAG）' : 'Read/Write-Split FORCE RLS (50 tables): 35 OEM-write-only + 11 dealer/recipient-controlled + 3 field-appendable (fixed_asset_meters, geo_points, fixed_asset_geo_points; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.7 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / ContactMech / GeoPoint / ProductMaint / FacilityLocation / ProductFacility / InventoryItemDetail / ReturnStatus / CommunicationEvent' : 'Apache OFBiz × FFV canonical models: Party / ContactMech / GeoPoint / ProductMaint / FacilityLocation / ProductFacility / InventoryItemDetail / ReturnStatus / CommunicationEvent' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '8 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 8 mutable aggregates (If-Match / expectedVersion): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
@@ -1344,8 +1344,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V4.4 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V4.4 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V4.7 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V4.7 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1548,6 +1548,8 @@ export const DealerFinancePartsView: React.FC = () => {
       sku: 'ST-4420-12V',
       name: isZh ? '12V 工业起动马达总成' : '12V Heavy-Duty Starter Motor',
       facility: 'FAC-AB-REDDEER-14',
+      locationSeqId: 'A01-S02-L01',
+      minStock: 16,
       qoh: 36,
       atp: 34,
       unitCostCad: 420,
@@ -1557,6 +1559,8 @@ export const DealerFinancePartsView: React.FC = () => {
       sku: 'KB-V3800-FR09',
       name: isZh ? 'Kubota V3800 高压燃油导轨' : 'Kubota V3800 High-Pressure Fuel Rail',
       facility: 'FAC-AB-REDDEER-14',
+      locationSeqId: 'B02-S01-L02',
+      minStock: 10,
       qoh: 18,
       atp: 16,
       unitCostCad: 1450,
@@ -1566,6 +1570,8 @@ export const DealerFinancePartsView: React.FC = () => {
       sku: 'STM-AVR-MX341',
       name: isZh ? 'Stamford MX341 自动调压器' : 'Stamford MX341 Automatic Voltage Regulator',
       facility: 'FAC-AB-CALGARY-YARD',
+      locationSeqId: 'A03-S01-L01',
+      minStock: 12,
       qoh: 24,
       atp: 22,
       unitCostCad: 780,
@@ -1575,6 +1581,8 @@ export const DealerFinancePartsView: React.FC = () => {
       sku: 'LT-LED-320W-FIX',
       name: isZh ? '320W LED 泛光灯总成' : '320W LED Floodlight Fixture',
       facility: 'FAC-AB-REDDEER-14',
+      locationSeqId: 'C01-S04-L02',
+      minStock: 20,
       qoh: 40,
       atp: 38,
       unitCostCad: 365,
@@ -1584,6 +1592,8 @@ export const DealerFinancePartsView: React.FC = () => {
       sku: 'CMP-CTRL-IG200',
       name: isZh ? 'ComAp InteliGen 200 控制模块' : 'ComAp InteliGen 200 Controller',
       facility: 'FAC-AB-CALGARY-YARD',
+      locationSeqId: 'A01-S01-L03',
+      minStock: 6,
       qoh: 6,
       atp: 6,
       unitCostCad: 1610,
@@ -1619,7 +1629,7 @@ export const DealerFinancePartsView: React.FC = () => {
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">
             {formatCadWhole(DEALER_CONTEXT.partsStockCurrentCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
                 <span className="ml-2 font-mono text-[10px] font-normal text-slate-muted">
-                  {isZh ? '· inventory_item_details 不可变流水账审计 · CRA BN 84920-1142 RT0001 · AB WCB #4489120' : '· inventory_item_details Append-Only Ledger · CRA BN 84920-1142 RT0001 · AB WCB #4489120'}
+                  {isZh ? '· inventory_item_details 不可变流水账 · CRA BN 84920-1142 RT0001 · AB WCB #4489120 · AP: ap@powerhaus.ca' : '· inventory_item_details Append-Only Ledger · CRA BN 84920-1142 RT0001 · AB WCB #4489120 · AP: ap@powerhaus.ca'}
                 </span>
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
@@ -1638,11 +1648,11 @@ export const DealerFinancePartsView: React.FC = () => {
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
               <span className="font-mono font-semibold text-ink">CM-2026-4418</span>
-              <span className="font-mono font-semibold text-moss">+$630.00 CAD</span>
+              <span className="font-mono font-semibold tabular-nums text-moss">+$630.00 CAD</span>
             </div>
             <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
               <span className="font-mono font-semibold text-ink">DM-2026-0087</span>
-              <span className="font-mono font-semibold text-crimson">-$68,500.00 CAD</span>
+              <span className="font-mono font-semibold tabular-nums text-crimson">-$68,500.00 CAD</span>
             </div>
           </div>
         </Card>
@@ -1665,8 +1675,8 @@ export const DealerFinancePartsView: React.FC = () => {
             <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               <tr>
                 <th className="px-5 py-3">{isZh ? '备件 SKU / 名称' : 'Part SKU / Description'}</th>
-                <th className="px-5 py-3">{isZh ? '所属仓库（Facility）' : 'Facility'}</th>
-                <th className="px-5 py-3 text-right">QOH / ATP</th>
+                <th className="px-5 py-3">{isZh ? '仓库 / 货位（FacilityLocation）' : 'Facility / Bin'}</th>
+                <th className="px-5 py-3 text-right">QOH / ATP (Min Stock)</th>
                 <th className="px-5 py-3 text-right">{isZh ? '单价' : 'Unit Cost'}</th>
                 <th className="px-5 py-3 text-right">{isZh ? '小计（CAD）' : 'Subtotal (CAD)'}</th>
                 <th className="px-5 py-3 text-right">{isZh ? '库龄' : 'Aging'}</th>
@@ -1682,9 +1692,13 @@ export const DealerFinancePartsView: React.FC = () => {
                       <div className="font-mono font-semibold text-ink">{item.sku}</div>
                       <div className="text-[11px] text-slate-muted">{item.name}</div>
                     </td>
-                    <td className="px-5 py-3 font-mono text-[11px] text-ink">{item.facility}</td>
+                    <td className="px-5 py-3 font-mono text-[11px] text-ink">
+                      <div>{item.facility}</div>
+                      <div className="text-[10px] text-slate-muted">{(item as { locationSeqId?: string }).locationSeqId ?? 'A01-S01-L01'}</div>
+                    </td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums text-ink">
-                      {item.qoh} / <span className="text-slate-muted">{item.atp}</span>
+                      <span>{item.qoh} / <span className="text-slate-muted">{item.atp}</span></span>
+                      <div className="text-[10px] text-slate-muted">Min {(item as { minStock?: number }).minStock ?? 4}</div>
                     </td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
                       {formatCadWhole(item.unitCostCad, false)}
@@ -1899,7 +1913,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '44 / 44', sub: isZh ? '42 表 · 29 OEM 独占写 · 9 受控写 · 3 现场追加' : '45 tables · 29 OEM-only · 9 controlled · 3 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '49 / 49', sub: isZh ? '50 表 · 35 OEM 独占写 · 11 受控写 · 3 现场追加' : '50 tables · 35 OEM-only · 11 controlled · 3 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

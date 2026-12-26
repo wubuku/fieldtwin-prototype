@@ -26,7 +26,10 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialParam = searchParams.get('scenario');
   const validInitial: ScenarioId =
-    initialParam === 'engine' || initialParam === 'filter' || initialParam === 'heater_l0'
+    initialParam === 'engine' ||
+    initialParam === 'filter' ||
+    initialParam === 'heater_l0' ||
+    initialParam === 'lighttower_3d'
       ? initialParam
       : 'starter';
 
@@ -37,7 +40,13 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
 
   useEffect(() => {
     const p = searchParams.get('scenario');
-    if (p === 'starter' || p === 'engine' || p === 'filter' || p === 'heater_l0') {
+    if (
+      p === 'starter' ||
+      p === 'engine' ||
+      p === 'filter' ||
+      p === 'heater_l0' ||
+      p === 'lighttower_3d'
+    ) {
       setScenarioId(p);
     }
   }, [searchParams]);

@@ -51,6 +51,7 @@ export interface TranslationDictionary {
     readonly pageTitle: string;
     readonly dualClockVerified: string;
     readonly faultLocalization: string;
+    readonly tabLightTower3D: string;
     readonly tabStarter: string;
     readonly tabEngine: string;
     readonly tabFilter: string;
@@ -149,7 +150,7 @@ export interface TranslationDictionary {
     }
   >;
   readonly scenarios: Record<
-    'starter' | 'engine' | 'filter' | 'heater_l0',
+    'starter' | 'engine' | 'filter' | 'heater_l0' | 'lighttower_3d',
     {
       readonly partTitle: string;
       readonly faultCode: string;
@@ -216,6 +217,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       pageTitle: 'Warranty Claim Adjudication Workbench',
       dualClockVerified: 'DUAL-CLOCK VERIFIED',
       faultLocalization: '3D BOM Fault Localization',
+      tabLightTower3D: 'BF-4LTHB7P (Live 3D)',
       tabStarter: 'Starter Motor',
       tabEngine: 'Kubota OEM',
       tabFilter: 'Air Filter',
@@ -434,6 +436,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         settledMessage:
           'Credit Memo CM-2026-4425 ($460.00 CAD) issued; IGN-MOD-750 queued for P4 BOM enrichment.',
       },
+      lighttower_3d: {
+        partTitle: 'BlueForce 4LTHB7+ ComAp Control & 10kW Load Bank',
+        faultCode: 'COMAP-CAN-07 (Contactor Weld & Controller Alarm)',
+        verdictLabel: 'LIVE 3D BOM MATCHED · SPLIT PAYOUT',
+        verdictSummary:
+          '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; ComAp IL4-AMF25 controller (#07) auto-routed to ComAp pass-through subrogation.',
+        overrideReason: '',
+        actionLabel: 'Issue Credit Memo & ComAp Packet',
+        settledMessage:
+          'Credit Memo CM-2026-4431 ($427.50 CAD) issued; ComAp packet SUB-CA-3108 queued.',
+      },
     },
   },
   zh: {
@@ -489,6 +502,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       pageTitle: '质保理赔与人工费核定工作台',
       dualClockVerified: '双维度时钟已核验',
       faultLocalization: '3D BOM 故障部件定位',
+      tabLightTower3D: 'BF-4LTHB7P (实时 3D)',
       tabStarter: '起动马达',
       tabEngine: '久保田 OEM 发动机',
       tabFilter: '空气滤芯',
@@ -706,6 +720,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         actionLabel: '核准 L0 兜底赔付并签发贷项单',
         settledMessage:
           '贷项凭证 CM-2026-4425（$460.00 CAD）已签发，并将 IGN-MOD-750 推送给 P4 沉淀为 ProductAssoc / SRT 候选。',
+      },
+      lighttower_3d: {
+        partTitle: 'BlueForce 4LTHB7+ ComAp 控制柜与 10kW 假负载',
+        faultCode: 'COMAP-CAN-07（接触器粘连与主控通信告警）',
+        verdictLabel: '实时 3D BOM 命中 · 混合拆单核定',
+        verdictSummary:
+          '1 年 / 1,500 小时双维质保时钟全部通过（6.2 月 / 486 小时）。假负载接触器（#06）与 1.5h SRT 工时核准赔付 $427.50 CAD；ComAp IL4-AMF25 主控模块（#07）自动拆分路由 ComAp 原厂穿透追偿。',
+        overrideReason: '',
+        actionLabel: '签发贷项单并生成 ComAp 追偿包',
+        settledMessage:
+          '贷项凭证 CM-2026-4431（$427.50 CAD）已签发，ComAp 追偿包 SUB-CA-3108 已入队。',
       },
     },
   },

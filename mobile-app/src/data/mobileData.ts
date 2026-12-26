@@ -6,6 +6,7 @@ export interface MobileAsset {
   readonly maturityLevel: 'L3' | 'L2' | 'L0';
   readonly has3DModel: boolean;
   readonly hasBom: boolean;
+  readonly hasLiveGlb?: boolean;
   readonly descEn: string;
   readonly descZh: string;
   readonly site: string;
@@ -20,7 +21,7 @@ export interface MobileAsset {
 }
 
 export interface CutawayPart {
-  readonly id: '01' | '02' | '03' | '04';
+  readonly id: string;
   readonly code: string;
   readonly nameEn: string;
   readonly nameZh: string;
@@ -54,6 +55,25 @@ export interface SyncQueueItem {
 }
 
 export const MOBILE_ASSETS: readonly MobileAsset[] = [
+  {
+    serial: 'PH-BF4L-2026-00418',
+    model: 'BF-4LTHB7P',
+    maturityLevel: 'L3',
+    has3DModel: true,
+    hasBom: true,
+    hasLiveGlb: true,
+    descEn: 'BlueForce 4LTHB7+ Mobile Hydraulic LED Tower',
+    descZh: 'BlueForce 4LTHB7+ 移动液压 LED 照明灯塔',
+    site: 'Grande Prairie Pad #08, AB',
+    tempC: -26,
+    monthsUsed: 6.2,
+    monthsMax: 12.0,
+    hoursUsed: 486.0,
+    hoursMax: 1500,
+    inWarranty: true,
+    engineOem: 'Kohler KDI1903TCR (37kW)',
+    engineSn: 'KH-1903-260418',
+  },
   {
     serial: 'PH-G100-2024-88412',
     model: 'G100-T4F',
@@ -239,7 +259,137 @@ export const LT20_BOM_PARTS: readonly CutawayPart[] = [
   },
 ];
 
+export const BLUEFORCE_BOM_PARTS: readonly CutawayPart[] = [
+  {
+    id: '01',
+    code: 'BF-4LTHB7P-ASM01',
+    nameEn: '4×350W LED Floodlights & T-Bar',
+    nameZh: '4× LED 泛光灯与 T 型横梁',
+    owner: 'Host OEM Direct',
+    srtHours: 1.2,
+    rmaRequired: true,
+    rmaNoteEn: 'Return failed LED driver within 30 days',
+    rmaNoteZh: '需在 30 天内退回故障 LED 驱动',
+    coldNoteEn: 'Check waterproof gland seals at -26°C.',
+    coldNoteZh: '-26°C 极寒工况须检查防水接头密封圈。',
+    topPct: 16,
+    leftPct: 50,
+  },
+  {
+    id: '02',
+    code: 'BF-4LTHB7P-ASM02',
+    nameEn: '6-Stage Hydraulic Mast & Swivel',
+    nameZh: '6 级液压伸缩桅杆与旋转头',
+    owner: 'Host OEM Direct',
+    srtHours: 3.5,
+    rmaRequired: true,
+    rmaNoteEn: 'Return hydraulic lock valve core',
+    rmaNoteZh: '液压锁阀旧件需退回验真',
+    coldNoteEn: 'Verify arctic ISO VG 15 hydraulic oil level.',
+    coldNoteZh: '检查 ISO VG 15 极寒液压油液位。',
+    topPct: 35,
+    leftPct: 50,
+  },
+  {
+    id: '04',
+    code: 'BF-4LTHB7P-ASM04',
+    nameEn: 'Kohler KDI1903TCR Diesel Engine',
+    nameZh: 'Kohler 柴油发动机总成',
+    owner: 'Kohler Pass-Through',
+    srtHours: 4.5,
+    rmaRequired: true,
+    rmaNoteEn: 'Auto-routes to Kohler pass-through subrogation',
+    rmaNoteZh: '自动触发 Kohler 原厂穿透追偿',
+    coldNoteEn: 'Check glow plugs and cold-start heater relay.',
+    coldNoteZh: '检查预热塞与低温启动继电器。',
+    topPct: 58,
+    leftPct: 45,
+    isAmber: true,
+  },
+  {
+    id: '05',
+    code: 'BF-4LTHB7P-ASM05',
+    nameEn: 'Leroy-Somer Brushless Alternator',
+    nameZh: 'Leroy-Somer 无刷发电机',
+    owner: 'Nidec Leroy-Somer',
+    srtHours: 3.0,
+    rmaRequired: true,
+    rmaNoteEn: 'Pass-through recovery via Nidec Leroy-Somer',
+    rmaNoteZh: '路由 Nidec Leroy-Somer 原厂追偿',
+    coldNoteEn: 'Measure AVR excitation voltage at no-load.',
+    coldNoteZh: '空载测量 AVR 励磁电压是否稳定。',
+    topPct: 60,
+    leftPct: 60,
+  },
+  {
+    id: '06',
+    code: 'BF-4LTHB7P-ASM06',
+    nameEn: '10kW Smart Load Bank',
+    nameZh: '10 kW 内置智能假负载',
+    owner: 'Host OEM Direct',
+    srtHours: 1.5,
+    rmaRequired: true,
+    rmaNoteEn: 'Return welded contactor within 30 days',
+    rmaNoteZh: '粘连接触器需在 30 天内退回验真',
+    coldNoteEn: 'Inspect resistor bank contactor coil at -26°C.',
+    coldNoteZh: '检查 -26°C 下电阻假负载接触器线圈。',
+    topPct: 46,
+    leftPct: 56,
+    isAmber: true,
+  },
+  {
+    id: '07',
+    code: 'BF-4LTHB7P-ASM07',
+    nameEn: 'ComAp IL4-AMF25 Control Cabinet',
+    nameZh: '左侧机罩与 ComAp 控制柜',
+    owner: 'ComAp Pass-Through',
+    srtHours: 1.5,
+    rmaRequired: true,
+    rmaNoteEn: 'Return ComAp controller for pass-through recovery',
+    rmaNoteZh: '退回 ComAp 主控模块走原厂穿透追偿',
+    coldNoteEn: 'Check CAN-bus harness pins for frost condensation.',
+    coldNoteZh: '排查 CAN 总线插针低温凝露。',
+    topPct: 52,
+    leftPct: 30,
+    isFault: true,
+  },
+  {
+    id: '11',
+    code: 'BF-4LTHB7P-ASM11',
+    nameEn: '223L Fuel Tank & 12V HPU',
+    nameZh: '223 L 燃油箱与 12V 液压站',
+    owner: 'Host OEM Direct',
+    srtHours: 2.0,
+    rmaRequired: false,
+    rmaNoteEn: 'Photo log of containment pan required',
+    rmaNoteZh: '拍照留存防漏盘密封状态即可',
+    coldNoteEn: 'Confirm winter #1 diesel anti-gel additive.',
+    coldNoteZh: '确认已加注冬季低温防凝柴油。',
+    topPct: 72,
+    leftPct: 50,
+  },
+  {
+    id: '12',
+    code: 'BF-4LTHB7P-ASM12',
+    nameEn: '110% Containment Trailer Chassis',
+    nameZh: '110% 防漏拖车底盘与支腿',
+    owner: 'Host OEM Direct',
+    srtHours: 2.5,
+    rmaRequired: false,
+    rmaNoteEn: 'Structural weld photo verification',
+    rmaNoteZh: '焊缝与支腿结构拍照核验',
+    coldNoteEn: 'Verify outrigger locking pins clear of ice.',
+    coldNoteZh: '检查支腿锁销无结冰卡滞。',
+    topPct: 82,
+    leftPct: 50,
+  },
+];
+
 export const DEFAULT_MEMO_BY_MODEL: Record<string, { readonly en: string; readonly zh: string }> = {
+  'BF-4LTHB7P': {
+    en: '“-26°C night shift: ComAp IL4-AMF25 CAN alarm tripped during 10kW load bank cycle; tapped #07 directly on live 3D GLB.”',
+    zh: '“-26°C 夜班照明期间 ComAp 控制柜报通信告警，已在 Three.js 3D 爆炸模型中直接点选 #07 控制柜定位。”',
+  },
   'G100-T4F': {
     en: '“-28°C mounting bolt seized; propane torch thaw took ~0.6h extra.”',
     zh: '“-28°C 安装螺栓锈死冻住，烤枪解冻额外耗时约 0.6 小时。”',
@@ -293,6 +443,12 @@ export const INITIAL_SYNC_QUEUE: readonly SyncQueueItem[] = [
 ];
 
 export const OFFLINE_PACKS = [
+  {
+    id: 'bf-glb',
+    titleEn: 'BF-4LTHB7P Three.js 3D Exploded GLB',
+    titleZh: 'BF-4LTHB7P Three.js 3D 爆炸模型包',
+    meta: 'PG_BYTEA · 1.37 MB',
+  },
   {
     id: 'bom',
     titleEn: 'G100-T4F 3D Cutaway BOM',

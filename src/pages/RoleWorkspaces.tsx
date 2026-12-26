@@ -26,6 +26,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { BlueForceThreeViewer } from '@/components/twin/BlueForceThreeViewer';
 import {
   ANNUAL_EXCLUSIVITY_QUOTA_CAD,
   DEALER_CONTEXT,
@@ -358,24 +359,9 @@ export const EngineeringBomView: React.FC = () => {
   const [selectedModel, setSelectedModel] = React.useState<'BF-4LTHB7P' | 'G100-T4F'>('BF-4LTHB7P');
   const [activeCallout, setActiveCallout] = React.useState<string>('#04');
   const [fullscreen3D, setFullscreen3D] = React.useState(false);
-  const iframeRef = React.useRef<HTMLIFrameElement>(null);
-  const modalIframeRef = React.useRef<HTMLIFrameElement>(null);
-
-  React.useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'fieldtwin:calloutSelected' && typeof event.data.callout === 'string') {
-        setActiveCallout(event.data.callout);
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, []);
 
   const handleSelectCallout = React.useCallback((callout: string) => {
     setActiveCallout(callout);
-    const payload = { type: 'fieldtwin:selectCallout', callout };
-    iframeRef.current?.contentWindow?.postMessage(payload, '*');
-    modalIframeRef.current?.contentWindow?.postMessage(payload, '*');
   }, []);
 
   const catalogProducts = [
@@ -605,11 +591,12 @@ export const EngineeringBomView: React.FC = () => {
                   {isZh ? '全屏检视' : 'Fullscreen'}
                 </Button>
               </div>
-              <iframe
-                ref={iframeRef}
-                src="/twins/blueforce-4lthb7/viewer_threejs.html?embed=1&manifest=/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json"
-                title="BlueForce 4LTHB7+ Interactive 3D Exploded Twin"
-                className="h-[380px] w-full border-0 bg-[#0d1117]"
+              <BlueForceThreeViewer
+                activeCallout={activeCallout}
+                onSelectCallout={(c) => setActiveCallout(c)}
+                compact
+                isZh={isZh}
+                className="h-[390px] w-full"
               />
               <div className="border-t border-hairline bg-canvas px-4 py-2 text-[11px] text-slate-muted">
                 {isZh
@@ -768,11 +755,11 @@ export const EngineeringBomView: React.FC = () => {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <iframe
-            ref={modalIframeRef}
-            src="/twins/blueforce-4lthb7/viewer_threejs.html?manifest=/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json"
-            title="BlueForce 4LTHB7+ Fullscreen 3D Exploded Twin"
-            className="h-full w-full flex-1 rounded-b-[10px] border border-white/15 bg-[#0d1117]"
+          <BlueForceThreeViewer
+            activeCallout={activeCallout}
+            onSelectCallout={(c) => setActiveCallout(c)}
+            isZh={isZh}
+            className="h-full w-full flex-1 rounded-b-[10px] border border-white/15"
           />
         </div>
       )}

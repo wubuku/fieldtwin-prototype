@@ -78,10 +78,12 @@ export interface EvidencePhoto {
 }
 
 export interface WarrantyScenario {
-  readonly id: 'starter' | 'engine' | 'filter' | 'heater_l0';
+  readonly id: 'starter' | 'engine' | 'filter' | 'heater_l0' | 'lighttower_3d';
   readonly maturityLevel: 'L3' | 'L2' | 'L0';
   readonly has3DModel: boolean;
   readonly hasBom: boolean;
+  readonly twinManifestUrl?: string;
+  readonly defaultCallout?: string;
   readonly assetSerial: string;
   readonly assetModelEn: string;
   readonly assetModelZh: string;
@@ -448,7 +450,154 @@ const HEATER_L0_ASSET_CONTEXT = {
   },
 } as const;
 
-export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heater_l0', WarrantyScenario> = {
+const LIGHTTOWER_3D_ASSET_CONTEXT = {
+  assetSerial: 'PH-BF4L-2026-00418',
+  assetModelEn: 'BlueForce 4LTHB7+ Mobile Hydraulic LED Lighting Tower (18kW)',
+  assetModelZh: 'BlueForce 4LTHB7+ 移动液压 LED 照明灯塔 (18kW)',
+  productCode: 'BF-4LTHB7P',
+  shippedDate: '2026-04-12',
+  commissioningDate: '2026-06-18',
+  stockGraceMonths: 6,
+  stockWaitMonths: 2.2,
+  monthsElapsed: 6.2,
+  monthsLimit: 12,
+  hoursLogged: 486.0,
+  hoursLimit: 1500,
+  evidencePhotos: [
+    {
+      id: 'hourmeter',
+      title: 'ComAp IL4-AMF25 Runtime Log',
+      titleEn: 'ComAp IL4-AMF25 Runtime Log',
+      titleZh: 'ComAp IL4-AMF25 控制屏工时读数',
+      subtitle: 'Control Cabinet Display · -26°C Night Shift',
+      subtitleEn: 'Control Cabinet Display · -26°C Night Shift',
+      subtitleZh: '左侧控制柜显示屏 · -26°C 夜班照明现场',
+      imageSrc: ASSETS.evidenceHourMeter,
+      ocrExtracted: '00486.0 HRS',
+      confidence: 'OCR 99.6% · PASS (< 1,500 HRS)',
+      confidenceEn: 'OCR 99.6% · PASS (< 1,500 HRS)',
+      confidenceZh: 'OCR 99.6% · 通过（< 1,500 HRS）',
+      capturedAt: '2026-12-25 04:18 MST',
+    },
+    {
+      id: 'nameplate',
+      title: 'Trailer Chassis Serial Plate',
+      titleEn: 'Trailer Chassis Serial Plate',
+      titleZh: '拖车底盘铆接序列号铭牌',
+      subtitle: 'BlueForce 4LTHB7+ · PH-BF4L-2026-00418',
+      subtitleEn: 'BlueForce 4LTHB7+ · PH-BF4L-2026-00418',
+      subtitleZh: 'BlueForce 4LTHB7+ · PH-BF4L-2026-00418',
+      imageSrc: ASSETS.evidenceSerialPlate,
+      ocrExtracted: 'PH-BF4L-2026-00418',
+      confidence: 'MATCH · 100% VERIFIED',
+      confidenceEn: 'MATCH · 100% VERIFIED',
+      confidenceZh: '匹配 · 100% 核验通过',
+      capturedAt: '2026-12-25 04:19 MST',
+    },
+  ] as readonly EvidencePhoto[],
+  dispatchNote: {
+    technician: 'Dave Kowalski',
+    truck: 'Service Truck #7 · Red Deer Mobile Unit',
+    siteEn: 'Grande Prairie Drilling Pad #08, AB',
+    siteZh: '阿尔伯塔省 Grande Prairie 8 号钻井平台',
+    ambientTempEn: '-26°C (-15°F) Night Shift',
+    ambientTempZh: '-26°C (-15°F) 极寒夜班',
+    timestamp: 'Dec 25, 2026 · 04:15 MST',
+    quoteEn:
+      'Tower BF-4LTHB7P tripped ComAp IL4-AMF25 CAN-bus alarm during 10kW anti-wet-stacking load bank cycle at -26°C. Located #07 Control Cabinet & #06 Load Bank directly on the live 3D exploded GLB model; replaced welded contactor and logged ComAp module for pass-through recovery.',
+    quoteZh:
+      '灯塔 BF-4LTHB7P 在 -26°C 夜间运行 10kW 假负载防湿堆循环时触发 ComAp IL4-AMF25 通信告警。现场直接在 Three.js 3D 爆炸模型中点选 #07 控制柜与 #06 假负载，更换粘连接触器并将 ComAp 主控模块标记原厂穿透追偿。',
+  },
+} as const;
+
+export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heater_l0' | 'lighttower_3d', WarrantyScenario> = {
+  lighttower_3d: {
+    ...LIGHTTOWER_3D_ASSET_CONTEXT,
+    id: 'lighttower_3d',
+    maturityLevel: 'L3',
+    has3DModel: true,
+    hasBom: true,
+    twinManifestUrl: '/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json',
+    defaultCallout: '#07',
+    catalogMatchStatus: 'BOM_MATCHED',
+    claimNumber: 'WC-2026-0925',
+    pinX: 50,
+    pinY: 50,
+    partTitle: 'BlueForce 4LTHB7+ ComAp Control & 10kW Load Bank',
+    partNumber: 'BF-4LTHB7P-ASM07 / ASM06',
+    faultCode: 'COMAP-CAN-07 (Contactor Weld & Controller Alarm)',
+    verdictTone: 'moss',
+    verdictLabel: 'LIVE 3D BOM MATCHED · SPLIT PAYOUT',
+    verdictSummary:
+      '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; ComAp IL4-AMF25 controller (#07) auto-routed to ComAp pass-through subrogation.',
+    supportsColdWeatherOverride: false,
+    overrideDelta: 0,
+    overrideReason: '',
+    standardPayout: 427.5,
+    actionLabel: 'Issue Credit Memo & ComAp Packet',
+    settledMessage: 'Credit Memo CM-2026-4431 ($427.50 CAD) issued; ComAp packet SUB-CA-3108 queued.',
+    lineItems: [
+      {
+        code: 'BF-4LTHB7P-ASM06',
+        description: '10kW Load Bank Power Contactor (Callout #06)',
+        claimedQty: '1 EA',
+        approvedQty: '1 EA',
+        unitRate: 240,
+        claimedAmount: 240,
+        approvedAmount: 240,
+        ruleNote: 'Host OEM Direct · 100% Covered',
+        status: 'APPROVED',
+      },
+      {
+        code: 'LBR-SRT-BF07',
+        description: 'Control Cabinet & Load Bank Diagnostic (SRT #07)',
+        claimedQty: '1.50 HRS',
+        approvedQty: '1.50 HRS',
+        unitRate: 125,
+        claimedAmount: 187.5,
+        approvedAmount: 187.5,
+        ruleNote: 'Within Published SRT Cap (1.5h)',
+        status: 'APPROVED',
+      },
+      {
+        code: 'BF-4LTHB7P-ASM07',
+        description: 'ComAp IL4-AMF25 Controller Module (Callout #07)',
+        claimedQty: '1 EA',
+        approvedQty: 'OEM DIRECT',
+        unitRate: 680,
+        claimedAmount: 680,
+        approvedAmount: 0,
+        ruleNote: 'Routed to ComAp Pass-Through Subrogation',
+        status: 'OEM_PASSTHROUGH',
+      },
+    ],
+    checklist: [
+      {
+        ruleId: 'CHK-01',
+        label: 'Calendar Clock (12 Months · Light Tower Policy)',
+        detail: '6.2 months elapsed since PDI (2026-06-18); 2.2m stock ≤ 6m grace',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-02',
+        label: 'Engine Hour Clock (1,500 Hours)',
+        detail: '486.0 HRS verified via ComAp IL4-AMF25 display OCR (99.6%)',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-03',
+        label: 'Live Three.js 3D Mesh → ProductAssoc Binding',
+        detail: 'Clicked #07 (Canopy_Left_/ComAp_) & #06 (LoadBank_) matched PG BYTEA manifest',
+        passed: true,
+      },
+      {
+        ruleId: 'CHK-04',
+        label: 'Mixed OEM Split Routing (Host OEM + ComAp)',
+        detail: 'Host OEM contactor paid ($427.50); ComAp controller split to subrogation',
+        passed: true,
+      },
+    ],
+  },
   starter: {
     ...G100_ASSET_CONTEXT,
     id: 'starter',

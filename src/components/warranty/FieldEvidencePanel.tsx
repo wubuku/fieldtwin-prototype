@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { BlueForceThreeViewer, type TwinBomGroup } from '@/components/twin/BlueForceThreeViewer';
 import { cn } from '@/lib/utils';
 import {
   ASSETS,
@@ -28,6 +29,7 @@ export interface FieldEvidencePanelProps {
 }
 
 const SCENARIO_LIST: readonly WarrantyScenario[] = [
+  WARRANTY_SCENARIOS.lighttower_3d,
   WARRANTY_SCENARIOS.starter,
   WARRANTY_SCENARIOS.engine,
   WARRANTY_SCENARIOS.filter,
@@ -41,6 +43,15 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
 }) => {
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
+  const [activeCallout, setActiveCallout] = React.useState<string>(scenario.defaultCallout ?? '#07');
+  const [selectedGroup, setSelectedGroup] = React.useState<TwinBomGroup | null>(null);
+
+  React.useEffect(() => {
+    if (scenario.defaultCallout) {
+      setActiveCallout(scenario.defaultCallout);
+      setSelectedGroup(null);
+    }
+  }, [scenario.id, scenario.defaultCallout]);
 
   return (
     <div className="space-y-5">
@@ -82,20 +93,63 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                       : 'border border-hairline bg-canvas text-slate-muted hover:text-ink dark:border-zinc-700 dark:bg-zinc-900',
                   )}
                 >
-                  {item.id === 'starter'
-                    ? t.warranty.tabStarter
-                    : item.id === 'engine'
-                      ? t.warranty.tabEngine
-                      : item.id === 'filter'
-                        ? t.warranty.tabFilter
-                        : t.warranty.tabHeaterL0}
+                  {item.id === 'lighttower_3d'
+                    ? t.warranty.tabLightTower3D
+                    : item.id === 'starter'
+                      ? t.warranty.tabStarter
+                      : item.id === 'engine'
+                        ? t.warranty.tabEngine
+                        : item.id === 'filter'
+                          ? t.warranty.tabFilter
+                          : t.warranty.tabHeaterL0}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {scenario.has3DModel ? (
+        {scenario.twinManifestUrl ? (
+          <div>
+            <BlueForceThreeViewer
+              manifestUrl={scenario.twinManifestUrl}
+              activeCallout={activeCallout}
+              onSelectCallout={(c, grp) => {
+                setActiveCallout(c);
+                if (grp) setSelectedGroup(grp);
+              }}
+              compact
+              isZh={isZh}
+              className="h-[360px] w-full"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-canvas px-4 py-2 text-[11px] dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex items-center gap-2 font-mono">
+                <span className="rounded bg-amber-signal px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {activeCallout}
+                </span>
+                <span className="font-semibold text-ink dark:text-zinc-100">
+                  {selectedGroup
+                    ? isZh
+                      ? selectedGroup.title
+                      : selectedGroup.title_en
+                    : isZh
+                      ? '左侧机罩与 ComAp IL4-AMF25 控制柜'
+                      : 'Left Canopy & ComAp IL4-AMF25 Control Cabinet'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 font-mono text-[10px] text-slate-muted">
+                <span>{selectedGroup?.product_code ?? 'BF-4LTHB7P-ASM07'}</span>
+                <span>·</span>
+                <span>SRT {(selectedGroup?.srt_hours ?? 1.5).toFixed(1)}h</span>
+                <span>·</span>
+                <span className="text-amber-signal">
+                  {selectedGroup
+                    ? (selectedGroup.pass_through_oem_name ?? (isZh ? '主机厂直保' : 'Host OEM'))
+                    : 'ComAp OEM'}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : scenario.has3DModel ? (
           <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EAE8E2] drafting-grid">
             <img
               src={ASSETS.heroGeneratorTwin}
@@ -103,7 +157,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
               className="h-full w-full object-cover"
             />
 
-            {SCENARIO_LIST.filter((item) => item.has3DModel).map((item) => {
+            {SCENARIO_LIST.filter((item) => item.has3DModel && !item.twinManifestUrl).map((item) => {
               const isSelected = item.id === scenario.id;
               return (
                 <button

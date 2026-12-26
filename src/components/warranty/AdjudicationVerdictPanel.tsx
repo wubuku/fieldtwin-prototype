@@ -75,6 +75,22 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
     label: 'missing_srt_action = APPLY_DEFAULT_CAP_THEN_REVIEW',
     detail: '无 SRT 基线 — 按默认 2.0h 兜底封顶（$250 @ $125/h）并转 P1 核定',
   },
+  'lighttower_3d:CHK-01': {
+    label: '日历质保时钟（12 个月 · 照明灯塔政策）',
+    detail: '自 PDI（2026-06-18）起已运行 6.2 个月；在库 2.2 月 ≤ 6 月宽限',
+  },
+  'lighttower_3d:CHK-02': {
+    label: '运行小时时钟（1,500 小时）',
+    detail: 'ComAp IL4-AMF25 控制屏 OCR 核验 486.0 HRS（置信度 99.6%）',
+  },
+  'lighttower_3d:CHK-03': {
+    label: '实时 Three.js 3D 网格 → ProductAssoc 绑定',
+    detail: '点选 #07 (Canopy_Left_/ComAp_) 与 #06 (LoadBank_) 已命中 PG BYTEA Manifest',
+  },
+  'lighttower_3d:CHK-04': {
+    label: '混合原厂拆单路由（主机厂直保 + ComAp 穿透）',
+    detail: '假负载接触器与工时核定 $427.50；ComAp 主控模块自动拆单至原厂追偿',
+  },
 };
 
 const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly ruleNote: string }> = {
@@ -113,6 +129,18 @@ const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly rule
   'LBR-FBK-200': {
     description: '现场燃烧器诊断与更换工时（无 SRT 基线）',
     ruleNote: '命中 fallback_policy.default_labor_cap_hours（2.0h 封顶）',
+  },
+  'BF-4LTHB7P-ASM06': {
+    description: '10kW 假负载主功率接触器（3D 标号 #06）',
+    ruleNote: '主机厂直保 · 100% 赔付',
+  },
+  'LBR-SRT-BF07': {
+    description: '控制柜与假负载诊断更换工时（SRT #07）',
+    ruleNote: '未超标准工时上限（SRT 1.5h）',
+  },
+  'BF-4LTHB7P-ASM07': {
+    description: 'ComAp IL4-AMF25 智能主控模块（3D 标号 #07）',
+    ruleNote: '自动路由 ComAp 原厂穿透追偿',
   },
 };
 

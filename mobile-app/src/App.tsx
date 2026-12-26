@@ -26,6 +26,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  BLUEFORCE_BOM_PARTS,
   CUTAWAY_PARTS,
   DEFAULT_MEMO_BY_MODEL,
   INITIAL_SYNC_QUEUE,
@@ -37,6 +38,7 @@ import {
   type MobileLocale,
   type SyncQueueItem,
 } from './data/mobileData';
+import { MobileThreeTwinViewer } from './components/MobileThreeTwinViewer';
 
 type TabId = 'capture' | 'twin' | 'queue' | 'assets';
 
@@ -50,7 +52,7 @@ const App: React.FC = () => {
   const [isOnline, setIsOnline] = React.useState(false);
   const [wifiOnly, setWifiOnly] = React.useState(true);
   const [assetIdx, setAssetIdx] = React.useState(0);
-  const [partId, setPartId] = React.useState<CutawayPart['id']>('03');
+  const [partId, setPartId] = React.useState<CutawayPart['id']>('07');
   const [freeformPart, setFreeformPart] = React.useState('IGN-MOD-750');
   const [coldFlag, setColdFlag] = React.useState(true);
   const [recording, setRecording] = React.useState(false);
@@ -115,7 +117,11 @@ const App: React.FC = () => {
 
   const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
   const activeBomParts: readonly CutawayPart[] =
-    asset.model === 'LT20-LED' ? LT20_BOM_PARTS : CUTAWAY_PARTS;
+    asset.model === 'BF-4LTHB7P'
+      ? BLUEFORCE_BOM_PARTS
+      : asset.model === 'LT20-LED'
+        ? LT20_BOM_PARTS
+        : CUTAWAY_PARTS;
   const part: CutawayPart =
     activeBomParts.find((p) => p.id === partId) ?? activeBomParts[0];
   const defaultMemo = DEFAULT_MEMO_BY_MODEL[asset.model] ?? DEFAULT_MEMO_BY_MODEL['G100-T4F'];
@@ -130,7 +136,7 @@ const App: React.FC = () => {
   const selectAssetByIndex = (nextIdx: number) => {
     const nextAsset = MOBILE_ASSETS[nextIdx];
     setAssetIdx(nextIdx);
-    setPartId(nextAsset.model === 'G100-T4F' ? '03' : '01');
+    setPartId(nextAsset.model === 'BF-4LTHB7P' ? '07' : nextAsset.model === 'G100-T4F' ? '03' : '01');
     setMemoCustom(null);
   };
   const pendingItems = queue.filter((q) => q.status !== 'synced');
@@ -673,84 +679,92 @@ const App: React.FC = () => {
 
           {tab === 'twin' && asset.has3DModel && (
             <div className="space-y-3.5">
-              {/* Interactive Cutaway */}
-              <section className="relative flex h-[310px] items-center justify-center overflow-hidden rounded-[12px] border border-hairline bg-viewport">
-                <img
-                  src="/assets/hero-generator-twin.jpg"
-                  alt="G100-T4F 3D Cutaway"
-                  className="h-full w-full object-contain p-2 transition-transform duration-300"
-                  style={{
-                    transform: `scale(${exploded ? 1.12 : 1}) rotate(${
-                      rotated ? 6 : 0
-                    }deg)`,
-                  }}
+              {/* Native Three.js 3D Exploded Viewer (BF-4LTHB7P) or Static Cutaway (G100-T4F) */}
+              {asset.hasLiveGlb ? (
+                <MobileThreeTwinViewer
+                  activeCallout={partId}
+                  onSelectCallout={(c) => setPartId(c)}
+                  isZh={isZh}
                 />
-                <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                  ISO-CUTAWAY · CACHED v2.4
-                </span>
-
-                {CUTAWAY_PARTS.map((p) => {
-                  const selected = p.id === partId;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setPartId(p.id)}
-                      style={{ top: `${p.topPct}%`, left: `${p.leftPct}%` }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 focus:outline-none"
-                    >
-                      {selected && p.isFault && (
-                        <span className="pin-pulse-ring absolute -inset-1 rounded-full bg-crimson" />
-                      )}
-                      <span
-                        className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold shadow ${
-                          p.isFault
-                            ? 'border-white bg-crimson text-white'
-                            : p.isAmber
-                              ? 'border-white bg-amber-signal text-white'
-                              : selected
-                                ? 'border-amber-signal bg-rail text-white'
-                                : 'border-ink bg-paper text-ink'
-                        }`}
-                      >
-                        {p.id}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setExploded((v) => !v)}
-                    className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-semibold ${
-                      exploded
-                        ? 'border-rail bg-rail text-white'
-                        : 'border-hairline bg-paper/95 text-ink'
-                    }`}
-                  >
-                    <Layers className="h-3 w-3" /> {isZh ? '放大' : 'Zoom'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRotated((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded border border-hairline bg-paper/95 px-2 py-1 font-mono text-[10px] font-semibold text-ink"
-                  >
-                    <RotateCw className="h-3 w-3" /> {isZh ? '旋转' : 'Rotate'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExploded(false);
-                      setRotated(false);
-                      setPartId('03');
+              ) : (
+                <section className="relative flex h-[310px] items-center justify-center overflow-hidden rounded-[12px] border border-hairline bg-viewport">
+                  <img
+                    src="/assets/hero-generator-twin.jpg"
+                    alt="G100-T4F 3D Cutaway"
+                    className="h-full w-full object-contain p-2 transition-transform duration-300"
+                    style={{
+                      transform: `scale(${exploded ? 1.12 : 1}) rotate(${
+                        rotated ? 6 : 0
+                      }deg)`,
                     }}
-                    className="inline-flex items-center gap-1 rounded border border-hairline bg-paper/95 px-2 py-1 font-mono text-[10px] font-semibold text-ink"
-                  >
-                    <RotateCcw className="h-3 w-3" /> {isZh ? '重置' : 'Reset'}
-                  </button>
-                </div>
-              </section>
+                  />
+                  <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
+                    ISO-CUTAWAY · CACHED v2.4
+                  </span>
+
+                  {CUTAWAY_PARTS.map((p) => {
+                    const selected = p.id === partId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPartId(p.id)}
+                        style={{ top: `${p.topPct}%`, left: `${p.leftPct}%` }}
+                        className="absolute -translate-x-1/2 -translate-y-1/2 focus:outline-none"
+                      >
+                        {selected && p.isFault && (
+                          <span className="pin-pulse-ring absolute -inset-1 rounded-full bg-crimson" />
+                        )}
+                        <span
+                          className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold shadow ${
+                            p.isFault
+                              ? 'border-white bg-crimson text-white'
+                              : p.isAmber
+                                ? 'border-white bg-amber-signal text-white'
+                                : selected
+                                  ? 'border-amber-signal bg-rail text-white'
+                                  : 'border-ink bg-paper text-ink'
+                          }`}
+                        >
+                          {p.id}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setExploded((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-semibold ${
+                        exploded
+                          ? 'border-rail bg-rail text-white'
+                          : 'border-hairline bg-paper/95 text-ink'
+                      }`}
+                    >
+                      <Layers className="h-3 w-3" /> {isZh ? '放大' : 'Zoom'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRotated((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded border border-hairline bg-paper/95 px-2 py-1 font-mono text-[10px] font-semibold text-ink"
+                    >
+                      <RotateCw className="h-3 w-3" /> {isZh ? '旋转' : 'Rotate'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExploded(false);
+                        setRotated(false);
+                        setPartId('03');
+                      }}
+                      className="inline-flex items-center gap-1 rounded border border-hairline bg-paper/95 px-2 py-1 font-mono text-[10px] font-semibold text-ink"
+                    >
+                      <RotateCcw className="h-3 w-3" /> {isZh ? '重置' : 'Reset'}
+                    </button>
+                  </div>
+                </section>
+              )}
 
               {/* Selected Part Detail */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
@@ -814,7 +828,7 @@ const App: React.FC = () => {
                 </div>
 
                 <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                  {CUTAWAY_PARTS.map((p) => (
+                  {activeBomParts.map((p) => (
                     <button
                       key={p.id}
                       type="button"

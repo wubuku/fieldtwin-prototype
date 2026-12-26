@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "fc08a1b888d039ff4fefda1801a88ebeb90109789ca68119d1b8592a3fe613af",
-    "bytes": 15505
+    "sha256": "86379ee1fd5a539b448a00adabdb3a45d57a4c2a494a5b5e2e288063e2c2e261",
+    "bytes": 17022
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "40b914baeda4b70b6f51d2be08a94843ca5cc25dcbb3f61ecd66f503581beee6",
-    "bytes": 1675640
+    "sha256": "ea0be76a62e2fd5b40872cd1b26e78c5c4040856cd8b098a6d42453666b899bc",
+    "bytes": 1685091
   },
   "gates": {
     "validate": "pass",
@@ -21,10 +21,32 @@
     "check": "pass",
     "browser-check": "not-run"
   },
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "code": "explainer/writing-sentence-length",
+      "severity": "warning",
+      "message": "Sentence has 73 reading units, above the configured zh limit of 50.",
+      "subject": {
+        "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
+        "line": 88,
+        "component": "prose",
+        "panelId": "conceptual-domain-model"
+      },
+      "evidence": {
+        "reason": "Sentence has 73 reading units, above the configured zh limit of 50.",
+        "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
+        "rule": "sentence-length",
+        "units": 73,
+        "limit": 50
+      },
+      "supportedFixes": [
+        "Split at a logical action or condition boundary while preserving qualifications and causal links."
+      ]
+    }
+  ],
   "diagnosticSummary": {
-    "total": 0,
-    "shown": 0,
+    "total": 1,
+    "shown": 1,
     "truncated": false
   },
   "evidence": {
@@ -32,7 +54,7 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 1146,
+  "durationMs": 1087,
   "browserCheck": {
     "requested": false,
     "ran": false

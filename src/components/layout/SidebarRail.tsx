@@ -256,10 +256,10 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
       <div className="hidden border-t border-zinc-800/90 p-4 lg:block">
         <div className="mb-3 flex items-center justify-between rounded-[6px] bg-zinc-900/90 px-3 py-2 font-mono text-[11px]">
           <span className="flex items-center gap-1.5 text-zinc-400">
-            <Radio className="h-3.5 w-3.5 text-emerald-400" />
+            <Radio className="h-3.5 w-3.5 text-green-400" />
             {t.nav.ruleEngine}
           </span>
-          <span className="text-emerald-400">{t.nav.ruleEngineStatus}</span>
+          <span className="text-green-400">{t.nav.ruleEngineStatus}</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 font-display text-xs font-semibold text-zinc-100">

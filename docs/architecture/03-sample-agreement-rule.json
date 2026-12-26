@@ -116,7 +116,7 @@
         "coverage_max_hours": 2000
       },
       {
-        "component_group": "CONTROLLER",
+        "component_group": "CONTROLLER_ECU",
         "oem_name": "ComAp",
         "routing_action": "ROUTE_TO_OEM_PARTNER",
         "coverage_duration_months": 24,

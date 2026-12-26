@@ -137,7 +137,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               </div>
             </div>
             <Badge tone={activeTier.id === 't3' ? 'moss' : 'amber'}>
-              {activeTier.name} · {activeTier.badge}
+              {isZh ? activeTier.nameZh : activeTier.name} · {activeTier.badge}
             </Badge>
           </div>
 
@@ -166,7 +166,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                     </span>
                   </div>
                   <div className="mt-1 text-xs font-medium text-ink dark:text-zinc-200">
-                    {tier.name}
+                    {isZh ? tier.nameZh : tier.name}
                   </div>
                 </div>
               );
@@ -199,7 +199,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                  {t.rebates.accruedRebate} ({calcMode})
+                  {t.rebates.accruedRebate} (
+                  {isZh
+                    ? calcMode === 'CLIFF_RETROACTIVE'
+                      ? '全额追溯 · CLIFF_RETROACTIVE'
+                      : '超额累进 · INCREMENTAL'
+                    : calcMode}
+                  )
                 </span>
                 <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-moss">
                   {formatCad(rebateEarnedCad)}
@@ -332,9 +338,9 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       pass_through_oems: [
         'Kubota (36m/3000h)',
         'Stamford (24m/2000h)',
-        'Kohler (24m/2000h)',
+        'Kohler (36m/3000h)',
         'Nidec Leroy-Somer (24m/2000h)',
-        'ComAp (24m)',
+        'ComAp (24m/2000h)',
       ],
       fallback_policy: {
         allow_whole_unit_claim: true,
@@ -388,7 +394,9 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                   <td className="whitespace-nowrap px-5 py-3 font-mono font-medium tabular-nums text-ink dark:text-zinc-100">
                     {row.invoiceNo}
                   </td>
-                  <td className="px-5 py-3 text-ink dark:text-zinc-200">{row.model}</td>
+                  <td className="px-5 py-3 text-ink dark:text-zinc-200">
+                    {isZh ? (row.modelZh ?? row.model) : row.model}
+                  </td>
                   <td className="whitespace-nowrap px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
                     {row.units > 0 ? `+${row.units}` : row.units}
                   </td>
@@ -410,7 +418,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                             : 'moss'
                       }
                     >
-                      {row.status}
+                      {isZh
+                        ? row.status === 'POSTED'
+                          ? '已过账'
+                          : row.status === 'REVERSED'
+                            ? '已冲销'
+                            : '模拟试算'
+                        : row.status}
                     </Badge>
                   </td>
                 </tr>

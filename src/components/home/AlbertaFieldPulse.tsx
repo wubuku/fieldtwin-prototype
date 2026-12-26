@@ -50,7 +50,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                 {t.home.coldAdvisory}
               </span>
               <span className="font-mono text-[11px] text-zinc-300">
-                RED DEER PAD #14, AB
+                {isZh ? '阿尔伯塔省 · 红鹿 14 号井场' : 'RED DEER PAD #14, AB'}
               </span>
             </div>
             <div className="max-w-md">
@@ -183,7 +183,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {formatCadCompact(netYtdCad)}
                   </div>
                   <span className="font-mono text-[10px] text-moss">
-                    {currentTier.name.split(' · ')[0].toUpperCase()} ({currentTier.badge})
+                    {isZh ? currentTier.shortZh : currentTier.name.split(' · ')[0].toUpperCase()} ({currentTier.badge})
                   </span>
                 </div>
 

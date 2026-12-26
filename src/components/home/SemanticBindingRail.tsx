@@ -156,7 +156,7 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
 
           <div className="space-y-1 border-t border-zinc-800 pt-3 md:col-span-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
             <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-green-400" />
               <span>{activeCopy.field2Label}</span>
             </div>
             <div className="text-xs font-medium text-zinc-100">

@@ -8,10 +8,12 @@ import {
   Languages,
   Layers,
   Lock,
+  MapPin,
   Mic,
   MicOff,
   Package,
   QrCode,
+  Radio,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -42,7 +44,7 @@ import { MobileThreeTwinViewer } from './components/MobileThreeTwinViewer';
 
 type TabId = 'capture' | 'twin' | 'queue' | 'assets';
 
-const QUEUE_KEY = 'fieldtwin_mobile_sync_queue_v1';
+const QUEUE_KEY = 'fieldtwin_mobile_sync_queue_v2';
 
 const App: React.FC = () => {
   const [locale, setLocale] = React.useState<MobileLocale>('zh');
@@ -56,6 +58,7 @@ const App: React.FC = () => {
   const [partId, setPartId] = React.useState<CutawayPart['id']>('07');
   const [freeformPart, setFreeformPart] = React.useState('IGN-MOD-750');
   const [coldFlag, setColdFlag] = React.useState(true);
+  const [issueFromTruck, setIssueFromTruck] = React.useState(true);
   const [recording, setRecording] = React.useState(false);
   const [extraPhotos, setExtraPhotos] = React.useState(0);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
@@ -165,6 +168,8 @@ const App: React.FC = () => {
     const l0LabelZh = freeformPart.trim()
       ? `L0 单品直报 · 自由/OCR 料号 ${freeformPart.trim()}`
       : `L0 整机直接报修（${asset.model}）`;
+    const issuanceSuffixEn = issueFromTruck ? ` · ItemIssuance ${asset.truckBin}` : '';
+    const issuanceSuffixZh = issueFromTruck ? ` · 领料 ${asset.truckBin}` : '';
     const newItem: SyncQueueItem = {
       id: newId,
       assetSerial: asset.serial,
@@ -174,10 +179,12 @@ const App: React.FC = () => {
       summaryZh: !asset.hasBom
         ? l0LabelZh
         : `${part.nameZh}${coldFlag ? '（已标记极寒覆写）' : ''}`,
-      detailEn: `${3 + extraPhotos} photos + 1 voice memo`,
-      detailZh: `${3 + extraPhotos} 张照片 + 1 条语音手记`,
+      detailEn: `${3 + extraPhotos} photos + 1 voice memo${issuanceSuffixEn}`,
+      detailZh: `${3 + extraPhotos} 张照片 + 1 条语音${issuanceSuffixZh}`,
       sizeLabel: `${(3.8 + extraPhotos * 0.9).toFixed(1)} MB`,
       status: isOnline ? 'ready' : 'waiting',
+      custRequestStatus: 'DRAFT',
+      itemIssuanceBin: issueFromTruck ? asset.truckBin : undefined,
       createdAt: new Date().toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
@@ -186,8 +193,8 @@ const App: React.FC = () => {
     setQueue((prev) => [newItem, ...prev]);
     showToast(
       isZh
-        ? `已存入本地离线队列 · ${newId}`
-        : `Saved to offline queue · ${newId}`,
+        ? `已存入离线队列 · ${newId} (DRAFT)`
+        : `Saved to offline queue · ${newId} (DRAFT)`,
     );
   };
 
@@ -210,17 +217,19 @@ const App: React.FC = () => {
     }
     setQueue((prev) =>
       prev.map((item) =>
-        item.status === 'conflict' ? item : { ...item, status: 'synced' },
+        item.status === 'conflict'
+          ? item
+          : { ...item, status: 'synced', custRequestStatus: 'SUBMITTED' },
       ),
     );
     showToast(
       networkMode === 'wifi'
         ? isZh
-          ? '已通过 Wi-Fi 同步所有无冲突草稿至云端'
-          : 'Synced all non-conflict drafts over Wi-Fi'
+          ? '已通过 Wi-Fi 同步草稿，状态跃迁至 SUBMITTED'
+          : 'Synced drafts over Wi-Fi → CustRequestStatus SUBMITTED'
         : isZh
-          ? '已通过 LTE 同步所有无冲突草稿至云端'
-          : 'Synced all non-conflict drafts over LTE',
+          ? '已通过 LTE 同步草稿，状态跃迁至 SUBMITTED'
+          : 'Synced drafts over LTE → CustRequestStatus SUBMITTED',
     );
   };
 
@@ -232,6 +241,7 @@ const App: React.FC = () => {
           ? {
               ...item,
               status: isOnline ? 'synced' : 'ready',
+              custRequestStatus: isOnline ? 'SUBMITTED' : 'DRAFT',
               summaryEn: `Resolved (${choice === 'local' ? '2,104h' : '2,118h'} selected)`,
               summaryZh: `已解决（选用${choice === 'local' ? '本地 2,104h' : '云端 2,118h'}）`,
             }
@@ -248,7 +258,9 @@ const App: React.FC = () => {
     return (
       a.serial.toLowerCase().includes(q) ||
       a.model.toLowerCase().includes(q) ||
-      a.site.toLowerCase().includes(q)
+      a.site.toLowerCase().includes(q) ||
+      a.siteZh.toLowerCase().includes(q) ||
+      a.facilityCode.toLowerCase().includes(q)
     );
   });
 
@@ -271,14 +283,14 @@ const App: React.FC = () => {
             <span className="truncate tabular-nums">
               {networkMode === 'wifi'
                 ? isZh
-                  ? `Wi-Fi 在线 · ${asset.site} · ${asset.tempC}°C`
+                  ? `Wi-Fi 在线 · ${asset.siteZh} · ${asset.tempC}°C`
                   : `WI-FI ONLINE · ${asset.site} · ${asset.tempC}°C`
                 : networkMode === 'lte'
                   ? isZh
-                    ? `LTE 在线 · ${asset.site} · ${asset.tempC}°C`
+                    ? `LTE 在线 · ${asset.siteZh} · ${asset.tempC}°C`
                     : `LTE ONLINE · ${asset.site} · ${asset.tempC}°C`
                   : isZh
-                    ? `离线模式 · ${asset.site} · ${asset.tempC}°C · 本地 ${pendingCount} 条`
+                    ? `离线模式 · ${asset.siteZh} · ${asset.tempC}°C · 本地 ${pendingCount} 条`
                     : `OFFLINE · ${asset.site} · ${asset.tempC}°C · ${pendingCount} queued`}
             </span>
           </div>
@@ -290,7 +302,11 @@ const App: React.FC = () => {
               )
             }
             className="inline-flex shrink-0 items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[10px] font-semibold transition-colors hover:bg-white/25"
-            title="Cycle simulated network: Offline / LTE / Wi-Fi"
+            title={
+              isZh
+                ? '循环切换模拟网络：离线 / LTE / Wi-Fi'
+                : 'Cycle simulated network: Offline / LTE / Wi-Fi'
+            }
           >
             {isOnline ? (
               <Wifi className="h-3 w-3" />
@@ -325,10 +341,10 @@ const App: React.FC = () => {
                         : 'Sync Queue & Packs'
                       : isZh
                         ? '在管设备缓存'
-                        : 'Fleet Assets'}
+                        : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6' : 'Tech: Dave Kowalski · P6'}
+                {isZh ? '技师 Dave Kowalski · P6 · V4.8' : 'Tech: Dave Kowalski · P6 · V4.8'}
               </p>
             </div>
           </div>
@@ -358,7 +374,7 @@ const App: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
-                      {isZh ? '设备识别' : 'Asset Identification'}
+                      {isZh ? '设备识别 · FixedAsset' : 'Asset Identification · FixedAsset'}
                     </span>
                     <div className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
                       {asset.serial}
@@ -370,6 +386,18 @@ const App: React.FC = () => {
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-hairline bg-well">
                     <QrCode className="h-5 w-5 text-ink" />
                   </div>
+                </div>
+
+                {/* V4.8 FacilityContactMech + GeoPoint Strip (NO PRICING) */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
+                  <span className="inline-flex items-center gap-1 text-ink">
+                    <MapPin className="h-3 w-3 text-amber-signal" />
+                    {asset.facilityCode} · {asset.geoCoords}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Radio className="h-3 w-3 text-slate-muted" />
+                    {isZh ? asset.dispatchRadioZh : asset.dispatchRadioEn}
+                  </span>
                 </div>
 
                 <div
@@ -384,8 +412,8 @@ const App: React.FC = () => {
                     {asset.inWarranty
                       ? isZh ? '在保' : 'IN WARRANTY'
                       : isZh ? '已过保' : 'OUT OF WARRANTY'}{' '}
-                    · {asset.monthsUsed}/{asset.monthsMax} MOS ·{' '}
-                    {asset.hoursUsed.toLocaleString()}/{asset.hoursMax.toLocaleString()} HRS
+                    · {asset.monthsUsed}/{asset.monthsMax} {isZh ? '月' : 'MOS'} ·{' '}
+                    {asset.hoursUsed.toLocaleString()}/{asset.hoursMax.toLocaleString()} {isZh ? '小时' : 'HRS'}
                   </span>
                 </div>
 
@@ -476,7 +504,7 @@ const App: React.FC = () => {
                 </div>
               </section>
 
-              {/* Fault Component & Voice Memo (L3 3D / L2 BOM List / L0 Direct Product) */}
+              {/* Fault Component, Truck ItemIssuance & Voice Memo */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
@@ -506,6 +534,7 @@ const App: React.FC = () => {
                         </div>
                         <div className="truncate font-mono text-[10px] text-crimson">
                           {part.code} · SRT {part.srtHours}h
+                          {part.supplierSku ? ` · ${part.supplierSku}` : ''}
                         </div>
                       </div>
                     </div>
@@ -540,6 +569,34 @@ const App: React.FC = () => {
                     </p>
                   </div>
                 )}
+
+                {/* V4.8 ItemIssuance (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={issueFromTruck}
+                  onClick={() => setIssueFromTruck((v) => !v)}
+                  className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-[8px] border border-hairline bg-well/60 px-3 py-2 text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-ink">
+                      <Package className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                      <span className="truncate">
+                        {isZh ? '工程车备件领用（ItemIssuance）' : 'Truck Stock Issue (ItemIssuance)'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-[10px] text-slate-muted">
+                      {asset.truckBin} · {isZh ? '数量 1 · 挂接维保单（无价格）' : 'Qty 1 · Linked to Maint (No Pricing)'}
+                    </p>
+                  </div>
+                  <span
+                    className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                      issueFromTruck ? 'justify-end bg-moss' : 'justify-start bg-zinc-400'
+                    }`}
+                  >
+                    <span className="h-5 w-5 rounded-full bg-white" />
+                  </span>
+                </button>
 
                 <div className="space-y-2 rounded-[8px] border border-hairline bg-well p-3">
                   <div className="flex items-center justify-between gap-3">
@@ -621,8 +678,8 @@ const App: React.FC = () => {
                 </span>
                 <span className="font-mono text-[10px] text-zinc-400">
                   {isZh
-                    ? '无信号时加密存于本机 IndexedDB/LocalStorage'
-                    : 'Auto-syncs on LTE / Wi-Fi'}
+                    ? '离线写入 CustRequestStatus: DRAFT · 联网跃迁 SUBMITTED'
+                    : 'Queues as CustRequestStatus: DRAFT · Auto-syncs on LTE / Wi-Fi'}
                 </span>
               </button>
             </div>
@@ -677,7 +734,8 @@ const App: React.FC = () => {
                           {isZh ? p.nameZh : p.nameEn}
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                          {p.code} · {p.owner} · SRT {p.srtHours}h
+                          {p.code} · {isZh ? p.ownerZh : p.owner} · SRT {p.srtHours}h
+                          {p.supplierSku ? ` · ${p.supplierSku}` : ''}
                         </div>
                       </div>
                       <ChevronRight className="h-4 w-4 text-slate-muted" />
@@ -729,7 +787,7 @@ const App: React.FC = () => {
                     }}
                   />
                   <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                    ISO-CUTAWAY · CACHED v2.4
+                    ISO-CUTAWAY · CACHED V4.8
                   </span>
 
                   {CUTAWAY_PARTS.map((p) => {
@@ -804,7 +862,7 @@ const App: React.FC = () => {
                       #{part.id} {isZh ? part.nameZh : part.nameEn}
                     </h2>
                     <p className="font-mono text-[11px] text-slate-muted">
-                      {part.code} · {part.owner}
+                      {part.code} · {isZh ? part.ownerZh : part.owner}
                     </p>
                   </div>
                   {part.isFault && (
@@ -813,6 +871,23 @@ const App: React.FC = () => {
                     </span>
                   )}
                 </div>
+
+                {/* V4.8 SupplierProduct Non-Pricing Reference */}
+                {part.supplierSku && (
+                  <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-[10px]">
+                    <span className="text-slate-muted">
+                      {isZh ? '供应商料号 (SupplierProduct)' : 'SupplierProduct SKU'}
+                    </span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      {part.supplierSku}
+                      {part.leadTimeDays
+                        ? isZh
+                          ? ` · 提前期 ${part.leadTimeDays}天`
+                          : ` · Lead ${part.leadTimeDays}d`
+                        : ''}
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-[8px] border border-hairline bg-well p-2.5">
@@ -845,10 +920,17 @@ const App: React.FC = () => {
 
                 <div className="space-y-1.5 border-t border-hairline pt-2.5 text-xs text-slate-muted">
                   <div className="flex items-center gap-1.5 text-ink">
-                    <Package className="h-3.5 w-3.5 text-slate-muted" />
+                    <Package className="h-3.5 w-3.5 shrink-0 text-slate-muted" />
                     <span>
-                      RMA：{part.rmaRequired ? (isZh ? '必退' : 'Yes') : (isZh ? '免退' : 'No')} ·{' '}
-                      {isZh ? part.rmaNoteZh : part.rmaNoteEn}
+                      {isZh ? 'RMA 退件：' : 'RMA Core: '}
+                      {part.rmaRequired
+                        ? isZh
+                          ? '必退 (RETURN_REQUESTED)'
+                          : 'Required (RETURN_REQUESTED)'
+                        : isZh
+                          ? '免退'
+                          : 'Not Required'}{' '}
+                      · {isZh ? part.rmaNoteZh : part.rmaNoteEn}
                     </span>
                   </div>
                   <div className="flex items-start gap-1.5">
@@ -999,8 +1081,8 @@ const App: React.FC = () => {
                       <span className="font-mono text-[11px] font-semibold text-ink">
                         {item.id} · {item.assetSerial}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-muted">
-                        {item.createdAt}
+                      <span className="rounded bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-muted">
+                        {item.custRequestStatus}
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-medium text-ink">
@@ -1008,26 +1090,26 @@ const App: React.FC = () => {
                     </p>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-muted">
-                        {isZh ? item.detailZh : item.detailEn} · {item.sizeLabel}
+                        {isZh ? item.detailZh : item.detailEn} · {item.sizeLabel} · {item.createdAt}
                       </span>
                       {item.status === 'conflict' ? (
                         <button
                           type="button"
                           onClick={() => setConflictItem(item)}
-                          className="rounded-[6px] border border-crimson bg-crimson-bg px-2.5 py-1 text-[11px] font-semibold text-crimson"
+                          className="shrink-0 rounded-[6px] border border-crimson bg-crimson-bg px-2.5 py-1 text-[11px] font-semibold text-crimson"
                         >
                           {isZh ? '处理冲突' : 'Resolve'}
                         </button>
                       ) : item.status === 'synced' ? (
-                        <span className="rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                        <span className="shrink-0 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
                           {isZh ? '已同步' : 'SYNCED'}
                         </span>
                       ) : item.status === 'waiting' ? (
-                        <span className="rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
+                        <span className="shrink-0 rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
                           {isZh ? '等待信号' : 'WAITING'}
                         </span>
                       ) : (
-                        <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-muted">
+                        <span className="shrink-0 rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-muted">
                           {isZh ? '就绪待传' : 'READY'}
                         </span>
                       )}
@@ -1061,7 +1143,7 @@ const App: React.FC = () => {
                         </div>
                       </div>
                       <span className="shrink-0 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
-                        CACHED
+                        {isZh ? '已缓存' : 'CACHED'}
                       </span>
                     </div>
                   ))}
@@ -1071,8 +1153,8 @@ const App: React.FC = () => {
                   onClick={() =>
                     showToast(
                       isZh
-                        ? '已校验全部管辖区域离线包为最新'
-                        : 'All territory packs up to date',
+                        ? '已校验全部管辖区域离线包为最新 (V4.8)'
+                        : 'All territory packs up to date (V4.8)',
                     )
                   }
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"
@@ -1095,7 +1177,7 @@ const App: React.FC = () => {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={
-                    isZh ? '搜索序列号、型号或井场…' : 'Search serial, model, site...'
+                    isZh ? '搜索序列号、型号、井场或设施编码…' : 'Search serial, model, site, facility...'
                   }
                   className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-slate-muted"
                 />
@@ -1156,13 +1238,16 @@ const App: React.FC = () => {
                       {a.model} · {isZh ? a.descZh : a.descEn}
                     </p>
                     <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                      {a.site} · {a.tempC}°C · {a.engineOem}
+                      {a.facilityCode} · {isZh ? a.siteZh : a.site} · {a.tempC}°C
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                      {a.engineOem} · {isZh ? a.dispatchRadioZh : a.dispatchRadioEn}
                     </p>
                     <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-slate-muted tabular-nums">
                       <span>
-                        {a.monthsUsed}/{a.monthsMax} MOS · {a.hoursUsed.toLocaleString()}/{a.hoursMax.toLocaleString()} HRS
+                        {a.monthsUsed}/{a.monthsMax} {isZh ? '月' : 'MOS'} · {a.hoursUsed.toLocaleString()}/{a.hoursMax.toLocaleString()} {isZh ? '小时' : 'HRS'}
                       </span>
-                      <span className="text-amber-signal font-semibold">
+                      <span className="font-semibold text-amber-signal">
                         #{idx + 1} {isZh ? '去报修 →' : 'Capture →'}
                       </span>
                     </div>
@@ -1179,7 +1264,7 @@ const App: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label={isZh ? '解决小时表读数冲突' : 'Resolve Hour Meter Conflict'}
-            className="absolute inset-0 z-50 flex items-end bg-black/50 p-3 sm:items-center"
+            className="absolute inset-0 z-50 flex items-end bg-rail/70 p-3 sm:items-center"
             onClick={() => setConflictItem(null)}
           >
             <div

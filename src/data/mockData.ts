@@ -122,11 +122,20 @@ export interface WarrantyScenario {
     readonly detail: string;
     readonly passed: boolean;
   }[];
+  readonly custRequestStatuses: readonly {
+    readonly statusId: string;
+    readonly actor: string;
+    readonly timestamp: string;
+  }[];
+  readonly priceBasisEn: string;
+  readonly priceBasisZh: string;
 }
 
 export interface RebateTier {
   readonly id: string;
   readonly name: string;
+  readonly nameZh: string;
+  readonly shortZh: string;
   readonly minCad: number;
   readonly maxCad: number | null;
   readonly rate: number;
@@ -138,6 +147,7 @@ export interface LedgerEntry {
   readonly date: string;
   readonly invoiceNo: string;
   readonly model: string;
+  readonly modelZh?: string;
   readonly units: number;
   readonly type: 'PURCHASE' | 'CREDIT_RETURN';
   readonly amountCad: number;
@@ -158,6 +168,7 @@ export const DEALER_CONTEXT = {
   activeFleetUnits: 184,
   assetSerial: 'PH-G100-2024-88412',
   assetModel: 'G100-T4F Towable Diesel Generator (100kW)',
+  assetModelZh: 'G100-T4F · 100kW 拖车式柴油发电机',
   manufacturedDate: '2024-03-10',
   shippedDate: '2024-03-14',
   commissioningDate: '2024-06-14',
@@ -597,6 +608,14 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
         passed: true,
       },
     ],
+    custRequestStatuses: [
+      { statusId: 'SUBMITTED', actor: 'P6 Dave Kowalski', timestamp: '12-25 04:22' },
+      { statusId: 'AI_PRE_SCREENING', actor: 'AGT OCR', timestamp: '12-25 04:23' },
+      { statusId: 'RULE_EVALUATED', actor: 'AGT Engine', timestamp: '12-25 04:23' },
+      { statusId: 'PENDING_HUMAN_REVIEW', actor: 'P1 Queue', timestamp: '12-25 04:24' },
+    ],
+    priceBasisEn: 'ProductPrice (DEALER_NET / CAD · effective 2026-01-01): Load Bank Contactor $240.00',
+    priceBasisZh: 'ProductPrice（DEALER_NET / CAD · 生效 2026-01-01）：假负载接触器 $240.00',
   },
   starter: {
     ...G100_ASSET_CONTEXT,
@@ -683,6 +702,14 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
         passed: true,
       },
     ],
+    custRequestStatuses: [
+      { statusId: 'SUBMITTED', actor: 'P6 Dave Kowalski', timestamp: '12-22 09:42' },
+      { statusId: 'AI_PRE_SCREENING', actor: 'AGT OCR', timestamp: '12-22 09:44' },
+      { statusId: 'RULE_EVALUATED', actor: 'AGT Engine', timestamp: '12-22 09:44' },
+      { statusId: 'PENDING_HUMAN_REVIEW', actor: 'P1 Queue', timestamp: '12-22 09:45' },
+    ],
+    priceBasisEn: 'ProductPrice (DEALER_NET / CAD · effective 2026-01-01): ST-4420-12V $300.00',
+    priceBasisZh: 'ProductPrice（DEALER_NET / CAD · 生效 2026-01-01）：ST-4420-12V $300.00',
   },
   engine: {
     ...G100_ASSET_CONTEXT,
@@ -745,6 +772,14 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
         passed: true,
       },
     ],
+    custRequestStatuses: [
+      { statusId: 'SUBMITTED', actor: 'P6 Dave Kowalski', timestamp: '12-21 15:10' },
+      { statusId: 'AI_PRE_SCREENING', actor: 'AGT OCR', timestamp: '12-21 15:11' },
+      { statusId: 'RULE_EVALUATED', actor: 'AGT Engine', timestamp: '12-21 15:11' },
+      { statusId: 'PENDING_HUMAN_REVIEW', actor: 'P1 / P8', timestamp: '12-21 15:12' },
+    ],
+    priceBasisEn: 'ProductPrice (WARRANTY_REIMB / CAD): Kubota upstream cost isolated in supplier_products',
+    priceBasisZh: 'ProductPrice（WARRANTY_REIMB / CAD）：Kubota 上游追偿成本隔离于 supplier_products',
   },
   filter: {
     ...G100_ASSET_CONTEXT,
@@ -807,6 +842,14 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
         passed: false,
       },
     ],
+    custRequestStatuses: [
+      { statusId: 'SUBMITTED', actor: 'P5 Tom Kowalski', timestamp: '12-20 11:04' },
+      { statusId: 'AI_PRE_SCREENING', actor: 'AGT OCR', timestamp: '12-20 11:05' },
+      { statusId: 'RULE_EVALUATED', actor: 'AGT Engine', timestamp: '12-20 11:05' },
+      { statusId: 'AUTO_REJECTED', actor: 'AGT Engine', timestamp: '12-20 11:05' },
+    ],
+    priceBasisEn: 'ProductPrice (LIST_PRICE / CAD): FLT-G100-PM500 $185.00 (Excluded · $0.00 Reimbursed)',
+    priceBasisZh: 'ProductPrice（LIST_PRICE / CAD）：FLT-G100-PM500 $185.00（易损排除 · 赔付 $0.00）',
   },
   heater_l0: {
     ...HEATER_L0_ASSET_CONTEXT,
@@ -882,13 +925,21 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
         passed: true,
       },
     ],
+    custRequestStatuses: [
+      { statusId: 'SUBMITTED', actor: 'P5 Tom Kowalski', timestamp: '12-23 13:18' },
+      { statusId: 'AI_PRE_SCREENING', actor: 'AGT OCR', timestamp: '12-23 13:19' },
+      { statusId: 'RULE_EVALUATED', actor: 'AGT Fallback', timestamp: '12-23 13:19' },
+      { statusId: 'PENDING_HUMAN_REVIEW', actor: 'P1 Queue', timestamp: '12-23 13:20' },
+    ],
+    priceBasisEn: 'ProductPrice (WARRANTY_REIMB · UNCATALOGED OCR): $210.00 pending P4 SKU pricing',
+    priceBasisZh: 'ProductPrice（WARRANTY_REIMB · 未编目发票 OCR）：$210.00，待 P4 补录建档定价',
   },
 };
 
 export const REBATE_TIERS: readonly RebateTier[] = [
-  { id: 't1', name: 'Tier 1 · Base', minCad: 0, maxCad: 750_000, rate: 0.02, badge: '2.0%' },
-  { id: 't2', name: 'Tier 2 · Regional', minCad: 750_000, maxCad: 1_500_000, rate: 0.04, badge: '4.0%' },
-  { id: 't3', name: 'Tier 3 · Premier', minCad: 1_500_000, maxCad: null, rate: 0.06, badge: '6.0%' },
+  { id: 't1', name: 'Tier 1 · Base', nameZh: '第 1 档 · 基础档', shortZh: '第 1 档', minCad: 0, maxCad: 750_000, rate: 0.02, badge: '2.0%' },
+  { id: 't2', name: 'Tier 2 · Regional', nameZh: '第 2 档 · 区域档', shortZh: '第 2 档', minCad: 750_000, maxCad: 1_500_000, rate: 0.04, badge: '4.0%' },
+  { id: 't3', name: 'Tier 3 · Premier', nameZh: '第 3 档 · 核心档', shortZh: '第 3 档', minCad: 1_500_000, maxCad: null, rate: 0.06, badge: '6.0%' },
 ];
 
 export const ANNUAL_EXCLUSIVITY_QUOTA_CAD = 1_800_000;
@@ -899,6 +950,7 @@ export const INITIAL_LEDGER_ENTRIES: readonly LedgerEntry[] = [
     date: '2026-03-18',
     invoiceNo: 'INV-2026-1042',
     model: '6x G100-T4F Towable Diesel Generators',
+    modelZh: '6 台 G100-T4F 拖车式柴油发电机',
     units: 6,
     type: 'PURCHASE',
     amountCad: 411_000,
@@ -909,6 +961,7 @@ export const INITIAL_LEDGER_ENTRIES: readonly LedgerEntry[] = [
     date: '2026-06-09',
     invoiceNo: 'INV-2026-1198',
     model: '8x LH-750K Flameless Industrial Heaters',
+    modelZh: '8 台 LH-750K 无焰工业加热器',
     units: 8,
     type: 'PURCHASE',
     amountCad: 528_000,
@@ -919,6 +972,7 @@ export const INITIAL_LEDGER_ENTRIES: readonly LedgerEntry[] = [
     date: '2026-09-22',
     invoiceNo: 'INV-2026-1405',
     model: '10x LT-LED-20K Solar-Hybrid Light Towers',
+    modelZh: '10 台 LT-LED-20K 光柴混合照明灯塔',
     units: 10,
     type: 'PURCHASE',
     amountCad: 549_500,
@@ -929,6 +983,7 @@ export const INITIAL_LEDGER_ENTRIES: readonly LedgerEntry[] = [
     date: '2026-11-04',
     invoiceNo: 'CR-2026-0087',
     model: '1x G100-T4F Transit Damage Credit Return',
+    modelZh: '1 台 G100-T4F 运输受损红字退货',
     units: -1,
     type: 'CREDIT_RETURN',
     amountCad: -68_500,

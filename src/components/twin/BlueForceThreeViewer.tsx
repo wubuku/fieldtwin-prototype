@@ -678,7 +678,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
       {/* Top-left WebGL telemetry badge */}
       {ready && (
         <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-[6px] border border-white/15 bg-[#10151d]/80 px-2.5 py-1 font-mono text-[10px] text-zinc-200 backdrop-blur-sm">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
           <span>THREE.JS WEBGL · GLB 1.37 MiB</span>
         </div>
       )}

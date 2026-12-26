@@ -181,12 +181,23 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         </div>
 
         <div className="space-y-2.5">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-            {t.warranty.deterministicEval}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+              {t.warranty.deterministicEval}
+            </div>
+            <span className="font-mono text-[10px] text-slate-muted">
+              {canSeePricing
+                ? isZh
+                  ? scenario.priceBasisZh
+                  : scenario.priceBasisEn
+                : redactMonetaryText(isZh ? scenario.priceBasisZh : scenario.priceBasisEn, isZh)}
+            </span>
           </div>
           <div className="divide-y divide-hairline rounded-[8px] border border-hairline bg-canvas/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70">
             {scenario.checklist.map((item) => {
               const zhItem = isZh ? CHECKLIST_ZH[`${scenario.id}:${item.ruleId}`] : undefined;
+              const rawDetail = zhItem ? zhItem.detail : item.detail;
+              const displayDetail = canSeePricing ? rawDetail : redactMonetaryText(rawDetail, isZh);
               return (
                 <div key={item.ruleId} className="flex items-start gap-3 px-3.5 py-2.5">
                   {item.passed ? (
@@ -204,12 +215,49 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                       </span>
                     </div>
                     <p className="mt-0.5 text-slate-muted dark:text-zinc-400">
-                      {zhItem ? zhItem.detail : item.detail}
+                      {displayDetail}
                     </p>
                   </div>
                 </div>
               );
             })}
+          </div>
+        </div>
+
+        {/* OFBiz CustRequestStatus append-only lifecycle audit strip */}
+        <div className="space-y-2 rounded-[8px] border border-hairline bg-canvas/60 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+              {isZh ? '状态审计流水（cust_request_statuses · 只追加）' : 'Lifecycle Audit (cust_request_statuses · Append-Only)'}
+            </span>
+            <span className="font-mono text-[10px] text-slate-muted">OFBiz CustRequestStatus</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+            {[
+              ...scenario.custRequestStatuses,
+              ...(isSettled
+                ? [{ statusId: 'SETTLED', actor: 'P1 / ERP', timestamp: isZh ? '刚刚' : 'Now' }]
+                : []),
+            ].map((evt, idx, arr) => (
+              <React.Fragment key={`${evt.statusId}-${idx}`}>
+                <span
+                  className={cn(
+                    'rounded-[4px] border px-1.5 py-0.5',
+                    evt.statusId === 'SETTLED'
+                      ? 'border-moss/40 bg-moss-bg font-semibold text-moss'
+                      : evt.statusId === 'AUTO_REJECTED'
+                        ? 'border-crimson/40 bg-crimson-bg font-semibold text-crimson'
+                        : idx === arr.length - 1
+                          ? 'border-amber-signal/40 bg-amber-tint font-semibold text-amber-signal'
+                          : 'border-hairline bg-paper text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
+                  )}
+                  title={`${evt.actor} · ${evt.timestamp}`}
+                >
+                  {evt.statusId}
+                </span>
+                {idx < arr.length - 1 && <span className="text-slate-muted">→</span>}
+              </React.Fragment>
+            ))}
           </div>
         </div>
 
@@ -394,11 +442,15 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           <div className="flex items-center gap-2.5 rounded-[6px] border border-moss/30 bg-moss-bg px-4 py-3 text-xs font-medium text-moss">
             <FileCheck2 className="h-4 w-4 shrink-0" />
             <span>
-              {scenario.id === 'heater_l0' && !enrichBomOptIn
-                ? isZh
-                  ? '贷项凭证 CM-2026-4425（$460.00 CAD）已签发（未推送 P4 BOM 候选）。'
-                  : 'Credit Memo CM-2026-4425 ($460.00 CAD) issued (BOM enrichment skipped).'
-                : copy.settledMessage}
+              {(() => {
+                const rawMsg =
+                  scenario.id === 'heater_l0' && !enrichBomOptIn
+                    ? isZh
+                      ? '贷项凭证 CM-2026-4425（$460.00 CAD）已签发（未推送 P4 BOM 候选）。'
+                      : 'Credit Memo CM-2026-4425 ($460.00 CAD) issued (BOM enrichment skipped).'
+                    : copy.settledMessage;
+                return canSeePricing ? rawMsg : redactMonetaryText(rawMsg, isZh);
+              })()}
             </span>
           </div>
         ) : (

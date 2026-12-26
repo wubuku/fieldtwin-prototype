@@ -83,7 +83,9 @@ export const ChannelManagerView: React.FC = () => {
       quota: formatCadWhole(ANNUAL_EXCLUSIVITY_QUOTA_CAD, false),
       pct: powerHausQuotaPct,
       gap: nextTier
-        ? `${formatCadWhole(nextTierGapCad, false)} → ${nextTier.name.split(' · ')[0]} (${nextTier.badge})`
+        ? isZh
+          ? `${formatCadWhole(nextTierGapCad, false)} → ${nextTier.shortZh} (${nextTier.badge})`
+          : `${formatCadWhole(nextTierGapCad, false)} → ${nextTier.name.split(' · ')[0]} (${nextTier.badge})`
         : isZh ? '已达标 · 第 3 档生效' : 'Met · Tier 3 Active',
       status: nextTier
         ? isZh ? `距悬崖仅差 ${formatCadCompact(nextTierGapCad)}` : `Near ${nextTier.name.split(' · ')[0]} Cliff`
@@ -92,7 +94,7 @@ export const ChannelManagerView: React.FC = () => {
     },
     {
       name: 'Northern Ridge Fleet Services',
-      region: 'Fort McMurray, AB',
+      region: isZh ? '阿省麦克默里堡' : 'Fort McMurray, AB',
       geoCode: 'CA-AB-FMM',
       version: 'AGR-CA-2026-NR04 v1.0',
       ytdNet: '$1,910,000',
@@ -104,7 +106,7 @@ export const ChannelManagerView: React.FC = () => {
     },
     {
       name: 'PrairieLine Field Power',
-      region: 'Saskatchewan',
+      region: isZh ? '萨斯喀彻温省' : 'Saskatchewan',
       geoCode: 'CA-SK',
       version: 'AGR-CA-2026-PL02 v1.2',
       ytdNet: '$640,000',
@@ -439,26 +441,35 @@ export const EngineeringBomView: React.FC = () => {
   ];
 
   const blueForceParts = [
-    { callout: '#01', code: 'BF-4LTHB7P-ASM01', name: isZh ? '4× LED 泛光灯与 T 型横梁 (210,000 lm)' : '4× LED Floodlights & T-Crossbar', prefixes: 'LED_Lamp_ · Lamp_Arm_ · Lighting_', owner: 'Host OEM Direct', srt: '1.2h' },
-    { callout: '#02', code: 'BF-4LTHB7P-ASM02', name: isZh ? '6 级液压伸缩桅杆与 359° 旋转头 (7.0m)' : '6-Stage Hydraulic Mast & 359° Rotator', prefixes: 'Mast_', owner: 'Host OEM Direct', srt: '3.5h' },
-    { callout: '#03', code: 'BF-4LTHB7P-ASM03', name: isZh ? '机罩顶盖、重型起吊耳与防雨帽' : 'Canopy Roof, Lifting Eye & Rain Cap', prefixes: 'Canopy_Roof_ · Roof_', owner: 'Host OEM Direct', srt: '1.0h' },
-    { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? 'Kohler KDI1903TCR 柴油发动机 (37 kW)' : 'Kohler KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h' },
-    { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? 'Leroy-Somer 无刷发电机 (23 kW)' : 'Nidec Leroy-Somer Alternator (23 kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '3.0h' },
-    { callout: '#06', code: 'BF-4LTHB7P-ASM06', name: isZh ? '10 kW 内置智能防湿堆假负载' : '10 kW Built-In Smart Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h' },
-    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 ComAp IL4-AMF25 控制柜' : 'Left Canopy & ComAp IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · ComAp_ · IP44_', owner: 'ComAp Pass-Through', srt: '1.5h' },
-    { callout: '#08', code: 'BF-4LTHB7P-ASM08', name: isZh ? '右侧机罩与高通流散热方格网' : 'Right Canopy & Cooling Louver Mesh', prefixes: 'Canopy_Right_ · Right_ · Radiator_', owner: 'Host OEM Direct', srt: '1.0h' },
-    { callout: '#09', code: 'BF-4LTHB7P-ASM09', name: isZh ? '前部三段式快拆机罩面板与锁扣' : 'Front Canopy Panel & T-Latches', prefixes: 'Front_', owner: 'Host OEM Direct', srt: '0.8h' },
-    { callout: '#10', code: 'BF-4LTHB7P-ASM10', name: isZh ? '后部铰链检修门与 DOT 公路尾灯' : 'Rear Hinged Access Door & Tail Lamps', prefixes: 'Rear_', owner: 'Host OEM Direct', srt: '0.8h' },
-    { callout: '#11', code: 'BF-4LTHB7P-ASM11', name: isZh ? '223 L 燃油箱 · 12V 液压站 · 启动电瓶' : '223 L Fuel Tank · 12V HPU · Battery', prefixes: 'Fuel_Tank_ · HPU_ · Battery_', owner: 'Host OEM Direct', srt: '2.0h' },
-    { callout: '#12', code: 'BF-4LTHB7P-ASM12', name: isZh ? '110% 防漏拖车底盘 · 车轴 · 四角支腿' : '110% Containment Chassis & Outriggers', prefixes: 'Chassis_ · Trailer_ · Tire_ · Outrigger_', owner: 'Host OEM Direct', srt: '2.5h' },
+    { callout: '#01', code: 'BF-4LTHB7P-ASM01', name: isZh ? '4× LED 泛光灯与 T 型横梁 (210,000 lm)' : '4× LED Floodlights & T-Crossbar', prefixes: 'LED_Lamp_ · Lamp_Arm_ · Lighting_', owner: 'Host OEM Direct', srt: '1.2h', supplierMeta: null },
+    { callout: '#02', code: 'BF-4LTHB7P-ASM02', name: isZh ? '6 级液压伸缩桅杆与 359° 旋转头 (7.0m)' : '6-Stage Hydraulic Mast & 359° Rotator', prefixes: 'Mast_', owner: 'Host OEM Direct', srt: '3.5h', supplierMeta: null },
+    { callout: '#03', code: 'BF-4LTHB7P-ASM03', name: isZh ? '机罩顶盖、重型起吊耳与防雨帽' : 'Canopy Roof, Lifting Eye & Rain Cap', prefixes: 'Canopy_Roof_ · Roof_', owner: 'Host OEM Direct', srt: '1.0h', supplierMeta: null },
+    { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? 'Kohler KDI1903TCR 柴油发动机 (37 kW)' : 'Kohler KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h', supplierMeta: 'SUPP: KDI1903-TCR · 14d' },
+    { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? 'Leroy-Somer 无刷发电机 (23 kW)' : 'Nidec Leroy-Somer Alternator (23 kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '3.0h', supplierMeta: 'SUPP: LS-LSA42.3 · 21d' },
+    { callout: '#06', code: 'BF-4LTHB7P-ASM06', name: isZh ? '10 kW 内置智能防湿堆假负载' : '10 kW Built-In Smart Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h', supplierMeta: null },
+    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 ComAp IL4-AMF25 控制柜' : 'Left Canopy & ComAp IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · ComAp_ · IP44_', owner: 'ComAp Pass-Through', srt: '1.5h', supplierMeta: 'SUPP: CMP-IL4-AMF25 · 10d' },
+    { callout: '#08', code: 'BF-4LTHB7P-ASM08', name: isZh ? '右侧机罩与高通流散热方格网' : 'Right Canopy & Cooling Louver Mesh', prefixes: 'Canopy_Right_ · Right_ · Radiator_', owner: 'Host OEM Direct', srt: '1.0h', supplierMeta: null },
+    { callout: '#09', code: 'BF-4LTHB7P-ASM09', name: isZh ? '前部三段式快拆机罩面板与锁扣' : 'Front Canopy Panel & T-Latches', prefixes: 'Front_', owner: 'Host OEM Direct', srt: '0.8h', supplierMeta: null },
+    { callout: '#10', code: 'BF-4LTHB7P-ASM10', name: isZh ? '后部铰链检修门与 DOT 公路尾灯' : 'Rear Hinged Access Door & Tail Lamps', prefixes: 'Rear_', owner: 'Host OEM Direct', srt: '0.8h', supplierMeta: null },
+    { callout: '#11', code: 'BF-4LTHB7P-ASM11', name: isZh ? '223 L 燃油箱 · 12V 液压站 · 启动电瓶' : '223 L Fuel Tank · 12V HPU · Battery', prefixes: 'Fuel_Tank_ · HPU_ · Battery_', owner: 'Host OEM Direct', srt: '2.0h', supplierMeta: null },
+    { callout: '#12', code: 'BF-4LTHB7P-ASM12', name: isZh ? '110% 防漏拖车底盘 · 车轴 · 四角支腿' : '110% Containment Chassis & Outriggers', prefixes: 'Chassis_ · Trailer_ · Tire_ · Outrigger_', owner: 'Host OEM Direct', srt: '2.5h', supplierMeta: null },
   ];
 
   const g100Parts = [
-    { pin: '01', code: 'OEM-KB-V3800', name: 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞' },
-    { pin: '02', code: 'FT-ECU-402', name: 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', window: '2024-01-01 → ∞' },
-    { pin: '03', code: 'ST-4420-12V', name: 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', window: '2024-01-01 → ∞' },
-    { pin: '04', code: 'FT-BH-1500', name: 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', window: '2024-01-01 → ∞' },
+    { pin: '01', code: 'OEM-KB-V3800', name: isZh ? 'Kubota V3800 柴油发动机本体' : 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞', supplierMeta: 'SUPP: KB-V3800-TIE4 · 14d' },
+    { pin: '02', code: 'FT-ECU-402', name: isZh ? '数字控制面板与 ECU 模块' : 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', window: '2024-01-01 → ∞', supplierMeta: null },
+    { pin: '03', code: 'ST-4420-12V', name: isZh ? '12V 重载启动马达总成' : 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', window: '2024-01-01 → ∞', supplierMeta: null },
+    { pin: '04', code: 'FT-BH-1500', name: isZh ? '极寒缸体预热加热器套件' : 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', window: '2024-01-01 → ∞', supplierMeta: null },
   ];
+
+  const formatOwnerBadge = (owner: string) => {
+    if (!isZh) return owner;
+    if (owner === 'Host OEM Direct') return '主机厂直保';
+    if (owner === 'Kohler Pass-Through') return 'Kohler 穿透';
+    if (owner === 'ComAp Pass-Through') return 'ComAp 穿透';
+    if (owner === 'Kubota Tier-4F') return 'Kubota 穿透';
+    return owner;
+  };
 
   return (
     <div>
@@ -689,11 +700,16 @@ export const EngineeringBomView: React.FC = () => {
                         <div className="text-xs font-semibold text-ink">{p.name}</div>
                         <div className="font-mono text-[10px] text-slate-muted">
                           {p.code} · <span className="text-ink/80">{p.prefixes}</span>
+                          {p.supplierMeta && (
+                            <span className="ml-1.5 rounded bg-well px-1 py-0.5 text-[9px] text-ink">
+                              {p.supplierMeta}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={p.owner === 'Host OEM Direct' ? 'neutral' : 'amber'}>{p.owner}</Badge>
+                      <Badge tone={p.owner === 'Host OEM Direct' ? 'neutral' : 'amber'}>{formatOwnerBadge(p.owner)}</Badge>
                       <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
                         SRT {p.srt}
                       </span>
@@ -709,9 +725,9 @@ export const EngineeringBomView: React.FC = () => {
           <Card className="p-5 lg:col-span-5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                G100-T4F · 100kW Generator
+                {isZh ? 'G100-T4F · 100kW 柴油发电机' : 'G100-T4F · 100kW Generator'}
               </span>
-              <Badge tone="moss">L3 · Temporal BOM</Badge>
+              <Badge tone="moss">{isZh ? 'L3 · 时态 BOM' : 'L3 · Temporal BOM'}</Badge>
             </div>
             <div className="mt-4 overflow-hidden rounded-[8px] border border-hairline bg-[#EAE8E2]">
               <img
@@ -732,7 +748,9 @@ export const EngineeringBomView: React.FC = () => {
               <h2 className="font-display text-sm font-semibold text-ink">
                 {isZh ? 'ProductAssoc 边热点（mesh_binding_json）与独立 SRT 表' : 'ProductAssoc Edge Bindings & Uncoupled SRTs'}
               </h2>
-              <span className="font-mono text-[11px] text-slate-muted">4 Active Edges</span>
+              <span className="font-mono text-[11px] text-slate-muted">
+                {isZh ? '4 条活跃边' : '4 Active Edges'}
+              </span>
             </div>
             <div className="divide-y divide-hairline">
               {g100Parts.map((p) => (
@@ -745,11 +763,16 @@ export const EngineeringBomView: React.FC = () => {
                       <div className="text-xs font-semibold text-ink">{p.name}</div>
                       <div className="font-mono text-[11px] text-slate-muted">
                         {p.code} · {p.window}
+                        {p.supplierMeta && (
+                          <span className="ml-1.5 rounded bg-well px-1 py-0.5 text-[9px] text-ink">
+                            {p.supplierMeta}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={p.owner.includes('Kubota') ? 'amber' : 'neutral'}>{p.owner}</Badge>
+                    <Badge tone={p.owner.includes('Kubota') ? 'amber' : 'neutral'}>{formatOwnerBadge(p.owner)}</Badge>
                     <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
                       SRT {p.srt}
                     </span>
@@ -763,12 +786,14 @@ export const EngineeringBomView: React.FC = () => {
 
       {/* Fullscreen 3D Modal */}
       {fullscreen3D && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/80 p-4 backdrop-blur-sm">
-          <div className="flex items-center justify-between rounded-t-[10px] border border-b-0 border-white/15 bg-[#121720] px-4 py-2.5 text-white">
+        <div className="fixed inset-0 z-50 flex flex-col bg-rail/85 p-4 backdrop-blur-sm">
+          <div className="flex items-center justify-between rounded-t-[10px] border border-b-0 border-white/15 bg-rail px-4 py-2.5 text-white">
             <div className="flex items-center gap-2.5">
               <Layers className="h-4 w-4 text-amber-signal" />
               <span className="font-mono text-xs font-semibold">
-                BF-4LTHB7P · BlueForce 4LTHB7+ Interactive 3D Exploded Twin (PG_BYTEA Manifest)
+                {isZh
+                  ? 'BF-4LTHB7P · BlueForce 4LTHB7+ 交互式 3D 爆炸孪生（PG_BYTEA 清单）'
+                  : 'BF-4LTHB7P · BlueForce 4LTHB7+ Interactive 3D Exploded Twin (PG_BYTEA Manifest)'}
               </span>
             </div>
             <button
@@ -822,7 +847,7 @@ export const DealerServiceView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           {
-            title: '#WC-2026-0891 · Starter Motor',
+            title: isZh ? '#WC-2026-0891 · 启动马达总成' : '#WC-2026-0891 · Starter Motor',
             asset: 'PH-G100-2024-88412',
             meta: isZh ? '原厂正在复核 -28°C 人工覆写（+$142.50）' : 'OEM reviewing -28°C override (+$142.50)',
             badge: isZh ? '待终审 · 预估 $630.00' : 'Pending · Est. $630.00',
@@ -830,7 +855,7 @@ export const DealerServiceView: React.FC = () => {
             rma: isZh ? 'RMA 旧件需在 30 天内寄回' : 'Core RMA due in 30 days',
           },
           {
-            title: '#WC-2026-0874 · ECU Sensor',
+            title: isZh ? '#WC-2026-0874 · ECU 传感器' : '#WC-2026-0874 · ECU Sensor',
             asset: 'PH-LT20-2023-44109',
             meta: isZh ? '已签发贷项单 CM-2026-0874' : 'Credit Memo CM-2026-0874 issued',
             badge: isZh ? '已赔付 $318.00 CAD' : 'Paid $318.00 CAD',
@@ -838,7 +863,7 @@ export const DealerServiceView: React.FC = () => {
             rma: isZh ? '免退回旧件' : 'Core return waived',
           },
           {
-            title: '#WC-2026-0862 · Burner Nozzle',
+            title: isZh ? '#WC-2026-0862 · 燃烧器喷嘴' : '#WC-2026-0862 · Burner Nozzle',
             asset: 'PH-HT75-2025-11022',
             meta: isZh ? 'SRT 上限 1.0h，已补充现场冰堵照片发起申诉' : 'Capped at 1.0h; ice-blockage photo dispute submitted',
             badge: isZh ? '申诉处理中' : 'Dispute Open',
@@ -895,9 +920,9 @@ export const FieldTechMobileView: React.FC = () => {
           {/* Status / Offline Banner */}
           <div className="bg-rail px-4 py-2 text-white">
             <div className="flex items-center justify-between font-mono text-[10px]">
-              <span>09:42 · Red Deer Pad #14</span>
+              <span>{isZh ? '09:42 · 红鹿 14 号井场' : '09:42 · Red Deer Pad #14'}</span>
               <span className="flex items-center gap-1 text-amber-signal">
-                <WifiOff className="h-3 w-3" /> -28°C OFFLINE
+                <WifiOff className="h-3 w-3" /> {isZh ? '-28°C 离线' : '-28°C OFFLINE'}
               </span>
             </div>
           </div>
@@ -920,7 +945,9 @@ export const FieldTechMobileView: React.FC = () => {
                   {isZh ? '在保 · 18.3/24月' : 'IN WARRANTY'}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-muted">G100-T4F · 100kW Generator</p>
+              <p className="mt-0.5 text-xs text-slate-muted">
+                {isZh ? 'G100-T4F · 100kW 柴油发电机' : 'G100-T4F · 100kW Generator'}
+              </p>
               <div className="mt-2.5 flex items-center justify-between rounded-[6px] bg-well px-3 py-2 font-mono text-[11px]">
                 <span className="text-slate-muted">{isZh ? '小时表 OCR' : 'Hour Meter OCR'}</span>
                 <span className="font-semibold text-ink">1,842.4 HRS (99.4%)</span>
@@ -1204,7 +1231,12 @@ export const EngineOemSubrogationView: React.FC = () => {
             <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
               {isZh ? '追偿配件行项目' : 'Pass-Through Line Item'}
             </span>
-            <p className="mt-1 font-semibold text-ink">KB-V3800-FR09 · High-Pressure Fuel Rail (Qty 1)</p>
+            <p className="mt-1 font-semibold text-ink">
+              {isZh ? 'KB-V3800-FR09 · 高压共轨燃油导轨（数量 1）' : 'KB-V3800-FR09 · High-Pressure Fuel Rail (Qty 1)'}
+            </p>
+            <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
+              SupplierProduct · SKU: KB-1J500-53052 · 10_MAIN_SUPPL
+            </p>
             <p className="mt-0.5 text-slate-muted">{isZh ? '关联工单 #WC-2026-0894 · 故障码 SPN-157 FMI-18（油轨压力偏低）' : 'Claim #WC-2026-0894 · DTC SPN-157 FMI-18 (Rail Pressure Low)'}</p>
           </div>
           <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
@@ -1277,11 +1309,12 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '49 / 49', desc: isZh ? '读写分离 FORCE RLS（50 表）：35 表 OEM 独占写 + 11 经销商/收件方受控写 + 3 现场追加（fixed_asset_meters、geo_points、fixed_asset_geo_points；无环 DAG）' : 'Read/Write-Split FORCE RLS (50 tables): 35 OEM-write-only + 11 dealer/recipient-controlled + 3 field-appendable (fixed_asset_meters, geo_points, fixed_asset_geo_points; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.7 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / ContactMech / GeoPoint / ProductMaint / FacilityLocation / ProductFacility / InventoryItemDetail / ReturnStatus / CommunicationEvent' : 'Apache OFBiz × FFV canonical models: Party / ContactMech / GeoPoint / ProductMaint / FacilityLocation / ProductFacility / InventoryItemDetail / ReturnStatus / CommunicationEvent' },
+              { name: 'rw_split_force_rls', state: '54 / 54', desc: isZh ? '读写分离 FORCE RLS（55 表 / 216 离散策略）：38 OEM 独占写 + 13 经销商/收件方受控写 + 3 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (55 tables / 216 discrete policies): 38 OEM-write-only + 13 dealer/recipient-controlled + 3 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.8 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV 规范模型：Party / ContactMech / FacilityContactMech / ProductPrice / SupplierProduct / ItemIssuance / InventoryItemDetail / CustRequestStatus / ReturnStatus / CommunicationEvent' : 'Apache OFBiz × FFV canonical models: Party / ContactMech / FacilityContactMech / ProductPrice / SupplierProduct / ItemIssuance / InventoryItemDetail / CustRequestStatus / ReturnStatus / CommunicationEvent' },
+              { name: 'append_only_ledgers', state: '7 TRIGGERS', desc: isZh ? '7 张财务/库存/状态只追加账本表挂接 prevent_ledger_mutation()（含 cust_request_statuses 与 return_statuses）' : '7 append-only ledger tables guarded by prevent_ledger_mutation() (incl. cust_request_statuses & return_statuses)' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '8 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 8 mutable aggregates (If-Match / expectedVersion): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
-              { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
+              { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段；product_prices RLS 屏蔽原厂内部成本' : 'Masks commercial pricing & rebates for P6; product_prices RLS hides OEM internal costs' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
             ].map((rule) => (
               <div key={rule.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
@@ -1344,8 +1377,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V4.7 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V4.7 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V4.8 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V4.8 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1417,25 +1450,25 @@ export const RmaInspectorView: React.FC = () => {
     {
       rma: 'RMA-2026-4418',
       returnType: 'CUSTOMER_RETURN' as const,
-      part: 'ST-4420-12V · Starter Motor Assembly',
-      dealer: 'PowerHaus Rentals',
-      facility: 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
+      part: isZh ? 'ST-4420-12V · 启动马达总成' : 'ST-4420-12V · Starter Motor Assembly',
+      dealer: isZh ? 'PowerHaus 经销商' : 'PowerHaus Rentals',
+      facility: isZh ? 'FAC-OEM-RMA-EDM · 埃德蒙顿 RMA 检验中心' : 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       due: '2027-01-22',
     },
     {
       rma: 'RMA-2026-4392',
       returnType: 'VENDOR_RETURN' as const,
-      part: 'KB-V3800-FR09 · Kubota Fuel Rail (Subrogation)',
-      dealer: 'Kubota Canada (Tier-1 OEM)',
-      facility: 'FAC-COEM-KB-ON · Kubota Canada Return Dock',
+      part: isZh ? 'KB-V3800-FR09 · Kubota 燃油导轨（追偿）' : 'KB-V3800-FR09 · Kubota Fuel Rail (Subrogation)',
+      dealer: isZh ? 'Kubota Canada（一级配套原厂）' : 'Kubota Canada (Tier-1 OEM)',
+      facility: isZh ? 'FAC-COEM-KB-ON · Kubota 加拿大退件口' : 'FAC-COEM-KB-ON · Kubota Canada Return Dock',
       due: '2027-01-05',
     },
     {
       rma: 'RMA-2026-4310',
       returnType: 'CUSTOMER_RETURN' as const,
-      part: 'ST-4420-12V · Starter Core',
+      part: isZh ? 'ST-4420-12V · 启动马达旧件' : 'ST-4420-12V · Starter Core',
       dealer: 'PrairieLine Field Power',
-      facility: 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
+      facility: isZh ? 'FAC-OEM-RMA-EDM · 埃德蒙顿 RMA 检验中心' : 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       due: '2026-12-18',
     },
   ];
@@ -1502,6 +1535,31 @@ export const RmaInspectorView: React.FC = () => {
                   <p className="mt-0.5 font-mono text-[11px] text-slate-muted">
                     {c.dealer} · {c.facility} · {isZh ? '截止日' : 'Due'} {c.due}
                   </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-muted">
+                    <span className="uppercase">return_statuses:</span>
+                    <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5">RETURN_REQUESTED</span>
+                    <span>→</span>
+                    <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5">RETURN_RECEIVED</span>
+                    <span>→</span>
+                    <span
+                      className={cn(
+                        'rounded border px-1.5 py-0.5 font-semibold',
+                        current === 'VERIFIED_DEFECTIVE'
+                          ? 'border-moss/40 bg-moss-bg text-moss'
+                          : current === 'INSPECTION_ON_HOLD'
+                            ? 'border-hairline bg-well text-ink'
+                            : current === 'NO_FAULT_FOUND'
+                              ? 'border-amber-signal/40 bg-amber-tint text-amber-signal'
+                              : 'border-crimson/40 bg-crimson-bg text-crimson',
+                      )}
+                    >
+                      {current === 'INSPECTION_ON_HOLD'
+                        ? 'INSPECTION_ON_HOLD'
+                        : current === 'VERIFIED_DEFECTIVE'
+                          ? 'RETURN_COMPLETED'
+                          : 'OVERDUE_CLAWBACK_QUEUED'}
+                    </span>
+                  </div>
                 </div>
                 <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[10px]">
                   {verdictOptions.map((opt) => (
@@ -1628,9 +1686,6 @@ export const DealerFinancePartsView: React.FC = () => {
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">
             {formatCadWhole(DEALER_CONTEXT.partsStockCurrentCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
-                <span className="ml-2 font-mono text-[10px] font-normal text-slate-muted">
-                  {isZh ? '· inventory_item_details 不可变流水账 · CRA BN 84920-1142 RT0001 · AB WCB #4489120 · AP: ap@powerhaus.ca' : '· inventory_item_details Append-Only Ledger · CRA BN 84920-1142 RT0001 · AB WCB #4489120 · AP: ap@powerhaus.ca'}
-                </span>
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
             <div className="h-full rounded-full bg-moss" style={{ width: `${Math.min(100, partsRatioPct)}%` }} />
@@ -1640,6 +1695,14 @@ export const DealerFinancePartsView: React.FC = () => {
               ? `高出考核基线 +${formatCadWhole(partsBufferCad)}，满足独家代理附带条件。`
               : `+${formatCadWhole(partsBufferCad)} buffer above contractual exclusivity requirement.`}
           </p>
+          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-hairline pt-3 font-mono text-[10px] text-slate-muted">
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">inventory_item_details + item_issuances</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">ProductPrice: DEALER_NET</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">CRA BN 84920-1142 RT0001</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">AB WCB #4489120</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">AP: ap@powerhaus.ca</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">24×7: +1-403-555-0194</span>
+          </div>
         </Card>
         <Card className="p-5">
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
@@ -1698,7 +1761,12 @@ export const DealerFinancePartsView: React.FC = () => {
                     </td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums text-ink">
                       <span>{item.qoh} / <span className="text-slate-muted">{item.atp}</span></span>
-                      <div className="text-[10px] text-slate-muted">Min {(item as { minStock?: number }).minStock ?? 4}</div>
+                      <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10px] text-slate-muted">
+                        <span>Min {item.minStock}</span>
+                        {item.atp <= item.minStock && (
+                          <Badge tone="amber">{isZh ? '临界补货' : 'AT MIN'}</Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
                       {formatCadWhole(item.unitCostCad, false)}
@@ -1746,7 +1814,11 @@ export const EndUserQrView: React.FC = () => {
         <div className="flex items-center justify-between border-b border-hairline pb-4">
           <div>
             <p className="font-mono text-xs font-semibold text-ink">{DEALER_CONTEXT.assetSerial}</p>
-            <p className="text-xs text-slate-muted">{DEALER_CONTEXT.assetModel} · Red Deer Pad #14</p>
+            <p className="text-xs text-slate-muted">
+              {isZh
+                ? `${DEALER_CONTEXT.assetModelZh} · 红鹿 14 号井场`
+                : `${DEALER_CONTEXT.assetModel} · Red Deer Pad #14`}
+            </p>
             <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
               GeoPoint · 52.27° N, 113.81° W · CSA C22.2 · EPA Tier 4 Final
             </p>
@@ -1863,17 +1935,17 @@ export const SystemAgentPipelineView: React.FC = () => {
             {
               endpoint: 'POST /api/v1/rules/evaluate',
               guard: 'Append-Only Log',
-              desc: isZh ? '确定性代码核定双维质保、SRT 截断与返利阶梯，零 AI 幻觉算账' : 'Deterministic payout, SRT cap & rebate tier evaluation with immutable audit log',
+              desc: isZh ? '确定性代码结合 product_prices (DEALER_NET) 核定双维质保、SRT 截断与返利阶梯，写入 rule_evaluation_logs 与 cust_request_statuses' : 'Deterministic payout, SRT cap & rebate tier evaluation using product_prices (DEALER_NET) with rule_evaluation_logs & cust_request_statuses',
             },
             {
               endpoint: 'GET /api/v1/dealers/{id}/inventory-covenant',
               guard: 'Tier A RLS',
-              desc: isZh ? '聚合 inventory_items 核定经销商 $75K 备件库存达标率与高库龄预警' : 'Aggregates inventory_items for $75K minimum parts stock & aging covenant checks',
+              desc: isZh ? '聚合 inventory_items × product_facilities 核定经销商 $75K 备件库存达标率与高库龄预警' : 'Aggregates inventory_items × product_facilities for $75K minimum parts stock & aging covenant checks',
             },
             {
               endpoint: 'POST /api/v1/assets/{sn}/maint-logs',
               guard: 'If-Match / row_version',
-              desc: isZh ? '写入 OFBiz fixed_asset_maints（PDI/500h 维保）供确定性规则引擎校验，冲突严格区分 412 与 409' : 'Logs OFBiz fixed_asset_maints (PDI/500h service) for deterministic rule checks with 412 vs 409 concurrency guards',
+              desc: isZh ? '写入 OFBiz fixed_asset_maints 及关联 item_issuances 备件领料单供确定性规则引擎校验，冲突严格区分 412 与 409' : 'Logs OFBiz fixed_asset_maints & linked item_issuances for deterministic rule checks with 412 vs 409 concurrency guards',
             },
           ].map((tool) => (
             <div key={tool.endpoint} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
@@ -1913,7 +1985,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '49 / 49', sub: isZh ? '50 表 · 35 OEM 独占写 · 11 受控写 · 3 现场追加' : '50 tables · 35 OEM-only · 11 controlled · 3 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '54 / 54', sub: isZh ? '55 表 · 38 OEM 独占写 · 13 受控写 · 3 现场追加 · 7 触发器' : '55 tables · 38 OEM-only · 13 controlled · 3 append · 7 triggers' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

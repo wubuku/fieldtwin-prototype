@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V4.7 · Apache OFBiz × FFV 深度闭环）",
+    "title": "FieldTwin 概念层级领域模型（V4.8 · Apache OFBiz × FFV 55 表规范闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -30,18 +30,19 @@
       },
       {
         "id": "asset_twin",
-        "label": "统一产品与质保快照",
+        "label": "统一产品、定价、领料与质保快照",
         "focus": [
           "product",
           "asset",
           "warranty_cov",
-          "dealer"
+          "product_price",
+          "item_issuance"
         ],
-        "note": "统一 Product 通过 PG DataResource 存 3D .glb，联动 ProductMaint 250/500/1000h 模板与双维质保快照。"
+        "note": "统一 Product 联动 PG DataResource 3D .glb、ProductPrice（按价格类型 RLS 屏蔽原厂成本）、SupplierProduct 一级配套与 ItemIssuance 维保领料。"
       },
       {
         "id": "warranty_settlement",
-        "label": "核赔覆写与财务结算",
+        "label": "核赔状态流水、覆写与财务结算",
         "focus": [
           "asset",
           "warranty_cov",
@@ -49,7 +50,7 @@
           "claim_override",
           "settlement"
         ],
-        "note": "理赔同时绑定质保快照与现行协议版本，人工覆写留痕后生成带汇率快照的统一结算单。"
+        "note": "理赔绑定质保快照与协议版本，CustRequestStatus + ReturnStatus + ClaimOverride 全链路只追加审计，生成带汇率快照的统一结算单。"
       }
     ]
   },
@@ -108,7 +109,7 @@
           "type": "auth_ref"
         },
         {
-          "name": "idents / contacts",
+          "name": "idents / contact_mechs",
           "type": "BN/Mech"
         }
       ]
@@ -119,7 +120,7 @@
       "tag": "产品与3D",
       "row": 0,
       "col": 2,
-      "width": 290,
+      "width": 280,
       "attributes": [
         {
           "name": "product_id",
@@ -132,7 +133,7 @@
           "key": "uk"
         },
         {
-          "name": "good_identifications",
+          "name": "idents / suppliers",
           "type": "ofbiz_ident"
         },
         {
@@ -194,10 +195,10 @@
     {
       "id": "asset",
       "label": "FixedAsset 序列号设备 (OFBiz)",
-      "tag": "资产与工时表",
+      "tag": "资产与维保",
       "row": 1,
       "col": 2,
-      "width": 294,
+      "width": 280,
       "attributes": [
         {
           "name": "fixed_asset_id",
@@ -211,7 +212,7 @@
           "references": "product.product_id"
         },
         {
-          "name": "facility_id / geo_point_id",
+          "name": "facility / contacts",
           "type": "ofbiz_geo"
         },
         {
@@ -219,8 +220,8 @@
           "type": "ofbiz_ext"
         },
         {
-          "name": "regs / fac_locs",
-          "type": "CSA/Bin"
+          "name": "regs / bins / gps",
+          "type": "CSA/Bin/GPS"
         }
       ]
     },
@@ -367,10 +368,8 @@
           "references": "agreement_ver.version_id"
         },
         {
-          "name": "servicing_dealer_party_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "dealer.party_id"
+          "name": "req_statuses",
+          "type": "append_only"
         },
         {
           "name": "row_version",
@@ -384,7 +383,7 @@
       "tag": "质保与覆写",
       "row": 3,
       "col": 2,
-      "width": 294,
+      "width": 280,
       "attributes": [
         {
           "name": "override_id",
@@ -402,103 +401,107 @@
           "type": "numeric"
         },
         {
-          "name": "second_approver_login_id",
-          "type": "uuid"
+          "name": "returns / statuses",
+          "type": "append_only"
         }
       ]
     },
     {
-      "id": "geo_point",
-      "label": "GeoPoint 井场坐标 (OFBiz/FFV)",
-      "tag": "V4.5 OFBiz 规范扩展",
+      "id": "product_price",
+      "label": "ProductPrice 时态定价 (OFBiz)",
+      "tag": "V4.8 OFBiz 规范收口",
       "row": 4,
       "col": 0,
-      "width": 250,
+      "width": 248,
       "attributes": [
         {
-          "name": "geo_point_id",
+          "name": "product_price_id",
           "type": "uuid",
           "key": "pk"
         },
         {
-          "name": "latitude",
-          "type": "fixed-point"
+          "name": "product_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "product.product_id"
         },
         {
-          "name": "longitude",
-          "type": "fixed-point"
+          "name": "price_type_id",
+          "type": "rls_filter"
         },
         {
-          "name": "elevation",
-          "type": "numeric"
+          "name": "currency / from_date",
+          "type": "temporal"
         }
       ]
     },
     {
-      "id": "product_maint",
-      "label": "ProductMaint PM 模板",
-      "tag": "V4.5 OFBiz 规范扩展",
+      "id": "supplier_product",
+      "label": "SupplierProduct 一级配套",
+      "tag": "V4.8 OFBiz 规范收口",
       "row": 4,
       "col": 1,
-      "width": 250,
+      "width": 248,
       "attributes": [
         {
-          "name": "product_maint_id",
-          "type": "uuid",
+          "name": "supplier_pk",
+          "type": "5-tuple_uk",
           "key": "pk"
         },
         {
-          "name": "product_maint_type_id",
-          "type": "id"
+          "name": "product_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "product.product_id"
         },
         {
-          "name": "interval_quantity",
-          "type": "fixed-point"
+          "name": "party_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "dealer.party_id"
         },
         {
-          "name": "repeat_count",
-          "type": "int"
+          "name": "sku / last_price",
+          "type": "subrogation"
         }
       ]
     },
     {
-      "id": "fixed_asset_geo_point",
-      "label": "FixedAssetGeoPoint GPS 历史",
-      "tag": "V4.5 OFBiz 规范扩展",
+      "id": "item_issuance",
+      "label": "ItemIssuance 维保领料",
+      "tag": "V4.8 OFBiz 规范收口",
       "row": 4,
       "col": 2,
-      "width": 250,
+      "width": 248,
       "attributes": [
         {
-          "name": "fixed_asset_geo_point_id",
+          "name": "item_issuance_id",
           "type": "uuid",
           "key": "pk"
         },
         {
-          "name": "asset_id",
+          "name": "fixed_asset_id",
           "type": "uuid",
           "key": "fk",
           "references": "asset.fixed_asset_id"
         },
         {
-          "name": "geo_point_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "geo_point.geo_point_id"
+          "name": "inventory_item_id",
+          "type": "uuid"
         },
         {
-          "name": "from_date",
-          "type": "date-time"
+          "name": "maint_seq / qty",
+          "type": "assetmaint"
         }
       ]
     },
     {
       "id": "comm_event",
       "label": "CommunicationEvent (OFBiz)",
-      "tag": "V4.5 OFBiz 规范扩展",
+      "tag": "V4.5–V4.8 告警与状态",
       "row": 4,
       "col": 3,
-      "width": 250,
+      "width": 248,
       "attributes": [
         {
           "name": "comm_event_id",
@@ -639,29 +642,29 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "协议版本与不可变账本",
+      "title": "协议版本、时态定价与不可变账本",
       "items": [
         "AgreementVersion 冻结 compiled_rule_json，续签不污染历史流水与理赔。",
-        "SalesTransaction 采用追加式记账，退货以负金额行冲减 YTD 净额。"
+        "ProductPrice 按价格类型 RLS 过滤，物理屏蔽原厂成本对经销商可见。",
+        "7 张只追加账本表挂载 prevent_ledger_mutation() 触发器。"
       ]
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz：GeoPoint / ProductMaint / FixedAssetGeoPoint",
+      "title": "全面对齐 OFBiz × FFV：55 表 54/54 无环 FORCE RLS",
       "items": [
-        "GeoPoint 归一化井场坐标，FixedAssetGeoPoint 记录资产 GPS 时态历史。",
-        "ProductMaint 定义 250h/500h/1000h PM 模板，联动固定资产维保日志。",
-        "Facility 联动 InventoryItem，全库 41/41 租户表启用无环 FORCE RLS。"
+        "SupplierProduct 记录一级配套商 SKU/提前期/追偿底价，FacilityContactMech 绑定井场多用途调度通道。",
+        "ItemIssuance 贯通 InventoryItem → FixedAssetMaint → InventoryItemDetail 维保领料闭环。",
+        "54/54 租户表统一 app.tenant_id / app.dealer_id 契约（216 条离散策略，零 FOR ALL）。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "OFBiz Return、乐观锁写契约与运营告警",
+      "title": "OFBiz Return、CustRequestStatus 与乐观锁写契约",
       "items": [
         "8 张核心可变聚合表内置 row_version 乐观锁（412 vs 409）。",
-        "独立 ReturnHeader/ReturnItem 支撑双向退件验真。",
-        "SettlementDocument 联动 UomConversionDated 与 communication_events。",
-        "OFBiz CommunicationEvent 承载跨角色可审计告警。"
+        "CustRequestStatus 与 ReturnStatus 形成对称不可变状态跃迁审计流水。",
+        "SettlementDocument 联动 UomConversionDated 与 CommunicationEvent 跨角色告警。"
       ]
     }
   ]

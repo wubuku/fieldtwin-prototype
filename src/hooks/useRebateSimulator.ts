@@ -57,6 +57,7 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
         date: '2026-12-23',
         invoiceNo: 'INV-2026-1590 (SIM)',
         model: '6x G100-T4F Winter Pad Fleet Expansion',
+        modelZh: '6 台 G100-T4F 第四季备货模拟单',
         units: 6,
         type: 'PURCHASE',
         amountCad: 400_000,

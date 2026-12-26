@@ -248,7 +248,7 @@ export const MobileThreeTwinViewer: React.FC<MobileThreeTwinViewerProps> = ({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0d131d);
+    scene.background = new THREE.Color(0x141416);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
@@ -544,11 +544,11 @@ export const MobileThreeTwinViewer: React.FC<MobileThreeTwinViewerProps> = ({
           : null;
 
   return (
-    <div className="relative h-[340px] w-full overflow-hidden rounded-[12px] border border-hairline bg-[#0d131d] select-none">
+    <div className="relative h-[340px] w-full overflow-hidden rounded-[12px] border border-hairline bg-rail select-none">
       <div ref={containerRef} className="h-full w-full" />
 
       {!ready && !errorMessage && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0d131d]/90 text-white">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-rail/90 text-white">
           <Sparkles className="h-5 w-5 animate-pulse text-amber-signal" />
           <span className="font-mono text-[11px] text-zinc-200">
             {isZh ? `加载 3D 离线模型… ${loadingPct}%` : `Loading 3D GLB… ${loadingPct}%`}
@@ -565,13 +565,13 @@ export const MobileThreeTwinViewer: React.FC<MobileThreeTwinViewerProps> = ({
       {ready && (
         <>
           <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0d131d]/85 px-2 py-0.5 font-mono text-[10px] text-zinc-200 backdrop-blur-sm">
+            <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-rail/85 px-2 py-0.5 font-mono text-[10px] text-zinc-200 backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               3D · {isZh ? '拖动旋转 / 点选部件' : 'Drag & Tap'}
             </span>
 
             {activeGroup && (
-              <span className="max-w-[54%] truncate rounded border border-amber-signal/60 bg-[#0d131d]/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
+              <span className="max-w-[54%] truncate rounded border border-amber-signal/60 bg-rail/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300 backdrop-blur-sm">
                 #{activeGroup.callout_code} {isZh ? activeGroup.title : activeGroup.title_en}
               </span>
             )}
@@ -583,7 +583,7 @@ export const MobileThreeTwinViewer: React.FC<MobileThreeTwinViewerProps> = ({
             className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-1.5"
           >
             {hasAnimation ? (
-              <label className="flex items-center gap-1.5 rounded border border-white/15 bg-[#0d131d]/85 px-2 py-1 font-mono text-[10px] text-zinc-200 backdrop-blur-sm">
+              <label className="flex items-center gap-1.5 rounded border border-white/15 bg-rail/85 px-2 py-1 font-mono text-[10px] text-zinc-200 backdrop-blur-sm">
                 <SlidersHorizontal className="h-3 w-3 text-amber-signal" />
                 <input
                   type="range"
@@ -606,7 +606,7 @@ export const MobileThreeTwinViewer: React.FC<MobileThreeTwinViewerProps> = ({
                 className={`inline-flex min-h-[30px] items-center gap-1 rounded border px-2 font-mono text-[10px] font-semibold backdrop-blur-sm ${
                   isolate
                     ? 'border-amber-signal bg-amber-signal text-white'
-                    : 'border-white/15 bg-[#0d131d]/85 text-zinc-200'
+                    : 'border-white/15 bg-rail/85 text-zinc-200'
                 }`}
               >
                 {isolate ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
@@ -615,7 +615,7 @@ export const MobileThreeTwinViewer: React.FC<MobileThreeTwinViewerProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex min-h-[30px] items-center gap-1 rounded border border-white/15 bg-[#0d131d]/85 px-2 font-mono text-[10px] font-semibold text-zinc-200 backdrop-blur-sm"
+                className="inline-flex min-h-[30px] items-center gap-1 rounded border border-white/15 bg-rail/85 px-2 font-mono text-[10px] font-semibold text-zinc-200 backdrop-blur-sm"
               >
                 <RotateCcw className="h-3 w-3" />
                 {isZh ? '重置' : 'Reset'}

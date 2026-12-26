@@ -10,7 +10,7 @@ const badgeVariants = cva(
         neutral:
           'border border-hairline bg-well text-ink dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200',
         moss:
-          'border border-moss/25 bg-moss-bg text-moss dark:border-moss/40 dark:bg-moss/20 dark:text-emerald-300',
+          'border border-moss/25 bg-moss-bg text-moss dark:border-moss/40 dark:bg-moss/20 dark:text-green-300',
         amber:
           'border border-amber-signal/30 bg-amber-tint text-amber-signal dark:border-amber-signal/40 dark:bg-amber-signal/20 dark:text-amber-300',
         crimson:

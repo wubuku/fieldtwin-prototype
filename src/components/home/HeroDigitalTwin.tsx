@@ -259,7 +259,9 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                     ? isZh
                       ? 'BlueForce 4LTHB7+ 液压照明灯塔'
                       : 'BlueForce 4LTHB7+ Hydraulic Light Tower'
-                    : DEALER_CONTEXT.assetModel}
+                    : isZh
+                      ? DEALER_CONTEXT.assetModelZh
+                      : DEALER_CONTEXT.assetModel}
                 </span>
               </div>
 
@@ -437,7 +439,9 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                       {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
                     </span>
                     <span className="text-zinc-500">/</span>
-                    <span className="text-zinc-300">RED DEER PAD #14 (-28°C)</span>
+                    <span className="text-zinc-300">
+                      {isZh ? '红鹿 14 号井场 (-28°C)' : 'RED DEER PAD #14 (-28°C)'}
+                    </span>
                   </div>
                 </div>
 

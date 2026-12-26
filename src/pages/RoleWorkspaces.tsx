@@ -195,7 +195,7 @@ export const ChannelManagerView: React.FC = () => {
                       </span>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 font-mono text-[11px] text-ink">{d.version}</td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] tabular-nums text-ink">{d.version}</td>
                   <td className="px-5 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
                     {d.ytdNet}
                   </td>
@@ -330,7 +330,7 @@ export const FinanceLedgerView: React.FC = () => {
             <tbody className="divide-y divide-hairline">
               {docs.map((row) => (
                 <tr key={row.docNo} className="hover:bg-well/40">
-                  <td className="px-5 py-3.5 font-mono font-semibold text-ink">{row.docNo}</td>
+                  <td className="px-5 py-3.5 font-mono font-semibold tabular-nums text-ink">{row.docNo}</td>
                   <td className="px-5 py-3.5">
                     <Badge tone={row.type === 'DEBIT_MEMO' ? 'crimson' : row.type === 'CREDIT_MEMO' ? 'amber' : 'neutral'}>
                       {row.type}
@@ -343,7 +343,7 @@ export const FinanceLedgerView: React.FC = () => {
                   <td className="px-5 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
                     {row.amount}
                   </td>
-                  <td className="px-5 py-3.5 font-mono text-[11px] text-slate-muted">{row.fx}</td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] tabular-nums text-slate-muted">{row.fx}</td>
                   <td className="px-5 py-3.5">
                     <Badge tone={row.variant}>{row.sync}</Badge>
                   </td>
@@ -1277,8 +1277,8 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '41 / 41', desc: isZh ? '读写分离 FORCE RLS（42 表）：29 表 OEM 独占写 + 9 经销商/收件方受控写 + 3 现场追加（fixed_asset_meters、geo_points、fixed_asset_geo_points；无环 DAG）' : 'Read/Write-Split FORCE RLS (42 tables): 29 OEM-write-only + 9 dealer/recipient-controlled + 3 field-appendable (fixed_asset_meters, geo_points, fixed_asset_geo_points; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.5 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' : 'Apache OFBiz × FFV canonical models: Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' },
+              { name: 'rw_split_force_rls', state: '44 / 44', desc: isZh ? '读写分离 FORCE RLS（42 表）：29 表 OEM 独占写 + 9 经销商/收件方受控写 + 3 现场追加（fixed_asset_meters、geo_points、fixed_asset_geo_points；无环 DAG）' : 'Read/Write-Split FORCE RLS (45 tables): 29 OEM-write-only + 9 dealer/recipient-controlled + 3 field-appendable (fixed_asset_meters, geo_points, fixed_asset_geo_points; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.6 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz × FFV 规范：Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' : 'Apache OFBiz × FFV canonical models: Party / GeoPoint / ProductMaint / FixedAssetGeoPoint / CommunicationEvent / FixedAssetMaint / InventoryItem / DataResource / ReturnHeader' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '8 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 8 mutable aggregates (If-Match / expectedVersion): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
@@ -1618,6 +1618,9 @@ export const DealerFinancePartsView: React.FC = () => {
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">
             {formatCadWhole(DEALER_CONTEXT.partsStockCurrentCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
+                <span className="ml-2 font-mono text-[10px] font-normal text-slate-muted">
+                  {isZh ? '· inventory_item_details 不可变流水账审计 · CRA BN 84920-1142 RT0001 · AB WCB #4489120' : '· inventory_item_details Append-Only Ledger · CRA BN 84920-1142 RT0001 · AB WCB #4489120'}
+                </span>
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
             <div className="h-full rounded-full bg-moss" style={{ width: `${Math.min(100, partsRatioPct)}%` }} />
@@ -1731,7 +1734,7 @@ export const EndUserQrView: React.FC = () => {
             <p className="font-mono text-xs font-semibold text-ink">{DEALER_CONTEXT.assetSerial}</p>
             <p className="text-xs text-slate-muted">{DEALER_CONTEXT.assetModel} · Red Deer Pad #14</p>
             <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
-              GeoPoint · 54.41° N, 118.80° W
+              GeoPoint · 52.27° N, 113.81° W · CSA C22.2 · EPA Tier 4 Final
             </p>
           </div>
           <Badge tone="moss">{isZh ? '在保有效' : 'IN WARRANTY'}</Badge>
@@ -1896,7 +1899,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '41 / 41', sub: isZh ? '42 表 · 29 OEM 独占写 · 9 受控写 · 3 现场追加' : '42 tables · 29 OEM-only · 9 controlled · 3 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '44 / 44', sub: isZh ? '42 表 · 29 OEM 独占写 · 9 受控写 · 3 现场追加' : '45 tables · 29 OEM-only · 9 controlled · 3 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

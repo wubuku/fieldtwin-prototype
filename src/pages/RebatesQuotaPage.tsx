@@ -382,10 +382,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                     row.status === 'SIMULATED' && 'bg-amber-tint/50 dark:bg-amber-signal/10',
                   )}
                 >
-                  <td className="whitespace-nowrap px-5 py-3 font-mono text-slate-muted">
+                  <td className="whitespace-nowrap px-5 py-3 font-mono tabular-nums text-slate-muted">
                     {row.date}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3 font-mono font-medium text-ink dark:text-zinc-100">
+                  <td className="whitespace-nowrap px-5 py-3 font-mono font-medium tabular-nums text-ink dark:text-zinc-100">
                     {row.invoiceNo}
                   </td>
                   <td className="px-5 py-3 text-ink dark:text-zinc-200">{row.model}</td>

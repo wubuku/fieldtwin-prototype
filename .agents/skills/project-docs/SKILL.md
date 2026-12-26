@@ -24,7 +24,7 @@ description: 为 FieldTwin 原型仓库（fieldtwin-prototype：React 18 + Vite 
 **本仓库的四个额外事实：**
 
 - **双端主原型 + 独立 PoC 并存**：根目录是桌面端（`src/`，端口 `5179`），子目录 `mobile-app/` 是移动端（端口 `5181`），`docs/drafts/product-twin-poc/` 是零第三方依赖的前后端分离 3D 数字孪生包驱动 PoC（后端 `18701` / 前端 `18702`）。三者各自独立启动与验证，文档不得混淆。
-- **跨仓库领域真相源**：PostgreSQL DDL、Apache OFBiz × FFV V4.5 领域模型（42 张表、41/41 `FORCE RLS`）、术语表 `GLOSSARY.md` 与 Archify 全景图位于 `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/`。本仓库通过相对路径或说明引用，不整段复制。
+- **跨仓库领域真相源**：PostgreSQL DDL、Apache OFBiz × FFV V4.6 领域模型（45 张表、44/44 `FORCE RLS`）、术语表 `GLOSSARY.md` 与 Archify 全景图位于 `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/`。本仓库通过相对路径或说明引用，不整段复制。
 - **原生 Three.js，禁用 `<iframe>`**：桌面端与移动端 3D 展示统一采用原生 React + Three.js（`WebGLRenderer` + `GLTFLoader` + `OrbitControls` + `RoomEnvironment`），禁止以 `<iframe>` 嵌入 3D 页面。
 - **术语与建模红线**：`Fleet` 禁止译为「车队」（使用「在管设备」「设备台账」「自持租赁设备池」）；Phase 1 坚持 **PostgreSQL-First（零 AWS S3）**；不引入静态「整机 vs 配件」枚举，组成关系由 `product_assocs` 表达。
 
@@ -239,7 +239,7 @@ find . -not -path "*/node_modules/*" -not -path "*/.git/*" -not -path "*/dist/*"
 |------|----------------------------------------------|-------------------------------|
 | 技术栈 | 纯后端 Java 17 / Spring Boot 3.1.3 Maven 多模块 + DDDML | 前端双应用（React 18 + Vite + TS + Tailwind + 原生 Three.js）+ 零依赖 Node.js PoC |
 | 构建与运行 | `mvn clean package` / `mvn spring-boot:run`（端口 `1023`） | 桌面端 `npm run typecheck && npm run build`（`5179`）；移动端 `mobile-app/`（`5181`）；PoC 后端 `18701` / 前端 `18702` |
-| 领域真相源 | 本仓库 `dddml/*.yaml` | 跨仓库 `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/`（V4.5 OFBiz × FFV 42 表） |
+| 领域真相源 | 本仓库 `dddml/*.yaml` | 跨仓库 `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/`（V4.6 OFBiz × FFV 45 表） |
 | 规则目录 | `.cursor/rules/`（13 个 `.mdc`） | 暂无 `.cursor/rules/`，约束沉淀在 `AGENTS.md` 与跨仓库文档 |
 | 既有文档形态 | `docs/` 根级 65 项 + 6 个主题子目录 | 迁移前无 `docs/README.md` / `AGENTS.md`；既有内容集中在根目录 `README.md` 与 `docs/drafts/`（`gtl-2026/` 与 `product-twin-poc/`） |
 | 特殊红线 | DDDML-First、禁止手改生成代码 | 禁用 `<iframe>` 渲染 3D、`Fleet` 不译作「车队」、PostgreSQL-First（零 S3）、不引入静态整机/配件枚举 |

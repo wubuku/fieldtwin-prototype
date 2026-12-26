@@ -1,0 +1,58 @@
+# FieldTwin Prototype — Agent 导航
+
+## 1. 项目概览
+- **类型**：油田与工地设备经销资产孪生（FieldTwin）双端前端原型 + 独立 3D 包驱动 PoC
+- **技术栈**：React 18 / Vite 6 / TypeScript 5.7 / Tailwind CSS 3 / 原生 Three.js `0.185.1`；独立 PoC 为零依赖 Node.js (`>= 18`) + 原生 Three.js `0.170.0`
+- **设计系统**：Industrial Swiss Edition（Warm Stone `#F5F4F0` / Graphite Rail `#141416` / Signal Amber `#C25E00`）
+- **状态**：V4.1 OFBiz 领域模型对齐完成（R21 已推送）；Product Twin PoC 已完成架构概览沉淀（`c8e2cc5`）
+
+## 2. 文档索引
+- [文档导航中心](docs/README.md) — 三分钟找到所需文档
+- [项目概览](docs/项目概览.md) — 双端架构、14 角色路由、3D 管线与跨仓模型
+- [全量文档索引](docs/文档索引.md) — 本仓文档、PoC、GTL 2026 资产与跨仓设计稿
+- [Product Twin PoC 架构与验收](docs/drafts/product-twin-poc/README.md) — 独立前后端分离包驱动 3D PoC（`c8e2cc5`）
+- [草稿与资产区导航](docs/drafts/README.md) — `product-twin-poc/` 与 `gtl-2026/`
+- [缺口清单](docs/缺口清单.md) — 文档、工程与测试缺口
+- [文档管理技能](.agents/skills/project-docs/SKILL.md) — 本仓库文档规范与检查清单
+
+## 3. 快速命令
+
+```bash
+# 桌面端原型（端口 5179）
+npm run typecheck && npm run build
+npm run dev
+
+# 移动端原型（端口 5180）
+cd mobile-app && npm run typecheck && npm run build
+npm run dev
+
+# 独立 Product Twin PoC（零 npm 依赖，后端 18701 / 前端 18702）
+cd docs/drafts/product-twin-poc && ./start-poc.command
+# 或双终端：
+node docs/drafts/product-twin-poc/backend/server.mjs
+node docs/drafts/product-twin-poc/frontend/serve.mjs
+curl -s 127.0.0.1:18701/api/health
+```
+
+## 4. 模块与子应用概览
+
+| 模块 / 应用 | 路径 | 端口 | 职责 |
+|-------------|------|------|------|
+| 桌面端原型 | `src/` | `5179` | 14 角色 RBAC 工作台、Three.js 3D 首页与质保理赔工作台、返利计算器 |
+| 桌面端 3D 资产 | `public/twins/blueforce-4lthb7/` | — | 运行时加载的 BlueForce 4LTHB7+ `.glb` 与相关静态资产 |
+| 移动端原型 | `mobile-app/` | `5180` | 现场技师离线设备台账、移动端原生 Three.js 故障部件 3D 点选 |
+| Product Twin PoC | `docs/drafts/product-twin-poc/` | `18701` / `18702` | 包驱动（`.zip`）前后端分离 3D 数字孪生原型与验收示例包 |
+| GTL 2026 源资产 | `docs/drafts/gtl-2026/` | — | 规格书 PDF、实拍图、Blender `.blend`/`.glb`/`.fbx`/`.step` 与 BOM |
+| 伴生领域设计仓 | `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/` | — | V4.1 Apache OFBiz 31 表 DDL（30/30 `FORCE RLS`）、术语表、Archify |
+
+## 5. Agent 约束
+- **原生 Three.js，禁用 `<iframe>`**：3D 渲染统一使用 React + Three.js（`WebGLRenderer` + `GLTFLoader` + `OrbitControls` + `RoomEnvironment`），禁止用 `<iframe>` 嵌入。
+- **术语红线**：`Fleet` 禁止译为「车队」（使用「在管设备」「设备台账」「自持租赁设备池」）。
+- **模型对齐红线**：Phase 1 为 **PostgreSQL-First（零 AWS S3）**；不引入静态「整机 vs 配件」枚举，组成关系由 `product_assocs` 表达。
+- **修改后必须验证**：涉及代码或 UI 改动必须执行受影响端的 `typecheck` + `build`，UI/3D 改动须做真实浏览器/Playwright 校验（0 `console.error` / `pageerror` / HTTP ≥400）。
+- **既有文档不动**：不覆盖、不移动、不重命名、不删除既有 `README.md` 与 `docs/drafts/` 文件。
+
+## 6. 维护规则
+- 新增文档 → 立即更新 `docs/文档索引.md`（及必要时 `docs/README.md` / `docs/drafts/README.md`）并 `git add`。
+- 涉及跨仓领域模型或字段变更时，以伴生仓 `04-postgresql-ddl-draft.sql` 与 `GLOSSARY.md` 为真相源。
+- 发现文档问题或冲突 → 记录到 `docs/缺口清单.md`，不擅自改写既有历史文档。

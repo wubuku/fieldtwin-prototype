@@ -618,14 +618,14 @@ export const EngineeringBomView: React.FC = () => {
               </div>
             </Card>
 
-            {/* PostgreSQL BYTEA Media Asset Registry */}
+            {/* PostgreSQL BYTEA Unified Content Registry (OFBiz ProductContent -> DataResource) */}
             <Card className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-4 py-2.5">
                 <span className="flex items-center gap-1.5 font-display text-xs font-semibold text-ink">
                   <Database className="h-3.5 w-3.5 text-amber-signal" />
-                  {isZh ? 'PostgreSQL 媒体资产登记（product_media_assets × media_asset_blobs）' : 'PostgreSQL Media Registry (BYTEA · STORAGE EXTERNAL)'}
+                  {isZh ? 'PostgreSQL 统一内容登记（ProductContent → DataResource × OtherDataResource）' : 'OFBiz Content Registry (ProductContent → DataResource BYTEA)'}
                 </span>
-                <span className="font-mono text-[10px] text-slate-muted">PG_BYTEA ≤ 50 MiB</span>
+                <span className="font-mono text-[10px] text-slate-muted">CATALOG_SHARED ≤ 50 MiB</span>
               </div>
               <div className="divide-y divide-hairline">
                 {pgMediaAssets.map((asset) => (
@@ -1265,8 +1265,9 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '24 / 24', desc: isZh ? '读写分离 FORCE RLS：19 表 OEM 独占写 + 4 维修商可写（含 claim_evidence_blobs）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 19 OEM-write-only + 4 servicing-dealer (incl. claim_evidence_blobs) + 1 field-appendable' },
-              { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / meter_readings / claim_evidences 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, meter readings & field evidences' },
+              { name: 'rw_split_force_rls', state: '30 / 30', desc: isZh ? '读写分离 FORCE RLS：23 表 OEM 独占写 + 6 维修商可写（含 CLAIM_SCOPED data_resources）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 23 OEM-write-only + 6 servicing-dealer + 1 field-appendable (acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V4.0 ALIGNED', desc: isZh ? '全面对齐 Apache OFBiz 规范：Party / Agreement / FixedAsset / DataResource / ReturnHeader / UomConversionDated' : 'Apache OFBiz canonical models: Party / Agreement / FixedAsset / DataResource / ReturnHeader / UomConversionDated' },
+              { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
             ].map((rule) => (
@@ -1330,8 +1331,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V3.2 DDL requires_second_signoff 与 second_approved_by <> approved_by_principal 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V3.2 DDL four-eyes constraint (second_approved_by <> approved_by_principal) for overrides exceeding P1 authority.'
+            ? '满足 V4.0 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V4.0 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1402,18 +1403,21 @@ export const RmaInspectorView: React.FC = () => {
   const cores = [
     {
       rma: 'RMA-2026-4418',
+      returnType: 'CUSTOMER_RETURN' as const,
       part: 'ST-4420-12V · Starter Motor Assembly',
       dealer: 'PowerHaus Rentals',
       due: '2027-01-22',
     },
     {
       rma: 'RMA-2026-4392',
-      part: 'FT-ECU-402 · Control Panel ECU',
-      dealer: 'Northern Ridge Fleet',
+      returnType: 'VENDOR_RETURN' as const,
+      part: 'KB-V3800-FR09 · Kubota Fuel Rail (Subrogation)',
+      dealer: 'Kubota Canada (Tier-1 OEM)',
       due: '2027-01-05',
     },
     {
       rma: 'RMA-2026-4310',
+      returnType: 'CUSTOMER_RETURN' as const,
       part: 'ST-4420-12V · Starter Core',
       dealer: 'PrairieLine Field Power',
       due: '2026-12-18',
@@ -1430,14 +1434,14 @@ export const RmaInspectorView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P11 · 设备原厂 · 仓库 / RMA 质检员' : 'P11 · Equipment OEM · RMA Core Inspector'}
-        title={isZh ? '旧件返厂验真与 Debit Memo 扣回触发' : 'Core Return Inspection & Clawback Trigger'}
+        eyebrow={isZh ? 'P11 · 设备原厂 · 仓库 / RMA 质检员（OFBiz Return）' : 'P11 · Equipment OEM · RMA Core Inspector (OFBiz Return)'}
+        title={isZh ? '双向退件验真（ReturnHeader × ReturnItem）与扣回触发' : 'Bidirectional Return Inspection & Clawback Trigger'}
         desc={
           isZh
-            ? '仅提交旧件三态验真结论（VERIFIED_DEFECTIVE / NO_FAULT_FOUND / NON_OEM_PART），无权直接修改赔付金额；逾期未退或假件自动联动财务开具 Debit Memo。'
-            : 'Logs 3-state inspection verdicts without editing payout amounts. Failed or overdue returns auto-trigger finance Debit Memo clawbacks.'
+            ? '基于 OFBiz ReturnHeader（CUSTOMER_RETURN 经销商返件 / VENDOR_RETURN 外购原厂追偿退件）与 ReturnItem 提交三态验真结论，无权直接修改赔付金额。'
+            : 'Aligned with OFBiz ReturnHeader (CUSTOMER_RETURN / VENDOR_RETURN) & ReturnItem 3-state inspection without editing payout amounts.'
         }
-        badge={isZh ? '无权修改赔付金额' : 'No Payout Edit Rights'}
+        badge={isZh ? 'ReturnHeader · 双向退件' : 'OFBiz ReturnHeader'}
         badgeVariant="neutral"
         action={
           <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
@@ -1454,7 +1458,7 @@ export const RmaInspectorView: React.FC = () => {
               ? `当前有 ${clawbackCount} 件异常旧件已自动推送财务（P3）生成 DEBIT_MEMO 扣回队列`
               : `${clawbackCount} failed core inspection(s) auto-queued to Finance (P3) for DEBIT_MEMO clawback`}
           </span>
-          <span className="font-mono text-[10px] uppercase">claim_line_items.rma_inspection_status</span>
+          <span className="font-mono text-[10px] uppercase">return_items.inspection_status</span>
         </div>
       )}
       <Card className="overflow-hidden">
@@ -1465,8 +1469,9 @@ export const RmaInspectorView: React.FC = () => {
             return (
               <div key={c.rma} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-well/40">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-ink">{c.rma}</span>
+                    <Badge tone={c.returnType === 'VENDOR_RETURN' ? 'amber' : 'neutral'}>{c.returnType}</Badge>
                     <span className="text-xs font-medium text-ink">{c.part}</span>
                     <Badge tone={tone}>{current}</Badge>
                   </div>
@@ -1685,7 +1690,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '24 / 24', sub: isZh ? '19 OEM 独占写 · 4 维修商可写 · 1 追加' : '19 OEM-only · 4 servicing · 1 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '30 / 30', sub: isZh ? '23 OEM 独占写 · 6 维修商可写 · 1 追加' : '23 OEM-only · 6 servicing · 1 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

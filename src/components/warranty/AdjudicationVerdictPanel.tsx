@@ -84,8 +84,8 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
     detail: 'ComAp IL4-AMF25 控制屏 OCR 核验 486.0 HRS（置信度 99.6%）',
   },
   'lighttower_3d:CHK-03': {
-    label: '实时 Three.js 3D 网格 → ProductAssoc 绑定',
-    detail: '点选 #07 (Canopy_Left_/ComAp_) 与 #06 (LoadBank_) 已命中 PG BYTEA Manifest',
+    label: '实时 Three.js 3D 网格 → ProductContent / ProductAssoc 绑定',
+    detail: '点选 #07 (Canopy_Left_/ComAp_) 与 #06 (LoadBank_) 已命中 ProductContent → DataResource (PG BYTEA)',
   },
   'lighttower_3d:CHK-04': {
     label: '混合原厂拆单路由（主机厂直保 + ComAp 穿透）',

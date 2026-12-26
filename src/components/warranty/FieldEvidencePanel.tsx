@@ -117,6 +117,11 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 setActiveCallout(c);
                 if (grp) setSelectedGroup(grp);
               }}
+              onManifestLoaded={(manifest) => {
+                const norm = (scenario.defaultCallout ?? '#07').replace(/^#/, '').padStart(2, '0');
+                const found = manifest.bom_groups.find((g) => g.callout_code === norm);
+                if (found) setSelectedGroup(found);
+              }}
               compact
               isZh={isZh}
               className="h-[360px] w-full"

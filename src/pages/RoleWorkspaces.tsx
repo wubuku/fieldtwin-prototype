@@ -360,6 +360,15 @@ export const EngineeringBomView: React.FC = () => {
   const [activeCallout, setActiveCallout] = React.useState<string>('#04');
   const [fullscreen3D, setFullscreen3D] = React.useState(false);
 
+  React.useEffect(() => {
+    if (!fullscreen3D) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen3D(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullscreen3D]);
+
   const handleSelectCallout = React.useCallback((callout: string) => {
     setActiveCallout(callout);
   }, []);
@@ -418,14 +427,18 @@ export const EngineeringBomView: React.FC = () => {
   ];
 
   const blueForceParts = [
-    { callout: '#01', code: 'BF-LED-4X350', name: isZh ? 'LED 照明灯具总成 (4×350W)' : 'LED Lighting Assembly (4×350W)', prefixes: 'LED_Lamp_ · Lamp_Arm_ · Lighting_', owner: 'Host OEM Direct', srt: '1.2h' },
-    { callout: '#02', code: 'BF-MAST-8M', name: isZh ? '液压伸缩桅杆系统 (8.5m)' : 'Hydraulic Telescopic Mast (8.5m)', prefixes: 'Mast_', owner: 'Host OEM Direct', srt: '2.5h' },
-    { callout: '#04', code: 'OEM-KOH-KDW1003', name: isZh ? 'Kohler KDW1003 柴油动力总成' : 'Kohler KDW1003 Diesel Engine', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h' },
-    { callout: '#05', code: 'OEM-LS-TAL040', name: isZh ? 'Leroy-Somer 交流发电机 (7kW)' : 'Nidec Leroy-Somer Alternator (7kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '2.5h' },
-    { callout: '#06', code: 'BF-LB-2400', name: isZh ? '顶部防湿堆集成假负载箱' : 'Integrated Roof Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h' },
-    { callout: '#07', code: 'OEM-COMAP-IL4', name: isZh ? 'ComAp InteliLite 4 控制系统' : 'ComAp InteliLite 4 Control Panel', prefixes: 'Canopy_Left_ · Control_ · ComAp_ · IP44_', owner: 'ComAp Pass-Through', srt: '1.0h' },
-    { callout: '#11', code: 'BF-FUEL-114L', name: isZh ? '114L 燃油箱 · 液压泵站 · 蓄电池' : '114L Fuel Tank · HPU · Battery', prefixes: 'Fuel_Tank_ · HPU_ · Battery_', owner: 'Host OEM Direct', srt: '1.8h' },
-    { callout: '#12', code: 'BF-CHASSIS-TRL', name: isZh ? '拖车底盘 · 车轴 · 支腿系统' : 'Trailer Chassis · Axle · Outriggers', prefixes: 'Chassis_ · Trailer_ · Tire_ · Outrigger_', owner: 'Host OEM Direct', srt: '2.0h' },
+    { callout: '#01', code: 'BF-4LTHB7P-ASM01', name: isZh ? '4× LED 泛光灯与 T 型横梁 (210,000 lm)' : '4× LED Floodlights & T-Crossbar', prefixes: 'LED_Lamp_ · Lamp_Arm_ · Lighting_', owner: 'Host OEM Direct', srt: '1.2h' },
+    { callout: '#02', code: 'BF-4LTHB7P-ASM02', name: isZh ? '6 级液压伸缩桅杆与 359° 旋转头 (7.0m)' : '6-Stage Hydraulic Mast & 359° Rotator', prefixes: 'Mast_', owner: 'Host OEM Direct', srt: '3.5h' },
+    { callout: '#03', code: 'BF-4LTHB7P-ASM03', name: isZh ? '机罩顶盖、重型起吊耳与防雨帽' : 'Canopy Roof, Lifting Eye & Rain Cap', prefixes: 'Canopy_Roof_ · Roof_', owner: 'Host OEM Direct', srt: '1.0h' },
+    { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? 'Kohler KDI1903TCR 柴油发动机 (37 kW)' : 'Kohler KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h' },
+    { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? 'Leroy-Somer 无刷发电机 (23 kW)' : 'Nidec Leroy-Somer Alternator (23 kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '3.0h' },
+    { callout: '#06', code: 'BF-4LTHB7P-ASM06', name: isZh ? '10 kW 内置智能防湿堆假负载' : '10 kW Built-In Smart Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h' },
+    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 ComAp IL4-AMF25 控制柜' : 'Left Canopy & ComAp IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · ComAp_ · IP44_', owner: 'ComAp Pass-Through', srt: '1.5h' },
+    { callout: '#08', code: 'BF-4LTHB7P-ASM08', name: isZh ? '右侧机罩与高通流散热方格网' : 'Right Canopy & Cooling Louver Mesh', prefixes: 'Canopy_Right_ · Right_ · Radiator_', owner: 'Host OEM Direct', srt: '1.0h' },
+    { callout: '#09', code: 'BF-4LTHB7P-ASM09', name: isZh ? '前部三段式快拆机罩面板与锁扣' : 'Front Canopy Panel & T-Latches', prefixes: 'Front_', owner: 'Host OEM Direct', srt: '0.8h' },
+    { callout: '#10', code: 'BF-4LTHB7P-ASM10', name: isZh ? '后部铰链检修门与 DOT 公路尾灯' : 'Rear Hinged Access Door & Tail Lamps', prefixes: 'Rear_', owner: 'Host OEM Direct', srt: '0.8h' },
+    { callout: '#11', code: 'BF-4LTHB7P-ASM11', name: isZh ? '223 L 燃油箱 · 12V 液压站 · 启动电瓶' : '223 L Fuel Tank · 12V HPU · Battery', prefixes: 'Fuel_Tank_ · HPU_ · Battery_', owner: 'Host OEM Direct', srt: '2.0h' },
+    { callout: '#12', code: 'BF-4LTHB7P-ASM12', name: isZh ? '110% 防漏拖车底盘 · 车轴 · 四角支腿' : '110% Containment Chassis & Outriggers', prefixes: 'Chassis_ · Trailer_ · Tire_ · Outrigger_', owner: 'Host OEM Direct', srt: '2.5h' },
   ];
 
   const g100Parts = [
@@ -636,7 +649,7 @@ export const EngineeringBomView: React.FC = () => {
               <h2 className="font-display text-sm font-semibold text-ink">
                 {isZh ? 'ProductAssoc 多前缀绑定（mesh_binding_json）与 SRT' : 'ProductAssoc Multi-Prefix Bindings & SRT'}
               </h2>
-              <span className="font-mono text-[11px] text-slate-muted">8 Key / 12 Groups</span>
+              <span className="font-mono text-[11px] text-slate-muted">12 / 12 Groups</span>
             </div>
             <div className="divide-y divide-hairline">
               {blueForceParts.map((p) => {
@@ -997,7 +1010,7 @@ export const FieldTechMobileView: React.FC = () => {
             <ul className="mt-3 space-y-2 text-xs text-slate-muted">
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
-                <span>{isZh ? '离线采集包：本地预缓存 G100-T4F 3D 剖面、SRT 工时与 184 台在管设备质保时钟。' : 'Pre-cached 3D BOM, SRT caps, and 184 fleet warranty clocks.'}</span>
+                <span>{isZh ? '离线采集包：原生 Three.js 12 组 3D 选件（PG BYTEA 缓存）、SRT 工时与 184 台在管设备质保时钟。' : 'Pre-cached native Three.js 12-group 3D picker, SRT caps, and 184 fleet warranty clocks.'}</span>
               </li>
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
@@ -1005,7 +1018,7 @@ export const FieldTechMobileView: React.FC = () => {
               </li>
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
-                <span>{isZh ? '同步冲突保护：若服务端小时表读数高于本地缓存，弹出冲突裁决提示。' : 'Sync conflict guard when server hour meter exceeds local read.'}</span>
+                <span>{isZh ? '幂等重传与冲突保护：携带 client_submission_id 防重复提交，小时表冲突触发裁决提示。' : 'Idempotent retries via client_submission_id plus hour-meter conflict guard.'}</span>
               </li>
               <li className="flex gap-2">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-signal" />
@@ -1252,7 +1265,8 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '23 / 23', desc: isZh ? '读写分离 FORCE RLS：19 表 OEM 独占写 + 3 维修商可写 + 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 19 OEM-write-only + 3 servicing-dealer + 1 field-appendable' },
+              { name: 'rw_split_force_rls', state: '24 / 24', desc: isZh ? '读写分离 FORCE RLS：19 表 OEM 独占写 + 4 维修商可写（含 claim_evidence_blobs）+ 1 现场追加（无环 DAG）' : 'Read/Write-Split FORCE RLS: 19 OEM-write-only + 4 servicing-dealer (incl. claim_evidence_blobs) + 1 field-appendable' },
+              { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / meter_readings / claim_evidences 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, meter readings & field evidences' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段' : 'Masks commercial pricing & rebates for P6' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
             ].map((rule) => (
@@ -1316,8 +1330,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V3 (R15) DDL requires_second_signoff 与 second_approved_by <> approved_by_principal 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V3 (R15) DDL four-eyes constraint (second_approved_by <> approved_by_principal) for overrides exceeding P1 authority.'
+            ? '满足 V3.2 DDL requires_second_signoff 与 second_approved_by <> approved_by_principal 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V3.2 DDL four-eyes constraint (second_approved_by <> approved_by_principal) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1671,7 +1685,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '23 / 23', sub: isZh ? '19 OEM 独占写 · 3 维修商可写 · 1 追加' : '19 OEM-only · 3 servicing · 1 append' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '24 / 24', sub: isZh ? '19 OEM 独占写 · 4 维修商可写 · 1 追加' : '19 OEM-only · 4 servicing · 1 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

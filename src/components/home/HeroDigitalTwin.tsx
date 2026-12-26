@@ -4,7 +4,7 @@ import { ArrowUpRight, Cpu, Layers, ShieldAlert, CheckCircle2, Gauge, Box } from
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { BlueForceThreeViewer, type TwinBomGroup } from '@/components/twin/BlueForceThreeViewer';
+import { BlueForceThreeViewer, type TwinBomGroup, type TwinManifest } from '@/components/twin/BlueForceThreeViewer';
 import { cn, redactMonetaryText } from '@/lib/utils';
 import {
   ASSETS,
@@ -20,11 +20,7 @@ export interface HeroDigitalTwinProps {
   readonly onSelectHotspot: (id: TwinHotspot['id']) => void;
 }
 
-interface BlueForceQuickNode {
-  readonly callout: string;
-  readonly code: string;
-  readonly labelZh: string;
-  readonly labelEn: string;
+interface FeaturedClaimOverlay {
   readonly badgeZh: string;
   readonly badgeEn: string;
   readonly tone: 'crimson' | 'amber' | 'moss' | 'neutral';
@@ -36,12 +32,10 @@ interface BlueForceQuickNode {
   readonly ruleRef: string;
 }
 
-const BF_QUICK_NODES: readonly BlueForceQuickNode[] = [
-  {
-    callout: '#07',
-    code: 'BF-4LTHB7P-ASM07',
-    labelZh: 'ComAp IL4-AMF25 控制柜',
-    labelEn: 'ComAp IL4-AMF25 Control Panel',
+// Deterministic business-context overlays keyed by normalized callout ('#07', '#04', '#01', '#06').
+// Applied identically whether the user clicks on the 3D canvas OR on the 12-part bottom strip.
+const BF_FEATURED_OVERLAYS: Readonly<Record<string, FeaturedClaimOverlay>> = {
+  '#07': {
     badgeZh: '索赔 #WC-2026-0925',
     badgeEn: 'CLAIM #WC-2026-0925',
     tone: 'crimson',
@@ -54,11 +48,7 @@ const BF_QUICK_NODES: readonly BlueForceQuickNode[] = [
     metricValue: '$427.50 CAD',
     ruleRef: 'rule://warranty/srts/bf-4lthb7p-asm07',
   },
-  {
-    callout: '#04',
-    code: 'BF-4LTHB7P-ASM04',
-    labelZh: 'Kohler KDI1903TCR 柴油机',
-    labelEn: 'Kohler KDI1903TCR Diesel Engine',
+  '#04': {
     badgeZh: 'Kohler 原厂穿透',
     badgeEn: 'KOHLER PASS-THROUGH',
     tone: 'amber',
@@ -71,11 +61,7 @@ const BF_QUICK_NODES: readonly BlueForceQuickNode[] = [
     metricValue: '4.5 HRS',
     ruleRef: 'rule://warranty/oem-passthrough/kohler',
   },
-  {
-    callout: '#01',
-    code: 'BF-4LTHB7P-ASM01',
-    labelZh: '4×350W LED 泛光灯总成',
-    labelEn: '4×350W LED Floodlight Array',
+  '#01': {
     badgeZh: '210,000 lm · 在保',
     badgeEn: '210,000 lm · COVERED',
     tone: 'moss',
@@ -88,11 +74,7 @@ const BF_QUICK_NODES: readonly BlueForceQuickNode[] = [
     metricValue: '1.2 HRS',
     ruleRef: 'rule://warranty/srts/bf-4lthb7p-asm01',
   },
-  {
-    callout: '#06',
-    code: 'BF-4LTHB7P-ASM06',
-    labelZh: '10 kW 内置智能假负载',
-    labelEn: '10 kW Integrated Smart Load Bank',
+  '#06': {
     badgeZh: '防湿堆保护 · 在保',
     badgeEn: 'ANTI-WET-STACKING',
     tone: 'neutral',
@@ -105,7 +87,7 @@ const BF_QUICK_NODES: readonly BlueForceQuickNode[] = [
     metricValue: '1.5 HRS',
     ruleRef: 'rule://warranty/srts/bf-4lthb7p-asm06',
   },
-];
+};
 
 function getHotspotTone(status: TwinHotspot['status']): 'crimson' | 'amber' | 'moss' | 'neutral' {
   if (status === 'FAULT_ACTIVE') return 'crimson';
@@ -123,13 +105,93 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
   const isZh = locale === 'zh';
 
   const [twinMode, setTwinMode] = React.useState<'bf_3d' | 'g100_2d'>('bf_3d');
+  // Single source of truth for 3D selection (used identically by canvas clicks and bottom 12-chip strip)
   const [bfCallout, setBfCallout] = React.useState<string>('#07');
-  const [selectedManifestGroup, setSelectedManifestGroup] = React.useState<TwinBomGroup | null>(null);
+  const [manifestGroups, setManifestGroups] = React.useState<readonly TwinBomGroup[]>([]);
+  const chipRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const activeBfQuick = React.useMemo(
-    () => BF_QUICK_NODES.find((n) => n.callout === bfCallout) ?? null,
-    [bfCallout],
-  );
+  const handleManifestLoaded = React.useCallback((manifest: TwinManifest) => {
+    setManifestGroups(manifest.bom_groups);
+  }, []);
+
+  // Auto-scroll the active BOM chip into view when the user clicks any 3D mesh on the canvas
+  React.useEffect(() => {
+    if (twinMode !== 'bf_3d') return;
+    const btn = chipRefs.current[bfCallout];
+    if (btn && typeof btn.scrollIntoView === 'function') {
+      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [bfCallout, twinMode, manifestGroups.length]);
+
+  const activeBfGroup = React.useMemo(() => {
+    const norm = bfCallout.replace(/^#/, '').padStart(2, '0');
+    return manifestGroups.find((g) => g.callout_code === norm) ?? null;
+  }, [manifestGroups, bfCallout]);
+
+  const activeBfOverlay = BF_FEATURED_OVERLAYS[bfCallout] ?? null;
+
+  const bfTitle = activeBfGroup
+    ? isZh
+      ? activeBfGroup.title
+      : activeBfGroup.title_en
+    : bfCallout === '#07'
+      ? isZh
+        ? '左侧机罩与 ComAp 控制柜'
+        : 'Left Canopy & ComAp Control Cabinet'
+      : 'BlueForce 4LTHB7+';
+
+  const bfBadgeText = activeBfOverlay
+    ? isZh
+      ? activeBfOverlay.badgeZh
+      : activeBfOverlay.badgeEn
+    : activeBfGroup?.pass_through_oem_name
+      ? `${activeBfGroup.pass_through_oem_name} OEM`
+      : isZh
+        ? '主机厂直保'
+        : 'HOST OEM';
+
+  const bfBadgeTone: 'crimson' | 'amber' | 'moss' | 'neutral' = activeBfOverlay
+    ? activeBfOverlay.tone
+    : activeBfGroup?.pass_through_oem_name
+      ? 'amber'
+      : 'moss';
+
+  const bfRawSummary = activeBfOverlay
+    ? isZh
+      ? activeBfOverlay.summaryZh
+      : activeBfOverlay.summaryEn
+    : activeBfGroup
+      ? isZh
+        ? `${activeBfGroup.sub}。规格：${activeBfGroup.specs_json?.spec ?? '标准工业配置'}；通过 PostgreSQL BYTEA 3D 资产与 ProductAssoc 前缀绑定实时联动。`
+        : `${activeBfGroup.title_en} (${activeBfGroup.specs_json?.model ?? activeBfGroup.product_code}). Bound dynamically via PostgreSQL BYTEA GLB & ProductAssoc mesh prefixes.`
+      : '';
+
+  const bfResolvedSummary = persona.canSeePricing
+    ? bfRawSummary
+    : redactMonetaryText(bfRawSummary, isZh);
+
+  const bfMetricLabel = activeBfOverlay
+    ? isZh
+      ? activeBfOverlay.metricLabelZh
+      : activeBfOverlay.metricLabelEn
+    : isZh
+      ? '标准工时基线 (SRT)'
+      : 'Standard Repair Time (SRT)';
+
+  const bfRawMetricValue = activeBfOverlay
+    ? activeBfOverlay.metricValue
+    : `${(activeBfGroup?.srt_hours ?? 1.5).toFixed(1)} HRS`;
+
+  const bfResolvedMetricValue =
+    !persona.canSeePricing && bfRawMetricValue.includes('$')
+      ? isZh
+        ? '商业价格已屏蔽'
+        : 'PRICING MASKED'
+      : bfRawMetricValue;
+
+  const bfRuleFooter = activeBfGroup
+    ? `PG_BYTEA · ${activeBfGroup.mesh_binding_json.patterns.join(', ')}`
+    : (activeBfOverlay?.ruleRef ?? 'PG_BYTEA · blueforce-4lthb7-twin-manifest.json');
 
   const activeCopy = t.hotspots[activeHotspot.id];
   const resolvedSummary = persona.canSeePricing
@@ -234,43 +296,76 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
               <>
                 <BlueForceThreeViewer
                   activeCallout={bfCallout}
-                  onSelectCallout={(callout, group) => {
-                    setBfCallout(callout);
-                    if (group) setSelectedManifestGroup(group);
-                  }}
+                  onSelectCallout={(callout) => setBfCallout(callout)}
+                  onManifestLoaded={handleManifestLoaded}
                   compact
                   isZh={isZh}
                   className="aspect-[16/10] w-full"
                 />
 
-                {/* Quick 3D Subsystem Selector Bar */}
-                <div className="grid grid-cols-2 divide-x divide-y divide-hairline border-t border-hairline bg-paper sm:grid-cols-4 sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
-                  {BF_QUICK_NODES.map((node) => {
-                    const active = node.callout === bfCallout;
-                    return (
-                      <button
-                        key={node.callout}
-                        type="button"
-                        onClick={() => {
-                          setBfCallout(node.callout);
-                          setSelectedManifestGroup(null);
-                        }}
-                        className={cn(
-                          'flex min-w-0 flex-col items-start overflow-hidden px-3.5 py-2.5 text-left transition-colors',
-                          active
-                            ? 'bg-well/90 text-ink dark:bg-zinc-900 dark:text-white'
-                            : 'text-slate-muted hover:bg-well/40 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-900/50',
-                        )}
-                      >
-                        <span className="w-full truncate font-mono text-[10px] uppercase tracking-wider text-amber-signal">
-                          {node.callout} · {node.code.replace('BF-4LTHB7P-', '')}
-                        </span>
-                        <span className="mt-0.5 w-full truncate text-xs font-medium text-ink dark:text-zinc-100">
-                          {isZh ? node.labelZh : node.labelEn}
-                        </span>
-                      </button>
-                    );
-                  })}
+                {/* Full 12-Assembly Manifest-Driven BOM Selector Strip (100% synced with 3D clicks) */}
+                <div className="border-t border-hairline bg-paper dark:border-zinc-800 dark:bg-zinc-950">
+                  <div className="flex items-center justify-between border-b border-hairline/70 px-3.5 py-1.5 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
+                    <span>
+                      {isZh
+                        ? `全部 BOM 总成 (${manifestGroups.length || 12} 组 · 双向同步)`
+                        : `ALL BOM ASSEMBLIES (${manifestGroups.length || 12} GROUPS · SYNCED)`}
+                    </span>
+                    <span className="font-semibold text-amber-signal">{bfCallout}</span>
+                  </div>
+                  <div
+                    role="tablist"
+                    aria-label={isZh ? '3D 总成部件选择条' : '3D Assembly Selector'}
+                    className="flex gap-1.5 overflow-x-auto px-3 py-2.5"
+                  >
+                    {manifestGroups.map((grp) => {
+                      const code = `#${grp.callout_code}`;
+                      const active = code === bfCallout;
+                      const isClaim = code === '#07';
+                      const isPassThrough = Boolean(grp.pass_through_oem_name);
+                      return (
+                        <button
+                          key={grp.callout_code}
+                          ref={(el) => {
+                            chipRefs.current[code] = el;
+                          }}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-callout={code}
+                          onClick={() => setBfCallout(code)}
+                          className={cn(
+                            'flex w-[142px] shrink-0 flex-col items-start rounded-[6px] border px-2.5 py-2 text-left transition-all',
+                            active
+                              ? 'border-amber-signal bg-amber-signal/10 text-ink shadow-[0_0_0_1px_rgba(194,94,0,0.35)] dark:bg-amber-signal/15 dark:text-white'
+                              : 'border-hairline bg-canvas text-slate-muted hover:border-ink/30 hover:bg-well/60 hover:text-ink dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400',
+                          )}
+                        >
+                          <div className="flex w-full items-center justify-between gap-1 font-mono text-[10px]">
+                            <span className={cn('font-semibold', active ? 'text-amber-signal' : 'text-ink dark:text-zinc-200')}>
+                              {code} · {grp.product_code.replace('BF-4LTHB7P-', '')}
+                            </span>
+                            {(isClaim || isPassThrough) && (
+                              <span
+                                className={cn(
+                                  'h-1.5 w-1.5 shrink-0 rounded-full',
+                                  isClaim ? 'bg-crimson' : 'bg-amber-signal',
+                                )}
+                                title={
+                                  isClaim
+                                    ? isZh ? '活跃索赔' : 'Active Claim'
+                                    : `${grp.pass_through_oem_name} Pass-Through`
+                                }
+                              />
+                            )}
+                          </div>
+                          <span className="mt-0.5 w-full truncate text-[11px] font-medium text-ink dark:text-zinc-100">
+                            {isZh ? grp.title : grp.title_en}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </>
             ) : (
@@ -385,89 +480,34 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                   <div className="min-w-0">
                     <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
                       {t.home.selectedBomNode} · {bfCallout} ·{' '}
-                      {selectedManifestGroup?.product_code ?? activeBfQuick?.code ?? 'BF-4LTHB7P'}
+                      {activeBfGroup?.product_code ?? `BF-4LTHB7P-ASM${bfCallout.replace('#', '')}`}
                     </span>
-                    <h2 className="mt-1 font-display text-2xl font-semibold text-ink dark:text-zinc-100">
-                      {selectedManifestGroup
-                        ? isZh
-                          ? selectedManifestGroup.title
-                          : selectedManifestGroup.title_en
-                        : activeBfQuick
-                          ? isZh
-                            ? activeBfQuick.labelZh
-                            : activeBfQuick.labelEn
-                          : 'BlueForce 4LTHB7+'}
+                    <h2
+                      data-testid="selected-part-title"
+                      className="mt-1 font-display text-2xl font-semibold text-ink dark:text-zinc-100"
+                    >
+                      {bfTitle}
                     </h2>
                   </div>
-                  <Badge
-                    tone={
-                      selectedManifestGroup
-                        ? selectedManifestGroup.pass_through_oem_name
-                          ? 'amber'
-                          : 'moss'
-                        : (activeBfQuick?.tone ?? 'moss')
-                    }
-                  >
-                    {selectedManifestGroup
-                      ? selectedManifestGroup.pass_through_oem_name
-                        ? `${selectedManifestGroup.pass_through_oem_name} OEM`
-                        : isZh
-                          ? '主机厂直保'
-                          : 'HOST OEM'
-                      : activeBfQuick
-                        ? isZh
-                          ? activeBfQuick.badgeZh
-                          : activeBfQuick.badgeEn
-                        : 'L3 · 3D GLB'}
-                  </Badge>
+                  <Badge tone={bfBadgeTone}>{bfBadgeText}</Badge>
                 </div>
 
                 <p className="text-sm leading-relaxed text-slate-muted dark:text-zinc-400">
-                  {selectedManifestGroup
-                    ? isZh
-                      ? `${selectedManifestGroup.sub}。规格：${selectedManifestGroup.specs_json?.spec ?? '标准工业配置'}；通过 PostgreSQL BYTEA 3D 资产与 ProductAssoc 前缀绑定实时联动。`
-                      : `${selectedManifestGroup.title_en} (${selectedManifestGroup.specs_json?.model ?? selectedManifestGroup.product_code}). Bound dynamically via PostgreSQL BYTEA GLB & ProductAssoc mesh prefixes.`
-                    : activeBfQuick
-                      ? persona.canSeePricing
-                        ? isZh
-                          ? activeBfQuick.summaryZh
-                          : activeBfQuick.summaryEn
-                        : redactMonetaryText(isZh ? activeBfQuick.summaryZh : activeBfQuick.summaryEn, isZh)
-                      : ''}
+                  {bfResolvedSummary}
                 </p>
 
                 <div className="rounded-[8px] border border-hairline bg-canvas p-4 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                      {selectedManifestGroup
-                        ? isZh
-                          ? '标准工时基线 (SRT)'
-                          : 'Standard Repair Time (SRT)'
-                        : activeBfQuick
-                          ? isZh
-                            ? activeBfQuick.metricLabelZh
-                            : activeBfQuick.metricLabelEn
-                          : 'SRT'}
+                      {bfMetricLabel}
                     </span>
                     <span className="font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
-                      {selectedManifestGroup
-                        ? `${selectedManifestGroup.srt_hours.toFixed(1)} HRS`
-                        : activeBfQuick
-                          ? !persona.canSeePricing && activeBfQuick.metricValue.includes('$')
-                            ? isZh
-                              ? '商业价格已屏蔽'
-                              : 'PRICING MASKED'
-                            : activeBfQuick.metricValue
-                          : '1.5 HRS'}
+                      {bfResolvedMetricValue}
                     </span>
                   </div>
                   <div className="mt-2.5 flex items-center gap-1.5 border-t border-hairline pt-2.5 font-mono text-[11px] text-slate-muted dark:border-zinc-800">
                     <Cpu className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
-                    <span className="truncate">
-                      {selectedManifestGroup
-                        ? `PG_BYTEA · ${selectedManifestGroup.mesh_binding_json.patterns.join(', ')}`
-                        : (activeBfQuick?.ruleRef ?? 'PG_BYTEA · blueforce-4lthb7-twin-manifest.json')}
-                    </span>
+                    <span className="truncate">{bfRuleFooter}</span>
                   </div>
                 </div>
 

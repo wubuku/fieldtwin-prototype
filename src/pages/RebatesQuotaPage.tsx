@@ -329,7 +329,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       travel_max_claim_cap_amount: 250.0,
       first_line_override_cap_amount: 250.0,
       rma_required_above_part_cost: 250.0,
-      pass_through_oems: ['Kubota (36m/3000h)', 'Stamford (24m/2000h)'],
+      pass_through_oems: [
+        'Kubota (36m/3000h)',
+        'Stamford (24m/2000h)',
+        'Kohler (24m/2000h)',
+        'Nidec Leroy-Somer (24m/2000h)',
+        'ComAp (24m)',
+      ],
       fallback_policy: {
         allow_whole_unit_claim: true,
         unlisted_part_action: 'ROUTE_TO_HUMAN_REVIEW',

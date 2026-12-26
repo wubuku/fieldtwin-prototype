@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Eye, EyeOff, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -53,7 +54,15 @@ export interface TwinManifest {
     readonly content_url: string;
     readonly viewer_config_json?: {
       readonly default_scrub?: number;
-      readonly camera_presets?: Record<string, { readonly pos: readonly [number, number, number]; readonly target: readonly [number, number, number] }>;
+      readonly callout_prefix?: string;
+      readonly guide_prefix?: string;
+      readonly camera_presets?: Record<
+        string,
+        {
+          readonly pos: readonly [number, number, number];
+          readonly target: readonly [number, number, number];
+        }
+      >;
     };
   };
   readonly bom_groups: readonly TwinBomGroup[];
@@ -83,9 +92,20 @@ function resolveRelativeUrl(baseUrl: string, rel: string): string {
   return prefix + rel.replace(/^\.\//, '');
 }
 
-interface SavedMatState {
+interface SavedMatSnapshot {
+  readonly mat: THREE.Material;
+  readonly emissiveHex: number | null;
+  readonly emissiveIntensity: number;
+  readonly transparent: boolean;
+  readonly opacity: number;
+  readonly depthWrite: boolean;
+}
+
+interface SavedMeshEntry {
   readonly mesh: THREE.Mesh;
-  readonly original: THREE.Material | THREE.Material[];
+  readonly isGuide: boolean;
+  readonly isCallout: boolean;
+  readonly snapshots: readonly SavedMatSnapshot[];
 }
 
 export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
@@ -105,13 +125,24 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
 
   const [loadingPct, setLoadingPct] = React.useState(0);
   const [ready, setReady] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [errorCode, setErrorCode] = React.useState<'webgl' | 'manifest' | 'glb' | null>(null);
   const [scrub, setScrub] = React.useState(0.85);
   const [isolate, setIsolate] = React.useState(false);
   const [hoveredGroup, setHoveredGroup] = React.useState<TwinBomGroup | null>(null);
   const [hasAnimation, setHasAnimation] = React.useState(false);
+  const [bomGroups, setBomGroups] = React.useState<readonly TwinBomGroup[]>([]);
 
   const normalizedActive = normalizeCallout(activeCallout);
+  const activeGroup = React.useMemo(
+    () => (normalizedActive ? (bomGroups.find((g) => g.callout_code === normalizedActive) ?? null) : null),
+    [bomGroups, normalizedActive],
+  );
+
+  // Sync refs so pointer handlers always see latest isolate/active state without re-mounting WebGL
+  const isolateRef = React.useRef(isolate);
+  const activeCodeRef = React.useRef(normalizedActive);
+  isolateRef.current = isolate;
+  activeCodeRef.current = normalizedActive;
 
   // Mutable Three.js handles shared between effects
   const sceneStateRef = React.useRef<{
@@ -120,7 +151,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     clipDuration: number;
     meshToGroup: Map<THREE.Mesh, TwinBomGroup>;
     groupMeshes: Map<string, THREE.Mesh[]>;
-    allMeshes: SavedMatState[];
+    allMeshes: SavedMeshEntry[];
     controls: OrbitControls | null;
     camera: THREE.PerspectiveCamera | null;
     defaultCamPos: THREE.Vector3;
@@ -153,7 +184,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     }
   }, [scrub, ready]);
 
-  // Apply selection highlight / isolation & smooth camera focus
+  // Apply lossless selection highlight / isolation
   React.useEffect(() => {
     const st = sceneStateRef.current;
     if (!ready || st.allMeshes.length === 0) return;
@@ -162,30 +193,37 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
       normalizedActive ? (st.groupMeshes.get(normalizedActive) ?? []) : [],
     );
 
-    for (const item of st.allMeshes) {
-      const mesh = item.mesh;
-      const isSel = selectedSet.has(mesh);
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const m of mats) {
-        const std = m as THREE.MeshStandardMaterial;
+    for (const entry of st.allMeshes) {
+      const isSel = selectedSet.has(entry.mesh);
+
+      for (const snap of entry.snapshots) {
+        const std = snap.mat as THREE.MeshStandardMaterial;
         if (!std) continue;
-        if ('emissive' in std && std.emissive) {
-          if (isSel) {
+
+        if (snap.emissiveHex !== null && 'emissive' in std && std.emissive) {
+          if (isSel && !entry.isGuide) {
             std.emissive.setHex(0xd97706);
-            std.emissiveIntensity = 0.42;
+            std.emissiveIntensity = entry.isCallout ? 0.65 : 0.42;
           } else {
-            std.emissive.setHex(0x000000);
-            std.emissiveIntensity = 0;
+            std.emissive.setHex(snap.emissiveHex);
+            std.emissiveIntensity = snap.emissiveIntensity;
           }
         }
+
         if (isolate && normalizedActive) {
-          std.transparent = !isSel;
-          std.opacity = isSel ? 1.0 : 0.14;
-          std.depthWrite = isSel;
+          if (isSel) {
+            std.transparent = snap.transparent;
+            std.opacity = snap.opacity;
+            std.depthWrite = snap.depthWrite;
+          } else {
+            std.transparent = true;
+            std.opacity = entry.isGuide ? 0.04 : 0.12;
+            std.depthWrite = false;
+          }
         } else {
-          std.transparent = false;
-          std.opacity = 1.0;
-          std.depthWrite = true;
+          std.transparent = snap.transparent;
+          std.opacity = snap.opacity;
+          std.depthWrite = snap.depthWrite;
         }
         std.needsUpdate = true;
       }
@@ -214,7 +252,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     st.action = null;
     st.clipDuration = 0;
     setReady(false);
-    setErrorMsg(null);
+    setErrorCode(null);
     setLoadingPct(5);
 
     let renderer: THREE.WebGLRenderer;
@@ -225,7 +263,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
         powerPreference: 'high-performance',
       });
     } catch {
-      setErrorMsg(isZh ? '当前浏览器环境不支持 WebGL 3D 渲染' : 'WebGL is unavailable in this browser');
+      setErrorCode('webgl');
       return;
     }
 
@@ -248,6 +286,13 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x10151d);
 
+    // Industrial studio reflections via RoomEnvironment
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
+
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 200);
     camera.position.copy(st.defaultCamPos);
     st.camera = camera;
@@ -261,21 +306,21 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     controls.update();
     st.controls = controls;
 
-    // Industrial studio lighting
-    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x2a3342, 1.35);
+    // Balanced studio lighting
+    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x2a3342, 1.1);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7eb, 2.0);
+    const keyLight = new THREE.DirectionalLight(0xfff7eb, 1.85);
     keyLight.position.set(8, 12, 8);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x9ec5ff, 0.95);
+    const rimLight = new THREE.DirectionalLight(0x9ec5ff, 0.9);
     rimLight.position.set(-9, 6, -7);
     scene.add(rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0xffffff, 0.55);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.45);
     fillLight.position.set(0, -4, 6);
     scene.add(fillLight);
 
@@ -295,27 +340,56 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     });
     ro.observe(container);
 
-    // Raycasting for click & hover
+    // Multi-touch & primary-button safe raycasting
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const activePointers = new Set<number>();
+    let primaryPointerId: number | null = null;
+    let multiTouchGesture = false;
     let downX = 0;
     let downY = 0;
 
     const pickGroup = (clientX: number, clientY: number): TwinBomGroup | null => {
       const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
       pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+
+      // When isolated, test the isolated assembly's meshes first so faded foreground parts don't hijack clicks
+      if (isolateRef.current && activeCodeRef.current) {
+        const isolated = st.groupMeshes.get(activeCodeRef.current);
+        if (isolated && isolated.length > 0) {
+          const isoHits = raycaster.intersectObjects(isolated, false);
+          if (isoHits.length > 0) {
+            const grp = st.meshToGroup.get(isoHits[0].object as THREE.Mesh);
+            if (grp) return grp;
+          }
+        }
+      }
+
       const pickables = Array.from(st.meshToGroup.keys());
       const hits = raycaster.intersectObjects(pickables, false);
       if (hits.length > 0) {
-        const hitMesh = hits[0].object as THREE.Mesh;
-        return st.meshToGroup.get(hitMesh) ?? null;
+        return st.meshToGroup.get(hits[0].object as THREE.Mesh) ?? null;
       }
       return null;
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      activePointers.add(e.pointerId);
+      if (activePointers.size > 1) {
+        multiTouchGesture = true;
+        primaryPointerId = null;
+        return;
+      }
+      // Only primary mouse button or touch starts a pick gesture
+      if (e.pointerType === 'mouse' && e.button !== 0) {
+        primaryPointerId = null;
+        return;
+      }
+      multiTouchGesture = false;
+      primaryPointerId = e.pointerId;
       downX = e.clientX;
       downY = e.clientY;
       st.lerpCamPos = null;
@@ -323,24 +397,45 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (multiTouchGesture) {
+        if (activePointers.size === 0) multiTouchGesture = false;
+        return;
+      }
+      if (primaryPointerId !== e.pointerId) return;
+      primaryPointerId = null;
+
       const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
       if (dist > 6) return;
+
       const grp = pickGroup(e.clientX, e.clientY);
       if (grp) {
         onSelectRef.current?.(`#${grp.callout_code}`, grp);
       }
     };
 
+    const onPointerCancel = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (primaryPointerId === e.pointerId) primaryPointerId = null;
+      if (activePointers.size === 0) multiTouchGesture = false;
+    };
+
     const onPointerMove = (e: PointerEvent) => {
-      if (e.buttons !== 0) return;
+      if (e.buttons !== 0 || activePointers.size > 0) return;
       const grp = pickGroup(e.clientX, e.clientY);
       setHoveredGroup(grp);
       renderer.domElement.style.cursor = grp ? 'pointer' : 'grab';
     };
 
+    const onPointerLeave = () => {
+      setHoveredGroup(null);
+    };
+
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onPointerCancel);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
     // Load manifest + GLB dynamically
     (async () => {
@@ -351,9 +446,14 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
         if (disposed) return;
 
         st.manifest = manifest;
+        setBomGroups(manifest.bom_groups);
         onLoadedRef.current?.(manifest);
 
-        const iso = manifest.primary_3d_media.viewer_config_json?.camera_presets?.iso;
+        const viewerCfg = manifest.primary_3d_media.viewer_config_json;
+        const calloutPrefix = viewerCfg?.callout_prefix ?? 'Callout_';
+        const guidePrefix = viewerCfg?.guide_prefix ?? 'Guide_';
+
+        const iso = viewerCfg?.camera_presets?.iso;
         if (iso) {
           st.defaultCamPos.set(iso.pos[0], iso.pos[1], iso.pos[2]);
           st.defaultTarget.set(iso.target[0], iso.target[1], iso.target[2]);
@@ -362,7 +462,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
           controls.update();
         }
 
-        const initialScrub = manifest.primary_3d_media.viewer_config_json?.default_scrub ?? 0.85;
+        const initialScrub = viewerCfg?.default_scrub ?? 0.85;
         setScrub(initialScrub);
 
         const glbUrl = resolveRelativeUrl(manifestUrl, manifest.primary_3d_media.content_url);
@@ -375,22 +475,11 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
             const root = gltf.scene;
             scene.add(root);
 
-            // Match meshes to BOM groups via manifest mesh_binding_json.patterns
             root.traverse((obj) => {
               if (!(obj as THREE.Mesh).isMesh) return;
               const mesh = obj as THREE.Mesh;
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
 
-              // Clone materials per mesh so highlighting one group never mutates shared materials
-              if (Array.isArray(mesh.material)) {
-                mesh.material = mesh.material.map((m) => m.clone());
-              } else if (mesh.material) {
-                mesh.material = mesh.material.clone();
-              }
-              st.allMeshes.push({ mesh, original: mesh.material });
-
-              // Check mesh name and ancestor names against manifest patterns
+              // Collect mesh name + ancestor names for reliable matching
               const namesToCheck: string[] = [];
               let cur: THREE.Object3D | null = mesh;
               while (cur && cur !== root) {
@@ -398,13 +487,60 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
                 cur = cur.parent;
               }
 
+              const isGuide = namesToCheck.some((n) => n.startsWith(guidePrefix));
+              const isCallout = namesToCheck.some((n) => n.startsWith(calloutPrefix));
+
+              mesh.castShadow = !isGuide && !isCallout;
+              mesh.receiveShadow = !isGuide && !isCallout;
+
+              // Clone materials per mesh and capture lossless snapshot
+              if (Array.isArray(mesh.material)) {
+                mesh.material = mesh.material.map((m) => m.clone());
+              } else if (mesh.material) {
+                mesh.material = mesh.material.clone();
+              }
+
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              const snapshots: SavedMatSnapshot[] = mats
+                .filter((m): m is THREE.Material => Boolean(m))
+                .map((m) => {
+                  const std = m as THREE.MeshStandardMaterial;
+                  return {
+                    mat: m,
+                    emissiveHex: 'emissive' in std && std.emissive ? std.emissive.getHex() : null,
+                    emissiveIntensity:
+                      'emissiveIntensity' in std && typeof std.emissiveIntensity === 'number'
+                        ? std.emissiveIntensity
+                        : 0,
+                    transparent: Boolean(m.transparent),
+                    opacity: typeof m.opacity === 'number' ? m.opacity : 1,
+                    depthWrite: Boolean(m.depthWrite),
+                  };
+                });
+
+              st.allMeshes.push({ mesh, isGuide, isCallout, snapshots });
+
+              // Match mesh to its BOM group (Guide_* excluded from pickables)
               for (const grp of manifest.bom_groups) {
-                const patterns = grp.mesh_binding_json.patterns;
-                const matched = namesToCheck.some((n) =>
-                  patterns.some((pat) => n.startsWith(pat)) ||
-                  (grp.mesh_binding_json.callout_mesh && n === grp.mesh_binding_json.callout_mesh),
-                );
-                if (matched) {
+                const calloutKey = grp.mesh_binding_json.callout_mesh ?? `${calloutPrefix}${grp.callout_code}`;
+                const guideKey = grp.mesh_binding_json.guide_mesh ?? `${guidePrefix}${grp.callout_code}`;
+
+                if (isGuide) {
+                  if (namesToCheck.some((n) => n.startsWith(guideKey))) {
+                    const arr = st.groupMeshes.get(grp.callout_code) ?? [];
+                    arr.push(mesh);
+                    st.groupMeshes.set(grp.callout_code, arr);
+                    break;
+                  }
+                  continue;
+                }
+
+                const matchedCallout = isCallout && namesToCheck.some((n) => n.startsWith(calloutKey));
+                const matchedPattern =
+                  !isCallout &&
+                  namesToCheck.some((n) => grp.mesh_binding_json.patterns.some((pat) => n.startsWith(pat)));
+
+                if (matchedCallout || matchedPattern) {
                   st.meshToGroup.set(mesh, grp);
                   const arr = st.groupMeshes.get(grp.callout_code) ?? [];
                   arr.push(mesh);
@@ -441,13 +577,13 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
           (err) => {
             if (disposed) return;
             console.error('GLB load error:', err);
-            setErrorMsg(isZh ? '3D GLB 模型加载失败' : 'Failed to load 3D GLB model');
+            setErrorCode('glb');
           },
         );
       } catch (err) {
         if (disposed) return;
         console.error('Manifest load error:', err);
-        setErrorMsg(isZh ? '3D Manifest 加载失败' : 'Failed to load Twin Manifest');
+        setErrorCode('manifest');
       }
     })();
 
@@ -474,8 +610,12 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       controls.dispose();
+      envRT.dispose();
+      pmrem.dispose();
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
@@ -491,12 +631,29 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
     };
   }, [manifestUrl]);
 
+  const errorText =
+    errorCode === 'webgl'
+      ? isZh
+        ? '当前浏览器环境不支持 WebGL 3D 渲染'
+        : 'WebGL is unavailable in this browser'
+      : errorCode === 'glb'
+        ? isZh
+          ? '3D GLB 模型加载失败'
+          : 'Failed to load 3D GLB model'
+        : errorCode === 'manifest'
+          ? isZh
+            ? '3D Manifest 加载失败'
+            : 'Failed to load Twin Manifest'
+          : null;
+
+  const hudGroup = hoveredGroup ?? activeGroup;
+
   return (
     <div className={cn('relative overflow-hidden bg-[#10151d] select-none', className)}>
       <div ref={containerRef} className="h-full w-full" />
 
       {/* Loading overlay */}
-      {!ready && !errorMsg && (
+      {!ready && !errorText && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#10151d]/90 text-white">
           <Sparkles className="h-5 w-5 animate-pulse text-amber-signal" />
           <div className="font-mono text-xs text-zinc-200">
@@ -512,9 +669,9 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
       )}
 
       {/* Error overlay */}
-      {errorMsg && (
+      {errorText && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#10151d] p-4 text-center font-mono text-xs text-amber-signal">
-          {errorMsg}
+          {errorText}
         </div>
       )}
 
@@ -526,16 +683,25 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
         </div>
       )}
 
-      {/* Hover tooltip pill */}
-      {ready && hoveredGroup && (
-        <div className="pointer-events-none absolute right-3 top-3 max-w-[260px] rounded-[6px] border border-amber-signal/50 bg-[#10151d]/90 px-2.5 py-1.5 text-white shadow-lg backdrop-blur-sm">
+      {/* Top-right active / hovered part indicator pill */}
+      {ready && hudGroup && (
+        <div
+          className={cn(
+            'pointer-events-none absolute right-3 top-3 max-w-[260px] rounded-[6px] border px-2.5 py-1.5 text-white shadow-lg backdrop-blur-sm',
+            hoveredGroup
+              ? 'border-amber-signal/70 bg-[#10151d]/92'
+              : 'border-white/15 bg-[#10151d]/80',
+          )}
+        >
           <div className="flex items-center gap-1.5 font-mono text-[10px] text-amber-signal">
-            <span>#{hoveredGroup.callout_code}</span>
+            <span>{hoveredGroup ? (isZh ? '指向' : 'HOVER') : (isZh ? '已选中' : 'SELECTED')}</span>
             <span>·</span>
-            <span>SRT {hoveredGroup.srt_hours}h</span>
+            <span>#{hudGroup.callout_code}</span>
+            <span>·</span>
+            <span>SRT {hudGroup.srt_hours.toFixed(1)}h</span>
           </div>
           <div className="truncate text-[11px] font-semibold">
-            {isZh ? hoveredGroup.title : hoveredGroup.title_en}
+            {isZh ? hudGroup.title : hudGroup.title_en}
           </div>
         </div>
       )}

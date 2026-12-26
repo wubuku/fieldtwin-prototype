@@ -23,7 +23,7 @@
 - [ ] 3 分钟内能找到主要文档（「我想… → 先读…」表）
 - [ ] 分层结构说明
 - [ ] 覆盖 `项目概览.md`、`文档索引.md`、`缺口清单.md`、`drafts/README.md`、`drafts/product-twin-poc/README.md`
-- [ ] 包含跨仓库领域设计入口（`../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/`）
+- [ ] 包含仓内领域设计入口（`docs/architecture/`）
 - [ ] ≤100 行
 
 ## 项目概览 Checklist

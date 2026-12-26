@@ -1,0 +1,668 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "FieldTwin 概念层级领域模型（V4.7 · Apache OFBiz × FFV 深度闭环）",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "identity_contract",
+        "label": "身份与协议版本",
+        "focus": [
+          "tenant",
+          "dealer",
+          "agreement",
+          "agreement_ver"
+        ],
+        "note": "原厂租户签约经销商，协议主档按生效版本隔离历史规则，并由 Geo/GeoAssoc 层级图谱限定独家代理区域。"
+      },
+      {
+        "id": "quota_ledger",
+        "label": "交易流水与年度配额",
+        "focus": [
+          "agreement",
+          "agreement_ver",
+          "sales_tx",
+          "annual_quota"
+        ],
+        "note": "追加式销售与退货流水自动汇总为年度配额净额，驱动阶梯返利。"
+      },
+      {
+        "id": "asset_twin",
+        "label": "统一产品与质保快照",
+        "focus": [
+          "product",
+          "asset",
+          "warranty_cov",
+          "dealer"
+        ],
+        "note": "统一 Product 通过 PG DataResource 存 3D .glb，联动 ProductMaint 250/500/1000h 模板与双维质保快照。"
+      },
+      {
+        "id": "warranty_settlement",
+        "label": "核赔覆写与财务结算",
+        "focus": [
+          "asset",
+          "warranty_cov",
+          "claim",
+          "claim_override",
+          "settlement"
+        ],
+        "note": "理赔同时绑定质保快照与现行协议版本，人工覆写留痕后生成带汇率快照的统一结算单。"
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "gapY": 44,
+    "gapX": 32
+  },
+  "entities": [
+    {
+      "id": "tenant",
+      "label": "Tenant 原厂租户",
+      "tag": "身份与组织",
+      "row": 0,
+      "col": 0,
+      "width": 245,
+      "attributes": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "legal_name",
+          "type": "varchar"
+        },
+        {
+          "name": "default_currency",
+          "type": "char(3)"
+        }
+      ]
+    },
+    {
+      "id": "dealer",
+      "label": "Party 统一主体 (OFBiz)",
+      "tag": "身份与组织",
+      "row": 0,
+      "col": 1,
+      "width": 265,
+      "attributes": [
+        {
+          "name": "party_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "party_class",
+          "type": "varchar"
+        },
+        {
+          "name": "party_roles / rels",
+          "type": "temporal"
+        },
+        {
+          "name": "user_logins",
+          "type": "auth_ref"
+        },
+        {
+          "name": "idents / contacts",
+          "type": "BN/Mech"
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "label": "Product 统一产品",
+      "tag": "产品与3D",
+      "row": 0,
+      "col": 2,
+      "width": 290,
+      "attributes": [
+        {
+          "name": "product_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "product_code",
+          "type": "varchar",
+          "key": "uk"
+        },
+        {
+          "name": "good_identifications",
+          "type": "ofbiz_ident"
+        },
+        {
+          "name": "data_resources / contents",
+          "type": "pg_bytea"
+        }
+      ]
+    },
+    {
+      "id": "sales_tx",
+      "label": "SalesTransaction 追加流水",
+      "tag": "交易与配额",
+      "row": 1,
+      "col": 0,
+      "width": 245,
+      "attributes": [
+        {
+          "name": "tx_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "agreement_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "agreement.agreement_id"
+        },
+        {
+          "name": "net_amount",
+          "type": "numeric"
+        }
+      ]
+    },
+    {
+      "id": "agreement",
+      "label": "Agreement 经销协议 (OFBiz)",
+      "tag": "协议与规则",
+      "row": 1,
+      "col": 1,
+      "width": 265,
+      "attributes": [
+        {
+          "name": "agreement_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "party_id_to",
+          "type": "uuid",
+          "key": "fk",
+          "references": "dealer.party_id"
+        },
+        {
+          "name": "agreement_terms",
+          "type": "normalized"
+        }
+      ]
+    },
+    {
+      "id": "asset",
+      "label": "FixedAsset 序列号设备 (OFBiz)",
+      "tag": "资产与工时表",
+      "row": 1,
+      "col": 2,
+      "width": 294,
+      "attributes": [
+        {
+          "name": "fixed_asset_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "instance_of_product_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "product.product_id"
+        },
+        {
+          "name": "facility_id / geo_point_id",
+          "type": "ofbiz_geo"
+        },
+        {
+          "name": "idents / meters / maints",
+          "type": "ofbiz_ext"
+        },
+        {
+          "name": "regs / fac_locs",
+          "type": "CSA/Bin"
+        }
+      ]
+    },
+    {
+      "id": "annual_quota",
+      "label": "AnnualQuota 年度配额",
+      "tag": "交易与配额",
+      "row": 2,
+      "col": 0,
+      "width": 245,
+      "attributes": [
+        {
+          "name": "quota_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "agreement_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "agreement.agreement_id"
+        },
+        {
+          "name": "minimum_target_amount",
+          "type": "numeric"
+        }
+      ]
+    },
+    {
+      "id": "agreement_ver",
+      "label": "AgreementVersion 规则版本",
+      "tag": "协议与规则",
+      "row": 2,
+      "col": 1,
+      "width": 265,
+      "attributes": [
+        {
+          "name": "version_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "agreement_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "agreement.agreement_id"
+        },
+        {
+          "name": "compiled_rule_json",
+          "type": "jsonb"
+        },
+        {
+          "name": "activated_by_user_login_id",
+          "type": "uuid"
+        }
+      ]
+    },
+    {
+      "id": "warranty_cov",
+      "label": "AssetWarrantyCoverage 快照",
+      "tag": "资产孪生",
+      "row": 2,
+      "col": 2,
+      "width": 294,
+      "attributes": [
+        {
+          "name": "coverage_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "fixed_asset_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "asset.fixed_asset_id"
+        },
+        {
+          "name": "coverage_scope",
+          "type": "varchar"
+        }
+      ]
+    },
+    {
+      "id": "settlement",
+      "label": "SettlementDocument 结算单",
+      "tag": "财务结算",
+      "row": 3,
+      "col": 0,
+      "width": 245,
+      "attributes": [
+        {
+          "name": "doc_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "source_type",
+          "type": "varchar"
+        },
+        {
+          "name": "source_ref_id",
+          "type": "uuid"
+        },
+        {
+          "name": "fx_rate_snapshot",
+          "type": "numeric"
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "label": "WarrantyClaim 质保理赔",
+      "tag": "质保与覆写",
+      "row": 3,
+      "col": 1,
+      "width": 265,
+      "attributes": [
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "client_submission_id",
+          "type": "uuid",
+          "key": "uk"
+        },
+        {
+          "name": "fixed_asset_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "asset.fixed_asset_id"
+        },
+        {
+          "name": "applied_coverage_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "warranty_cov.coverage_id"
+        },
+        {
+          "name": "applied_version_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "agreement_ver.version_id"
+        },
+        {
+          "name": "servicing_dealer_party_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "dealer.party_id"
+        },
+        {
+          "name": "row_version",
+          "type": "opt_lock"
+        }
+      ]
+    },
+    {
+      "id": "claim_override",
+      "label": "ClaimOverride 人工覆写",
+      "tag": "质保与覆写",
+      "row": 3,
+      "col": 2,
+      "width": 294,
+      "attributes": [
+        {
+          "name": "override_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "claim.claim_id"
+        },
+        {
+          "name": "override_delta",
+          "type": "numeric"
+        },
+        {
+          "name": "second_approver_login_id",
+          "type": "uuid"
+        }
+      ]
+    },
+    {
+      "id": "geo_point",
+      "label": "GeoPoint 井场坐标 (OFBiz/FFV)",
+      "tag": "V4.5 OFBiz 规范扩展",
+      "row": 4,
+      "col": 0,
+      "width": 250,
+      "attributes": [
+        {
+          "name": "geo_point_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "latitude",
+          "type": "fixed-point"
+        },
+        {
+          "name": "longitude",
+          "type": "fixed-point"
+        },
+        {
+          "name": "elevation",
+          "type": "numeric"
+        }
+      ]
+    },
+    {
+      "id": "product_maint",
+      "label": "ProductMaint PM 模板",
+      "tag": "V4.5 OFBiz 规范扩展",
+      "row": 4,
+      "col": 1,
+      "width": 250,
+      "attributes": [
+        {
+          "name": "product_maint_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "product_maint_type_id",
+          "type": "id"
+        },
+        {
+          "name": "interval_quantity",
+          "type": "fixed-point"
+        },
+        {
+          "name": "repeat_count",
+          "type": "int"
+        }
+      ]
+    },
+    {
+      "id": "fixed_asset_geo_point",
+      "label": "FixedAssetGeoPoint GPS 历史",
+      "tag": "V4.5 OFBiz 规范扩展",
+      "row": 4,
+      "col": 2,
+      "width": 250,
+      "attributes": [
+        {
+          "name": "fixed_asset_geo_point_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "asset.fixed_asset_id"
+        },
+        {
+          "name": "geo_point_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "geo_point.geo_point_id"
+        },
+        {
+          "name": "from_date",
+          "type": "date-time"
+        }
+      ]
+    },
+    {
+      "id": "comm_event",
+      "label": "CommunicationEvent (OFBiz)",
+      "tag": "V4.5 OFBiz 规范扩展",
+      "row": 4,
+      "col": 3,
+      "width": 250,
+      "attributes": [
+        {
+          "name": "comm_event_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "status_id",
+          "type": "id"
+        },
+        {
+          "name": "party_id_to",
+          "type": "uuid",
+          "key": "fk",
+          "references": "dealer.party_id"
+        },
+        {
+          "name": "datetime_started",
+          "type": "date-time"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "dealer_tenant",
+      "from": "dealer",
+      "to": "tenant",
+      "label": "签约归属",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "agreement_dealer",
+      "from": "agreement",
+      "to": "dealer",
+      "label": "授权经销",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "tx_agreement",
+      "from": "sales_tx",
+      "to": "agreement",
+      "label": "适用协议",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "tx_quota",
+      "from": "sales_tx",
+      "to": "annual_quota",
+      "label": "计入配额",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "ver_agreement",
+      "from": "agreement_ver",
+      "to": "agreement",
+      "label": "按期生效",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "asset_product",
+      "from": "asset",
+      "to": "product",
+      "label": "实例化自",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "asset_dealer",
+      "from": "asset",
+      "to": "dealer",
+      "label": "销售归属",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "cov_asset",
+      "from": "warranty_cov",
+      "to": "asset",
+      "label": "质保快照",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "claim_asset",
+      "from": "claim",
+      "to": "asset",
+      "label": "故障报修",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "claim_cov",
+      "from": "claim",
+      "to": "warranty_cov",
+      "label": "核验快照",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "override_claim",
+      "from": "claim_override",
+      "to": "claim",
+      "label": "工时覆写",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "settlement_claim",
+      "from": "settlement",
+      "to": "claim",
+      "label": "理赔结算",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "settlement_quota",
+      "from": "settlement",
+      "to": "annual_quota",
+      "label": "返利/分佣/扣回",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "协议版本与不可变账本",
+      "items": [
+        "AgreementVersion 冻结 compiled_rule_json，续签不污染历史流水与理赔。",
+        "SalesTransaction 采用追加式记账，退货以负金额行冲减 YTD 净额。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "全面对齐 OFBiz：GeoPoint / ProductMaint / FixedAssetGeoPoint",
+      "items": [
+        "GeoPoint 归一化井场坐标，FixedAssetGeoPoint 记录资产 GPS 时态历史。",
+        "ProductMaint 定义 250h/500h/1000h PM 模板，联动固定资产维保日志。",
+        "Facility 联动 InventoryItem，全库 41/41 租户表启用无环 FORCE RLS。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "OFBiz Return、乐观锁写契约与运营告警",
+      "items": [
+        "8 张核心可变聚合表内置 row_version 乐观锁（412 vs 409）。",
+        "独立 ReturnHeader/ReturnItem 支撑双向退件验真。",
+        "SettlementDocument 联动 UomConversionDated 与 communication_events。",
+        "OFBiz CommunicationEvent 承载跨角色可审计告警。"
+      ]
+    }
+  ]
+}

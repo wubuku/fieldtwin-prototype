@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "5cecc13d-c0f0-4b36-950e-d4e03dcf9651",
+  "status": "current",
+  "command": "deliver",
+  "type": "explainer",
+  "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
+  "output": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
+  "specification": {
+    "sha256": "fc08a1b888d039ff4fefda1801a88ebeb90109789ca68119d1b8592a3fe613af",
+    "bytes": 15505
+  },
+  "artifact": {
+    "sha256": "40b914baeda4b70b6f51d2be08a94843ca5cc25dcbb3f61ecd66f503581beee6",
+    "bytes": 1675640
+  },
+  "explainer": {
+    "preparedSha256": "7fe94a1877ff553b488970be7e893ba049d6c7de697e21e2610f17290fffa337",
+    "dependencies": [
+      {
+        "kind": "diagram-spec",
+        "id": "fieldtwin-arch",
+        "inline": true,
+        "sha256": "65fbbf797b5e42726bac957ebbd8efda2602ea9a59141d9e1795e27925f32957",
+        "bytes": 2153
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "domain-erd",
+        "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-domain-model.erd.json",
+        "relativePath": "fieldtwin-domain-model.erd.json",
+        "sha256": "a8e1d53881b9f3791dc260da4cbae72ce76a533d495c27b51c4795d0376616f2",
+        "bytes": 15537
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "warranty-flow",
+        "inline": true,
+        "sha256": "9e87c665992565a27b1d57d3828f21535b6f577b543ca8a3be366058795cb6a9",
+        "bytes": 1564
+      }
+    ]
+  }
+}

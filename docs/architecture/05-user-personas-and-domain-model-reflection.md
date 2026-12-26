@@ -1,0 +1,209 @@
+# FieldTwin 用户角色全景与领域模型架构深度反思（PM × 架构师双视角）
+
+本文档是对前期 Phase 1 MVP 领域模型（`02-phase1-mvp-domain-model.md`）与 PostgreSQL DDL 草案（`04-postgresql-ddl-draft.sql`）的系统性复盘与演进设计：
+
+1. **产品经理视角**：梳理北美油田与工地设备经销生态中的全部参与方、用户角色、端形态与数据隔离边界；
+2. **资深架构师视角**：逐条审视已有领域模型与 DDL 的 8 个结构性盲区，给出修正后的 **V2 领域模型 ER 图** 与务实的 **MVP 改造优先级**。
+
+---
+
+## 一、产品经理视角：三层主体与角色权限矩阵
+
+早期版本把业务登录角色、外部导出协作方、租户运维和系统主体混在一张「4 类组织 × 9 种角色」表里。对照真实北美油田/基建设备经销网络（如主机厂 ↔ PowerHaus 区域租赁/经销商 ↔ 终端施工方/大客户 ↔ 核心外购件原厂（如 Kubota / Kohler / Stamford / Nidec Leroy-Somer / ComAp） ↔ 井场移动维修车）与 V4.0/V4.1 OFBiz `parties` / `party_roles` / `party_relationships` / `user_logins`, `party_identifications` 模型后，将其重构为职责边界清晰的 **三层架构（11 个 Phase 1 真实登录角色 + 3 个非登录外部/系统主体 + 1 个 SaaS 平台治理层）**：
+
+### 第一层：Phase 1 真实登录角色（Human Users — 租户内受 PostgreSQL RLS 约束）
+
+#### 1A. 主机厂 / 品牌设备商侧（Equipment OEM — SaaS 买单方与核心租户）
+
+| 编码 | 角色 | `security_group_code`（DDL） | 核心工作流 | 主要端形态 | 权限边界与关键约束 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **P1** | **质保理赔经理** (`Warranty Adjudicator`) | `OEM_WARRANTY_ADJUDICATOR` | 审核报修工单、核验小时表/铭牌 OCR、复核 SRT 工时截断、授权极寒/特殊工况人工覆写 | Web 桌面端（双栏工作台） | 一线特批上限 `≤ $250 CAD`；超额必须触发二线四眼复核 |
+| **P10** | **售后总监 / 二线复核** (`Warranty Director / VP Aftersales`) | `OEM_WARRANTY_DIRECTOR` | 审批超阈值人工覆写（`requires_second_signoff`）、重大争议仲裁与保外善意赔付 | Web 桌面端（审批队列） | 强制四眼原则：`second_approved_by_user_login_id <> approved_by_user_login_id` |
+| **P2** | **渠道销售总监** (`Regional Channel Manager`) | `OEM_CHANNEL_MANAGER` | 拟定/续签经销协议版本、监控独家代理年度考核、Q4 临界点催单、申请宽限期（Cure Period） | Web 桌面端 | **SoD 职责分离**：销售发起与法务/商务审批在中大型 OEM 必须拆分 |
+| **P3** | **财务与应收结算专员** (`Finance / AR Controller`) | `OEM_FINANCE_AR` | 审核并同步 Credit Memo / Debit Memo / Rebate Accrual 至 NetSuite/QuickBooks、退货冲销与外审抽查 | Web 桌面端 + ERP 集成 | 只追加结算账本，每笔单据锁定 `fx_rate_snapshot` 与规则快照 |
+| **P4** | **售后工程与 BOM 管理员** (`Service Engineering Admin`) | `OEM_SERVICE_ENG_ADMIN` | 维护统一 `Product` 目录、多对多时态 `ProductAssoc`（可选 BOM / 3D 热点）、SRT 标准工时与理赔沉淀候选 | Web 桌面端 | 变更按时态 `ProductAssoc.[from_date, thru_date]` 生效，L0→L3 渐进增强且不污染历史理赔基线 |
+| **P11** | **仓库 / RMA 质检员** (`OEM RMA Inspector`) | `OEM_RMA_INSPECTOR` | 收货验真旧件并给出结论（`VERIFIED_DEFECTIVE` / `NO_FAULT_FOUND` / `NON_OEM_PART`），触发超期/假件扣回 | Web 桌面端（仓储质检视图） | 无权直接修改赔付金额，仅提交质检结论联动财务 Debit Memo |
+
+#### 1B. 区域经销商 / 设备租赁商侧（Dealer / Rental House — 如 PowerHaus，按 `party_id` / `app.dealer_id` RLS 隔离）
+
+| 编码 | 角色 | `security_group_code`（DDL） | 核心工作流 | 主要端形态 | 权限边界与关键约束 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **P5** | **经销商服务经理** (`Dealer Service Manager`) | `DEALER_SERVICE_MANAGER` | 提交质保索赔、补传工单发票、申诉 SRT 截断（Dispute）、安排旧件 RMA 寄回、追踪 Credit Memo | Dealer Portal（Web） | 仅见本经销商 `party_id` 数据（支持异地维修作为 `servicing_dealer_party_id` 提交，严禁访问 OEM 内部 `VENDOR_RETURN`） |
+| **P6** | **现场维修技师** (`Field Service Technician`) | `FIELD_SERVICE_TECH` | 井场扫码/拍铭牌与小时表、拍故障件、语音录入 `-28°C` 工况手记、提交基础工时 | **独立移动端 App（`5181`，离线优先）** | 严格 `NO PRICING`；通过 `is_subcontractor` 区分经销商自有员工与第三方外协流动技师 |
+| **P7** | **经销商老板 / 采购总监** (`Dealer Principal / Procurement VP`) | `DEALER_PRINCIPAL` | 查看 YTD 净采购额、阶梯返利实时应计、距下一档全额追溯门槛差额、年度独家配额健康度 | Dealer Portal（Web） | 严禁跨商可见；无法看到其他区域代理的折扣率与采购台账 |
+| **P12** | **经销商财务与配件主管** (`Dealer Finance & Parts Manager`) | `DEALER_FINANCE_PARTS` | 对账应收 Credit Memo / Debit Memo、维护备件库龄并跟踪 `$75K` 最低备件库存考核达标率 | Dealer Portal（Web） | 与 `P5` 分离报修与财务对账；不开放协议阶梯修改权 |
+
+#### 1C. 租户 IT 治理侧
+
+| 编码 | 角色 | `security_group_code`（DDL） | 核心工作流 | 主要端形态 | 权限边界与关键约束 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **P9** | **租户系统管理员** (`Tenant IT Admin`) | `TENANT_IT_ADMIN` | 单租户内配置 SSO、管理 RBAC 权限、邀请/停用经销商账号、配置 ERP/IoT 连接器与审批阈值 | Web 管理后台 | **严格限定在单一 `tenant_id` 内**，与 SaaS 平台方运维完全分离 |
+
+### 第二层：非登录外部协作方与系统主体（External & System Parties）
+
+| 编码 | 主体 | `security_group_code` / `party_class` | 交互形态 | 核心定位与数据边界 |
+| :--- | :--- | :--- | :--- | :--- |
+| **P8** | **核心外购件原厂质保对接方** (`Tier-1 Component OEM / Pass-Through Vendor`) | `COMPONENT_OEM_SUBROGATION_RO` / `COMPONENT_OEM` | 早期导出包 / 邮件；中后期 API/EDI 或只读门户 | 接收 Kubota / Kohler / Stamford / Nidec Leroy-Somer / ComAp 等核心外购件代位追偿包（含部件 SN、小时表证据、故障码），不强制登录 |
+| **EU** | **终端用户 / 工地施工方** (`End User / House Accounts`) | `END_USER_PORTAL_GUEST` / `END_USER` | 免登录扫码查保 / PDI 启保签收 / 停机报修（H5） | 补齐 `OEM → Dealer → End User` 链路末端；同时映射跨国油气大客户直采（House Accounts）主数据 |
+| **AGT** | **AI 预审与规则引擎主体** (`SYSTEM_AGENT`) | `SYSTEM_AGENT_PIPELINE` / `party_class = 'SYSTEM_AGENT'` | 异步流水线（无 UI 登录） | 执行铭牌/小时表 OCR、协议条款草稿结构化、确定性规则试算并写入不可篡改审计快照 |
+
+### 第三层：SaaS 平台治理层（Platform Plane — 跨租户）
+
+| 编码 | 主体 | `role_code`（DDL） | 核心工作流 | 权限边界与关键约束 |
+| :--- | :--- | :--- | :--- | :--- |
+| **OPS** | **SaaS 平台方运维管理员** (`Platform Ops Admin`) | `PLATFORM_OPS` | 租户开通、计费配额、系统健康监控、跨租户故障排查 | 独立于 `P9 Tenant IT Admin`；默认无权读写租户业务明细，仅在授权工单窗口内临时访问 |
+
+### 产品视角的关键结论：三层隔离与“最小摩擦”设计
+
+- **数据可见性红线**：系统必须支持 **平台层 → 租户（OEM）→ 组织/经销商（Dealer Party）→ 岗位（Security Group）** 四级纵深隔离（PostgreSQL `FORCE RLS`）。经销商角色（P5/P6/P7/P12）严格限定在所属经销商 `party_id`（会话变量 `app.dealer_id`）内；**技师（P6）严禁看到商业返利与采购价**，外协技师（`is_subcontractor = true`）仅可见被指派工单的设备与采集表单。
+- **采集端与审批端彻底分离**：审批端（P1/P10）追求高信息密度与严谨四眼留痕；现场采集端（P6）追求极简离线容错与人性化现场语境留存（文字/语音转写），两者通过 `SYSTEM_AGENT` 异步证据管线衔接。
+
+### 核心辨析：设备原厂（Host OEM）vs. 核心外购件原厂（Tier-1 Component OEM）的功能边界
+
+| 对比维度 | 设备原厂（Host Equipment OEM） | 核心外购件原厂（Tier-1 Component OEM / Pass-Through Vendor） |
+| :--- | :--- | :--- |
+| **系统身份** | SaaS 核心租户与买单方（`Tenant`） | 非租户、外部代位追偿协作方（`EXTERNAL_PARTNER`） |
+| **使用的功能模块** | 全部六大模块（协议、账本、资产/BOM、理赔、RMA、结算） | **仅用代位追偿接收**（脱敏证据包 + 回传追偿结果） |
+| **商业与财务可见性** | 可见经销协议、返利阶梯、结算净价、人工覆写与 ERP 凭证 | **严禁可见**经销返利、独家配额、主机厂结算价与极寒人工覆写额 |
+| **典型动作** | 签协议、管配额、审 SRT、批覆写、验 RMA、开 Credit/Debit Memo | 接收 `SUB-KB-9921` 等追偿证据包、核对部件 SN 与小时表、确认回款状态 |
+| **Phase 1 接入形态** | 全功能 Web 桌面端（`5179`） | 免登录导出包 / 邮件（中期开放只读追偿门户或 API/EDI） |
+
+---
+
+## 二、资深架构师视角：对已有领域模型与 DDL 的 8 大深度反思
+
+逐行审视 `02-phase1-mvp-domain-model.md` 与 `04-postgresql-ddl-draft.sql` 后，可以确认原模型在 **Append-only 交易账本、双维度质保时钟、版本化规则 JSON 快照、Phase 2 3D/IoT 预留位** 四个核心决策上是扎实的；但如果直接按原 DDL 投入生产研发，会在以下 **8 个关键位置** 踩坑：
+
+### 反思 1：缺失多方主体身份与访问边界模型（OFBiz `Party` 缺位）
+- **现状问题**：初版 DDL 仅有 `tenant_id` 与孤立的经销商表，没有任何用户/账号/角色表，`warranty_claims.reviewed_by` 退化为裸字符串 `VARCHAR(128)`。
+- **生产风险**：无法支撑 Dealer Portal（P5/P7）与技师移动端（P6），无法做严格的行级安全隔离（PostgreSQL RLS），也无法按组织角色控制字段可见性（如对技师隐藏结算金额）。
+- **修正方案（V4.0/V4.1 OFBiz 对齐）**：直接采用 Apache OFBiz `Party` 模型——`parties`（含 `party_class` 支撑零子查询无环 RLS）、`party_roles`、时态 `party_relationships`（绑定 `security_group_code` 与 `is_subcontractor`）及 `user_logins`，所有审批、提交、覆写动作均强外键引用 `user_login_id`。
+
+### 反思 2：经销协议版本（Amendment）与质保政策快照（Warranty Policy）耦合过紧
+- **现状问题**：初版 `sales_transactions` 和 `warranty_claims` 直接外键指向特定版本的协议行，且 `approved_labor_rate`、`travel_fee_cap` 写死在协议头表里。
+- **生产风险**：
+  1. **年中补充协议割裂财年台账**：若 FY26 年中签了补充条款调整人工费率，按原模型必须新建协议主档，会导致同一财年的 `annual_quotas` 与 `sales_transactions` 被割裂在两个协议 ID 下，无法自然汇总。
+  2. **质保适用“交付时条款”而非“报修时返利协议”**：一台 2024 年交付的机器在 2026 年报修，质保期与排除项受 2024 年交付时的质保政策约束，但现场人工费率可能适用 2026 年现行服务协议——混用一个协议 ID 必然导致算账错乱。
+- **修正方案（V4.0/V4.1 OFBiz 对齐）**：
+  - 采用 OFBiz `Agreement` 体系，拆为 **合同主档（`agreements`）** + **生效版本切片（`agreement_versions`）** + **规范化条款（`agreement_terms`）** + **地理适用（`agreement_geographical_appls`）**，年度考核（`annual_quotas`）与交易流水挂在主档上，计算时按 `tx_date` 路由到对应生效版本；
+  - 将 **质保政策快照（`asset_warranty_coverages`）** 独立绑定到每台 `fixed_assets` 的启保事件，彻底解耦「采购返利周期」与「设备质保周期」。
+
+### 反思 3：人工覆写（Human Override）与经销商申诉（Dispute）未建模为一等公民
+- **现状问题**：原型中设计了极具“人味”的 **极寒腐蚀例外人工覆写开关（+\$142.50 CAD）**，但初版 DDL 完全没有对应的结构化模型，只有 `review_comment TEXT`。
+- **生产风险**：财务审计时无法结构化拆分「规则引擎确定性核定额」与「人工特批溢价额」；无法实施分级审批权限（例如：理赔经理特批上限 \$250，超额需总监二次复核）。
+- **修正方案**：新增 Append-only 不可变表 **`claim_adjudication_overrides`**（记录 `base_amount`、`override_delta`、`reason_code`、`policy_ref`、`approved_by_user_login_id`、`second_approved_by_user_login_id`、`requires_second_signoff`），数据库强制四眼约束与防篡改触发器。
+
+### 反思 4 & 5：外购件穿透追偿（Subrogation）与 RMA 旧件验真需要行项目级解耦与双向单据
+- **现状问题**：初版把 `ROUTED_TO_ENGINE_OEM` 当作整张工单的互斥状态，且仅在工单表放了两个平铺 RMA 字段。
+- **生产风险**：油田现场一张工单常混合主机厂直赔件与外购件原厂追偿件（如 Kubota/Kohler/ComAp）；且退件既包含「经销商→OEM 退旧件」，又包含「OEM→外购件原厂追偿退件」，还必须记录仓库三态验真（`VERIFIED_DEFECTIVE` / `NO_FAULT_FOUND` / `NON_OEM_PART`）及逾期/假件扣回。
+- **修正方案（V4.0/V4.1 OFBiz Return）**：行项目 `claim_line_items` 粒度标记 `adjudication_status = 'PASS_THROUGH'` + `pass_through_oem_party_id`，并独立拆出 OFBiz 规范的 **`return_headers`**（双向 `CUSTOMER_RETURN` 与 `VENDOR_RETURN`）+ **`return_items`**（OEM 独占写的三态验真与归因约束）；V4.1 进一步在 RLS 层彻底阻断经销商读取 OEM 内部 `VENDOR_RETURN`。
+
+### 反思 6：财务结算凭证被写死为正向 `CreditMemo`，缺少反向冲抵（Debit Memo）与时态汇率
+- **现状问题**：初版表约束 `CHECK (amount > 0)`，且未存储交易币种与结算币种的时态汇率快照。
+- **生产风险**：年底大额退货跌档追回（Tier Clawback）或 RMA 逾期/假件扣回需要开具负向 **Debit Memo**；美加跨境业务（USD 协议 + CAD 现场人工费）缺少汇率锁会导致对账差额。
+- **修正方案（V4.0/V4.1 OFBiz Invoice × UomConversionDated）**：升级为不可变 **`settlement_documents`**（统一 `CREDIT_MEMO` / `DEBIT_MEMO` / `REBATE_ACCRUAL` + `reversed_doc_id`），联动 OFBiz **`uom_conversions_dated`** 永久冻结 `fx_rate_snapshot`。
+
+### 反思 7：忽略了「自持租赁设备池启保」与「销售经销商 ≠ 维修经销商（异地联保）」
+- **现状问题**：初版资产表只有单一归属字段，且假设设备二次销售给终端客户才进入 `IN_SERVICE`。
+- **生产风险**：PowerHaus 作为设备租赁商，设备转入自持租赁设备池（`IN_RENTAL_FLEET`）当天即开始高强度运转；且油田设备跨省作业极普遍，A 经销商售出的设备常由 B 经销商异地维修并收款。
+- **修正方案**：
+  - `fixed_assets` 拆分为 `selling_dealer_party_id`（归属销售业绩与返利）与 `current_custodian_dealer_party_id`（当前托管/租赁方）；
+  - `warranty_claims` 显式记录 `servicing_dealer_party_id`（实际干活并收 Credit Memo 的维修方）；
+  - 资产状态机补充 `IN_RENTAL_FLEET`，与 `IN_SERVICE` 同等触发启保时钟。
+
+### 反思 8：静态「成品/零件」拆表、3D/BOM 强耦合与双套二进制表冗余（已升级为 V4.0/V4.1）
+- **现状问题**：早期草案把整机与配件静态拆表并在无 3D/无 BOM 时阻塞报修；R17–R19 虽然实现了 PG 原生存储，但存在两套重复的二进制分表。
+- **修正方案（V4.0/V4.1 OFBiz Product × Content）**：
+  1. 统一 **`products`**（含 `specs_json`、`pass_through_oem_party_id`，不设成品/零件枚举）+ 可选多对多时态有向图 **`product_assocs`**（含 `uom_code`、`callout_code`、`mesh_binding_json`）；
+  2. 合并为单一 OFBiz **`data_resources`** + **`data_resource_blobs`**（`OtherDataResource` 1:1 `BYTEA` `STORAGE EXTERNAL` + `SHA-256 ETag`，零 S3 依赖），由 `product_contents` 与 `claim_contents` 统一挂载 3D `.glb`、协议 PDF 与现场照片/语音；
+  3. 松绑 **`standard_repair_times`** 与 **`claim_line_items`**（支持 `WHOLE_UNIT` / `UNCATALOGED` + 协议 `fallback_policy`），实现 L0→L3 渐进增强，无 3D/无 BOM 亦可 100% 跑通全流程。
+
+---
+
+## 三、V4.7（R25）领域模型架构（单一限界上下文内的 6 大模块与 ER 图）
+
+基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块（49 张租户表 + `tenants` = 50 张表）**：
+
+1. **身份与组织边界（OFBiz Party，5 张表）**：`parties`, `party_roles`, `party_relationships`, `user_logins`
+2. **协议、层级区域与商业规则（OFBiz Agreement × Geo，8 张表）**：`geos`, `geo_assocs`, `geo_points`, `agreements`, `agreement_versions`, `agreement_terms`, `agreement_geographical_appls`, `warranty_policy_templates`
+3. **业绩与配额账本（Transaction & Quota Ledger，2 张表）**：`sales_transactions`（Append-only）, `annual_quotas`
+4. **统一内容、产品目录、物理场所、备件库存、序列化资产与维保日志（OFBiz Content × Product × Facility × Inventory × FixedAsset × FixedAssetMaint，18 张表）**：`data_resources`, `data_resource_blobs`, `products`, `product_maints`, `good_identifications`, `product_contents`, `product_assocs`, `standard_repair_times`, `facilities`, `fixed_assets`, `fixed_asset_geo_points`, `inventory_items`, `inventory_item_details`, `fixed_asset_idents`, `fixed_asset_registrations`, `asset_warranty_coverages`, `fixed_asset_meters`, `fixed_asset_maints`
+5. **质保理赔、覆写与双向 RMA（OFBiz CustRequest × Return，7 张表）**：`rule_evaluation_logs`, `warranty_claims`, `claim_line_items`, `claim_contents`, `claim_adjudication_overrides`, `return_headers`, `return_items`
+6. **财务结算、时态汇率、单据发号器与运营告警（OFBiz Invoice × UomConversionDated × Sequence × Notifications，4 张表）**：`uom_conversions_dated`, `settlement_documents`, `document_number_generators`, `communication_events`
+
+```mermaid
+erDiagram
+    Tenant ||--o{ Party : "owns_parties"
+    Party ||--o{ PartyRole : "plays_roles"
+    Party ||--o{ PartyRelationship : "temporal_org_link"
+    Party ||--o{ UserLogin : "authenticates"
+
+    Party ||--o{ Agreement : "dealer_contract"
+    Agreement ||--|{ AgreementVersion : "effective_slices"
+    AgreementVersion ||--|{ AgreementTerm : "tiers_and_terms"
+    Geo ||--o{ GeoAssoc : "contains_regions"
+    Geo ||--o{ AgreementGeoApplic : "scopes_territory"
+    Geo ||--o{ Facility : "locates_facility"
+    AgreementVersion ||--o{ AgreementGeoApplic : "exclusive_geos"
+    Agreement ||--o{ AnnualQuota : "tracks_period"
+    Agreement ||--o{ SalesTransaction : "records_ledger"
+
+    DataResource ||--o| DataResourceBlob : "pg_bytea_1to1"
+    Product ||--o{ GoodIdentification : "cross_ref_ids"
+    Product ||--o{ ProductContent : "mounts_3d_media"
+    ProductContent }o--|| DataResource : "references_resource"
+    Product ||--o{ ProductAssoc : "parent_bom_edge"
+    Product ||--o{ ProductAssoc : "child_component"
+    Product ||--o{ StandardRepairTime : "optional_srt"
+    Product ||--o{ FixedAsset : "instantiates"
+    Facility ||--o{ FixedAsset : "hosts_at_site"
+    Facility ||--o{ InventoryItem : "stocks_parts"
+    Product ||--o{ InventoryItem : "stocked_sku"
+
+    FixedAsset ||--o{ FixedAssetIdent : "multi_serials"
+    FixedAsset ||--|{ AssetWarrantyCoverage : "locks_policy_snapshot"
+    FixedAsset ||--o{ FixedAssetMeter : "logs_meters"
+    FixedAsset ||--o{ FixedAssetMaint : "logs_pdi_and_500h_maint"
+
+    FixedAsset ||--o{ WarrantyClaim : "subject_of"
+    WarrantyClaim ||--|{ ClaimLineItem : "itemizes"
+    WarrantyClaim ||--o{ ClaimContent : "attaches_evidence"
+    ClaimContent }o--|| DataResource : "references_blob"
+    WarrantyClaim ||--o{ ClaimAdjudicationOverride : "human_overrides"
+    WarrantyClaim ||--o{ ReturnHeader : "rma_and_subrogation"
+    Facility ||--o{ ReturnHeader : "receives_rma_at"
+    ReturnHeader ||--|{ ReturnItem : "three_state_inspection"
+
+    WarrantyClaim ||--o{ SettlementDocument : "settles_via"
+    UomConversionDated ||--o{ SettlementDocument : "locks_fx_snapshot"
+    RuleEvaluationLog ||--o{ SettlementDocument : "audits"
+    Tenant ||--o{ DocumentNumberGenerator : "issues_doc_nos"
+    Party ||--o{ OperationalNotification : "receives_alerts"
+```
+
+---
+
+## 四、务实落地建议：Phase 1 MVP 必改项 vs Phase 2 演进项
+
+为了避免过度设计拖慢 MVP 交付，建议按「现在不动以后返工成本极高」的原则做分层取舍：
+
+### 已纳入 Phase 1 MVP 并落地至 V4.7（R15–R25 Apache OFBiz × FFV 深度考古对齐）DDL（低成本、防返工）
+1. **全面对齐 Apache OFBiz 规范模型，零重复造轮子（R20）**：
+   - **OFBiz Party**：`parties` + `party_roles` + `party_relationships` + `user_logins` 统一承接 OEM、经销商、外购件原厂（`COMPONENT_OEM`）、终端用户与系统 Agent；
+   - **OFBiz Agreement**：`agreements` + `agreement_versions` + `agreement_terms` + `agreement_geographical_appls`，用结构化条款与独家地理适用表替代散落字段；
+   - **OFBiz Content × Product × FixedAsset**：统一 `data_resources` × `data_resource_blobs`（1:1 PG `BYTEA` `STORAGE EXTERNAL` 零 S3，覆盖 3D `.glb`、协议 PDF 与现场照片/语音），`products` + `product_contents` + `product_assocs` 实现 L0→L3 渐进增强，`fixed_assets`（含 `parent_fixed_asset_id`）+ `fixed_asset_idents` + `fixed_asset_meters` 替代自造单表；
+   - **OFBiz Return（双向 RMA）与时态 FX**：`return_headers`（`CUSTOMER_RETURN` / `VENDOR_RETURN`）+ `return_items`（三态验真）从 `claim_line_items` 正式抽离，`uom_conversions_dated` 为跨币种结算提供时态汇率基准。
+2. **拆分 `selling_dealer_party_id`、`current_custodian_party_id` 与 `servicing_dealer_party_id`**，并在资产状态机补上 `IN_RENTAL_FLEET`，同步补齐跨商联保无环 DAG RLS 与移动端 `client_submission_id` 离线幂等去重（覆盖 `warranty_claims`、`fixed_asset_meters`、`claim_contents`）。
+3. **新增 `claim_adjudication_overrides` 结构化表**，将「规则引擎基线金额」与「人工特批覆写额」彻底拆开落库，并挂载 `prevent_ledger_mutation()` 不可变触发器与四眼原则 `CHECK`（`second_approved_by_user_login_id <> approved_by_user_login_id`）。
+4. **将 `credit_memos` 泛化为 `settlement_documents`**（支持 `CREDIT_MEMO` / `DEBIT_MEMO` / `REBATE_ACCRUAL` 及 `fx_rate_snapshot`），与 `sales_transactions`、`rule_evaluation_logs`、`claim_adjudication_overrides` 共 4 张账本/审计表全量防篡改。
+5. **V4.2（R22）FFV × OFBiz 考古新增 3 张高价值规范表**：以 **`good_identifications`**（OFBiz `GoodIdentification`）取代非规范化的 `products.alt_identifiers_json`，支持 ERP 料号 / 经销商 SKU / 外购件原厂件号多对多反向索引；引入 **`facilities`**（OFBiz `Facility` + 折叠 WGS84 坐标）统一建模 OEM 质检仓、经销商堆场与井场工地，挂接 `fixed_assets.current_facility_id` 与 `return_headers.destination_facility_id`；引入 **`document_number_generators`** 统一承接 6 类业务单据租户级顺序发号。
+6. **V4.3（R23）FFV 深度考古补闭环（+3 张核心规范表与状态完善）**：新增 **`geos` + `geo_assocs`**（OFBiz 层级区域图谱）为 `agreement_geographical_appls` 与 `facilities` 提供复合外键引用，支撑油田盆地/战区独家范围校验与大客户直采归属；新增 **`inventory_items`**（OFBiz `InventoryItem`）正式支撑 `P12` `$75K` 最低备件库存考核与库龄计算；补齐 `facilities.facility_type_id` 缺失的 `COMPONENT_OEM_RETURN_DOCK` 并扩展 `return_items.inspection_status` 实验室复检挂起态 `INSPECTION_ON_HOLD`。
+7. **V4.4（R24）OFBiz `FixedAssetMaint` + FFV 乐观锁写契约 + `OperationalNotification`（+2 张规范表与 8 表乐观锁）**：新增 `fixed_asset_maints` 闭合 PDI 启保与 `>500h` 预防性维保核验缺口；新增 `operational_notifications` 承载返利悬崖/宽限期/四眼特批/RMA 扣回/库龄/500h 保养逾期告警；为 8 张核心可变聚合表引入 `row_version` 乐观并发锁并确立 `If-Match / expectedVersion` 与 `412 vs 409` 写契约纪律。
+8. **全库 41 / 49 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V4.7 / R25 无环 DAG）**：读隔离 11 Tier A（含 `communication_events`）+ 18 Tier B（新增 `fixed_asset_geo_points`）+ 12 Tier C（新增 `geo_points` 与 `product_maints`）；写权限 29 OEM 独占写（含 `product_maints`）+ 9 经销商/收件方受控写（`fixed_asset_maints` 维修商可增改、删除 OEM 独占；`communication_events` 收件方仅可在 `COM_ENTERED/COM_IN_PROGRESS/COM_COMPLETE` 更新，增删 OEM 独占）+ 3 现场追加（`fixed_asset_meters`, `geo_points`, `fixed_asset_geo_points`）。
+9. **V4.7（R25）OFBiz `GeoPoint` / `ProductMaint` / `FixedAssetGeoPoint` + `CommunicationEvent`（+3 张规范表、1 张替换）**：新增 `geo_points` 归一化井场/资产 WGS84 坐标并让 `facilities.geo_point_id` 复合 FK 引用；新增 `product_maints` 承载 250h/500h/1000h PM 模板；新增 `fixed_asset_geo_points` 记录资产 GPS 时态历史；将 `operational_notifications` 规范化为 OFBiz `communication_events`；`fixed_asset_maints` 增加 `PREVENTIVE_250H` 与 `product_maint_seq_id`，并将证据引用升级为 `(tenant_id, evidence_data_resource_id)` 复合 FK，8 个非 `tenant_id` 前导索引全部硬化。
+
+### 留待 Phase 1.5 / Phase 2 演进（刻意克制，预留外键与扩展位即可）
+1. **核心外购件原厂自动 API/EDI 追偿对账**：Phase 1 已通过 `return_headers (VENDOR_RETURN)` 与 `claim_line_items.adjudication_status = 'PASS_THROUGH'` 落库追偿记录并支持导出脱敏 ZIP 包；Phase 2 再接入外部 EDI/回款自动核销。
+2. **自动定时逾期 RMA Debit Memo 批处理**：Phase 1 已在 `return_headers` / `return_items` 落库 `due_date` 与三态验真状态；Phase 2 增加定时作业自动生成逾期扣回借项单。
+3. **同部位 90 天重复索赔风控与 IoT 遥测自动写表**：Phase 1 已具备 `fixed_asset_idents`、`fixed_assets.parent_fixed_asset_id` 与多表计 `fixed_asset_meters`；Phase 2 接入 IoT 网关与重复索赔风控规则。
+4. **OFBiz 其余重量级子系统（R22–R24 FFV 考古刻意延后）**：`SupplierProduct`、`PartyIdentification`、完整 `ContactMech`/`PostalAddress`/`TelecomNumber` 子系统、`Shipment`/`ShipmentReceipt`、`InventoryItemDetail`/`PhysicalInventory`、`ProductCategory` 多维类目树、完整制造工艺 `WorkEffort`（`WorkEffortGoodStandard`/`WorkEffortInventoryAssign`）、`FacilityAssoc`/`FacilityLocation`、独立 `Lot` 追溯树与运行时 `status_valid_changes` 表，避免在 MVP 阶段过早引入多余连接复杂度。

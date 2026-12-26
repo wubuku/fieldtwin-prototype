@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "explainer",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
+    "sha256": "fc08a1b888d039ff4fefda1801a88ebeb90109789ca68119d1b8592a3fe613af",
+    "bytes": 15505
+  },
+  "artifact": {
+    "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
+    "sha256": "40b914baeda4b70b6f51d2be08a94843ca5cc25dcbb3f61ecd66f503581beee6",
+    "bytes": 1675640
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "not-run"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize.json",
+    "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1146,
+  "browserCheck": {
+    "requested": false,
+    "ran": false
+  }
+}

@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>FieldTwin — Industrial Swiss Edition · Oilfield Dealer &amp; Warranty Workbench</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Geist:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "background": "#f5f4f0",
+          "surface": "#faf9f5",
+          "surface-container-lowest": "#ffffff",
+          "surface-container-low": "#f5f4f0",
+          "surface-container": "#efeeea",
+          "surface-container-high": "#e9e8e4",
+          "surface-dim": "#dbdad6",
+          "subtle-well": "#ECEAE4",
+          "viewport-backdrop": "#EAE8E2",
+          "hairline-border": "#E2E0D8",
+          "outline-variant": "#d6d4cc",
+          "primary-container": "#141416",
+          "inverse-surface": "#27272A",
+          "charcoal-ink": "#18181B",
+          "on-surface": "#18181B",
+          "on-surface-variant": "#63636B",
+          "on-primary": "#ffffff",
+          "on-primary-container": "#9A9AA2",
+          "signal-amber": "#C25E00",
+          "signal-amber-bright": "#FD8A35",
+          "secondary-fixed": "#FFF3E8",
+          "on-secondary-fixed": "#7A3A00",
+          "field-moss": "#15803D",
+          "field-moss-bg": "#ECFDF3",
+          "alert-crimson": "#B91C1C",
+          "alert-crimson-bg": "#FEF2F2"
+        },
+        fontFamily: {
+          display: ["Outfit", "sans-serif"],
+          sans: ["Geist", "sans-serif"],
+          mono: ["JetBrains Mono", "monospace"]
+        }
+      }
+    }
+  };
+</script>
+<style>
+  body { font-family: 'Geist', sans-serif; background: #f5f4f0; color: #18181B; }
+  h1, h2, h3, .font-display { font-family: 'Outfit', sans-serif; letter-spacing: -0.025em; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+  .spring { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, background-color 180ms ease, border-color 180ms ease; }
+  .tactile:active { transform: translateY(1px); }
+  .nav-active { background: rgba(255,255,255,0.08); color: #ffffff !important; font-weight: 600; border-left: 2px solid #FD8A35; }
+  @keyframes softPulse { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.65); opacity: 0; } }
+  .pin-ring { animation: softPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+</style>
+</head>
+<body class="min-h-[100dvh] flex antialiased selection:bg-[#FFF3E8] selection:text-[#7A3A00]">
+
+<!-- Persistent Graphite Rail (232px) -->
+<aside class="fixed top-0 left-0 h-[100dvh] w-[232px] bg-primary-container text-on-primary flex flex-col justify-between py-6 px-3.5 z-40 border-r border-white/10">
+  <div>
+    <div class="flex items-center gap-3 px-2 mb-8">
+      <div class="w-9 h-9 rounded-[6px] bg-signal-amber-bright flex items-center justify-center text-[#141416] font-display font-bold text-base">FT</div>
+      <div>
+        <div class="font-display font-semibold text-lg leading-tight text-white">FieldTwin</div>
+        <div class="font-mono text-[11px] text-on-primary-container">Industrial Ledger</div>
+      </div>
+    </div>
+
+    <div class="px-2 mb-2 font-mono text-[10px] uppercase tracking-widest text-on-primary-container/70">Operations</div>
+    <nav class="space-y-1">
+      <button type="button" onclick="switchView('warranty')" id="nav-warranty" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-[13.5px] nav-active spring">
+        <span class="material-symbols-outlined text-[19px]">verified_user</span>
+        <span class="flex-1 text-left">Warranty Claims</span>
+        <span class="bg-signal-amber-bright text-[#141416] font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px]">4</span>
+      </button>
+      <button type="button" onclick="switchView('rebate')" id="nav-rebate" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-[13.5px] text-on-primary-container hover:bg-white/5 hover:text-white spring">
+        <span class="material-symbols-outlined text-[19px]">trending_up</span>
+        <span class="flex-1 text-left">Rebates &amp; Quota</span>
+      </button>
+      <button type="button" onclick="switchView('rebate')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-[13.5px] text-on-primary-container hover:bg-white/5 hover:text-white spring">
+        <span class="material-symbols-outlined text-[19px]">handshake</span>
+        <span class="flex-1 text-left">Dealer Agreements</span>
+      </button>
+      <button type="button" onclick="showToast('Serialized Fleet Ledger: 142 active units tracked across AB / SK / BC')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-[13.5px] text-on-primary-container hover:bg-white/5 hover:text-white spring">
+        <span class="material-symbols-outlined text-[19px]">precision_manufacturing</span>
+        <span class="flex-1 text-left">Serialized Fleet</span>
+      </button>
+      <button type="button" onclick="showToast('18 Credit Memos synced to NetSuite AR YTD')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-[13.5px] text-on-primary-container hover:bg-white/5 hover:text-white spring">
+        <span class="material-symbols-outlined text-[19px]">receipt_long</span>
+        <span class="flex-1 text-left">Credit Memos</span>
+      </button>
+      <button type="button" onclick="showToast('NetSuite AR Connector: Healthy · Last sync 2 mins ago')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-[13.5px] text-on-primary-container hover:bg-white/5 hover:text-white spring">
+        <span class="material-symbols-outlined text-[19px]">sync</span>
+        <span class="flex-1 text-left">ERP Sync</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="pt-4 border-t border-white/10 px-2 flex items-center gap-3">
+    <img class="w-9 h-9 rounded-full object-cover border border-white/15" alt="Marcus Vance" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDAyS0c3nIy6diUeDhJ6wLt2AHCyzleXySRYMPwNwwyt3NSMPGzKwiLMzDN9dpZxFJ_BMKgUdtI_9iO2RP0khjtt_xwadb3qRs7bQMuck0h_c_RsYfYCpuuBtBmUZMxFb32Zoftammgn3uZDmcPwsqDzUyXd4MbVqvzUISUi_S8udvgp7zetQB7ZFiuMnblaKsCtZCqj8lUmqK9u4pAl9QQO1sgiS6BWvX_il7SV1rGAKLRwBLApMFaVH5dgUQEaA"/>
+    <div class="min-w-0">
+      <div class="text-[13px] font-medium text-white truncate">Marcus Vance</div>
+      <div class="font-mono text-[11px] text-on-primary-container truncate">OEM Lead Adjudicator</div>
+    </div>
+  </div>
+</aside>
+
+<!-- ====================================================================== -->
+<!-- VIEW 1: 3D Asset Twin & AI Warranty Claim Approval Workbench (58 / 42) -->
+<!-- ====================================================================== -->
+<div id="view-warranty" class="flex-1 ml-[232px] flex flex-col min-h-[100dvh] min-w-0">
+  <header class="sticky top-0 z-30 bg-surface-container-lowest/95 backdrop-blur border-b border-hairline-border px-6 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+    <div class="flex items-center gap-3 flex-wrap">
+      <span class="text-on-surface-variant text-[13px]">Warranty Claims</span>
+      <span class="text-outline-variant">/</span>
+      <span class="font-mono font-semibold text-[14px] text-charcoal-ink">WC-2026-0842</span>
+      <span class="hidden xl:inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-subtle-well border border-hairline-border text-[12px] text-charcoal-ink">
+        <span class="w-1.5 h-1.5 rounded-full bg-signal-amber"></span>
+        PowerHaus Equipment Rentals · Western Canada Exclusive
+      </span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="claim-status-pill" class="px-2.5 py-1 rounded-[4px] bg-secondary-fixed text-on-secondary-fixed border border-[#F5CBA7] font-mono text-[11px] font-semibold uppercase tracking-wide">
+        PENDING HUMAN REVIEW
+      </span>
+      <button id="approve-cta" type="button" onclick="approveClaim()" class="tactile spring px-4 py-2 rounded-[6px] bg-primary-container text-white text-[13px] font-medium hover:bg-inverse-surface flex items-center gap-2">
+        <span class="material-symbols-outlined text-[17px]">check_circle</span>
+        <span id="approve-cta-text">Approve &amp; Issue Credit Memo ($487.50 CAD)</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="p-5 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start max-w-[1640px] w-full mx-auto">
+    <!-- Left Column (7/12 ≈ 58%): 3D Asset Twin, Dual Clocks, Field Note & Evidence -->
+    <section class="lg:col-span-7 bg-surface-container-lowest rounded-[10px] border border-hairline-border overflow-hidden">
+      <!-- Asset Header -->
+      <div class="px-5 py-4 border-b border-hairline-border flex items-start justify-between gap-3 bg-surface">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="font-display font-semibold text-[18px] text-charcoal-ink">PH-GEN-150KW Towable Diesel Generator</h2>
+            <span class="px-2 py-0.5 rounded-[4px] bg-field-moss-bg text-field-moss font-mono text-[11px] font-semibold">IN WARRANTY</span>
+          </div>
+          <p class="font-mono text-[12px] text-on-surface-variant mt-1">SN: PH-GEN-2025-0842 · Red Deer Pad #14, AB · Whichever Comes First</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="reset3D()" class="tactile px-2.5 py-1 rounded-[6px] bg-white border border-hairline-border font-mono text-[11px] text-charcoal-ink hover:bg-subtle-well">Reset</button>
+          <button type="button" onclick="togglePins()" class="tactile px-2.5 py-1 rounded-[6px] bg-primary-container font-mono text-[11px] text-white hover:bg-inverse-surface">Toggle Pin</button>
+        </div>
+      </div>
+
+      <!-- Dual-Dimension Warranty Clocks -->
+      <div class="grid grid-cols-2 gap-6 px-5 py-3.5 border-b border-hairline-border bg-white">
+        <div>
+          <div class="flex justify-between text-[12px] mb-1.5">
+            <span class="text-on-surface-variant">Calendar Coverage Clock</span>
+            <span class="font-mono font-semibold text-charcoal-ink">14 / 24 Months</span>
+          </div>
+          <div class="h-1.5 w-full bg-subtle-well rounded-full overflow-hidden">
+            <div class="h-full bg-primary-container rounded-full" style="width: 58.3%;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[12px] mb-1.5">
+            <span class="text-on-surface-variant">Engine Hours Clock</span>
+            <span class="font-mono font-semibold text-charcoal-ink">1,840 / 2,000 hrs <span class="text-field-moss font-normal">(OCR 98.4%)</span></span>
+          </div>
+          <div class="h-1.5 w-full bg-subtle-well rounded-full overflow-hidden">
+            <div class="h-full bg-signal-amber rounded-full" style="width: 92%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Studio-Lit Exploded CAD Viewport -->
+      <div class="relative h-[370px] bg-viewport-backdrop overflow-hidden flex items-center justify-center">
+        <div id="cad-backdrop" class="absolute inset-0 bg-cover bg-center spring" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAQdlQtuE85j24rK7K3Nst7A7jqaVYcDzkjFJ4dF48MFChlx7UMpjubhygKZBuAkwLAhMfWDOdH-6W0_EC_NX60GurXnOrs2N6bSlyifDTG1w_EhOdgCTWp0sL7aDXQCaLtjQTq2vsN-I4IqH662-ga6QvErISRETaYpJblIuwr5-0SFTbBvt15hPyyr_IMmW0oEaMVmUuDOEymuTWtDZk8UiPqvnOjUhX8wuUabiXp3El-UP_ZwmCNAiMRBrNKkg');"></div>
+
+        <!-- Zoom / Explode Toolbar -->
+        <div class="absolute top-3.5 left-3.5 bg-white/92 backdrop-blur border border-hairline-border rounded-[6px] px-3 py-1.5 flex items-center gap-2.5 z-20">
+          <span class="material-symbols-outlined text-[16px] text-charcoal-ink">layers</span>
+          <span class="font-mono text-[11px] text-on-surface-variant">EXPLODE</span>
+          <input id="explode-range" type="range" min="100" max="126" value="104" oninput="scaleCad(this.value)" class="w-24 accent-[#C25E00] cursor-pointer"/>
+        </div>
+
+        <!-- Interactive Component Switcher -->
+        <div class="absolute top-3.5 right-3.5 bg-white/95 backdrop-blur border border-hairline-border rounded-[6px] p-1 flex items-center gap-1 z-20">
+          <button type="button" onclick="selectScenario('starter')" id="btn-sc-starter" class="px-2.5 py-1 rounded-[4px] font-mono text-[11px] font-semibold bg-alert-crimson text-white spring">1 · Starter Motor</button>
+          <button type="button" onclick="selectScenario('engine')" id="btn-sc-engine" class="px-2.5 py-1 rounded-[4px] font-mono text-[11px] text-charcoal-ink hover:bg-subtle-well spring">2 · Kubota Engine</button>
+          <button type="button" onclick="selectScenario('filter')" id="btn-sc-filter" class="px-2.5 py-1 rounded-[4px] font-mono text-[11px] text-charcoal-ink hover:bg-subtle-well spring">3 · Filter Kit</button>
+        </div>
+
+        <!-- Fault Callout Pin (Restrained breathing ring, zero cheesy bounce) -->
+        <div id="bom-pin-overlay" class="absolute top-[50%] left-[52%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10 spring">
+          <div id="pin-tag" class="bg-primary-container text-white font-mono text-[11px] px-2.5 py-1 rounded-[4px] border border-white/20 whitespace-nowrap mb-2 shadow-sm">
+            1 · PN-4402-SM · Starter Motor · SRT 1.5h · DTC SPN 677
+          </div>
+          <div class="relative flex items-center justify-center">
+            <div class="w-6 h-6 rounded-full bg-alert-crimson pin-ring absolute"></div>
+            <div class="w-4 h-4 rounded-full bg-alert-crimson border-2 border-white relative z-10"></div>
+          </div>
+        </div>
+
+        <div class="absolute bottom-3 right-3.5 bg-white/90 border border-hairline-border rounded-[4px] px-2.5 py-1 font-mono text-[11px] text-on-surface-variant z-20">
+          OEM CAD Mesh v4.2 · Click parts top-right to test rules
+        </div>
+      </div>
+
+      <!-- Grounded Field Technician Note ("有人味") + Evidence Filmstrip -->
+      <div class="p-5 bg-surface border-t border-hairline-border space-y-4">
+        <div class="p-3.5 rounded-[8px] bg-white border border-hairline-border flex items-start gap-3">
+          <span class="material-symbols-outlined text-[18px] text-signal-amber mt-0.5">engineering</span>
+          <div class="text-[13px] leading-relaxed text-charcoal-ink max-w-[65ch]">
+            <div class="font-medium mb-0.5">Field Dispatch Note · Dave Kowalski <span class="font-mono text-[11px] text-on-surface-variant ml-1">Truck #7 · Red Deer, AB</span></div>
+            <p class="text-on-surface-variant">“Unit sat through -28°C overnight cold soak on Pad #14. Starter solenoid seized at 06:15 shift change. Mounting bolts were badly corroded — needed 1.5h extra with torch and extractor beyond standard swap. Clean crank verified at 1,840 hrs.”</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <span class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">Field Evidence (Click to inspect)</span>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="openLightbox('hour')" class="group relative w-28 h-14 rounded-[6px] border border-hairline-border overflow-hidden text-left">
+              <div class="absolute inset-0 bg-cover bg-center group-hover:scale-105 spring" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAP1Es8QCdxOCmRtUNRD7-frhsvh-tDiWzSQPYPBBhXN45dEyrfo3furlO9atn6XGwl4Bg72I96sVTi267ZNnQdf0OWX9SHS5jzXEkzNEfE-FKBseD9NXD8-wkG5DsDP-TVS9hHiLOCau-t4o1guslcVUZmPCFKrH8_M_I_zeG9Oz9XkwwCQFm3g5AZXwmJAa49kZcIljKMkOkLQMWEJb5y6c6kfQPYEyMYoUSZEf0L-gSFFgH0Vwt3TiXqU0mUsw');"></div>
+              <span class="absolute bottom-1 left-1 bg-[#141416]/85 text-white font-mono text-[10px] px-1.5 py-0.5 rounded-[3px]">1,840h OCR</span>
+            </button>
+            <button type="button" onclick="openLightbox('plate')" class="group relative w-28 h-14 rounded-[6px] border border-hairline-border overflow-hidden text-left">
+              <div class="absolute inset-0 bg-cover bg-center group-hover:scale-105 spring" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA65WIHVm4bEP184K6FrnbYWPRNthBjK_zhXHGQZz1QMAp02cPDmpippu0BBKK7k26Jj6SggEflPesfyw5eQfo-3gVFRQZw7TTBdCRnUf4TTCuUu3AOK7_IIHCLg6rF15n66Zy06w7TaQ3pC8rGmpeHPwsP_8B6BMOYK1zYmEIYtr_HfwSSnu3H_KTCqxQYjuYzDOZukakv8PscA7mCYwoZM10fyGZXOgzz5CdzjyA-w7S9j95LvQEwxnCmGLkUMw');"></div>
+              <span class="absolute bottom-1 left-1 bg-[#141416]/85 text-white font-mono text-[10px] px-1.5 py-0.5 rounded-[3px]">Nameplate</span>
+            </button>
+            <button type="button" onclick="showToast('WO-8842-AB.pdf signed by site foreman · 3.0h labor, 88km round-trip')" class="w-28 h-14 rounded-[6px] border border-hairline-border bg-white hover:bg-subtle-well flex flex-col items-center justify-center gap-0.5 spring">
+              <span class="material-symbols-outlined text-[18px] text-alert-crimson">description</span>
+              <span class="font-mono text-[10px] text-charcoal-ink">WO-8842.pdf</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column (5/12 ≈ 42%): Deterministic Rule Engine Audit & Line Items -->
+    <section class="lg:col-span-5 bg-surface-container-lowest rounded-[10px] border border-hairline-border overflow-hidden flex flex-col">
+      <div class="px-5 py-4 border-b border-hairline-border bg-surface flex items-center justify-between">
+        <h2 class="font-display font-semibold text-[18px] text-charcoal-ink">Deterministic Rule Audit</h2>
+        <span class="font-mono text-[11px] px-2 py-0.5 rounded-[4px] bg-subtle-well border border-hairline-border text-charcoal-ink">AGR-WCA-2026-PH v1</span>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- Rule Checklist (Hairline dividers, zero box clutter) -->
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant mb-2">Clause Verification</div>
+          <div id="rule-checklist" class="divide-y divide-hairline-border border-t border-b border-hairline-border"></div>
+        </div>
+
+        <!-- Human-in-the-loop Cold Weather Override (only active on Starter scenario) -->
+        <div id="exception-box" class="p-3.5 rounded-[8px] bg-secondary-fixed/70 border border-[#F2C9A0] flex items-center justify-between gap-3">
+          <div class="text-[12.5px]">
+            <div class="font-medium text-on-secondary-fixed">Cold-Weather Corrosion Exception</div>
+            <div class="text-on-secondary-fixed/80">Honor Dave’s +1.5h torch extraction with audit reason</div>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input id="cold-override" type="checkbox" onchange="renderWarranty()" class="rounded border-[#C25E00] text-[#C25E00] focus:ring-[#C25E00] w-4 h-4"/>
+          </label>
+        </div>
+
+        <!-- Financial Line Items -->
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant mb-2">Adjudication Breakdown</div>
+          <div class="border border-hairline-border rounded-[8px] overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-subtle-well text-on-surface-variant font-mono text-[11px] border-b border-hairline-border">
+                  <th class="py-2.5 px-3 font-medium">Item</th>
+                  <th class="py-2.5 px-3 font-medium text-right">Claimed</th>
+                  <th class="py-2.5 px-3 font-medium text-right">Approved</th>
+                  <th class="py-2.5 px-3 font-medium text-right">Verdict</th>
+                </tr>
+              </thead>
+              <tbody id="warranty-lines-body" class="text-[13px] divide-y divide-hairline-border bg-white"></tbody>
+              <tfoot id="warranty-lines-foot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-surface border-t border-hairline-border flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
+        <span class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px] text-field-moss">verified</span>
+          Audit Snapshot #EVAL-99412
+        </span>
+        <span class="text-charcoal-ink font-medium">NetSuite AR Ready</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ====================================================================== -->
+<!-- VIEW 2: Dealer Agreements, Tiered Rebates & Exclusivity Quota (62/38)  -->
+<!-- ====================================================================== -->
+<div id="view-rebate" class="hidden flex-1 ml-[232px] flex-col min-h-[100dvh] min-w-0">
+  <header class="sticky top-0 z-30 bg-surface-container-lowest/95 backdrop-blur border-b border-hairline-border px-6 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+    <div class="flex items-center gap-3">
+      <span class="text-on-surface-variant text-[13px]">Dealer Agreements</span>
+      <span class="text-outline-variant">/</span>
+      <span class="font-display font-semibold text-[15px] text-charcoal-ink">PowerHaus Equipment Rentals — FY2026</span>
+    </div>
+    <div class="flex items-center gap-2.5">
+      <button type="button" onclick="toggleCalcMode()" id="calc-mode-btn" class="tactile px-3.5 py-2 rounded-[6px] bg-white border border-hairline-border font-mono text-[12px] text-charcoal-ink hover:bg-subtle-well">
+        Mode: INCREMENTAL
+      </button>
+      <button type="button" onclick="simulateInvoice()" class="tactile px-4 py-2 rounded-[6px] bg-primary-container text-white text-[13px] font-medium hover:bg-inverse-surface flex items-center gap-1.5">
+        <span class="material-symbols-outlined text-[17px]">add</span>
+        <span>Simulate Invoice (+$400K CAD)</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="p-6 space-y-6 max-w-[1540px] w-full mx-auto">
+    <!-- Asymmetric KPI Strip (2+2 with distinct visual weights, no generic 3-equal-card row) -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+      <div class="md:col-span-4 bg-white p-5 rounded-[10px] border border-hairline-border">
+        <div class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">YTD Qualifying Volume (Wholegoods)</div>
+        <div id="kpi-ytd" class="font-mono text-[26px] font-semibold text-charcoal-ink mt-1.5">$1,140,000 CAD</div>
+        <div id="kpi-units" class="text-[12.5px] text-on-surface-variant mt-2 pt-2 border-t border-hairline-border flex justify-between">
+          <span>18 Units · Invoiced Basis</span>
+          <span class="font-mono text-field-moss font-medium">AB / SK / BC Exclusive</span>
+        </div>
+      </div>
+      <div class="md:col-span-3 bg-white p-5 rounded-[10px] border border-hairline-border">
+        <div class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">Active Discount Tier</div>
+        <div id="kpi-tier" class="font-display text-[22px] font-semibold text-charcoal-ink mt-2">Tier 2 · 4.0%</div>
+        <div id="kpi-next-tier" class="font-mono text-[12px] text-signal-amber mt-2 pt-2 border-t border-hairline-border">$360,000 to Tier 3 (7.5%)</div>
+      </div>
+      <div class="md:col-span-2 bg-white p-5 rounded-[10px] border border-hairline-border">
+        <div class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">Exclusivity Quota</div>
+        <div id="kpi-quota" class="font-mono text-[24px] font-semibold text-charcoal-ink mt-1.5">95.0%</div>
+        <div id="kpi-quota-sub" class="font-mono text-[11.5px] text-on-surface-variant mt-2 pt-2 border-t border-hairline-border">$60K left · $1.2M</div>
+      </div>
+      <div class="md:col-span-3 bg-primary-container text-white p-5 rounded-[10px] border border-primary-container">
+        <div class="font-mono text-[11px] uppercase tracking-wider text-on-primary-container">Accrued Rebate Credit Memo</div>
+        <div id="kpi-rebate" class="font-mono text-[26px] font-semibold text-signal-amber-bright mt-1.5">$25,600 CAD</div>
+        <div class="font-mono text-[11.5px] text-on-primary-container mt-2 pt-2 border-t border-white/10">Deterministic · NetSuite Draft</div>
+      </div>
+    </div>
+
+    <!-- Asymmetric 62 / 38 Middle Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section class="lg:col-span-7 bg-white p-5 rounded-[10px] border border-hairline-border">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-display font-semibold text-[18px] text-charcoal-ink">Cumulative Tiered Rebate Tracker</h2>
+          <span id="calc-method-pill" class="font-mono text-[11px] px-2.5 py-1 rounded-[4px] bg-subtle-well text-charcoal-ink">INCREMENTAL</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 mb-3">
+          <div class="p-3 rounded-[6px] bg-surface border border-hairline-border">
+            <div class="flex justify-between font-mono text-[11px] text-on-surface-variant"><span>TIER 1</span><span>0.0%</span></div>
+            <div class="font-mono font-semibold text-[13px] mt-1">$0 – $500k</div>
+          </div>
+          <div class="p-3 rounded-[6px] bg-secondary-fixed/60 border border-[#C25E00]">
+            <div class="flex justify-between font-mono text-[11px] text-on-secondary-fixed font-semibold"><span>TIER 2</span><span>4.0%</span></div>
+            <div class="font-mono font-semibold text-[13px] mt-1">$500k – $1.5M</div>
+          </div>
+          <div class="p-3 rounded-[6px] bg-surface border border-hairline-border">
+            <div class="flex justify-between font-mono text-[11px] text-on-surface-variant"><span>TIER 3</span><span>7.5%</span></div>
+            <div class="font-mono font-semibold text-[13px] mt-1">$1.5M+</div>
+          </div>
+        </div>
+
+        <div class="h-2.5 w-full bg-subtle-well rounded-full overflow-hidden my-4">
+          <div id="tier-bar-fill" class="h-full bg-primary-container spring" style="width: 63%;"></div>
+        </div>
+
+        <div class="border border-hairline-border rounded-[8px] overflow-hidden mt-4">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-subtle-well border-b border-hairline-border font-mono text-[11px] text-on-surface-variant">
+                <th class="p-3 font-medium">Volume Slice</th>
+                <th class="p-3 font-medium">Rate</th>
+                <th class="p-3 font-medium text-right">Accrued Rebate</th>
+              </tr>
+            </thead>
+            <tbody id="slice-table-body" class="divide-y divide-hairline-border text-[13px]"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="lg:col-span-5 bg-white p-5 rounded-[10px] border border-hairline-border flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-semibold text-[18px] text-charcoal-ink">Exclusivity Guardrails</h2>
+            <span class="px-2 py-0.5 rounded-[4px] bg-field-moss-bg text-field-moss font-mono text-[11px] font-semibold">ON TRACK · 30D CURE</span>
+          </div>
+          <div class="divide-y divide-hairline-border border-t border-b border-hairline-border mt-3">
+            <div class="py-3 flex justify-between items-center text-[13px]">
+              <span class="text-charcoal-ink">Minimum Units Stocked</span>
+              <span id="units-compliance" class="font-mono font-semibold text-signal-amber">18 / 20 units</span>
+            </div>
+            <div class="py-3 flex justify-between items-center text-[13px]">
+              <span class="text-charcoal-ink">Parts Stock Floor</span>
+              <span class="font-mono font-semibold text-field-moss">$82,400 / $75,000 PASS</span>
+            </div>
+            <div class="py-3 flex justify-between items-center text-[13px]">
+              <span class="text-charcoal-ink">House Account Credit (50%)</span>
+              <span class="font-mono font-semibold text-charcoal-ink">$90,000 applied</span>
+            </div>
+            <div class="py-3 flex justify-between items-center text-[13px]">
+              <span class="text-charcoal-ink">Excluded (Parts &amp; Demo)</span>
+              <span class="font-mono text-on-surface-variant">$142,800</span>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 flex justify-between font-mono text-[11px] text-on-surface-variant">
+          <span>Annual Audit Cutoff</span>
+          <span class="text-charcoal-ink font-medium">Dec 31, 2026</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Append-Only ERP Sales Ledger -->
+    <section class="bg-white rounded-[10px] border border-hairline-border overflow-hidden">
+      <div class="px-5 py-4 border-b border-hairline-border bg-surface flex items-center justify-between">
+        <div>
+          <h2 class="font-display font-semibold text-[17px] text-charcoal-ink">ERP Sales Ledger (Append-Only · NetSuite Synced)</h2>
+          <p class="text-[12.5px] text-on-surface-variant">Immutable invoice &amp; return feed driving deterministic tier accumulation.</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-subtle-well border-b border-hairline-border font-mono text-[11px] text-on-surface-variant uppercase">
+              <th class="p-3.5 font-medium">ERP Doc No</th>
+              <th class="p-3.5 font-medium">Date</th>
+              <th class="p-3.5 font-medium">Type</th>
+              <th class="p-3.5 font-medium">Category</th>
+              <th class="p-3.5 font-medium text-center">Units</th>
+              <th class="p-3.5 font-medium text-right">Net Amount</th>
+              <th class="p-3.5 font-medium">Eligibility</th>
+              <th class="p-3.5 font-medium text-right">Quota Credit</th>
+            </tr>
+          </thead>
+          <tbody id="erp-ledger-body" class="text-[13px] divide-y divide-hairline-border"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Evidence Lightbox Modal -->
+<div id="lightbox" onclick="closeLightbox()" class="hidden fixed inset-0 bg-[#141416]/75 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+  <div onclick="event.stopPropagation()" class="bg-white rounded-[10px] border border-hairline-border max-w-xl w-full overflow-hidden">
+    <div class="px-4 py-3 border-b border-hairline-border flex items-center justify-between bg-surface">
+      <span id="lb-title" class="font-mono text-[12px] font-semibold text-charcoal-ink"></span>
+      <button type="button" onclick="closeLightbox()" class="text-on-surface-variant hover:text-charcoal-ink font-mono text-[12px]">ESC / Close</button>
+    </div>
+    <img id="lb-img" class="w-full h-80 object-cover" alt="Field Evidence"/>
+    <div id="lb-caption" class="px-4 py-3 font-mono text-[12px] text-field-moss bg-field-moss-bg border-t border-hairline-border"></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 right-6 bg-primary-container text-white px-4 py-2.5 rounded-[6px] font-mono text-[12px] z-50 border border-white/15"></div>
+
+<script>
+  let activeScenario = 'starter';
+
+  function switchView(view) {
+    document.getElementById('view-warranty').classList.toggle('hidden', view !== 'warranty');
+    document.getElementById('view-rebate').classList.toggle('hidden', view !== 'rebate');
+    document.getElementById('view-rebate').classList.toggle('flex', view === 'rebate');
+    document.getElementById('nav-warranty').classList.toggle('nav-active', view === 'warranty');
+    document.getElementById('nav-rebate').classList.toggle('nav-active', view === 'rebate');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(window._t);
+    window._t = setTimeout(() => t.classList.add('hidden'), 3200);
+  }
+
+  function scaleCad(val) { document.getElementById('cad-backdrop').style.transform = `scale(${Number(val) / 100})`; }
+  function reset3D() { document.getElementById('explode-range').value = 104; scaleCad(104); }
+  function togglePins() { document.getElementById('bom-pin-overlay').classList.toggle('hidden'); }
+
+  function openLightbox(type) {
+    const lb = document.getElementById('lightbox');
+    if (type === 'hour') {
+      document.getElementById('lb-title').textContent = 'Evidence #1 · Analog Hour Meter Photo (OCR 98.4%)';
+      document.getElementById('lb-img').src = 'https://lh3.googleusercontent.com/aida-public/AB6AXuAP1Es8QCdxOCmRtUNRD7-frhsvh-tDiWzSQPYPBBhXN45dEyrfo3furlO9atn6XGwl4Bg72I96sVTi267ZNnQdf0OWX9SHS5jzXEkzNEfE-FKBseD9NXD8-wkG5DsDP-TVS9hHiLOCau-t4o1guslcVUZmPCFKrH8_M_I_zeG9Oz9XkwwCQFm3g5AZXwmJAa49kZcIljKMkOkLQMWEJb5y6c6kfQPYEyMYoUSZEf0L-gSFFgH0Vwt3TiXqU0mUsw';
+      document.getElementById('lb-caption').textContent = 'VERIFIED: Extracted reading 1,840.0 Engine Hours <= 2,000h Warranty Cap (160h remaining)';
+    } else {
+      document.getElementById('lb-title').textContent = 'Evidence #2 · Stamped Metallic Serial Nameplate';
+      document.getElementById('lb-img').src = 'https://lh3.googleusercontent.com/aida-public/AB6AXuA65WIHVm4bEP184K6FrnbYWPRNthBjK_zhXHGQZz1QMAp02cPDmpippu0BBKK7k26Jj6SggEflPesfyw5eQfo-3gVFRQZw7TTBdCRnUf4TTCuUu3AOK7_IIHCLg6rF15n66Zy06w7TaQ3pC8rGmpeHPwsP_8B6BMOYK1zYmEIYtr_HfwSSnu3H_KTCqxQYjuYzDOZukakv8PscA7mCYwoZM10fyGZXOgzz5CdzjyA-w7S9j95LvQEwxnCmGLkUMw';
+      document.getElementById('lb-caption').textContent = 'VERIFIED: Serial Number PH-GEN-2025-0842 matches Active Asset Ledger (In-Service 2025-10-12)';
+    }
+    lb.classList.remove('hidden');
+  }
+  function closeLightbox() { document.getElementById('lightbox').classList.add('hidden'); }
+
+  function selectScenario(key) {
+    activeScenario = key;
+    document.getElementById('cold-override').checked = false;
+    renderWarranty();
+  }
+
+  function renderWarranty() {
+    const key = activeScenario;
+    const override = document.getElementById('cold-override').checked;
+    document.getElementById('exception-box').classList.toggle('hidden', key !== 'starter');
+
+    ['starter','engine','filter'].forEach(k => {
+      const b = document.getElementById('btn-sc-' + k);
+      b.className = k === key
+        ? 'px-2.5 py-1 rounded-[4px] font-mono text-[11px] font-semibold bg-alert-crimson text-white spring'
+        : 'px-2.5 py-1 rounded-[4px] font-mono text-[11px] text-charcoal-ink hover:bg-subtle-well spring';
+    });
+
+    const starterLaborApproved = override ? '3.0h ($285.00)' : '1.5h ($142.50)';
+    const starterTotal = override ? '$630.00 CAD' : '$487.50 CAD';
+    const starterLaborBadge = override ? ['OVERRIDE', 'bg-secondary-fixed text-on-secondary-fixed'] : ['CAPPED', 'bg-secondary-fixed text-on-secondary-fixed'];
+
+    const map = {
+      starter: {
+        pin: '1 · PN-4402-SM · Starter Motor · SRT 1.5h · DTC SPN 677',
+        pos: ['50%', '52%'],
+        status: [override ? 'EXCEPTION APPLIED' : 'PENDING HUMAN REVIEW', 'bg-secondary-fixed text-on-secondary-fixed border-[#F5CBA7]'],
+        cta: `Approve & Issue Credit Memo (${starterTotal})`,
+        disabled: false,
+        rules: [
+          ['PASS', 'bg-field-moss-bg text-field-moss', 'Dual-Dimension Coverage Clock', '1,840h <= 2,000h cap · In-service 2025-10-12'],
+          ['PASS', 'bg-field-moss-bg text-field-moss', 'Exclusions & Pass-Through', 'OEM-covered assembly; not Kubota engine or wear item'],
+          [override ? 'OVERRIDE' : 'TRUNCATED', 'bg-secondary-fixed text-on-secondary-fixed', 'SRT Labor Cap (SRT-402)', override ? 'Cold-weather corrosion exception: 3.0h @ $95/hr approved' : 'Claimed 3.0h > SRT 1.5h; capped at 1.5h @ $95/hr'],
+          ['NO RMA', 'bg-subtle-well text-charcoal-ink', 'RMA Return Policy', 'Part cost $245.00 < $500.00 return threshold']
+        ],
+        lines: [
+          ['Starter Motor (PN-4402-SM)', '+10% dealer markup', '$269.50', '$269.50', 'PASS', 'bg-field-moss-bg text-field-moss'],
+          ['Replace Starter Motor', 'SRT-402 · $95/hr', '3.0h ($360.00)', starterLaborApproved, starterLaborBadge[0], starterLaborBadge[1]],
+          ['Field Service Travel', '88km @ $0.85/km', '$110.00', '$75.50', 'PASS', 'bg-field-moss-bg text-field-moss']
+        ],
+        totClaimed: '$739.50 CAD',
+        totApproved: starterTotal
+      },
+      engine: {
+        pin: '2 · PN-9001-ENG · Kubota V3800 Engine · Pass-Through OEM',
+        pos: ['40%', '62%'],
+        status: ['ROUTED TO ENGINE OEM', 'bg-subtle-well text-charcoal-ink border-hairline-border'],
+        cta: 'Forward Package to Kubota Portal ($0 Liability)',
+        disabled: false,
+        rules: [
+          ['PASS', 'bg-field-moss-bg text-field-moss', 'Dual-Dimension Coverage Clock', '1,840h <= 2,000h cap · In-service valid'],
+          ['PASS-THROUGH', 'bg-secondary-fixed text-on-secondary-fixed', 'Component OEM Split Rule', 'Matched DIESEL_ENGINE -> Kubota independent warranty'],
+          ['$0 LIABILITY', 'bg-subtle-well text-charcoal-ink', 'Equipment OEM Settlement', 'Excluded from PowerHaus Credit Memo']
+        ],
+        lines: [
+          ['Kubota V3800 Head Gasket Kit', 'Third-Party Engine', '$1,420.00', '$0.00', 'KUBOTA', 'bg-subtle-well text-charcoal-ink'],
+          ['Engine Top-End Overhaul', 'Pass-Through Labor', '8.0h ($960.00)', '$0.00', 'KUBOTA', 'bg-subtle-well text-charcoal-ink']
+        ],
+        totClaimed: '$2,380.00 CAD',
+        totApproved: '$0.00 CAD'
+      },
+      filter: {
+        pin: '3 · PN-1022-FLT · Oil & Fuel Filter Kit · Wear & Tear',
+        pos: ['56%', '36%'],
+        status: ['AUTO REJECTED', 'bg-alert-crimson-bg text-alert-crimson border-[#FECACA]'],
+        cta: 'Claim Auto-Rejected (Section 8.3)',
+        disabled: true,
+        rules: [
+          ['PASS', 'bg-field-moss-bg text-field-moss', 'Dual-Dimension Coverage Clock', '1,840h <= 2,000h cap'],
+          ['REJECTED', 'bg-alert-crimson-bg text-alert-crimson', 'Wear & Tear Exclusion List', 'Category FILTERS excluded under Section 8.3']
+        ],
+        lines: [
+          ['Oil & Fuel Filter Kit (PN-1022-FLT)', 'Consumable / Wear', '$85.00', '$0.00', 'EXCLUDED', 'bg-alert-crimson-bg text-alert-crimson'],
+          ['Scheduled PM Replacement', 'Non-Warranty Labor', '1.0h ($120.00)', '$0.00', 'EXCLUDED', 'bg-alert-crimson-bg text-alert-crimson']
+        ],
+        totClaimed: '$205.00 CAD',
+        totApproved: '$0.00 CAD'
+      }
+    };
+
+    const s = map[key];
+    document.getElementById('pin-tag').textContent = s.pin;
+    const pin = document.getElementById('bom-pin-overlay');
+    pin.style.top = s.pos[0]; pin.style.left = s.pos[1];
+
+    const st = document.getElementById('claim-status-pill');
+    st.className = `px-2.5 py-1 rounded-[4px] border font-mono text-[11px] font-semibold uppercase tracking-wide ${s.status[1]}`;
+    st.textContent = s.status[0];
+
+    const btn = document.getElementById('approve-cta');
+    document.getElementById('approve-cta-text').textContent = s.cta;
+    btn.disabled = s.disabled;
+    btn.style.opacity = s.disabled ? '0.45' : '1';
+
+    document.getElementById('rule-checklist').innerHTML = s.rules.map(r => `
+      <div class="py-3 flex items-start justify-between gap-3">
+        <div>
+          <div class="text-[13px] font-medium text-charcoal-ink">${r[2]}</div>
+          <div class="text-[12px] text-on-surface-variant mt-0.5">${r[3]}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-[4px] font-mono text-[10.5px] font-semibold whitespace-nowrap ${r[1]}">${r[0]}</span>
+      </div>
+    `).join('');
+
+    document.getElementById('warranty-lines-body').innerHTML = s.lines.map(l => `
+      <tr>
+        <td class="py-2.5 px-3"><div class="font-medium text-charcoal-ink">${l[0]}</div><div class="font-mono text-[11px] text-on-surface-variant">${l[1]}</div></td>
+        <td class="py-2.5 px-3 text-right font-mono text-[12px] text-on-surface-variant">${l[2]}</td>
+        <td class="py-2.5 px-3 text-right font-mono text-[12px] font-semibold text-charcoal-ink">${l[3]}</td>
+        <td class="py-2.5 px-3 text-right"><span class="px-1.5 py-0.5 rounded-[4px] font-mono text-[10px] font-semibold ${l[5]}">${l[4]}</span></td>
+      </tr>
+    `).join('');
+
+    document.getElementById('warranty-lines-foot').innerHTML = `
+      <tr class="bg-surface border-t border-hairline-border">
+        <td class="py-3 px-3 font-medium text-charcoal-ink">Net Credit Memo</td>
+        <td class="py-3 px-3 text-right font-mono text-[12px] text-on-surface-variant line-through">${s.totClaimed}</td>
+        <td class="py-3 px-3 text-right font-mono text-[14px] font-semibold text-field-moss" colspan="2">${s.totApproved}</td>
+      </tr>
+    `;
+  }
+
+  function approveClaim() {
+    const st = document.getElementById('claim-status-pill');
+    st.className = 'px-2.5 py-1 rounded-[4px] border border-[#BBF7D0] bg-field-moss-bg text-field-moss font-mono text-[11px] font-semibold uppercase tracking-wide';
+    st.textContent = 'SETTLED · CREDIT MEMO ISSUED';
+    showToast('Credit Memo CM-2026-0842 issued & queued for NetSuite AR!');
+  }
+
+  // --- Rebate Engine ---
+  let calcMode = 'INCREMENTAL';
+  const rows = [
+    { doc: 'INV-NS-98421', date: '2026-01-14', type: 'Wholegoods Invoice', cat: 'Towable Generators (PH-GEN-150KW)', units: 8, amt: 522000, elig: true },
+    { doc: 'INV-NS-99104', date: '2026-03-02', type: 'Wholegoods Invoice', cat: 'Flameless Heaters (FH-750BTU)', units: 11, amt: 660000, elig: true },
+    { doc: 'ORD-NS-88312', date: '2026-04-12', type: 'Parts Order', cat: 'OEM Replacement Filters & Seals', units: 0, amt: 142800, elig: false },
+    { doc: 'CM-NS-11092', date: '2026-05-18', type: 'Credit Return', cat: 'Unit Return (Generator Demo)', units: -1, amt: -42000, elig: true }
+  ];
+  const fmt = n => '$' + Math.round(n).toLocaleString('en-US');
+
+  function renderRebates() {
+    const q = rows.filter(r => r.elig);
+    const ytd = q.reduce((a, b) => a + b.amt, 0);
+    const units = q.reduce((a, b) => a + b.units, 0);
+    let rebate = 0, slices = [];
+    if (calcMode === 'INCREMENTAL') {
+      const s1 = Math.min(ytd, 500000);
+      const s2 = Math.max(0, Math.min(ytd, 1500000) - 500000);
+      const s3 = Math.max(0, ytd - 1500000);
+      rebate = s2 * 0.04 + s3 * 0.075;
+      slices = [
+        ['Slice 1: $0 – $500,000', '0.0%', fmt(0)],
+        [`Slice 2: $500,000 – ${fmt(Math.min(ytd, 1500000))}`, '4.0%', fmt(s2 * 0.04)],
+        [`Slice 3: Above $1,500,000 (${fmt(s3)})`, '7.5%', fmt(s3 * 0.075)]
+      ];
+    } else {
+      const rate = ytd >= 1500000 ? 0.075 : (ytd >= 500000 ? 0.04 : 0);
+      rebate = ytd * rate;
+      slices = [['Retroactive Cliff (All Qualifying YTD)', (rate * 100).toFixed(1) + '%', fmt(rebate)]];
+    }
+
+    document.getElementById('kpi-ytd').textContent = fmt(ytd) + ' CAD';
+    document.getElementById('kpi-units').firstElementChild.textContent = `${units} Units · Invoiced Basis`;
+    document.getElementById('kpi-tier').textContent = ytd >= 1500000 ? 'Tier 3 · 7.5%' : 'Tier 2 · 4.0%';
+    document.getElementById('kpi-next-tier').textContent = ytd >= 1500000 ? 'Master Exclusive Max Tier Unlocked' : `${fmt(1500000 - ytd)} to Tier 3 (7.5%)`;
+    document.getElementById('kpi-quota').textContent = Math.min(100, (ytd / 1200000) * 100).toFixed(1) + '%';
+    document.getElementById('kpi-quota-sub').textContent = ytd >= 1200000 ? 'MET · Exclusivity Secured' : `${fmt(1200000 - ytd)} left · $1.2M`;
+    document.getElementById('kpi-rebate').textContent = fmt(rebate) + ' CAD';
+    document.getElementById('tier-bar-fill').style.width = Math.min(100, (ytd / 1800000) * 100) + '%';
+    document.getElementById('units-compliance').textContent = `${units} / 20 units${units >= 20 ? ' PASS' : ''}`;
+    document.getElementById('units-compliance').className = units >= 20 ? 'font-mono font-semibold text-field-moss' : 'font-mono font-semibold text-signal-amber';
+    document.getElementById('calc-mode-btn').textContent = 'Mode: ' + calcMode;
+    document.getElementById('calc-method-pill').textContent = calcMode;
+
+    document.getElementById('slice-table-body').innerHTML = slices.map(s => `
+      <tr>
+        <td class="p-3 font-mono text-[12px] text-charcoal-ink">${s[0]}</td>
+        <td class="p-3 font-mono text-[12px] text-signal-amber font-semibold">${s[1]}</td>
+        <td class="p-3 font-mono text-[12px] text-right font-semibold text-charcoal-ink">${s[2]}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('erp-ledger-body').innerHTML = rows.map(r => `
+      <tr class="hover:bg-surface">
+        <td class="p-3.5 font-mono font-medium text-charcoal-ink">${r.doc}</td>
+        <td class="p-3.5 font-mono text-[12px] text-on-surface-variant">${r.date}</td>
+        <td class="p-3.5"><span class="px-2 py-0.5 rounded-[4px] font-mono text-[11px] ${r.amt < 0 ? 'bg-alert-crimson-bg text-alert-crimson' : 'bg-subtle-well text-charcoal-ink'}">${r.type}</span></td>
+        <td class="p-3.5 text-charcoal-ink">${r.cat}</td>
+        <td class="p-3.5 text-center font-mono">${r.units === 0 ? '—' : r.units}</td>
+        <td class="p-3.5 text-right font-mono ${r.amt < 0 ? 'text-alert-crimson' : 'text-charcoal-ink'}">${r.amt < 0 ? '-' + fmt(Math.abs(r.amt)) : fmt(r.amt)}</td>
+        <td class="p-3.5"><span class="px-2 py-0.5 rounded-[4px] font-mono text-[11px] ${r.elig ? 'bg-field-moss-bg text-field-moss' : 'bg-subtle-well text-on-surface-variant'}">${r.elig ? 'Qualifying' : 'Excluded'}</span></td>
+        <td class="p-3.5 text-right font-mono font-semibold ${r.amt < 0 ? 'text-alert-crimson' : 'text-charcoal-ink'}">${r.elig ? (r.amt < 0 ? '-' + fmt(Math.abs(r.amt)) : fmt(r.amt)) : '$0'}</td>
+      </tr>
+    `).join('');
+  }
+
+  function toggleCalcMode() {
+    calcMode = calcMode === 'INCREMENTAL' ? 'CLIFF_RETROACTIVE' : 'INCREMENTAL';
+    renderRebates();
+    showToast('Recalculated rebate using ' + calcMode + ' rule');
+  }
+
+  let simIdx = 1;
+  function simulateInvoice() {
+    rows.unshift({
+      doc: `INV-NS-9950${simIdx++}`,
+      date: '2026-12-23',
+      type: 'Wholegoods Invoice',
+      cat: 'Towable Light Towers & Generators',
+      units: 6,
+      amt: 400000,
+      elig: true
+    });
+    renderRebates();
+    showToast('Simulated +$400,000 CAD invoice — Tier 3 (7.5%) & Quota recalculated!');
+  }
+
+  renderWarranty();
+  renderRebates();
+</script>
+</body>
+</html>

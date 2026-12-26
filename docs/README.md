@@ -11,7 +11,7 @@
 | 查找本仓全部文档、PoC 与 3D 资产 | [文档索引](文档索引.md) |
 | 理解前后端分离 3D 包驱动 PoC 架构（`c8e2cc5`） | [Product Twin PoC README](drafts/product-twin-poc/README.md) |
 | 查找 BlueForce 4LTHB7+ 原始 PDF / 3D / BOM | [草稿与资产区导航](drafts/README.md) |
-| 查阅 PostgreSQL DDL / OFBiz 模型 / Archify | [跨仓设计文档入口](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/README.md) |
+| 查阅 PostgreSQL DDL / OFBiz 模型 / Archify | [架构与领域模型总入口](./architecture/README.md) |
 | 查看当前文档与工程缺口 | [缺口清单](缺口清单.md) |
 
 ## 分层结构
@@ -21,7 +21,7 @@
 | 入口 | `README.md`、`AGENTS.md`、`docs/README.md` | 人类与 AI Agent 导航入口 |
 | 总览与索引 | `docs/项目概览.md`、`docs/文档索引.md`、`docs/缺口清单.md` | 全局架构地图与缺口追踪 |
 | 草稿与 PoC | `docs/drafts/product-twin-poc/`、`docs/drafts/gtl-2026/` | 独立可运行 PoC 与源资产 |
-| 跨仓真相源 | `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/` | 领域模型、DDL、术语表与 Archify |
+| 仓内领域真相源 | `docs/architecture/` | 领域模型、DDL、术语表与 Archify |
 
 ## 主题导航
 
@@ -34,9 +34,9 @@
 - [BlueForce 4LTHB7+ BOM](drafts/gtl-2026/blueforce-4lthb7-exploded/BlueForce_4LTHB7+_BOM.md) — 12 组爆炸图 BOM 清单
 
 ### 领域模型与跨仓设计
-- [伴生设计仓 README](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/README.md) — R1–R21 架构演进索引
-- [V4.7 PostgreSQL DDL](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/04-postgresql-ddl-draft.sql) — 50 张表、49/49 `FORCE RLS`
-- [领域术语表 GLOSSARY](../../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/GLOSSARY.md) — `Fleet` 等术语红线
+- [架构与领域模型总索引（README）](./architecture/README.md) — R1–R27 架构演进索引
+- [V4.7 PostgreSQL DDL](./architecture/04-postgresql-ddl-draft.sql) — 50 张表、49/49 `FORCE RLS`
+- [领域术语表 GLOSSARY](./architecture/GLOSSARY.md) — `Fleet` 等术语红线
 
 ### 索引与维护
 - [全量文档索引](文档索引.md)

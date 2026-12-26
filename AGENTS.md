@@ -43,7 +43,7 @@ curl -s 127.0.0.1:18701/api/health
 | 移动端原型 | `mobile-app/` | `5181` | 现场技师离线设备台账、移动端原生 Three.js 故障部件 3D 点选 |
 | Product Twin PoC | `docs/drafts/product-twin-poc/` | `18701` / `18702` | 包驱动（`.zip`）前后端分离 3D 数字孪生原型与验收示例包 |
 | GTL 2026 源资产 | `docs/drafts/gtl-2026/` | — | 规格书 PDF、实拍图、Blender `.blend`/`.glb`/`.fbx`/`.step` 与 BOM |
-| 伴生领域设计仓 | `../dddml-dotnet-tools/docs/drafts/oilfield-equipment-distribution-saas/` | — | V4.7 Apache OFBiz × FFV 50 表 DDL（49/49 `FORCE RLS`）、术语表、Archify |
+| 仓内领域设计目录 | `docs/architecture/` | — | V4.7 Apache OFBiz × FFV 50 表 DDL（49/49 `FORCE RLS`）、术语表、Archify |
 
 ## 5. Agent 约束
 - **原生 Three.js，禁用 `<iframe>`**：3D 渲染统一使用 React + Three.js（`WebGLRenderer` + `GLTFLoader` + `OrbitControls` + `RoomEnvironment`），禁止用 `<iframe>` 嵌入。

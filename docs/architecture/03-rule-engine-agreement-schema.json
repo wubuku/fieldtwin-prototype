@@ -1,0 +1,384 @@
+{
+  "$id": "urn:fieldtwin:rules:distribution-agreement:v1.0.0",
+  "title": "Oilfield & Jobsite Equipment Distribution Agreement Rule Specification",
+  "description": "Deterministic executable rule schema (JSON Schema Draft 2020-12 compatible) compiled from North American oilfield/construction equipment dealer agreements. Governs tiered volume discounts/rebates, annual exclusivity quotas, and warranty/labor claim adjudication.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "agreement_meta",
+    "discount_policy",
+    "exclusivity_quota",
+    "warranty_policy",
+    "settlement_policy"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "agreement_meta": {
+      "type": "object",
+      "required": [
+        "agreement_code",
+        "version",
+        "dealer_code",
+        "currency",
+        "effective_from",
+        "effective_to",
+        "territories",
+        "exclusivity_type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "agreement_code": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "dealer_code": { "type": "string", "minLength": 1 },
+        "currency": { "type": "string", "enum": ["USD", "CAD"] },
+        "effective_from": { "type": "string", "format": "date" },
+        "effective_to": { "type": "string", "format": "date" },
+        "territories": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "ISO region or custom territory codes, e.g. ['CA-AB', 'CA-SK', 'CA-BC'] or ['US-TX-PERMIAN']."
+        },
+        "exclusivity_type": {
+          "type": "string",
+          "enum": ["EXCLUSIVE", "NON_EXCLUSIVE", "SEMI_EXCLUSIVE"]
+        },
+        "source_document_sha256": {
+          "type": "string",
+          "description": "SHA-256 hash of the signed PDF contract for audit traceability."
+        }
+      }
+    },
+    "discount_policy": {
+      "type": "object",
+      "required": [
+        "discount_mode",
+        "tier_calc_method",
+        "period_type",
+        "attainment_basis",
+        "eligible_categories",
+        "tiers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "discount_mode": {
+          "type": "string",
+          "enum": ["OFF_INVOICE", "RETROACTIVE_REBATE", "HYBRID"],
+          "description": "OFF_INVOICE applies immediately to new orders; RETROACTIVE_REBATE settles via periodic Credit Memo."
+        },
+        "tier_calc_method": {
+          "type": "string",
+          "enum": ["INCREMENTAL", "CLIFF_RETROACTIVE"],
+          "description": "INCREMENTAL discounts each marginal slice; CLIFF_RETROACTIVE applies the unlocked tier rate to all qualifying YTD volume."
+        },
+        "period_type": {
+          "type": "string",
+          "enum": ["CALENDAR_YEAR", "CONTRACT_YEAR", "QUARTERLY"]
+        },
+        "attainment_basis": {
+          "type": "string",
+          "enum": ["PO_DATE", "SHIP_DATE", "INVOICE_DATE", "PAID_DATE"]
+        },
+        "eligible_categories": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["WHOLEGOODS", "PARTS", "ACCESSORIES", "DEMO_UNIT", "CLEARANCE"]
+          }
+        },
+        "exclude_house_accounts_from_rebate": {
+          "type": "boolean",
+          "default": true
+        },
+        "rebate_settlement_cadence": {
+          "type": "string",
+          "enum": ["QUARTERLY", "SEMI_ANNUAL", "ANNUAL"],
+          "default": "ANNUAL"
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["tier_code", "min_amount", "discount_rate_pct"],
+            "additionalProperties": false,
+            "properties": {
+              "tier_code": { "type": "string" },
+              "label": { "type": "string" },
+              "min_amount": { "type": "number", "minimum": 0 },
+              "max_amount": { "type": ["number", "null"], "minimum": 0 },
+              "min_units": { "type": ["integer", "null"], "minimum": 0 },
+              "discount_rate_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+            }
+          }
+        }
+      }
+    },
+    "exclusivity_quota": {
+      "type": "object",
+      "required": [
+        "annual_minimum_amount",
+        "at_risk_warning_ratio",
+        "cure_period_days",
+        "non_compliance_actions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "annual_minimum_amount": { "type": "number", "minimum": 0 },
+        "annual_minimum_units": { "type": ["integer", "null"], "minimum": 0 },
+        "minimum_parts_stock_amount": { "type": "number", "minimum": 0, "default": 0 },
+        "house_account_attainment_credit_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 50,
+          "description": "Percentage of OEM-direct National/House Account sales in the territory that counts toward dealer quota."
+        },
+        "house_account_commission_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Territory service commission percentage paid to the exclusive dealer on OEM-direct National/House Account sales."
+        },
+        "at_risk_warning_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Triggers AT_RISK state if mid-year attainment / pro-rata target falls below this ratio."
+        },
+        "cure_period_days": { "type": "integer", "minimum": 0 },
+        "allow_buy_up": { "type": "boolean", "default": true },
+        "buy_up_penalty_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 100,
+          "description": "Percentage of shortfall dealer must pay or order to preserve exclusivity."
+        },
+        "non_compliance_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "REVOKE_EXCLUSIVITY",
+              "REDUCE_TERRITORY",
+              "FORFEIT_ANNUAL_REBATE",
+              "TERMINATE_AGREEMENT"
+            ]
+          }
+        }
+      }
+    },
+    "warranty_policy": {
+      "type": "object",
+      "required": [
+        "coverage_clock",
+        "labor_reimbursement",
+        "travel_reimbursement",
+        "exclusions",
+        "pass_through_oems",
+        "approval_thresholds",
+        "fallback_policy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "coverage_clock": {
+          "type": "object",
+          "required": [
+            "start_date_basis",
+            "duration_months",
+            "max_engine_hours",
+            "whichever_comes_first",
+            "stock_grace_limit_months"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start_date_basis": {
+              "type": "string",
+              "enum": ["IN_SERVICE_DATE", "SHIP_DATE", "INVOICE_DATE"]
+            },
+            "duration_months": { "type": "integer", "minimum": 1 },
+            "max_engine_hours": { "type": "integer", "minimum": 1 },
+            "whichever_comes_first": { "type": "boolean", "const": true },
+            "stock_grace_limit_months": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Max months a unit may sit in dealer yard before warranty clock auto-starts."
+            },
+            "rental_fleet_auto_start": {
+              "type": "boolean",
+              "default": true,
+              "description": "Immediately starts warranty clock and locks AssetWarrantyCoverage when a unit enters IN_RENTAL_FLEET."
+            },
+            "claim_submission_window_days": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 30,
+              "description": "Max days after repair completion to submit warranty claim."
+            }
+          }
+        },
+        "labor_reimbursement": {
+          "type": "object",
+          "required": ["approved_hourly_rate", "enforce_srt_cap", "max_overage_tolerance_pct"],
+          "additionalProperties": false,
+          "properties": {
+            "approved_hourly_rate": { "type": "number", "minimum": 0 },
+            "enforce_srt_cap": { "type": "boolean" },
+            "max_overage_tolerance_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Allowed % over Standard Repair Time (SRT) before routing to human review or auto-truncating."
+            },
+            "parts_markup_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 50,
+              "default": 0,
+              "description": "Optional handling markup reimbursed on warranty replacement parts."
+            }
+          }
+        },
+        "travel_reimbursement": {
+          "type": "object",
+          "required": ["eligible"],
+          "additionalProperties": false,
+          "properties": {
+            "eligible": { "type": "boolean" },
+            "rate_per_km": { "type": "number", "minimum": 0 },
+            "travel_hourly_rate": { "type": "number", "minimum": 0 },
+            "retainer_free_radius_km": {
+              "type": "number",
+              "minimum": 0,
+              "default": 0,
+              "description": "Round-trip km absorbed by the dealer territory retainer before travel reimbursement applies."
+            },
+            "max_claim_cap_amount": { "type": "number", "minimum": 0 },
+            "max_round_trip_km": { "type": "number", "minimum": 0 }
+          }
+        },
+        "exclusions": {
+          "type": "object",
+          "required": ["wear_and_tear_part_categories", "require_maintenance_log_above_hours"],
+          "additionalProperties": false,
+          "properties": {
+            "wear_and_tear_part_categories": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "e.g. ['FILTERS', 'BELTS', 'BULBS', 'BATTERIES', 'TIRES', 'FLUIDS']."
+            },
+            "require_maintenance_log_above_hours": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Require proof of scheduled PM service if asset hours exceed this threshold."
+            }
+          }
+        },
+        "pass_through_oems": {
+          "type": "array",
+          "description": "Major third-party sub-assemblies routed directly to Tier-1 Component OEMs (Pass-Through Vendors).",
+          "items": {
+            "type": "object",
+            "required": ["component_group", "oem_name", "routing_action"],
+            "additionalProperties": false,
+            "properties": {
+              "component_group": {
+                "type": "string",
+                "enum": [
+                  "DIESEL_ENGINE",
+                  "ALTERNATOR",
+                  "AIR_END",
+                  "HYDRAULIC_PUMP",
+                  "AXLE_BRAKE",
+                  "CONTROLLER_ECU",
+                  "HEATER_BURNER",
+                  "OTHER_TIER1_COMPONENT"
+                ]
+              },
+              "oem_name": { "type": "string" },
+              "routing_action": { "type": "string", "enum": ["ROUTE_TO_OEM_PARTNER", "MANUAL_SPLIT_CLAIM"] },
+              "coverage_duration_months": { "type": "integer", "minimum": 1 },
+              "coverage_max_hours": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "approval_thresholds": {
+          "type": "object",
+          "required": [
+            "auto_approve_max_amount",
+            "first_line_override_cap_amount",
+            "min_ocr_confidence",
+            "rma_required_above_part_cost"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "auto_approve_max_amount": { "type": "number", "minimum": 0 },
+            "first_line_override_cap_amount": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Max single-claim override delta a first-line adjudicator (P1) may approve before triggering P10 four-eyes sign-off."
+            },
+            "min_ocr_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+            "rma_required_above_part_cost": { "type": "number", "minimum": 0 }
+          }
+        },
+        "fallback_policy": {
+          "type": "object",
+          "description": "Deterministic routing policy when a claimed Product has no BOM (L0), uncataloged part lines, or no published SRT baseline.",
+          "required": [
+            "allow_whole_unit_claim",
+            "unlisted_part_action",
+            "missing_srt_action",
+            "default_labor_cap_hours"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "allow_whole_unit_claim": {
+              "type": "boolean",
+              "default": true,
+              "description": "Allow submitting a warranty claim directly against the serialized asset's Product when no BOM exists (L0)."
+            },
+            "unlisted_part_action": {
+              "type": "string",
+              "enum": ["ROUTE_TO_HUMAN_REVIEW", "AUTO_REJECT"],
+              "description": "Deterministic action for UNCATALOGED or WHOLE_UNIT lines not matched to a BOM."
+            },
+            "missing_srt_action": {
+              "type": "string",
+              "enum": ["ROUTE_TO_HUMAN_REVIEW", "APPLY_DEFAULT_CAP_THEN_REVIEW"],
+              "description": "Deterministic action when no Standard Repair Time (SRT) baseline exists for the claimed Product."
+            },
+            "default_labor_cap_hours": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Fallback labor hour ceiling applied before routing overages to human review when SRT is missing."
+            },
+            "ai_advisory_wear_check": {
+              "type": "boolean",
+              "default": true,
+              "description": "Attach non-binding AI advisory wear-and-tear tags for P1 human review on uncataloged parts."
+            }
+          }
+        }
+      }
+    },
+    "settlement_policy": {
+      "type": "object",
+      "required": ["default_method", "erp_target"],
+      "additionalProperties": false,
+      "properties": {
+        "default_method": { "type": "string", "enum": ["CREDIT_MEMO", "WIRE_TRANSFER"] },
+        "erp_target": { "type": "string", "enum": ["NETSUITE", "QUICKBOOKS_ONLINE", "MANUAL_CSV"] },
+        "auto_sync_to_erp": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

@@ -258,7 +258,7 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     schemaKey: 'fixed_assets.serial_number',
     badge: '184 LIVE UNITS',
     liveSnippet:
-      '{ "serial_number": "PH-G100-2024-88412", "current_facility_id": "FAC-AB-REDDEER-14", "jobsite_geo_id": "CA-AB", "latest_meter_value": 1842.4, "in_service_at": "2024-06-14" }',
+      '{ "serial_number": "PH-G100-2024-88412", "current_facility_id": "FAC-AB-REDDEER-14", "geo_id": "CA-AB-NEBC", "latest_meter_value": 1842.4, "in_service_at": "2024-06-14" }',
   },
   {
     id: 'layer-2',

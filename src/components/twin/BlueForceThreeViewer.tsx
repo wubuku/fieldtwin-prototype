@@ -489,7 +489,7 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [manifestUrl, isZh]);
+  }, [manifestUrl]);
 
   return (
     <div className={cn('relative overflow-hidden bg-[#10151d] select-none', className)}>
@@ -542,7 +542,11 @@ export const BlueForceThreeViewer: React.FC<BlueForceThreeViewerProps> = ({
 
       {/* Bottom interactive HUD: Explode scrub + Isolate + Reset */}
       {ready && (
-        <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2"
+        >
           {hasAnimation ? (
             <label className="flex items-center gap-2 rounded-[6px] border border-white/15 bg-[#10151d]/85 px-2.5 py-1.5 font-mono text-[10px] text-zinc-200 backdrop-blur-sm">
               <SlidersHorizontal className="h-3 w-3 text-amber-signal" />

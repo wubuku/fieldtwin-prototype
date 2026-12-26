@@ -86,6 +86,7 @@ const App: React.FC = () => {
   }, [queue]);
 
   const toastTimerRef = React.useRef<number | null>(null);
+  const chipRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
 
   const showToast = (msg: string) => {
     if (toastTimerRef.current !== null) {
@@ -114,6 +115,14 @@ const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [conflictItem]);
+
+  React.useEffect(() => {
+    if (tab !== 'twin') return;
+    const el = chipRefs.current[partId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [partId, tab]);
 
   const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
   const activeBomParts: readonly CutawayPart[] =
@@ -683,7 +692,17 @@ const App: React.FC = () => {
               {asset.hasLiveGlb ? (
                 <MobileThreeTwinViewer
                   activeCallout={partId}
-                  onSelectCallout={(c) => setPartId(c)}
+                  onSelectCallout={(c) => {
+                    setPartId(c);
+                    const picked = activeBomParts.find((p) => p.id === c);
+                    if (picked) {
+                      showToast(
+                        isZh
+                          ? `已点选 #${picked.id} ${picked.nameZh}`
+                          : `Selected #${picked.id} ${picked.nameEn}`,
+                      );
+                    }
+                  }}
                   isZh={isZh}
                 />
               ) : (
@@ -831,15 +850,18 @@ const App: React.FC = () => {
                   {activeBomParts.map((p) => (
                     <button
                       key={p.id}
+                      ref={(el) => {
+                        chipRefs.current[p.id] = el;
+                      }}
                       type="button"
                       onClick={() => setPartId(p.id)}
-                      className={`shrink-0 rounded border px-2.5 py-1.5 font-mono text-[11px] font-medium ${
+                      className={`shrink-0 rounded border px-2.5 py-1.5 font-mono text-[11px] font-medium transition-colors ${
                         p.id === partId
                           ? 'border-rail bg-rail text-white'
                           : 'border-hairline bg-well text-ink'
                       }`}
                     >
-                      #{p.id} {isZh ? p.nameZh.slice(0, 4) : p.nameEn.split(' ')[0]}
+                      #{p.id} {isZh ? p.nameZh.slice(0, 5) : p.nameEn.split(' ')[0]}
                     </button>
                   ))}
                 </div>

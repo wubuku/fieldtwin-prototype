@@ -255,10 +255,10 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Serialized Asset Ledger',
     subtitle: 'Physical unit identity, commissioning date & verified hour-meter clock',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'equipment_assets.serial_number',
+    schemaKey: 'fixed_assets.serial_number',
     badge: '184 LIVE UNITS',
     liveSnippet:
-      '{ "serial_number": "PH-G100-2024-88412", "jobsite_region": "Red Deer Pad #14, AB", "latest_engine_hours": 1842.4, "in_service_at": "2024-06-14" }',
+      '{ "serial_number": "PH-G100-2024-88412", "jobsite_geo_id": "CA-AB-REDDEER-14", "latest_meter_value": 1842.4, "in_service_at": "2024-06-14" }',
   },
   {
     id: 'layer-2',
@@ -266,7 +266,7 @@ export const SEMANTIC_LAYERS: readonly SemanticLayerItem[] = [
     title: 'Unified Product, PG 3D & Optional BOM',
     subtitle: 'L0→L3 progressive: works without 3D/BOM, or binds PG BYTEA 3D + ProductAssoc',
     routeTo: '/warranty?scenario=starter',
-    schemaKey: 'products / product_media_assets / product_assocs',
+    schemaKey: 'products / product_contents / data_resources / product_assocs',
     badge: 'L0–L3 · PG BYTEA',
     liveSnippet:
       '{ "product_code": "BF-4LTHB7P-ASM04", "storage_provider": "PG_BYTEA", "callout_code": "04", "mesh_binding_json": { "match_mode": "PREFIX", "patterns": ["Engine_", "ColdStart_", "Exhaust_", "Gantry_"] } }',
@@ -586,8 +586,8 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       },
       {
         ruleId: 'CHK-03',
-        label: 'Live Three.js 3D Mesh → ProductAssoc Binding',
-        detail: 'Clicked #07 (Canopy_Left_/ComAp_) & #06 (LoadBank_) matched PG BYTEA manifest',
+        label: 'Live Three.js 3D Mesh → ProductContent / ProductAssoc',
+        detail: 'Clicked #07 (Canopy_Left_/ComAp_) & #06 (LoadBank_) matched ProductContent → DataResource (PG BYTEA)',
         passed: true,
       },
       {

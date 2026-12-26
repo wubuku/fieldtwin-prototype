@@ -1066,56 +1066,75 @@ const App: React.FC = () => {
                   className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-slate-muted"
                 />
               </div>
-              {filteredAssets.map((a, idx) => (
-                <button
-                  key={a.serial}
-                  type="button"
-                  onClick={() => {
-                    selectAssetByIndex(MOBILE_ASSETS.findIndex((x) => x.serial === a.serial));
-                    setTab('capture');
-                    showToast(
-                      isZh ? `已切换至 ${a.serial}` : `Switched to ${a.serial}`,
-                    );
-                  }}
-                  className="w-full rounded-[12px] border border-hairline bg-paper p-4 text-left transition-colors hover:bg-well/40"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-bold text-ink">
-                        {a.serial}
-                      </span>
-                      <span className="rounded bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-muted">
-                        {a.maturityLevel}
+              {filteredAssets.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-hairline bg-paper px-4 py-8 text-center">
+                  <Search className="h-6 w-6 text-slate-muted" />
+                  <p className="mt-2 text-xs font-semibold text-ink">
+                    {isZh ? '未找到匹配的离线设备' : 'No matching cached assets'}
+                  </p>
+                  <p className="mt-1 font-mono text-[10px] text-slate-muted">
+                    {isZh ? `搜索词：“${searchQuery}”` : `Query: "${searchQuery}"`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="mt-3 rounded-[6px] border border-hairline bg-well px-3 py-1.5 font-mono text-[10px] font-semibold text-ink hover:bg-canvas"
+                  >
+                    {isZh ? '清除搜索条件' : 'Clear Search'}
+                  </button>
+                </div>
+              ) : (
+                filteredAssets.map((a, idx) => (
+                  <button
+                    key={a.serial}
+                    type="button"
+                    onClick={() => {
+                      selectAssetByIndex(MOBILE_ASSETS.findIndex((x) => x.serial === a.serial));
+                      setTab('capture');
+                      showToast(
+                        isZh ? `已切换至 ${a.serial}` : `Switched to ${a.serial}`,
+                      );
+                    }}
+                    className="w-full rounded-[12px] border border-hairline bg-paper p-4 text-left transition-colors hover:bg-well/40"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs font-bold text-ink">
+                          {a.serial}
+                        </span>
+                        <span className="rounded bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-muted">
+                          {a.maturityLevel}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          a.inWarranty
+                            ? 'bg-moss-bg text-moss'
+                            : 'bg-crimson-bg text-crimson'
+                        }`}
+                      >
+                        {a.inWarranty
+                          ? isZh ? '在保' : 'IN WARRANTY'
+                          : isZh ? '过保' : 'EXPIRED'}
                       </span>
                     </div>
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                        a.inWarranty
-                          ? 'bg-moss-bg text-moss'
-                          : 'bg-crimson-bg text-crimson'
-                      }`}
-                    >
-                      {a.inWarranty
-                        ? isZh ? '在保' : 'IN WARRANTY'
-                        : isZh ? '过保' : 'EXPIRED'}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs font-medium text-ink">
-                    {a.model} · {isZh ? a.descZh : a.descEn}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                    {a.site} · {a.tempC}°C · {a.engineOem}
-                  </p>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-slate-muted">
-                    <span>
-                      {a.monthsUsed}/{a.monthsMax} MOS · {a.hoursUsed}/{a.hoursMax} HRS
-                    </span>
-                    <span className="text-amber-signal font-semibold">
-                      #{idx + 1} {isZh ? '去报修 →' : 'Capture →'}
-                    </span>
-                  </div>
-                </button>
-              ))}
+                    <p className="mt-1 text-xs font-medium text-ink">
+                      {a.model} · {isZh ? a.descZh : a.descEn}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                      {a.site} · {a.tempC}°C · {a.engineOem}
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-slate-muted tabular-nums">
+                      <span>
+                        {a.monthsUsed}/{a.monthsMax} MOS · {a.hoursUsed.toLocaleString()}/{a.hoursMax.toLocaleString()} HRS
+                      </span>
+                      <span className="text-amber-signal font-semibold">
+                        #{idx + 1} {isZh ? '去报修 →' : 'Capture →'}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </main>

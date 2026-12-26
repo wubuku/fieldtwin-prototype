@@ -469,8 +469,8 @@ export const PERSONAS: readonly PersonaDef[] = [
     canSeeRebates: true,
     canApproveOverride: false,
     isReadOnly: true,
-    keyConstraintEn: 'principal_type = SYSTEM_AGENT: parses OCR/clauses; deterministic code calculates payouts.',
-    keyConstraintZh: 'principal_type = SYSTEM_AGENT：AI 负责看懂，确定性代码负责算准留痕。',
+    keyConstraintEn: 'party_class = SYSTEM_AGENT: parses OCR/clauses; deterministic code calculates payouts.',
+    keyConstraintZh: 'party_class = SYSTEM_AGENT：AI 负责看懂，确定性代码负责算准留痕。',
   },
   {
     id: 'ops',

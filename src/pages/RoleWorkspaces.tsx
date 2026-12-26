@@ -420,8 +420,8 @@ export const EngineeringBomView: React.FC = () => {
   ];
 
   const pgMediaAssets = [
-    { role: '3D_MODEL_GLB', file: 'BlueForce_4LTHB7+_Exploded.glb', size: '1.37 MiB', sha: 'cd46ac5e…0b6e0a' },
-    { role: 'PREVIEW_PNG', file: 'BlueForce_4LTHB7+_Exploded_Preview.png', size: '1.75 MiB', sha: '8fc8339e…3e930e' },
+    { role: 'EXPLODED_3D_GLB', file: 'BlueForce_4LTHB7+_Exploded.glb', size: '1.37 MiB', sha: 'cd46ac5e…0b6e0a' },
+    { role: 'PREVIEW_IMAGE', file: 'BlueForce_4LTHB7+_Exploded_Preview.png', size: '1.75 MiB', sha: '8fc8339e…3e930e' },
     { role: 'CAD_STEP', file: 'BlueForce_4LTHB7+_Exploded.step', size: '0.98 MiB', sha: 'b2fb582c…43a4a' },
     { role: 'CAD_FBX', file: 'BlueForce_4LTHB7+_Exploded.fbx', size: '1.21 MiB', sha: 'b9bf0337…201408' },
   ];
@@ -631,7 +631,7 @@ export const EngineeringBomView: React.FC = () => {
                 {pgMediaAssets.map((asset) => (
                   <div key={asset.role} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px]">
                     <div className="flex items-center gap-2">
-                      <Badge tone={asset.role === '3D_MODEL_GLB' ? 'moss' : 'neutral'}>{asset.role}</Badge>
+                      <Badge tone={asset.role === 'EXPLODED_3D_GLB' ? 'moss' : 'neutral'}>{asset.role}</Badge>
                       <span className="font-mono text-ink">{asset.file}</span>
                     </div>
                     <div className="flex items-center gap-2 font-mono text-[10px] text-slate-muted">
@@ -1645,14 +1645,14 @@ export const SystemAgentPipelineView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'AGT · 系统主体 · principal_type = SYSTEM_AGENT' : 'AGT · System Principal · SYSTEM_AGENT'}
+        eyebrow={isZh ? 'AGT · 系统主体 · party_class = SYSTEM_AGENT' : 'AGT · System Principal · SYSTEM_AGENT'}
         title={isZh ? 'AI 预审与确定性规则引擎执行日志' : 'AI Pre-Screen & Deterministic Rule Pipeline'}
         desc={
           isZh
             ? '贯彻「AI 负责看懂，确定性代码负责算准」：SYSTEM_AGENT 无人工登录界面，仅在异步流水线中生成可审计草稿与计算快照。'
             : 'Embodies "AI parses unstructured evidence, deterministic code computes payouts." Headless principal with immutable audit logs.'
         }
-        badge="principal_type = SYSTEM_AGENT"
+        badge="party_class = SYSTEM_AGENT"
         badgeVariant="amber"
       />
       <Card className="divide-y divide-hairline overflow-hidden">

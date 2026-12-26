@@ -53,9 +53,9 @@ const BF_FEATURED_OVERLAYS: Readonly<Record<string, FeaturedClaimOverlay>> = {
     badgeEn: 'KOHLER PASS-THROUGH',
     tone: 'amber',
     summaryZh:
-      '37 kW 柴油动力总成直属 Kohler 原厂穿透质保，支持通过 ProductAssoc.pass_through_oem_name 自动生成追偿证据包，保护主机厂与经销商利润。',
+      '37 kW 柴油动力总成直属 Kohler 原厂穿透质保，支持通过 products.pass_through_oem_party_id 自动生成追偿证据包，保护主机厂与经销商利润。',
     summaryEn:
-      '37 kW diesel powertrain covered under Kohler pass-through warranty. Auto-routes subrogation packets via ProductAssoc.pass_through_oem_name without hitting distributor reserve.',
+      '37 kW diesel powertrain covered under Kohler pass-through warranty. Auto-routes subrogation packets via products.pass_through_oem_party_id without hitting distributor reserve.',
     metricLabelZh: '标准工时基线 (SRT)',
     metricLabelEn: 'Standard Repair Time (SRT)',
     metricValue: '4.5 HRS',

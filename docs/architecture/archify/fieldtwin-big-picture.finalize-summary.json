@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "86379ee1fd5a539b448a00adabdb3a45d57a4c2a494a5b5e2e288063e2c2e261",
-    "bytes": 17022
+    "sha256": "25b2aaa6e0d2182f797c228e99096ba56dcecc70484a88eb1b4ac050141aef23",
+    "bytes": 17401
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "ea0be76a62e2fd5b40872cd1b26e78c5c4040856cd8b098a6d42453666b899bc",
-    "bytes": 1685091
+    "sha256": "dc7106f75705b1dcda9c955aecae39e9a92942a832bd9ed60d6c7638312f5238",
+    "bytes": 1688611
   },
   "gates": {
     "validate": "pass",
@@ -25,18 +25,18 @@
     {
       "code": "explainer/writing-sentence-length",
       "severity": "warning",
-      "message": "Sentence has 73 reading units, above the configured zh limit of 50.",
+      "message": "Sentence has 79 reading units, above the configured zh limit of 50.",
       "subject": {
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-        "line": 88,
+        "line": 89,
         "component": "prose",
         "panelId": "conceptual-domain-model"
       },
       "evidence": {
-        "reason": "Sentence has 73 reading units, above the configured zh limit of 50.",
+        "reason": "Sentence has 79 reading units, above the configured zh limit of 50.",
         "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
         "rule": "sentence-length",
-        "units": 73,
+        "units": 79,
         "limit": 50
       },
       "supportedFixes": [
@@ -54,7 +54,7 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 1087,
+  "durationMs": 1181,
   "browserCheck": {
     "requested": false,
     "ran": false

@@ -5,12 +5,12 @@ FieldTwin 以**统一 `Product` × 可选多对多 BOM/3D 孪生 × 可执行合
 - 三层主体架构（11 登录角色、3 外部/系统主体、平台运维）共享同一设备台账，打通原厂与经销商。[](source:reflection)
 - L0→L3 渐进增强：无 3D 甚至无 BOM/无 SRT 的产品依然 100% 跑通签约、在保、报修、兜底核赔与结算；有 3D 时按产品建一次复用全量设备。[](source:r15plan)
 - 协议条款编译为确定性 JSON 规则（含 `fallback_policy`），自动试算双维质保、SRT 工时上限与阶梯返利。[](source:schema)
-- AI 读懂合同与现场证据，确定性引擎算准每一分钱，人工覆写与 `CustRequestStatus`/`ReturnStatus` 留存不可变审计快照，兼顾合规与灵活。[](source:r28plan)
+- AI 读懂合同与现场证据，确定性引擎算准每一分钱，人工覆写与 `CustRequestStatus`/`ReturnStatus`/`ShipmentReceipt` 留存不可变审计快照，兼顾合规与灵活。[](source:r29plan)
 
-@answer scope="北美油田与工地移动设备经销 SaaS · MVP 到 V4.8 蓝图"
+@answer scope="北美油田与工地移动设备经销 SaaS · MVP 到 V4.9 蓝图"
 @meta locale=zh-CN style=swiss
 @source proposal title="FieldTwin 行业调研与产品立项提案" path=docs/architecture/01-domain-knowledge-and-product-proposal.md
-@source mvpmodel title="Phase 1 MVP V4.8 领域模型" path=docs/architecture/02-phase1-mvp-domain-model.md
+@source mvpmodel title="Phase 1 MVP V4.9 领域模型" path=docs/architecture/02-phase1-mvp-domain-model.md
 @source schema title="经销协议可执行规则 JSON Schema v1.0" path=docs/architecture/03-rule-engine-agreement-schema.json
 @source reflection title="PM 与架构师双视角用户角色及领域模型反思" path=docs/architecture/05-user-personas-and-domain-model-reflection.md
 @source r15plan title="R15 统一 Product 与无 3D/无 BOM 全链路降级规划" path=docs/architecture/20-product-bom-decoupling-plan-r15.md
@@ -25,6 +25,7 @@ FieldTwin 以**统一 `Product` × 可选多对多 BOM/3D 孪生 × 可执行合
 @source r26plan title="R26 OFBiz × FFV 深度考古（V4.6 InventoryItemDetail / PartyIdentification / FixedAssetRegistration）" path=docs/architecture/30-ofbiz-ffv-archaeology-v46-and-ui-polish-r26.md
 @source r27plan title="R27 OFBiz × FFV 深度考古（V4.7 ContactMech / FacilityLocation / ProductFacility / ReturnStatus，50 表 49/49 RLS）" path=docs/architecture/31-ofbiz-ffv-archaeology-v47-and-ui-polish-r27.md
 @source r28plan title="R28 OFBiz × FFV 规范收口（V4.8 ProductPrice / SupplierProduct / FacilityContactMech / ItemIssuance / CustRequestStatus，55 表 54/54 RLS）" path=docs/architecture/32-ofbiz-ffv-archaeology-v48-and-ui-polish-r28.md
+@source r29plan title="R29 OFBiz × FFV 深度规范收口（V4.9 Lot / FacilityParty / InventoryTransfer / CustRequestParty / ShipmentReceipt，60 表 59/59 RLS）" path=docs/architecture/33-ofbiz-plugins-ffv-deep-archaeology-v49-and-ui-polish-r29.md
 
 ## 产品经理视角：按组织与三层边界划分用户 {#pm-personas}
 
@@ -37,12 +38,12 @@ FieldTwin 以**统一 `Product` × 可选多对多 BOM/3D 孪生 × 可执行合
 | **P2 · 渠道销售总监** | 设备原厂（OEM） | 协议版本、配额与宽限期管理 | L1 登录 · OEM 后台 | SoD：销售与法务审批分离 |
 | **P3 · 财务应收专员** | 设备原厂（OEM） | 对账贷项单、借项单与返利计提 | L1 登录 · OEM 后台 | 严禁篡改流水 {good:Append-only} |
 | **P4 · 工程与 BOM 管理员** | 设备原厂（OEM） | 维护统一 `Product`、时态 `ProductAssoc`、`SupplierProduct`、3D 与 SRT | L1 登录 · OEM 后台 | L0→L3 渐进增强，零价格泄露 |
-| **P11 · RMA 质检员** | 设备原厂（OEM） | 旧件验真与 `ReturnStatus` 不可变流水记录 | L1 登录 · OEM 后台 | 三态验真，无权直改或查看金额 |
+| **P11 · RMA 质检员** | 设备原厂（OEM） | 旧件验真、`ShipmentReceipt` 收货入库与 `FacilityParty` 授权留痕 | L1 登录 · OEM 后台 | 四态验真，无权直改或查看金额 |
 | **P9 · 租户系统管理员** | 设备原厂（OEM） | 单租户 SSO、RBAC 与 ERP 连接器 | L1 登录 · 管理控制台 | 严格限于单一 `tenant_id` |
 | **P5 · 经销商服务经理** | 经销商（PowerHaus） | 提交索赔、RMA 与工时申诉 | L1 登录 · 经销商门户 | 按经销商 `party_id` RLS 隔离 |
-| **P6 · 现场维修技师** | 经销商 / 外协维修方 | 井场离线拍照、扫铭牌、小时表与工程车领料 | L1 登录 · 移动端 `5181` | `NO PRICING` + `is_subcontractor` {good:离线优先} |
+| **P6 · 现场维修技师** | 经销商 / 外协维修方 | 井场离线拍照、扫铭牌、小时表与工程车领料（含 `Lot`/`InventoryTransfer`） | L1 登录 · 移动端 `5181` | `NO PRICING` + `is_subcontractor` {good:离线优先} |
 | **P7 · 经销商老板/采购** | 经销商（PowerHaus） | 年度配额进度与返利悬崖测算 | L1 登录 · 经销商门户 | 盲于其他代理折扣率 |
-| **P12 · 财务与配件主管** | 经销商（PowerHaus） | 贷项单对账、`$75K` 备件达标与 `ItemIssuance` 核对 | L1 登录 · 经销商门户 | 分离报修与财务对账，屏蔽原厂成本 |
+| **P12 · 财务与配件主管** | 经销商（PowerHaus） | 贷项单对账、`$75K` 备件达标、`Lot` 批次追溯与 `InventoryTransfer` 调拨 | L1 登录 · 经销商门户 | 分离报修与财务对账，屏蔽原厂成本 |
 | **P8 · 核心外购件原厂对接方** | 核心外购件原厂（Kubota / Kohler / ComAp 等） | 接收核心件穿透追偿证据包与 `SupplierProduct` SKU 映射 | L2 外部 · 导出包/只读 | 早期免登录，仅只读授权 |
 | **EU · 工地施工方** | 终端用户 / 大客户 | PDI 启保签收、扫码查保与报修 | L2 外部 · 免登录 H5 | 关联 `House Accounts` 配额与分佣 |
 | **AGT · AI 预审与规则主体** | 自动化系统主体 | OCR 提取、条款草稿化与规则试算 | L2 系统 · 异步流水线 | `SYSTEM_AGENT` 留痕 + `row_version` 乐观锁 |
@@ -85,17 +86,17 @@ FieldTwin 将物理部件、序列号台账、合同规则与财务凭证串成�
 
 ## 架构师视角：同一限界上下文内如何划分六大核心模块？ {#conceptual-domain-model}
 
-FieldTwin 作为单个限界上下文维护统一的概念完整性；内部按职责拆为六个模块（**55 张表 = `tenants` + 54 张租户表**），用 7 张追加式不可变账本表与 54/54 读写分离无环 `FORCE RLS` 保证财务与多租户安全可追溯。[](source:r28plan)
+FieldTwin 作为单个限界上下文维护统一的概念完整性；内部按职责拆为六个模块（**60 张表 = `tenants` + 59 张租户表**），用 8 张追加式不可变账本表、9 张 `row_version` 乐观锁表与 59/59 读写分离无环 `FORCE RLS` 保证财务与多租户安全可追溯。[](source:r29plan)
 
-@diagram erd id=domain-erd source=fieldtwin-domain-model.erd.json title="FieldTwin 概念层级领域模型（V4.8 · Apache OFBiz × FFV 55 表规范闭环）"
+@diagram erd id=domain-erd source=fieldtwin-domain-model.erd.json title="FieldTwin 概念层级领域模型（V4.9 · Apache OFBiz × FFV 60 表规范闭环）"
 
 @facts
 | 1. 身份与联系机制（OFBiz Party · 7 表） | 统一 `Party`、`PartyRole`、时态 `PartyRelationship`、`UserLogin`、`PartyIdentification` 与 `ContactMech`/`PartyContactMech`，覆盖原厂、经销商、一级配套商、大客户与外协技师。 |
 | 2. 协议与地理图谱（OFBiz Agreement · 8 表） | `Geo`/`GeoAssoc`/`GeoPoint` + `Agreement` + 版本切片 `AgreementVersion` + `AgreementTerm` + `AgreementGeographicalApplic` + `WarrantyPolicyTemplate`。 |
 | 3. 交易与配额账本（2 表） | Append-only `SalesTransaction` 销售与退货流水联动 `AnnualQuota`，退货自动扣减 YTD 净额。 |
-| 4. 产品、定价、配套、场所、库存与维保领料（24 表） | 统一 `Product` + `ProductPrice`（按价格类型 RLS 屏蔽原厂成本）+ `SupplierProduct` + PG `DataResource` + `Facility`/`FacilityContactMech`/`FacilityLocation`/`ProductFacility` + `InventoryItem`/`ItemIssuance`/`InventoryItemDetail` + `FixedAsset`/`Ident`/`Registration`/`Meter`/`GeoPoint`/`Maint`。 |
-| 5. 质保、状态审计、覆写与双向 RMA（9 表） | `RuleEvaluationLog` + `WarrantyClaim` + `ClaimLineItem` + `ClaimContent` + `ClaimAdjudicationOverride` + `CustRequestStatus`（只追加）+ `ReturnHeader`/`ReturnItem`/`ReturnStatus`（只追加）。 |
-| 6. 财务结算、汇率、发号器与运营沟通（4 表） | `SettlementDocument` 统一贷项/借项/返利，联动 `UomConversionDated` 汇率快照、`DocumentNumberGenerator` 与 OFBiz `CommunicationEvent` 跨角色可审计沟通告警，8 张核心聚合表内置 `row_version` 乐观锁（`412 vs 409`）。 |
+| 4. 产品、定价、场所、批次、调拨与维保领料（27 表） | 统一 `Product` + `ProductPrice` + `SupplierProduct` + PG `DataResource` + `Facility`/`FacilityParty`/`FacilityContactMech`/`FacilityLocation`/`ProductFacility` + `Lot`/`InventoryItem`/`InventoryTransfer`/`ItemIssuance`/`InventoryItemDetail` + `FixedAsset` 全家桶。 |
+| 5. 质保、干系人、状态审计、覆写与双向 RMA 收货（11 表） | `RuleEvaluationLog` + `WarrantyClaim` + `ClaimLineItem` + `ClaimContent` + `ClaimAdjudicationOverride` + `CustRequestParty` + `CustRequestStatus`（只追加）+ `ReturnHeader`/`ReturnItem`/`ShipmentReceipt`（只追加）/`ReturnStatus`（只追加）。 |
+| 6. 财务结算、汇率、发号器与运营沟通（4 表） | `SettlementDocument` 统一贷项/借项/返利，联动 `UomConversionDated` 汇率快照、`DocumentNumberGenerator` 与 OFBiz `CommunicationEvent` 跨角色可审计沟通告警，9 张核心聚合表内置 `row_version` 乐观锁（`412 vs 409`）。 |
 
 ## 业务闭环：一次 -28°C 极寒故障如何算出每一分钱？ {#closed-loop}
 
@@ -130,22 +131,21 @@ FieldTwin 作为单个限界上下文维护统一的概念完整性；内部按�
 
 ## 架构反思与交付路线：初版模型的盲区如何分期改造？ {#reflection-roadmap}
 
-复盘初版 DDL 的结构盲区已在 V4.0–V4.8 中全面对齐 Apache OFBiz × FFV 规范并落地 Phase 1 MVP DDL，二期仅聚焦外部 EDI 自动核销与 IoT 遥测接入。[](source:r28plan)
+复盘初版 DDL 的结构盲区已在 V4.0–V4.9 中全面对齐 Apache OFBiz × FFV 规范并落地 Phase 1 MVP DDL，二期仅聚焦外部 EDI 自动核销与 IoT 遥测接入。[](source:r29plan)
 
-| 模型盲区 | 初版问题 | V4.0–V4.8 OFBiz 改造方案 | 交付阶段 |
+| 模型盲区 | 初版问题 | V4.0–V4.9 OFBiz 改造方案 | 交付阶段 |
 | --- | --- | --- | --- |
 | 3D/BOM 强耦合与存储 | 静态拆表、硬编码 3D 且依赖外部 S3 | 统一 `Product` + 时态 `ProductAssoc` + PG `DataResource`/`OtherDataResource`（`BYTEA`） | Phase 1 MVP {good:已落地} |
 | 配件定价与成本隔离 | `products` 单列成本无币种/时效且无成本隔离 | 新增 `ProductPrice` 6 元业务键 + RLS 内核级屏蔽 `DEFAULT_COST` / `AVERAGE_COST` | Phase 1 MVP {good:V4.8 已落地} |
-| 一级配套商与领料断链 | 单外键难表达多供应商 SKU/提前期与维保领料 | 新增 `SupplierProduct` + `ItemIssuance` 贯通 `InventoryItem` 与 `FixedAssetMaint` | Phase 1 MVP {good:V4.8 已落地} |
+| 一级配套、批次与工程车调拨 | 裸字符串批次且缺总仓→工程车调拨与维保领料 | `SupplierProduct` + `Lot` + `InventoryTransfer` + `ItemIssuance` 贯通库存明细账 | Phase 1 MVP {good:V4.9 已落地} |
 | 协议版本与地理图谱 | 一协议一行，续签覆盖历史 | `Agreement` + `AgreementVersion` + `AgreementTerm` + `Geo`/`GeoPoint` | Phase 1 MVP {good:已落地} |
-| 异地跨商与场地联络 | 单经销商字段与单地址难覆盖井场多通道 | 三方经销商拆列 + `ContactMech`/`PartyContactMech`/`FacilityContactMech` | Phase 1 MVP {good:V4.8 已落地} |
-| 质保快照与覆写/状态审计 | 整机单一起止日且缺状态跃迁流水 | `AssetWarrantyCoverage` + 7 张只追加账本（含 `CustRequestStatus`/`ReturnStatus`/`ClaimOverride`） | Phase 1 MVP {good:V4.8 已落地} |
+| 异地跨商、场地授权与联络 | 单经销商字段与缺仓库/RMA 质检员授权 | 三方经销商拆列 + `FacilityParty` + `ContactMech`/`PartyContactMech`/`FacilityContactMech` | Phase 1 MVP {good:V4.9 已落地} |
+| 质保快照、干系人与不可变审计 | 缺多方干系人分工与状态/收货不可变流水 | `AssetWarrantyCoverage` + `CustRequestParty` + 8 张只追加账本（含 `ShipmentReceipt`） | Phase 1 MVP {good:V4.9 已落地} |
 | 结算单、币种与跨角色告警 | 缺退货扣回、汇率锁与标准沟通模型 | 统一 `SettlementDocument` + `UomConversionDated` + OFBiz `CommunicationEvent` | Phase 1 MVP {good:已落地} |
-| 双向 RMA 旧件验真 | 仅靠行项目平铺字段 | 独立 `ReturnHeader`（`CUSTOMER_RETURN`/`VENDOR_RETURN`）+ `ReturnItem` + `ReturnStatus` | Phase 1 MVP {good:V4.7 已落地} |
+| 双向 RMA 验真收货 | 仅靠行项目平铺字段，无正式入库收货单 | 独立 `ReturnHeader` + `ReturnItem` + `ShipmentReceipt`（只追加）+ `ReturnStatus` | Phase 1 MVP {good:V4.9 已落地} |
 
-- [x] 在 `04-postgresql-ddl-draft.sql` 落地 V4.8（**55 张表 = `tenants` + 54 张租户表**，新增 `ProductPrice`/`SupplierProduct`/`FacilityContactMech`/`ItemIssuance`/`CustRequestStatus`）。[](source:r28plan)
-- [x] 全库 **54/54 租户表** 启用状态机级读写分离无环 `FORCE RLS`（读：`11A + 31B + 12C`；写：`38 OEM 独占写 + 13 经销商/收件方受控写 + 3 现场追加`；216 条离散策略，零 `FOR ALL`）。[](source:r28plan)
-- [x] 统一全库 RLS 会话 GUC 为 `app.tenant_id` / `app.dealer_id`（`NULLIF(..., '')` 强类型防护），消除历史 `app.current_*` 契约裂痕。[](source:r28plan)
-- [x] 7 张只追加账本表全部挂载 `prevent_ledger_mutation()` 不可变触发器，8 张核心可变聚合表内置 `row_version` 乐观锁。[](source:r28plan)
-- [x] 桌面端（`5179`）与离线移动端（`5181`，`NO PRICING`）全面对齐 Industrial Swiss 设计语言与 V4.8 领域模型。[](source:r28plan)
+- [x] 在 `04-postgresql-ddl-draft.sql` 落地 V4.9（**60 张表 = `tenants` + 59 张租户表**，新增 `Lot`/`FacilityParty`/`InventoryTransfer`/`CustRequestParty`/`ShipmentReceipt`）。[](source:r29plan)
+- [x] 全库 **59/59 租户表** 启用状态机级读写分离无环 `FORCE RLS`（读：`11A + 35B + 13C`；写：`42 OEM 独占写 + 14 经销商/收件方受控写 + 3 现场追加`；236 条离散策略，零 `FOR ALL`）。[](source:r29plan)
+- [x] 8 张只追加账本表（含 `shipment_receipts`）全部挂载 `prevent_ledger_mutation()` 不可变触发器，9 张核心可变聚合表（含 `inventory_transfers`）内置 `row_version` 乐观锁。[](source:r29plan)
+- [x] 桌面端（`5179`）与离线移动端（`5181`，`NO PRICING`）全面对齐 Industrial Swiss 设计语言、ARIA 无障碍与 V4.9 领域模型。[](source:r29plan)
 - [ ] 用 PowerHaus FY26 规则 JSON（含 `fallback_policy`）跑通 L3（`ST-4420-12V` 直赔与 Kubota 追偿）与 L0（无 BOM 整机/自由录入配件兜底审核）回归测试。

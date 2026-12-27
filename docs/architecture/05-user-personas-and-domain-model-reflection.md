@@ -120,15 +120,15 @@
 
 ---
 
-## 三、V4.8（R28）领域模型架构（单一限界上下文内的 6 大模块与 ER 图）
+## 三、V4.9（R29）领域模型架构（单一限界上下文内的 6 大模块与 ER 图）
 
-基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块（54 张租户表 + `tenants` = 55 张表，算式 `1 + 7 + 8 + 2 + 24 + 9 + 4 = 55`）**：
+基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块（59 张租户表 + `tenants` = 60 张表，算式 `1 + 7 + 8 + 2 + 27 + 11 + 4 = 60`）**：
 
 1. **身份与组织边界（OFBiz Party × ContactMech，7 张租户表）**：`parties`, `party_roles`, `party_relationships`, `user_logins`, `party_identifications`, `contact_mechs`, `party_contact_mechs`
 2. **协议、层级区域与商业规则（OFBiz Agreement × Geo，8 张租户表）**：`geos`, `geo_assocs`, `geo_points`, `agreements`, `agreement_versions`, `agreement_terms`, `agreement_geographical_appls`, `warranty_policy_templates`
 3. **业绩与配额账本（Transaction & Quota Ledger，2 张租户表）**：`annual_quotas`, `sales_transactions`（Append-only）
-4. **统一内容、产品目录、价格、供应商、物理场所、备件库存、序列化资产、维保日志与领料单（24 张租户表）**：`data_resources`, `data_resource_blobs`, `products`, `good_identifications`, `product_contents`, `product_assocs`, `product_prices`, `supplier_products`, `standard_repair_times`, `product_maints`, `facilities`, `facility_contact_mechs`, `facility_locations`, `product_facilities`, `fixed_assets`, `inventory_items`, `fixed_asset_idents`, `fixed_asset_registrations`, `asset_warranty_coverages`, `fixed_asset_meters`, `fixed_asset_geo_points`, `fixed_asset_maints`, `item_issuances`, `inventory_item_details`（Append-only）
-5. **质保理赔、状态流水、覆写与双向 RMA（OFBiz CustRequest × Return，9 张租户表）**：`rule_evaluation_logs`（Append-only）, `warranty_claims`, `claim_line_items`, `claim_contents`, `claim_adjudication_overrides`（Append-only）, `cust_request_statuses`（Append-only）, `return_headers`, `return_items`, `return_statuses`（Append-only）
+4. **统一内容、产品目录、价格、供应商、物理场所、批次、跨仓调拨、备件库存、序列化资产、维保日志与领料单（27 张租户表）**：`data_resources`, `data_resource_blobs`, `products`, `good_identifications`, `product_contents`, `product_assocs`, `product_prices`, `supplier_products`, `standard_repair_times`, `product_maints`, `facilities`, `facility_contact_mechs`, `facility_parties`, `facility_locations`, `product_facilities`, `lots`, `fixed_assets`, `inventory_items`, `inventory_transfers`, `fixed_asset_idents`, `fixed_asset_registrations`, `asset_warranty_coverages`, `fixed_asset_meters`, `fixed_asset_geo_points`, `fixed_asset_maints`, `item_issuances`, `inventory_item_details`（Append-only）
+5. **质保理赔、干系人、状态流水、覆写、双向 RMA 与退件验真收货（OFBiz CustRequest × Return × ShipmentReceipt，11 张租户表）**：`rule_evaluation_logs`（Append-only）, `warranty_claims`, `claim_line_items`, `claim_contents`, `claim_adjudication_overrides`（Append-only）, `cust_request_parties`, `cust_request_statuses`（Append-only）, `return_headers`, `return_items`, `shipment_receipts`（Append-only）, `return_statuses`（Append-only）
 6. **财务结算、时态汇率、单据发号器与运营告警（OFBiz Invoice × UomConversionDated × Sequence × CommunicationEvent，4 张租户表）**：`uom_conversions_dated`, `document_number_generators`, `settlement_documents`（Append-only）, `communication_events`
 
 ```mermaid
@@ -170,13 +170,18 @@ erDiagram
 
     Facility ||--o{ FacilityContactMech : "multi_purpose_contact"
     ContactMech ||--o{ FacilityContactMech : "bound_to_facility"
+    Facility ||--o{ FacilityParty : "staff_and_inspectors"
+    Party ||--o{ FacilityParty : "operates_facility"
     Facility ||--o{ FacilityLocation : "structured_bins"
     Facility ||--o{ ProductFacility : "min_stock_rules"
     Facility ||--o{ FixedAsset : "hosts_at_site"
     Facility ||--o{ InventoryItem : "stocks_parts"
+    Lot ||--o{ InventoryItem : "tracks_recall_batch"
     Product ||--o{ InventoryItem : "stocked_sku"
+    InventoryItem ||--o{ InventoryTransfer : "transfers_to_truck"
     InventoryItem ||--o{ ItemIssuance : "issues_to_maint"
     InventoryItem ||--o{ InventoryItemDetail : "append_only_ledger"
+    InventoryTransfer ||--o{ InventoryItemDetail : "traces_transfer"
     ItemIssuance ||--o{ InventoryItemDetail : "traces_issuance"
 
     FixedAsset ||--o{ FixedAssetIdent : "multi_serials"
@@ -192,10 +197,14 @@ erDiagram
     WarrantyClaim ||--o{ ClaimContent : "attaches_evidence"
     ClaimContent }o--|| DataResource : "references_blob"
     WarrantyClaim ||--o{ ClaimAdjudicationOverride : "human_overrides"
+    WarrantyClaim ||--o{ CustRequestParty : "assigns_stakeholders"
+    Party ||--o{ CustRequestParty : "handles_claim"
     WarrantyClaim ||--o{ CustRequestStatus : "append_only_status"
     WarrantyClaim ||--o{ ReturnHeader : "rma_and_subrogation"
     Facility ||--o{ ReturnHeader : "receives_rma_at"
     ReturnHeader ||--|{ ReturnItem : "four_state_inspection"
+    ReturnHeader ||--o{ ShipmentReceipt : "append_only_receipt"
+    ShipmentReceipt ||--o{ InventoryItemDetail : "traces_receipt"
     ReturnHeader ||--o{ ReturnStatus : "append_only_rma_status"
 
     WarrantyClaim ||--o{ SettlementDocument : "settles_via"
@@ -211,7 +220,7 @@ erDiagram
 
 为了避免过度设计拖慢 MVP 交付，建议按「现在不动以后返工成本极高」的原则做分层取舍：
 
-### 已纳入 Phase 1 MVP 并落地至 V4.8（R15–R28 Apache OFBiz × FFV 深度考古对齐）DDL（低成本、防返工）
+### 已纳入 Phase 1 MVP 并落地至 V4.9（R15–R29 Apache OFBiz × FFV 深度考古对齐）DDL（低成本、防返工）
 1. **全面对齐 Apache OFBiz 规范模型，零重复造轮子（R20）**：
    - **OFBiz Party**：`parties` + `party_roles` + `party_relationships` + `user_logins` 统一承接 OEM、经销商、外购件原厂（`COMPONENT_OEM`）、终端用户与系统 Agent；
    - **OFBiz Agreement**：`agreements` + `agreement_versions` + `agreement_terms` + `agreement_geographical_appls`，用结构化条款与独家地理适用表替代散落字段；
@@ -223,13 +232,14 @@ erDiagram
 5. **V4.2（R22）FFV × OFBiz 考古新增 3 张高价值规范表**：以 **`good_identifications`**（OFBiz `GoodIdentification`）取代非规范化的 `products.alt_identifiers_json`，支持 ERP 料号 / 经销商 SKU / 外购件原厂件号多对多反向索引；引入 **`facilities`**（OFBiz `Facility` + 折叠 WGS84 坐标）统一建模 OEM 质检仓、经销商堆场与井场工地，挂接 `fixed_assets.current_facility_id` 与 `return_headers.destination_facility_id`；引入 **`document_number_generators`** 统一承接 6 类业务单据租户级顺序发号。
 6. **V4.3（R23）FFV 深度考古补闭环（+3 张核心规范表与状态完善）**：新增 **`geos` + `geo_assocs`**（OFBiz 层级区域图谱）为 `agreement_geographical_appls` 与 `facilities` 提供复合外键引用，支撑油田盆地/战区独家范围校验与大客户直采归属；新增 **`inventory_items`**（OFBiz `InventoryItem`）正式支撑 `P12` `$75K` 最低备件库存考核与库龄计算；补齐 `facilities.facility_type_id` 缺失的 `COMPONENT_OEM_RETURN_DOCK` 并扩展 `return_items.inspection_status` 实验室复检挂起态 `INSPECTION_ON_HOLD`。
 7. **V4.4（R24）OFBiz `FixedAssetMaint` + FFV 乐观锁写契约 + `OperationalNotification`（+2 张规范表与 8 表乐观锁）**：新增 `fixed_asset_maints` 闭合 PDI 启保与 `>500h` 预防性维保核验缺口；新增 `operational_notifications` 承载返利悬崖/宽限期/四眼特批/RMA 扣回/库龄/500h 保养逾期告警；为 8 张核心可变聚合表引入 `row_version` 乐观并发锁并确立 `If-Match / expectedVersion` 与 `412 vs 409` 写契约纪律。
-8. **全库 54 / 54 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V4.8 / R28 无环 DAG）**：统一使用 `app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')` 会话 GUC（清除 V4.7 误用的 `app.current_*`），共计 `216` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略（`0 FOR ALL`）：读隔离 `11 Tier A + 31 Tier B + 12 Tier C = 54`；写权限 `38 OEM 独占写 + 13 经销商/收件方受控写 + 3 现场追加 = 54`；**7 张只追加不可变账本表**全量受 `prevent_ledger_mutation()` 保护。
+8. **全库 59 / 59 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V4.9 / R29 无环 DAG）**：统一使用 `app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')` 会话 GUC，共计 `236` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略（`0 FOR ALL`）：读隔离 `11 Tier A + 35 Tier B + 13 Tier C = 59`；写权限 `42 OEM 独占写 + 14 经销商/收件方受控写 + 3 现场追加 = 59`；**8 张只追加不可变账本表**全量受 `prevent_ledger_mutation()` 保护；**9 张可变聚合表**启用 `row_version` 乐观锁。
 9. **V4.6（R26）OFBiz `GeoPoint` / `ProductMaint` / `FixedAssetGeoPoint` / `PartyIdentification` / `FixedAssetRegistration` / `InventoryItemDetail` + `CommunicationEvent`**：归一化井场/资产 GPS 坐标、250h/500h/1000h PM 模板、法定税务/安全证照与不可变库存明细账，将 `operational_notifications` 规范化为 OFBiz `communication_events`，全部 B-Tree 索引 100% `tenant_id` 前导。
 10. **V4.7（R27）OFBiz `ContactMech` / `PartyContactMech` / `FacilityLocation` / `ProductFacility` / `ReturnStatus`**：补齐 B2B 多用途账单/汇款/24×7 调度联系机制、结构化仓库货位层级、仓库级安全库存考核阈值及 RMA 退件不可变状态流水（第 6 张只追加触发器）。
 11. **V4.8（R28）OFBiz `ProductPrice` / `SupplierProduct` / `FacilityContactMech` / `ItemIssuance` / `CustRequestStatus`**：消除单列无币种成本、单列供应商外键与单列场地联系方式局限，以 `ItemIssuance` 闭合「库存 → 维保 → 流水」证据链，以 `CustRequestStatus` 建立索赔状态不可变审计流水（第 7 张只追加触发器），并通过 Tier B RLS 物理隔离原厂内部成本与上游采购底价。
+12. **V4.9（R29）OFBiz `Lot` / `FacilityParty` / `InventoryTransfer` / `CustRequestParty` / `ShipmentReceipt`**：以 `Lot` 替代裸字符串批次号支撑召回追溯；以 `FacilityParty` 明确仓库与 RMA 质检员时态授权；以 `InventoryTransfer`（第 9 张 `row_version` 表）打通总仓 → 流动工程车调拨闭环；以 `CustRequestParty` 固化索赔多方干系人分工；以 `ShipmentReceipt`（第 8 张只追加触发器）固化 RMA 验真收货数量并与 `inventory_item_details.receipt_id` 闭环。
 
 ### 留待 Phase 1.5 / Phase 2 演进（刻意克制，预留外键与扩展位即可）
-1. **核心外购件原厂自动 API/EDI 追偿对账**：Phase 1 已通过 `return_headers (VENDOR_RETURN)`、`supplier_products` 与 `claim_line_items.adjudication_status = 'PASS_THROUGH'` 落库追偿记录并支持导出脱敏 ZIP 包；Phase 2 再接入外部 EDI/回款自动核销。
-2. **自动定时逾期 RMA Debit Memo 批处理**：Phase 1 已在 `return_headers` / `return_items` / `return_statuses` 落库 `rma_due_date` 与四态验真状态；Phase 2 增加定时作业自动生成逾期扣回借项单。
+1. **核心外购件原厂自动 API/EDI 追偿对账**：Phase 1 已通过 `return_headers (VENDOR_RETURN)`、`supplier_products`、`shipment_receipts` 与 `claim_line_items.adjudication_status = 'PASS_THROUGH'` 落库追偿记录并支持导出脱敏 ZIP 包；Phase 2 再接入外部 EDI/回款自动核销。
+2. **自动定时逾期 RMA Debit Memo 批处理**：Phase 1 已在 `return_headers` / `return_items` / `shipment_receipts` / `return_statuses` 落库 `rma_due_date`、收货验真量与四态验真状态；Phase 2 增加定时作业自动生成逾期扣回借项单。
 3. **同部位 90 天重复索赔风控与 IoT 遥测自动写表**：Phase 1 已具备 `fixed_asset_idents`、`fixed_assets.parent_fixed_asset_id`、`fixed_asset_geo_points` 与多表计 `fixed_asset_meters`；Phase 2 接入 IoT 网关与重复索赔风控规则。
-4. **OFBiz 其余重量级子系统（刻意延后至 Phase 2）**：`Shipment`/`ShipmentReceipt`、`PhysicalInventory`、`ProductCategory` 多维类目树、完整制造工艺 `WorkEffort`（`WorkEffortGoodStandard`/`WorkEffortInventoryAssign`）、`FacilityGroup`/`FacilityAssoc`、独立 `Lot` 追溯树与运行时 `status_valid_changes` 表，避免在 MVP 阶段过早引入多余连接复杂度。
+4. **OFBiz 其余重量级子系统（刻意延后至 Phase 2）**：完整物流承运单 `Shipment`/`ShipmentPackage`、`PhysicalInventory` 盘点差异、`ProductCategory` 多维类目树、完整制造工艺 `WorkEffort`（`WorkEffortGoodStandard`/`WorkEffortInventoryAssign`）、`FacilityGroup`/`FacilityAssoc` 与运行时 `status_valid_changes` 表，避免在 MVP 阶段过早引入多余连接复杂度。

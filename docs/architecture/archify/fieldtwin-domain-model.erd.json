@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V4.8 · Apache OFBiz × FFV 55 表规范闭环）",
+    "title": "FieldTwin 概念层级领域模型（V4.9 · Apache OFBiz × FFV 60 表规范闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -15,7 +15,7 @@
           "agreement",
           "agreement_ver"
         ],
-        "note": "原厂租户签约经销商，协议主档按生效版本隔离历史规则，并由 Geo/GeoAssoc 层级图谱限定独家代理区域。"
+        "note": "原厂租户签约经销商，协议主档按生效版本隔离历史规则，并由 Geo/GeoAssoc 与 FacilityParty 限定独家区域与场所授权。"
       },
       {
         "id": "quota_ledger",
@@ -30,7 +30,7 @@
       },
       {
         "id": "asset_twin",
-        "label": "统一产品、定价、领料与质保快照",
+        "label": "统一产品、批次、调拨与维保领料",
         "focus": [
           "product",
           "asset",
@@ -38,11 +38,11 @@
           "product_price",
           "item_issuance"
         ],
-        "note": "统一 Product 联动 PG DataResource 3D .glb、ProductPrice（按价格类型 RLS 屏蔽原厂成本）、SupplierProduct 一级配套与 ItemIssuance 维保领料。"
+        "note": "统一 Product 联动 PG DataResource 3D .glb、ProductPrice、SupplierProduct、Lot 召回批次、InventoryTransfer 工程车调拨与 ItemIssuance 维保领料。"
       },
       {
         "id": "warranty_settlement",
-        "label": "核赔状态流水、覆写与财务结算",
+        "label": "核赔干系人、收货验真与财务结算",
         "focus": [
           "asset",
           "warranty_cov",
@@ -50,7 +50,7 @@
           "claim_override",
           "settlement"
         ],
-        "note": "理赔绑定质保快照与协议版本，CustRequestStatus + ReturnStatus + ClaimOverride 全链路只追加审计，生成带汇率快照的统一结算单。"
+        "note": "理赔绑定 CustRequestParty 干系人、质保快照与协议版本，CustRequestStatus + ReturnStatus + ShipmentReceipt + ClaimOverride 8 表只追加审计。"
       }
     ]
   },
@@ -212,7 +212,7 @@
           "references": "product.product_id"
         },
         {
-          "name": "facility / contacts",
+          "name": "facility / parties",
           "type": "ofbiz_geo"
         },
         {
@@ -220,8 +220,8 @@
           "type": "ofbiz_ext"
         },
         {
-          "name": "regs / bins / gps",
-          "type": "CSA/Bin/GPS"
+          "name": "lots / xfers / gps",
+          "type": "Lot/Xfer"
         }
       ]
     },
@@ -368,7 +368,7 @@
           "references": "agreement_ver.version_id"
         },
         {
-          "name": "req_statuses",
+          "name": "parties / statuses",
           "type": "append_only"
         },
         {
@@ -379,7 +379,7 @@
     },
     {
       "id": "claim_override",
-      "label": "ClaimOverride 人工覆写",
+      "label": "ClaimOverride 覆写与收货",
       "tag": "质保与覆写",
       "row": 3,
       "col": 2,
@@ -401,7 +401,7 @@
           "type": "numeric"
         },
         {
-          "name": "returns / statuses",
+          "name": "returns / receipts",
           "type": "append_only"
         }
       ]
@@ -468,14 +468,14 @@
     },
     {
       "id": "item_issuance",
-      "label": "ItemIssuance 维保领料",
-      "tag": "V4.8 OFBiz 规范收口",
+      "label": "Lot · Transfer · Issuance",
+      "tag": "V4.9 OFBiz 规范收口",
       "row": 4,
       "col": 2,
       "width": 248,
       "attributes": [
         {
-          "name": "item_issuance_id",
+          "name": "lot_id / transfer_id",
           "type": "uuid",
           "key": "pk"
         },
@@ -490,15 +490,15 @@
           "type": "uuid"
         },
         {
-          "name": "maint_seq / qty",
-          "type": "assetmaint"
+          "name": "maint_seq / ver",
+          "type": "opt_lock"
         }
       ]
     },
     {
       "id": "comm_event",
       "label": "CommunicationEvent (OFBiz)",
-      "tag": "V4.5–V4.8 告警与状态",
+      "tag": "V4.5–V4.9 告警与状态",
       "row": 4,
       "col": 3,
       "width": 248,
@@ -642,28 +642,28 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "协议版本、时态定价与不可变账本",
+      "title": "协议版本、时态定价与 8 表不可变账本",
       "items": [
         "AgreementVersion 冻结 compiled_rule_json，续签不污染历史流水与理赔。",
         "ProductPrice 按价格类型 RLS 过滤，物理屏蔽原厂成本对经销商可见。",
-        "7 张只追加账本表挂载 prevent_ledger_mutation() 触发器。"
+        "8 张只追加账本表（含 ShipmentReceipt）挂载 prevent_ledger_mutation() 触发器。"
       ]
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz × FFV：55 表 54/54 无环 FORCE RLS",
+      "title": "全面对齐 OFBiz × FFV：60 表 59/59 无环 FORCE RLS",
       "items": [
-        "SupplierProduct 记录一级配套商 SKU/提前期/追偿底价，FacilityContactMech 绑定井场多用途调度通道。",
-        "ItemIssuance 贯通 InventoryItem → FixedAssetMaint → InventoryItemDetail 维保领料闭环。",
-        "54/54 租户表统一 app.tenant_id / app.dealer_id 契约（216 条离散策略，零 FOR ALL）。"
+        "Lot 批次追溯 + InventoryTransfer 工程车调拨 + ItemIssuance 贯通库存不可变明细账。",
+        "FacilityParty 明确仓库/RMA 质检员时态授权，CustRequestParty 固化 P1/P10/P8 索赔分工。",
+        "59/59 租户表统一 app.tenant_id / app.dealer_id 契约（236 条离散策略，零 FOR ALL）。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "OFBiz Return、CustRequestStatus 与乐观锁写契约",
+      "title": "OFBiz Return 收货验真与 9 表乐观锁写契约",
       "items": [
-        "8 张核心可变聚合表内置 row_version 乐观锁（412 vs 409）。",
-        "CustRequestStatus 与 ReturnStatus 形成对称不可变状态跃迁审计流水。",
+        "9 张核心可变聚合表（含 InventoryTransfer）内置 row_version 乐观锁（412 vs 409）。",
+        "CustRequestStatus、ReturnStatus 与 ShipmentReceipt 形成三轨不可变审计证据链。",
         "SettlementDocument 联动 UomConversionDated 与 CommunicationEvent 跨角色告警。"
       ]
     }

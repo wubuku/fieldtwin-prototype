@@ -265,7 +265,7 @@ const App: React.FC = () => {
   });
 
   return (
-    <div className="min-h-[100dvh] bg-[#E8E6E0] sm:flex sm:items-center sm:justify-center sm:py-6">
+    <div className="min-h-[100dvh] bg-well sm:flex sm:items-center sm:justify-center sm:py-6">
       {/* Desktop Showcase Frame */}
       <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-canvas shadow-[0_24px_60px_rgba(20,20,22,0.22)] sm:min-h-[844px] sm:max-h-[880px] sm:rounded-[34px] sm:border-[8px] sm:border-rail">
         {/* Offline / Online Status Bar */}
@@ -344,7 +344,7 @@ const App: React.FC = () => {
                         : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6 · V4.8' : 'Tech: Dave Kowalski · P6 · V4.8'}
+                {isZh ? '技师 Dave Kowalski · P6 · V4.9' : 'Tech: Dave Kowalski · P6 · V4.9'}
               </p>
             </div>
           </div>
@@ -388,7 +388,7 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* V4.8 FacilityContactMech + GeoPoint Strip (NO PRICING) */}
+                {/* V4.9 FacilityContactMech + GeoPoint Strip (NO PRICING) */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
                   <span className="inline-flex items-center gap-1 text-ink">
                     <MapPin className="h-3 w-3 text-amber-signal" />
@@ -570,7 +570,7 @@ const App: React.FC = () => {
                   </div>
                 )}
 
-                {/* V4.8 ItemIssuance (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
+                {/* V4.9 ItemIssuance + Lot + InventoryTransfer (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
                 <button
                   type="button"
                   role="switch"
@@ -586,7 +586,7 @@ const App: React.FC = () => {
                       </span>
                     </div>
                     <p className="mt-0.5 truncate font-mono text-[10px] text-slate-muted">
-                      {asset.truckBin} · {isZh ? '数量 1 · 挂接维保单（无价格）' : 'Qty 1 · Linked to Maint (No Pricing)'}
+                      {asset.truckBin} · LOT-2026-ST44 · XFER-RD-TRK04 · {isZh ? '数量 1（无价格）' : 'Qty 1 (No Pricing)'}
                     </p>
                   </div>
                   <span
@@ -787,7 +787,7 @@ const App: React.FC = () => {
                     }}
                   />
                   <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                    ISO-CUTAWAY · CACHED V4.8
+                    ISO-CUTAWAY · CACHED V4.9
                   </span>
 
                   {CUTAWAY_PARTS.map((p) => {
@@ -872,7 +872,7 @@ const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* V4.8 SupplierProduct Non-Pricing Reference */}
+                {/* V4.9 SupplierProduct Non-Pricing Reference */}
                 {part.supplierSku && (
                   <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-[10px]">
                     <span className="text-slate-muted">
@@ -1153,8 +1153,8 @@ const App: React.FC = () => {
                   onClick={() =>
                     showToast(
                       isZh
-                        ? '已校验全部管辖区域离线包为最新 (V4.8)'
-                        : 'All territory packs up to date (V4.8)',
+                        ? '已校验全部管辖区域离线包为最新 (V4.9)'
+                        : 'All territory packs up to date (V4.9)',
                     )
                   }
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"

@@ -246,7 +246,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
       <Card className="overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* 58% Left: Live Native Three.js 3D Twin (Default) or G100-T4F 2D Cutaway */}
-          <div className="relative border-b border-hairline bg-[#EAE8E2] lg:col-span-7 lg:border-b-0 lg:border-r dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="relative border-b border-hairline bg-well lg:col-span-7 lg:border-b-0 lg:border-r dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 bg-paper/90 px-4 py-2.5 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/80">
               <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-ink dark:text-zinc-200">
                 <Layers className="h-3.5 w-3.5 shrink-0 text-amber-signal" />

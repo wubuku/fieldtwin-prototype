@@ -155,7 +155,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
             </div>
           </div>
         ) : scenario.has3DModel ? (
-          <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#EAE8E2] drafting-grid">
+          <div className="relative aspect-[16/9] w-full overflow-hidden bg-well drafting-grid">
             <img
               src={ASSETS.heroGeneratorTwin}
               alt="G100-T4F 3D Cutaway Fault Pin View"

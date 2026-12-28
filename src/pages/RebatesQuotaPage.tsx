@@ -298,6 +298,34 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </div>
         </div>
 
+        {/* V5.0 OFBiz AgreementProductAppl SKU-level contractual net price & rebate eligibility */}
+        <div className="mt-3 rounded-[6px] border border-hairline bg-canvas/80 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/80">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+              {isZh
+                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.0）'
+                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.0)'}
+            </span>
+            <span className="font-mono text-[10px] text-slate-muted">
+              {DEALER_CONTEXT.agreementId} · v2
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+              <span className="font-semibold text-ink dark:text-zinc-100">G100-T4F</span>
+              <span className="tabular-nums text-moss">$38,500 CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+              <span className="font-semibold text-ink dark:text-zinc-100">BF-4LTHB7P</span>
+              <span className="tabular-nums text-moss">$29,800 CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+              <span className="font-semibold text-ink dark:text-zinc-100">DEMO_UNIT</span>
+              <span className="text-amber-signal">{isZh ? '展车剔除返利' : 'EXCLUDED'}</span>
+            </div>
+          </div>
+        </div>
+
         {showRuleJson && (
           <pre className="mt-4 overflow-x-auto rounded-[6px] border border-hairline bg-rail p-4 font-mono text-[11px] leading-relaxed text-zinc-200">
 {JSON.stringify(

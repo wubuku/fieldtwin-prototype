@@ -386,6 +386,7 @@ export const EngineeringBomView: React.FC = () => {
   const catalogProducts = [
     {
       code: 'BF-4LTHB7P',
+      category: 'EQUIPMENT_FAMILY · LIGHT_TOWERS',
       goodIdent: 'ERP_ITEM_NO: NS-BF-4LTHB7P',
       name: isZh ? 'BlueForce 4LTHB7+ 移动照明灯塔' : 'BlueForce 4LTHB7+ Mobile Light Tower',
       level: 'L3',
@@ -396,6 +397,7 @@ export const EngineeringBomView: React.FC = () => {
     },
     {
       code: 'G100-T4F',
+      category: 'EQUIPMENT_FAMILY · GENERATORS',
       goodIdent: 'ERP_ITEM_NO: NS-G100-T4F · DEALER_SKU: PH-GEN100',
       name: isZh ? '100kW 拖车式柴油发电机' : '100kW Towable Diesel Generator',
       level: 'L3',
@@ -406,6 +408,7 @@ export const EngineeringBomView: React.FC = () => {
     },
     {
       code: 'LT20-LED',
+      category: 'EQUIPMENT_FAMILY · LIGHT_TOWERS',
       goodIdent: 'ERP_ITEM_NO: NS-LT20-LED',
       name: isZh ? '20kW LED 移动照明灯塔' : '20kW LED Mobile Light Tower',
       level: 'L2',
@@ -416,6 +419,7 @@ export const EngineeringBomView: React.FC = () => {
     },
     {
       code: 'LH-750K',
+      category: 'EQUIPMENT_FAMILY · FLAMELESS_HEATERS',
       goodIdent: 'SUPPLIER_PART_NO: FH-750K-NA',
       name: isZh ? '75万 BTU 无焰工业加热器' : '750K BTU Flameless Industrial Heater',
       level: inboxStatus === 'APPROVED' ? 'L2' : 'L0',
@@ -534,33 +538,50 @@ export const EngineeringBomView: React.FC = () => {
 
       {/* Unified Product Catalog L0->L3 Table */}
       <Card className="mb-5 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-5 py-3">
           <h2 className="font-display text-sm font-semibold text-ink">
-            {isZh ? '统一产品目录与渐进成熟度（products × product_assocs）' : 'Unified Product Catalog & Maturity (L0→L3)'}
+            {isZh ? '统一产品目录与分类归属（products × product_categories × product_assocs）' : 'Unified Product Catalog & Categories (L0→L3)'}
           </h2>
-          <span className="font-mono text-[11px] text-slate-muted">{isZh ? '4 个在册 Product' : '4 Active Products'}</span>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-muted">
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">ProductCategory: EQUIPMENT_FAMILY</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">PARTS_CRITICALITY</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">WEAR_AND_TEAR_BLACKLIST</span>
+            <span>{isZh ? '4 个在册 Product' : '4 Active Products'}</span>
+          </div>
         </div>
         <div className="divide-y divide-hairline">
           {catalogProducts.map((prod) => {
             const isSelected = prod.selectable && selectedModel === prod.code;
+            const selectIfAllowed = () => {
+              if (prod.code === 'BF-4LTHB7P' || prod.code === 'G100-T4F') {
+                setSelectedModel(prod.code);
+              }
+            };
             return (
               <div
                 key={prod.code}
-                onClick={() => {
-                  if (prod.code === 'BF-4LTHB7P' || prod.code === 'G100-T4F') {
-                    setSelectedModel(prod.code);
+                role={prod.selectable ? 'button' : undefined}
+                tabIndex={prod.selectable ? 0 : undefined}
+                onClick={selectIfAllowed}
+                onKeyDown={(e) => {
+                  if (prod.selectable && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    selectIfAllowed();
                   }
                 }}
                 className={cn(
-                  'flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs transition-colors',
+                  'flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-signal',
                   prod.selectable && 'cursor-pointer hover:bg-well/40',
                   isSelected && 'bg-amber-signal/5',
                 )}
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-semibold text-ink">{prod.code}</span>
                     <span className="font-medium text-ink">{prod.name}</span>
+                    <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-slate-muted">
+                      {prod.category}
+                    </span>
                     {isSelected && (
                       <span className="rounded-[4px] bg-amber-signal/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
                         {isZh ? '当前检视' : 'ACTIVE'}
@@ -1314,9 +1335,9 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '59 / 59', desc: isZh ? '读写分离 FORCE RLS（60 表 / 236 离散策略）：42 OEM 独占写 + 14 经销商/收件方受控写 + 3 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (60 tables / 236 discrete policies): 42 OEM-write-only + 14 dealer/recipient-controlled + 3 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V4.9 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV 规范模型：Lot / FacilityParty / InventoryTransfer / CustRequestParty / ShipmentReceipt / ItemIssuance / InventoryItemDetail / CustRequestStatus / ReturnStatus' : 'Apache OFBiz × FFV canonical models: Lot / FacilityParty / InventoryTransfer / CustRequestParty / ShipmentReceipt / ItemIssuance / InventoryItemDetail / CustRequestStatus / ReturnStatus' },
-              { name: 'append_only_ledgers', state: '8 TRIGGERS', desc: isZh ? '8 张财务/库存/状态/收货只追加账本表挂接 prevent_ledger_mutation()（含 cust_request_statuses、return_statuses 与 shipment_receipts）' : '8 append-only ledger tables guarded by prevent_ledger_mutation() (incl. cust_request_statuses, return_statuses & shipment_receipts)' },
+              { name: 'rw_split_force_rls', state: '65 / 65', desc: isZh ? '读写分离 FORCE RLS（66 表 / 260 离散策略）：46 OEM 独占写 + 16 经销商/收件方受控写 + 3 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (66 tables / 260 discrete policies): 46 OEM-write-only + 16 dealer/recipient-controlled + 3 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V5.0 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV 规范模型：AgreementProductAppl / ProductCategory / FacilityAssoc / PhysicalInventory × InventoryItemVariance / Lot / FacilityParty / InventoryTransfer / CustRequestParty / ShipmentReceipt' : 'Apache OFBiz × FFV canonical models: AgreementProductAppl / ProductCategory / FacilityAssoc / PhysicalInventory × InventoryItemVariance / Lot / FacilityParty / InventoryTransfer / CustRequestParty / ShipmentReceipt' },
+              { name: 'append_only_ledgers', state: '9 TRIGGERS', desc: isZh ? '9 张财务/库存/盘点差异/状态/收货只追加账本表挂接 prevent_ledger_mutation()（含 inventory_item_variances、cust_request_statuses、return_statuses 与 shipment_receipts）' : '9 append-only ledger tables guarded by prevent_ledger_mutation() (incl. inventory_item_variances, cust_request_statuses, return_statuses & shipment_receipts)' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '9 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 9 mutable aggregates (If-Match / expectedVersion; incl. inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段；product_prices RLS 屏蔽原厂内部成本' : 'Masks commercial pricing & rebates for P6; product_prices RLS hides OEM internal costs' },
@@ -1382,8 +1403,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V4.9 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V4.9 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V5.0 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V5.0 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1460,7 +1481,7 @@ export const RmaInspectorView: React.FC = () => {
       facility: isZh ? 'FAC-OEM-RMA-EDM · 埃德蒙顿 RMA 检验中心' : 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       receiptNo: 'RCPT-2026-8812',
       receiptQty: 'Accepted 1 / Rejected 0',
-      inspectorRole: 'FACILITY_INSPECTOR · FAC-OEM-RMA-EDM',
+      inspectorRole: 'RMA_INSPECTOR · FAC-OEM-RMA-EDM',
       due: '2027-01-22',
     },
     {
@@ -1471,7 +1492,7 @@ export const RmaInspectorView: React.FC = () => {
       facility: isZh ? 'FAC-COEM-KB-ON · Kubota 加拿大退件口' : 'FAC-COEM-KB-ON · Kubota Canada Return Dock',
       receiptNo: 'RCPT-2026-8795',
       receiptQty: 'Accepted 0 / Hold 1',
-      inspectorRole: 'FACILITY_INSPECTOR · FAC-COEM-KB-ON',
+      inspectorRole: 'RMA_INSPECTOR · FAC-COEM-KB-ON',
       due: '2027-01-05',
     },
     {
@@ -1482,7 +1503,7 @@ export const RmaInspectorView: React.FC = () => {
       facility: isZh ? 'FAC-OEM-RMA-EDM · 埃德蒙顿 RMA 检验中心' : 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       receiptNo: 'RCPT-2026-8740',
       receiptQty: 'Accepted 0 / Rejected 1',
-      inspectorRole: 'FACILITY_INSPECTOR · FAC-OEM-RMA-EDM',
+      inspectorRole: 'RMA_INSPECTOR · FAC-OEM-RMA-EDM',
       due: '2026-12-18',
     },
   ];
@@ -1728,6 +1749,8 @@ export const DealerFinancePartsView: React.FC = () => {
               : `+${formatCadWhole(partsBufferCad)} buffer above contractual exclusivity requirement.`}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-hairline pt-3 font-mono text-[10px] text-slate-muted">
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">PhysicalInventory: PI-2026-Q4-PH01 (Variance: 0 · Append-Only)</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">FacilityAssoc: FAC-AB-CALGARY-YARD → FAC-PH-TRK04</span>
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">lots + inventory_transfers + item_issuances</span>
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">ProductPrice: DEALER_NET</span>
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">CRA BN 84920-1142 RT0001</span>
@@ -1970,12 +1993,12 @@ export const SystemAgentPipelineView: React.FC = () => {
             {
               endpoint: 'POST /api/v1/rules/evaluate',
               guard: 'Append-Only Log',
-              desc: isZh ? '确定性代码结合 product_prices (DEALER_NET) 与 cust_request_parties 核定双维质保、SRT 截断与返利阶梯，写入 rule_evaluation_logs 与 cust_request_statuses' : 'Deterministic payout, SRT cap & rebate tier evaluation using product_prices (DEALER_NET) & cust_request_parties with rule_evaluation_logs & cust_request_statuses',
+              desc: isZh ? '确定性代码结合 agreement_product_appls、product_prices (DEALER_NET) 与 cust_request_parties 核定双维质保、SRT 截断与返利阶梯，写入 rule_evaluation_logs 与 cust_request_statuses' : 'Deterministic payout, SRT cap & rebate tier evaluation using agreement_product_appls, product_prices (DEALER_NET) & cust_request_parties with rule_evaluation_logs & cust_request_statuses',
             },
             {
               endpoint: 'GET /api/v1/dealers/{id}/inventory-covenant',
               guard: 'Tier A RLS',
-              desc: isZh ? '聚合 inventory_items × lots × inventory_transfers × product_facilities 核定经销商 $75K 备件库存达标率、批次召回与调拨在途' : 'Aggregates inventory_items × lots × inventory_transfers × product_facilities for $75K minimum parts stock, lot recall & in-transit transfers',
+              desc: isZh ? '聚合 inventory_items × physical_inventories × inventory_item_variances × facility_assocs × lots × inventory_transfers 核定经销商 $75K 备件库存达标率、循环盘点差异与批次召回' : 'Aggregates inventory_items × physical_inventories × inventory_item_variances × facility_assocs × lots × inventory_transfers for $75K minimum parts stock, cycle-count variances & lot recall',
             },
             {
               endpoint: 'POST /api/v1/assets/{sn}/maint-logs',
@@ -2020,7 +2043,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '59 / 59', sub: isZh ? '60 表 · 42 OEM 独占写 · 14 受控写 · 3 现场追加 · 8 触发器' : '60 tables · 42 OEM-only · 14 controlled · 3 append · 8 triggers' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '65 / 65', sub: isZh ? '66 表 · 46 OEM 独占写 · 16 受控写 · 3 现场追加 · 9 触发器' : '66 tables · 46 OEM-only · 16 controlled · 3 append · 9 triggers' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

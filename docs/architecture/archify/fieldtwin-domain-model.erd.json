@@ -2,20 +2,20 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V4.9 · Apache OFBiz × FFV 60 表规范闭环）",
+    "title": "FieldTwin 概念层级领域模型（V5.0 · Apache OFBiz × FFV 66 表规范闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
       {
         "id": "identity_contract",
-        "label": "身份与协议版本",
+        "label": "身份、协议版本与 SKU 净价",
         "focus": [
           "tenant",
           "dealer",
           "agreement",
           "agreement_ver"
         ],
-        "note": "原厂租户签约经销商，协议主档按生效版本隔离历史规则，并由 Geo/GeoAssoc 与 FacilityParty 限定独家区域与场所授权。"
+        "note": "原厂租户签约经销商，协议版本挂载 AgreementProductAppl 锁定 SKU 净价与返利资格，由 Geo/GeoAssoc 与 FacilityParty 限定区域与场所授权。"
       },
       {
         "id": "quota_ledger",
@@ -30,7 +30,7 @@
       },
       {
         "id": "asset_twin",
-        "label": "统一产品、批次、调拨与维保领料",
+        "label": "产品分类、场所拓扑、盘点与维保领料",
         "focus": [
           "product",
           "asset",
@@ -38,7 +38,7 @@
           "product_price",
           "item_issuance"
         ],
-        "note": "统一 Product 联动 PG DataResource 3D .glb、ProductPrice、SupplierProduct、Lot 召回批次、InventoryTransfer 工程车调拨与 ItemIssuance 维保领料。"
+        "note": "统一 Product 联动 ProductCategory 分类树、FacilityAssoc 工程车拓扑、Lot 批次、PhysicalInventory × InventoryItemVariance 盘点差异与 ItemIssuance 领料。"
       },
       {
         "id": "warranty_settlement",
@@ -50,7 +50,7 @@
           "claim_override",
           "settlement"
         ],
-        "note": "理赔绑定 CustRequestParty 干系人、质保快照与协议版本，CustRequestStatus + ReturnStatus + ShipmentReceipt + ClaimOverride 8 表只追加审计。"
+        "note": "理赔绑定 CustRequestParty 干系人、质保快照与协议版本，全库 9 张只追加不可变账本审计闭环。"
       }
     ]
   },
@@ -468,14 +468,14 @@
     },
     {
       "id": "item_issuance",
-      "label": "Lot · Transfer · Issuance",
-      "tag": "V4.9 OFBiz 规范收口",
+      "label": "Lot · PhysInv · Issuance",
+      "tag": "V5.0 OFBiz 规范收口",
       "row": 4,
       "col": 2,
       "width": 248,
       "attributes": [
         {
-          "name": "lot_id / transfer_id",
+          "name": "lot / phys_inv_id",
           "type": "uuid",
           "key": "pk"
         },
@@ -490,15 +490,15 @@
           "type": "uuid"
         },
         {
-          "name": "maint_seq / ver",
-          "type": "opt_lock"
+          "name": "variance / ver",
+          "type": "append_only"
         }
       ]
     },
     {
       "id": "comm_event",
       "label": "CommunicationEvent (OFBiz)",
-      "tag": "V4.5–V4.9 告警与状态",
+      "tag": "V4.5–V5.0 告警与状态",
       "row": 4,
       "col": 3,
       "width": 248,
@@ -642,20 +642,20 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "协议版本、时态定价与 8 表不可变账本",
+      "title": "协议 SKU 净价、时态定价与 9 表不可变账本",
       "items": [
-        "AgreementVersion 冻结 compiled_rule_json，续签不污染历史流水与理赔。",
+        "AgreementVersion + AgreementProductAppl 锁定 SKU 协议净价与返利资格，续签不污染历史。",
         "ProductPrice 按价格类型 RLS 过滤，物理屏蔽原厂成本对经销商可见。",
-        "8 张只追加账本表（含 ShipmentReceipt）挂载 prevent_ledger_mutation() 触发器。"
+        "9 张只追加账本表（含 InventoryItemVariance / ShipmentReceipt）挂载防篡改触发器。"
       ]
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz × FFV：60 表 59/59 无环 FORCE RLS",
+      "title": "全面对齐 OFBiz × FFV：66 表 65/65 无环 FORCE RLS",
       "items": [
-        "Lot 批次追溯 + InventoryTransfer 工程车调拨 + ItemIssuance 贯通库存不可变明细账。",
-        "FacilityParty 明确仓库/RMA 质检员时态授权，CustRequestParty 固化 P1/P10/P8 索赔分工。",
-        "59/59 租户表统一 app.tenant_id / app.dealer_id 契约（236 条离散策略，零 FOR ALL）。"
+        "ProductCategory 分类树 + FacilityAssoc 工程车拓扑 + PhysicalInventory 盘点差异全闭环。",
+        "Lot 批次追溯 + InventoryTransfer 调拨 + ItemIssuance 贯通库存不可变明细账。",
+        "65/65 租户表统一 app.tenant_id / app.dealer_id 契约（260 条离散策略，零 FOR ALL）。"
       ]
     },
     {
@@ -663,7 +663,7 @@
       "title": "OFBiz Return 收货验真与 9 表乐观锁写契约",
       "items": [
         "9 张核心可变聚合表（含 InventoryTransfer）内置 row_version 乐观锁（412 vs 409）。",
-        "CustRequestStatus、ReturnStatus 与 ShipmentReceipt 形成三轨不可变审计证据链。",
+        "CustRequestStatus、ReturnStatus、ShipmentReceipt 与 InventoryItemVariance 形成不可变审计链。",
         "SettlementDocument 联动 UomConversionDated 与 CommunicationEvent 跨角色告警。"
       ]
     }

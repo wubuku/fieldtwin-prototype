@@ -344,7 +344,7 @@ const App: React.FC = () => {
                         : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6 · V4.9' : 'Tech: Dave Kowalski · P6 · V4.9'}
+                {isZh ? '技师 Dave Kowalski · P6 · V5.0' : 'Tech: Dave Kowalski · P6 · V5.0'}
               </p>
             </div>
           </div>
@@ -388,16 +388,22 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* V4.9 FacilityContactMech + GeoPoint Strip (NO PRICING) */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
-                  <span className="inline-flex items-center gap-1 text-ink">
-                    <MapPin className="h-3 w-3 text-amber-signal" />
-                    {asset.facilityCode} · {asset.geoCoords}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Radio className="h-3 w-3 text-slate-muted" />
-                    {isZh ? asset.dispatchRadioZh : asset.dispatchRadioEn}
-                  </span>
+                {/* V5.0 FacilityContactMech + GeoPoint + ProductCategory + FacilityAssoc Strip (NO PRICING) */}
+                <div className="space-y-1 rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="inline-flex items-center gap-1 text-ink">
+                      <MapPin className="h-3 w-3 text-amber-signal" />
+                      {asset.facilityCode} · {asset.geoCoords}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Radio className="h-3 w-3 text-slate-muted" />
+                      {isZh ? asset.dispatchRadioZh : asset.dispatchRadioEn}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-hairline/70 pt-1 text-[9.5px]">
+                    <span className="text-ink">ProductCategory: {asset.productCategory}</span>
+                    <span>FacilityAssoc: {asset.facilityAssoc}</span>
+                  </div>
                 </div>
 
                 <div
@@ -570,7 +576,7 @@ const App: React.FC = () => {
                   </div>
                 )}
 
-                {/* V4.9 ItemIssuance + Lot + InventoryTransfer (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
+                {/* V5.0 ItemIssuance + Lot + InventoryTransfer (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
                 <button
                   type="button"
                   role="switch"
@@ -787,7 +793,7 @@ const App: React.FC = () => {
                     }}
                   />
                   <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                    ISO-CUTAWAY · CACHED V4.9
+                    ISO-CUTAWAY · CACHED V5.0
                   </span>
 
                   {CUTAWAY_PARTS.map((p) => {
@@ -872,7 +878,7 @@ const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* V4.9 SupplierProduct Non-Pricing Reference */}
+                {/* V5.0 SupplierProduct Non-Pricing Reference */}
                 {part.supplierSku && (
                   <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-[10px]">
                     <span className="text-slate-muted">
@@ -1153,8 +1159,8 @@ const App: React.FC = () => {
                   onClick={() =>
                     showToast(
                       isZh
-                        ? '已校验全部管辖区域离线包为最新 (V4.9)'
-                        : 'All territory packs up to date (V4.9)',
+                        ? '已校验全部管辖区域离线包为最新 (V5.0)'
+                        : 'All territory packs up to date (V5.0)',
                     )
                   }
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"

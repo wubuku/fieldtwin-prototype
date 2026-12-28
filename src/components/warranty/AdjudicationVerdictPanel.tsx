@@ -266,12 +266,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             </span>
             {scenario.supportsColdWeatherOverride && (
               <span className="rounded-[4px] border border-amber-signal/35 bg-amber-tint px-1.5 py-0.5 text-amber-signal">
-                P10 · Director (FOUR_EYES_REVIEWER)
+                P10 · Director (FOUR_EYES_DIRECTOR)
               </span>
             )}
             {(scenario.id === 'engine' || scenario.id === 'lighttower_3d') && (
               <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-                P8 · {scenario.id === 'engine' ? 'Kubota' : 'ComAp'} (SUBROGATION_VENDOR)
+                P8 · {scenario.id === 'engine' ? 'Kubota' : 'ComAp'} (SUBROGATION_CONTACT)
               </span>
             )}
           </div>

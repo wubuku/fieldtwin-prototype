@@ -16,6 +16,8 @@ export interface MobileAsset {
   readonly dispatchRadioEn: string;
   readonly dispatchRadioZh: string;
   readonly truckBin: string;
+  readonly facilityAssoc: string;
+  readonly productCategory: string;
   readonly tempC: number;
   readonly monthsUsed: number;
   readonly monthsMax: number;
@@ -82,6 +84,8 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     dispatchRadioEn: 'VHF Ch.14 · 24×7 Dispatch',
     dispatchRadioZh: 'VHF 14 频道 · 24×7 井场调度',
     truckBin: 'TRUCK-04 · BIN-A3',
+    facilityAssoc: 'FAC-AB-CALGARY-YARD → TRUCK-04 · MOBILE_TRUCK_HOME',
+    productCategory: 'EQUIPMENT_FAMILY · LIGHT_TOWERS',
     tempC: -26,
     monthsUsed: 6.2,
     monthsMax: 12.0,
@@ -106,6 +110,8 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     dispatchRadioEn: 'VHF Ch.09 · Ext 414',
     dispatchRadioZh: 'VHF 09 频道 · 分机 414',
     truckBin: 'TRUCK-04 · BIN-B2',
+    facilityAssoc: 'FAC-AB-CALGARY-YARD → TRUCK-04 · MOBILE_TRUCK_HOME',
+    productCategory: 'EQUIPMENT_FAMILY · GENERATORS',
     tempC: -28,
     monthsUsed: 18.3,
     monthsMax: 24.0,
@@ -130,6 +136,8 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     dispatchRadioEn: 'Yard Gate · Ext 108',
     dispatchRadioZh: '大院门岗调度 · 分机 108',
     truckBin: 'TRUCK-04 · BIN-C1',
+    facilityAssoc: 'FAC-AB-CALGARY-YARD → TRUCK-04 · MOBILE_TRUCK_HOME',
+    productCategory: 'EQUIPMENT_FAMILY · LIGHT_TOWERS',
     tempC: -22,
     monthsUsed: 25.1,
     monthsMax: 24.0,
@@ -154,6 +162,8 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     dispatchRadioEn: 'VHF Ch.12 · Site B',
     dispatchRadioZh: 'VHF 12 频道 · B 区值班',
     truckBin: 'TRUCK-04 · BIN-D4',
+    facilityAssoc: 'FAC-AB-CALGARY-YARD → TRUCK-04 · MOBILE_TRUCK_HOME',
+    productCategory: 'EQUIPMENT_FAMILY · FLAMELESS_HEATERS',
     tempC: -31,
     monthsUsed: 9.4,
     monthsMax: 24.0,
@@ -600,13 +610,13 @@ export const OFFLINE_PACKS = [
     id: 'bom',
     titleEn: 'G100-T4F 3D Cutaway & SupplierProduct Ref',
     titleZh: 'G100-T4F 3D 剖面与供应商料号包',
-    meta: 'V4.9 · 18.2 MB',
+    meta: 'V5.0 · 18.2 MB',
   },
   {
     id: 'srt',
     titleEn: 'SRT & ProductMaint PM Templates (FY26)',
     titleZh: 'SRT 工时与 ProductMaint 保养模板（FY26）',
-    meta: 'V4.9 · 1.4 MB',
+    meta: 'V5.0 · 1.4 MB',
   },
   {
     id: 'fleet',

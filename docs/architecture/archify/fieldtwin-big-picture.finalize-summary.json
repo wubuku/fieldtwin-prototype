@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "25b2aaa6e0d2182f797c228e99096ba56dcecc70484a88eb1b4ac050141aef23",
-    "bytes": 17401
+    "sha256": "4f1dd2d0f1de3c0fb25095392673f71353f23d9388b11c2c5add8dcc2078c762",
+    "bytes": 18135
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "dc7106f75705b1dcda9c955aecae39e9a92942a832bd9ed60d6c7638312f5238",
-    "bytes": 1688611
+    "sha256": "3f5330be51fe2435bd5adbff36e31748f5703b525a45f1d45d82b22a82ff3920",
+    "bytes": 1692021
   },
   "gates": {
     "validate": "pass",
@@ -28,7 +28,7 @@
       "message": "Sentence has 79 reading units, above the configured zh limit of 50.",
       "subject": {
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-        "line": 89,
+        "line": 90,
         "component": "prose",
         "panelId": "conceptual-domain-model"
       },
@@ -54,7 +54,7 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 1181,
+  "durationMs": 1077,
   "browserCheck": {
     "requested": false,
     "ran": false

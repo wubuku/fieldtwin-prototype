@@ -1,11 +1,12 @@
 -- ============================================================================
--- FieldTwin SaaS — V4.9 (R29) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
+-- FieldTwin SaaS — V5.0 (R30) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
 -- Apache OFBiz Core + ofbiz-plugins/assetmaint + FFV Deep Archaeology
--- (Lot, FacilityParty, InventoryTransfer, CustRequestParty, ShipmentReceipt,
---  ContactMech, PartyContactMech, FacilityContactMech, ProductPrice, SupplierProduct,
---  FacilityLocation, ProductFacility, ItemIssuance, InventoryItemDetail,
---  PartyIdentification, FixedAssetRegistration, GeoPoint, ProductMaint,
---  CustRequestStatus, ReturnStatus, CommunicationEvent)
+-- (AgreementProductAppl, ProductCategory, ProductCategoryMember, FacilityAssoc,
+--  PhysicalInventory, InventoryItemVariance, Lot, FacilityParty, InventoryTransfer,
+--  CustRequestParty, ShipmentReceipt, ContactMech, PartyContactMech, FacilityContactMech,
+--  ProductPrice, SupplierProduct, FacilityLocation, ProductFacility, ItemIssuance,
+--  InventoryItemDetail, PartyIdentification, FixedAssetRegistration, GeoPoint,
+--  ProductMaint, CustRequestStatus, ReturnStatus, CommunicationEvent)
 -- Aligned with:
 --   - 05-user-personas-and-domain-model-reflection.md
 --   - 20-product-bom-decoupling-plan-r15.md
@@ -21,9 +22,10 @@
 --   - 31-ofbiz-ffv-archaeology-v47-and-ui-polish-r27.md
 --   - 32-ofbiz-ffv-archaeology-v48-and-ui-polish-r28.md
 --   - 33-ofbiz-plugins-ffv-deep-archaeology-v49-and-ui-polish-r29.md
---   (6 modules inside ONE FieldTwin Bounded Context; 60 tables = tenants + 59 tenant tables; Zero AWS S3 in Phase 1).
+--   - 34-ofbiz-ffv-archaeology-v50-and-ui-polish-r30.md
+--   (6 modules inside ONE FieldTwin Bounded Context; 66 tables = tenants + 65 tenant tables; Zero AWS S3 in Phase 1).
 --
--- Key V4.0–V4.9 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
+-- Key V4.0–V5.0 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
 --   1. OFBiz Party & ContactMech Model (party-entitymodel.xml + framework/security + FFV TPCH):
 --      parties (Party + PartyGroup/Person/AutomatedAgent) + party_roles (PartyRole)
 --      + temporal party_relationships (PartyRelationship) + user_logins (UserLogin)
@@ -33,18 +35,21 @@
 --      geos (Geo) + geo_assocs (GeoAssoc hierarchical territories/basins)
 --      + geo_points (OFBiz GeoPoint from framework/common/entitydef/entitymodel.xml & FFV GeoPoint.yaml)
 --      + agreements (Agreement) + agreement_versions (temporal AgreementItem slices with btree_gist)
---      + agreement_terms (AgreementTerm) + agreement_geographical_appls + warranty_policy_templates.
+--      + agreement_terms (AgreementTerm) + agreement_geographical_appls + agreement_product_appls
+--      + warranty_policy_templates.
 --   3. OFBiz Unified Content/DataResource PG-First Binary Store (content-entitymodel.xml):
 --      data_resources (DataResource, PG_BYTEA|EXTERNAL_URI, SHA-256 ETag) +
 --      data_resource_blobs (OtherDataResource 1:1 BYTEA STORAGE EXTERNAL) +
 --      product_contents (ProductContent) + claim_contents (CustRequestContent).
---   4. OFBiz Product, GoodIdentification, ProductPrice, SupplierProduct & Temporal BOM (product-entitymodel.xml):
---      products (Product) + good_identifications (GoodIdentification) + product_assocs (ProductAssoc)
+--   4. OFBiz Product, ProductCategory, GoodIdentification, ProductPrice, SupplierProduct & Temporal BOM:
+--      products (Product) + product_categories (ProductCategory x FFV) + product_category_members (ProductCategoryMember)
+--      + good_identifications (GoodIdentification) + product_assocs (ProductAssoc)
 --      + product_prices (ProductPrice 6-part key: LIST_PRICE, DEALER_NET, WARRANTY_REIMB, DEFAULT_COST, AVERAGE_COST)
 --      + supplier_products (SupplierProduct 5-part key x FFV SupplierProduct.yaml: Tier-1 vendor SKU, lead time & subrogation cost)
 --      + standard_repair_times (WorkEffort ROU_TASK) + product_maints (ProductMaint 250h/500h/1000h PM templates).
---   5. OFBiz Facility, FacilityParty, Lot, Inventory, InventoryTransfer, FixedAsset, Maint & ItemIssuance:
+--   5. OFBiz Facility, FacilityAssoc, FacilityParty, Lot, Inventory, PhysicalInventory, Variance, Transfer, FixedAsset & Maint:
 --      facilities (Facility) + facility_contact_mechs (FacilityContactMech) + facility_parties (FacilityParty)
+--      + facility_assocs (FacilityAssoc x FFV: warehouse <-> mobile truck <-> pad topology)
 --      + facility_locations (FacilityLocation) + product_facilities (ProductFacility safety stock)
 --      + lots (Lot x FFV Lot.yaml: batch recall & expiration traceability) + fixed_assets (FixedAsset)
 --      + inventory_items (InventoryItem with FK -> lots) + fixed_asset_idents (FixedAssetIdent)
@@ -52,7 +57,8 @@
 --      + fixed_asset_meters (FixedAssetMeter) + fixed_asset_geo_points (FixedAssetGeoPoint)
 --      + fixed_asset_maints (FixedAssetMaint) + item_issuances (ItemIssuance x assetmaint)
 --      + inventory_transfers (InventoryTransfer x FFV InventoryTransfer.yaml: inter-facility spare-part transfers)
---      + inventory_item_details (InventoryItemDetail immutable ledger linked to item_issuances, inventory_transfers & shipment_receipts).
+--      + physical_inventories (PhysicalInventory x FFV) + inventory_item_variances (InventoryItemVariance append-only)
+--      + inventory_item_details (InventoryItemDetail immutable ledger linked to issuances, transfers, physical_inventories & receipts).
 --   6. OFBiz CustRequestParty, CustRequestStatus, Return/RMA, ReturnStatus, ShipmentReceipt, Dated FX & CommunicationEvent:
 --      warranty_claims (CustRequest) + cust_request_parties (CustRequestParty) + claim_line_items (CustRequestItem)
 --      + cust_request_statuses (CustRequestStatus) + return_headers (ReturnHeader: CUSTOMER_RETURN & VENDOR_RETURN)
@@ -60,14 +66,14 @@
 --      + shipment_receipts (ShipmentReceipt x FFV ShipmentReceipt.yaml: append-only physical RMA receiving dock proof);
 --      uom_conversions_dated (UomConversionDated); document_number_generators;
 --      settlement_documents (Invoice projection); communication_events (CommunicationEvent).
---   7. Production Multi-Tenancy & Optimistic Concurrency: 59/59 tenant tables protected by Read/Write-Split
---      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 11 Tier A + 35 Tier B + 13 Tier C;
---      Write: 42 OEM-write-only + 14 dealer/recipient-controlled + 3 field-appendable; 236 discrete policies, 0 FOR ALL,
+--   7. Production Multi-Tenancy & Optimistic Concurrency: 65/65 tenant tables protected by Read/Write-Split
+--      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 11 Tier A + 39 Tier B + 15 Tier C;
+--      Write: 46 OEM-write-only + 16 dealer/recipient-controlled + 3 field-appendable; 260 discrete policies, 0 FOR ALL,
 --      strictly Acyclic DAG — zero recursion) + row_version on 9 mutable core aggregates (REST If-Match / MCP expectedVersion:
 --      412 Precondition Failed vs. 409 Conflict).
---   8. End-to-End Ledger Immutability: 8 append-only tables guarded by prevent_ledger_mutation()
+--   8. End-to-End Ledger Immutability: 9 append-only tables guarded by prevent_ledger_mutation()
 --      (sales_transactions, rule_evaluation_logs, settlement_documents, claim_adjudication_overrides,
---      inventory_item_details, return_statuses, cust_request_statuses, shipment_receipts).
+--      inventory_item_variances, inventory_item_details, return_statuses, cust_request_statuses, shipment_receipts).
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -250,7 +256,7 @@ CREATE TABLE data_resource_blobs (
 ALTER TABLE data_resource_blobs ALTER COLUMN data_resource_content SET STORAGE EXTERNAL;
 
 -- ============================================================================
--- 3. Agreement, Geo Hierarchy & Rule Engine — OFBiz Agreement × Geo (Module 2: 8 tenant tables)
+-- 3. Agreement, Geo Hierarchy & Rule Engine — OFBiz Agreement × Geo (Module 2: 9 tenant tables; agreement_product_appls placed after products)
 -- ============================================================================
 
 -- OFBiz Geo (hierarchical territories: COUNTRY -> PROVINCE/STATE -> OILFIELD_BASIN / SALES_TERRITORY)
@@ -399,6 +405,7 @@ CREATE TABLE agreement_versions (
     activated_at                TIMESTAMPTZ,
     row_version                 INTEGER NOT NULL DEFAULT 0 CHECK (row_version >= 0),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (tenant_id, version_id),
     UNIQUE (agreement_id, version_no),
     CHECK (effective_to >= effective_from),
     CHECK (status_id <> 'ACTIVE' OR activated_by_user_login_id IS NOT NULL),
@@ -514,8 +521,8 @@ CREATE TABLE sales_transactions (
 CREATE INDEX idx_sales_tx_dealer_date ON sales_transactions (tenant_id, dealer_party_id, tx_date);
 
 -- ============================================================================
--- 5. Unified Product, Pricing, Supplier, Facility, Lot, Inventory, Transfer, FixedAsset & Maint Twin
---    (Module 4: 25 more -> 27 tenant tables with DataResource; L0 -> L1 -> L2 -> L3)
+-- 5. Unified Product, Category, Pricing, Supplier, Facility, FacilityAssoc, Lot, Inventory, PhysicalInventory, Variance, Transfer, FixedAsset & Maint Twin
+--    (Module 4: 30 more -> 32 tenant tables with DataResource; plus Module 2 bridge agreement_product_appls; L0 -> L1 -> L2 -> L3)
 -- ============================================================================
 
 -- OFBiz Product (no static finished-good vs part enum; composition role derived from product_assocs)
@@ -537,6 +544,69 @@ CREATE TABLE products (
 );
 
 CREATE INDEX idx_products_category_tags ON products USING GIN (category_tags);
+
+-- Canonical Apache OFBiz AgreementProductAppl (party-entitymodel.xml; logical Module 2 bridge placed after products for single-pass FK resolution):
+-- Product-level contractual net price override & rebate-qualification carve-out per temporal AgreementVersion.
+CREATE TABLE agreement_product_appls (
+    agreement_product_appl_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    version_id                  UUID NOT NULL REFERENCES agreement_versions(version_id) ON DELETE CASCADE,
+    product_id                  UUID NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    price                       NUMERIC(14, 4) CHECK (price IS NULL OR price >= 0),
+    currency_uom_id             CHAR(3) NOT NULL DEFAULT 'CAD' CHECK (currency_uom_id IN ('USD', 'CAD')),
+    qualifies_for_rebate        BOOLEAN NOT NULL DEFAULT TRUE,
+    comments                    TEXT,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, version_id) REFERENCES agreement_versions(tenant_id, version_id) ON DELETE CASCADE,
+    FOREIGN KEY (tenant_id, product_id) REFERENCES products(tenant_id, product_id) ON DELETE CASCADE,
+    UNIQUE (tenant_id, version_id, product_id)
+);
+
+CREATE INDEX idx_agreement_product_appls_ver ON agreement_product_appls (tenant_id, version_id, product_id);
+
+-- Canonical Apache OFBiz ProductCategory (product-entitymodel.xml) x FFV ProductCategory.yaml:
+-- Formal hierarchical product taxonomy (equipment families, wear-and-tear blacklist, dealer parts criticality & recall groups).
+CREATE TABLE product_categories (
+    product_category_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    product_category_code       VARCHAR(64) NOT NULL CHECK (NULLIF(BTRIM(product_category_code), '') IS NOT NULL),
+    product_category_type_id    VARCHAR(32) NOT NULL CHECK (product_category_type_id IN (
+                                    'EQUIPMENT_FAMILY', 'WEAR_AND_TEAR_BLACKLIST', 'PARTS_CRITICALITY',
+                                    'RECALL_GROUP', 'CATALOG_GROUP'
+                                )),
+    primary_parent_category_id  UUID,
+    category_name               VARCHAR(128) NOT NULL,
+    description                 TEXT,
+    show_in_select              BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (tenant_id, product_category_id),
+    UNIQUE (tenant_id, product_category_code),
+    FOREIGN KEY (tenant_id, primary_parent_category_id) REFERENCES product_categories(tenant_id, product_category_id),
+    CHECK (primary_parent_category_id IS NULL OR primary_parent_category_id <> product_category_id)
+);
+
+CREATE INDEX idx_product_categories_type ON product_categories (tenant_id, product_category_type_id);
+
+-- Canonical Apache OFBiz ProductCategoryMember (product-entitymodel.xml):
+-- Temporal many-to-many membership assigning Products to ProductCategories.
+CREATE TABLE product_category_members (
+    product_category_member_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    product_category_id         UUID NOT NULL REFERENCES product_categories(product_category_id) ON DELETE CASCADE,
+    product_id                  UUID NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    from_date                   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thru_date                   TIMESTAMPTZ,
+    sequence_num                INT NOT NULL DEFAULT 0,
+    quantity                    NUMERIC(12, 4) CHECK (quantity IS NULL OR quantity > 0),
+    comments                    TEXT,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, product_category_id) REFERENCES product_categories(tenant_id, product_category_id) ON DELETE CASCADE,
+    FOREIGN KEY (tenant_id, product_id) REFERENCES products(tenant_id, product_id) ON DELETE CASCADE,
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE (tenant_id, product_category_id, product_id, from_date)
+);
+
+CREATE INDEX idx_product_category_members_prod ON product_category_members (tenant_id, product_id, product_category_id);
 
 -- OFBiz GoodIdentification (replaces unindexed alt_identifiers_json for cross-system part/SKU reverse lookup)
 CREATE TABLE good_identifications (
@@ -786,6 +856,31 @@ CREATE INDEX idx_facility_parties_lookup
     ON facility_parties (tenant_id, facility_id, role_type_id);
 CREATE INDEX idx_facility_parties_party
     ON facility_parties (tenant_id, party_id);
+
+-- Canonical Apache OFBiz / FFV FacilityAssoc (FFV dddml/FacilityAssoc.yaml):
+-- Temporal directed facility topology (e.g. Dealer Yard -> Mobile Service Truck home/replenish, Pad -> Hub, RMA routing).
+CREATE TABLE facility_assocs (
+    facility_assoc_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    facility_id                 UUID NOT NULL REFERENCES facilities(facility_id) ON DELETE CASCADE,
+    facility_id_to              UUID NOT NULL REFERENCES facilities(facility_id) ON DELETE CASCADE,
+    facility_assoc_type_id      VARCHAR(32) NOT NULL CHECK (facility_assoc_type_id IN (
+                                    'SUB_FACILITY', 'REPLENISH_SOURCE', 'MOBILE_TRUCK_HOME', 'RMA_ROUTING_DEST'
+                                )),
+    from_date                   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thru_date                   TIMESTAMPTZ,
+    sequence_num                INT NOT NULL DEFAULT 0,
+    reason                      VARCHAR(255),
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, facility_id) REFERENCES facilities(tenant_id, facility_id) ON DELETE CASCADE,
+    FOREIGN KEY (tenant_id, facility_id_to) REFERENCES facilities(tenant_id, facility_id) ON DELETE CASCADE,
+    CHECK (facility_id <> facility_id_to),
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE (tenant_id, facility_id, facility_id_to, facility_assoc_type_id, from_date)
+);
+
+CREATE INDEX idx_facility_assocs_from ON facility_assocs (tenant_id, facility_id, facility_assoc_type_id);
+CREATE INDEX idx_facility_assocs_to ON facility_assocs (tenant_id, facility_id_to, facility_assoc_type_id);
 
 -- OFBiz FixedAsset (supersedes equipment_assets; adds parent_fixed_asset_id & current_facility_id)
 
@@ -1115,8 +1210,50 @@ CREATE TABLE inventory_transfers (
 CREATE INDEX idx_inventory_transfers_item ON inventory_transfers (tenant_id, inventory_item_id, status_id);
 CREATE INDEX idx_inventory_transfers_fac_to ON inventory_transfers (tenant_id, facility_id_to, status_id);
 
+-- Canonical Apache OFBiz PhysicalInventory (product-entitymodel.xml) x FFV PhysicalInventory.yaml:
+-- Formal cycle-count / dealer $75K minimum parts stocking covenant audit session header.
+CREATE TABLE physical_inventories (
+    physical_inventory_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    physical_inventory_code     VARCHAR(64) NOT NULL CHECK (NULLIF(BTRIM(physical_inventory_code), '') IS NOT NULL),
+    facility_id                 UUID NOT NULL REFERENCES facilities(facility_id),
+    physical_inventory_date     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    party_id                    UUID REFERENCES parties(party_id), -- auditor / counter Party
+    general_comments            TEXT,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, facility_id) REFERENCES facilities(tenant_id, facility_id),
+    FOREIGN KEY (tenant_id, party_id) REFERENCES parties(tenant_id, party_id),
+    UNIQUE (tenant_id, physical_inventory_id),
+    UNIQUE (tenant_id, physical_inventory_code)
+);
+
+CREATE INDEX idx_physical_inventories_fac ON physical_inventories (tenant_id, facility_id, physical_inventory_date DESC);
+
+-- Canonical Apache OFBiz InventoryItemVariance (product-entitymodel.xml) x FFV PhysicalInventory.yaml:
+-- Append-only physical count variance record (shrinkage, damaged, expired lot, found stock) backing CYCLE_COUNT_ADJUST.
+CREATE TABLE inventory_item_variances (
+    inventory_item_variance_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    physical_inventory_id       UUID NOT NULL REFERENCES physical_inventories(physical_inventory_id) ON DELETE CASCADE,
+    inventory_item_id           UUID NOT NULL REFERENCES inventory_items(inventory_item_id),
+    variance_reason_id          VARCHAR(32) NOT NULL CHECK (variance_reason_id IN (
+                                    'VAR_LOST', 'VAR_STOLEN', 'VAR_FOUND', 'VAR_DAMAGED',
+                                    'VAR_EXPIRED_LOT', 'VAR_COUNT_ADJUST'
+                                )),
+    available_to_promise_var    NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    quantity_on_hand_var        NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    comments                    TEXT,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, physical_inventory_id) REFERENCES physical_inventories(tenant_id, physical_inventory_id) ON DELETE CASCADE,
+    FOREIGN KEY (tenant_id, inventory_item_id) REFERENCES inventory_items(tenant_id, inventory_item_id),
+    CHECK (available_to_promise_var <> 0 OR quantity_on_hand_var <> 0),
+    UNIQUE (tenant_id, physical_inventory_id, inventory_item_id)
+);
+
+CREATE INDEX idx_inv_item_variances_item ON inventory_item_variances (tenant_id, inventory_item_id, created_at DESC);
+
 -- OFBiz InventoryItemDetail (product-entitymodel.xml) x FFV InventoryItem.yaml (immutable: true):
--- Append-only spare parts stock ledger with composite trace links to FixedAssetMaint, ItemIssuance, InventoryTransfer & ShipmentReceipt.
+-- Append-only spare parts stock ledger with composite trace links to FixedAssetMaint, ItemIssuance, InventoryTransfer, PhysicalInventory & ShipmentReceipt.
 CREATE TABLE inventory_item_details (
     inventory_item_detail_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id                    UUID NOT NULL REFERENCES tenants(tenant_id),
@@ -1130,6 +1267,7 @@ CREATE TABLE inventory_item_details (
     maint_hist_seq_id            VARCHAR(32),
     item_issuance_id             UUID,
     inventory_transfer_id        UUID,
+    physical_inventory_id        UUID,
     receipt_id                   UUID, -- FK -> shipment_receipts added via ALTER TABLE after shipment_receipts
     return_id                    UUID,
     return_item_seq_id           VARCHAR(20),
@@ -1144,11 +1282,13 @@ CREATE TABLE inventory_item_details (
     FOREIGN KEY (tenant_id, fixed_asset_id, maint_hist_seq_id) REFERENCES fixed_asset_maints(tenant_id, fixed_asset_id, maint_hist_seq_id),
     FOREIGN KEY (tenant_id, item_issuance_id) REFERENCES item_issuances(tenant_id, item_issuance_id),
     FOREIGN KEY (tenant_id, inventory_transfer_id) REFERENCES inventory_transfers(tenant_id, inventory_transfer_id),
+    FOREIGN KEY (tenant_id, physical_inventory_id) REFERENCES physical_inventories(tenant_id, physical_inventory_id),
     UNIQUE (tenant_id, inventory_item_id, inventory_item_detail_seq_id)
 );
 
 CREATE INDEX idx_inv_item_details_time ON inventory_item_details (tenant_id, inventory_item_id, effective_date DESC);
 CREATE INDEX idx_inv_item_details_transfer ON inventory_item_details (tenant_id, inventory_transfer_id) WHERE inventory_transfer_id IS NOT NULL;
+CREATE INDEX idx_inv_item_details_phys_inv ON inventory_item_details (tenant_id, physical_inventory_id) WHERE physical_inventory_id IS NOT NULL;
 CREATE INDEX idx_inv_item_details_receipt ON inventory_item_details (tenant_id, receipt_id) WHERE receipt_id IS NOT NULL;
 
 -- ============================================================================
@@ -1562,14 +1702,14 @@ CREATE INDEX idx_comm_events_recipient ON communication_events
 -- ============================================================================
 -- 8. PostgreSQL Row-Level Security (RLS) — Read/Write-Split 3-Tier FORCE RLS
 -- ============================================================================
--- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 59 tenant tables):
+-- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 65 tenant tables):
 --   app.tenant_id  (UUID)
 --   app.dealer_id  (UUID of dealer party_id; empty string for OEM / Tenant IT / System Agent / elevated Platform Ops)
 --
--- Read-isolation tiers (59/59 tenant tables): 11 Tier A + 35 Tier B + 13 Tier C.
--- Write-authority split (59/59 tenant tables = 236 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
---   * 42 OEM-write-only tables: INSERT/UPDATE/DELETE require app.dealer_id IS NULL (Section 8.8 unified guard).
---   * 14 Dealer/Recipient-controlled writable tables:
+-- Read-isolation tiers (65/65 tenant tables): 11 Tier A + 39 Tier B + 15 Tier C.
+-- Write-authority split (65/65 tenant tables = 260 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
+--   * 46 OEM-write-only tables: INSERT/UPDATE/DELETE require app.dealer_id IS NULL (Section 8.8 unified guard).
+--   * 16 Dealer/Recipient-controlled writable tables:
 --        warranty_claims, claim_line_items, claim_contents,
 --        cust_request_statuses (servicing dealer INSERT DRAFT/SUBMITTED while parent claim DRAFT/SUBMITTED; UPDATE/DELETE OEM-only + trigger),
 --        return_headers (CUSTOMER_RETURN & from_party_id = app.dealer_id & own claim only),
@@ -1579,15 +1719,18 @@ CREATE INDEX idx_comm_events_recipient ON communication_events
 --        inventory_items (owner_party_id = app.dealer_id & NON_SERIAL_INV_ITEM INSERT/UPDATE; DELETE OEM-only),
 --        item_issuances (owner_party_id = app.dealer_id via inventory_items INSERT/UPDATE; DELETE OEM-only),
 --        inventory_transfers (owner_party_id = app.dealer_id via inventory_items + both facilities visible INSERT/UPDATE; DELETE OEM-only),
+--        physical_inventories (dealer INSERT/UPDATE on own facilities.owner_party_id = app.dealer_id; DELETE OEM-only),
+--        inventory_item_variances (dealer INSERT on own inventory_items & own physical_inventories; UPDATE/DELETE OEM-only + trigger),
 --        inventory_item_details (owner_party_id = app.dealer_id via inventory_items INSERT; UPDATE/DELETE OEM-only + trigger),
 --        fixed_asset_maints (servicing_dealer_party_id = app.dealer_id INSERT/UPDATE; DELETE OEM-only),
 --        communication_events (recipient-controlled UPDATE in COM_ENTERED/COM_IN_PROGRESS/COM_COMPLETE; INSERT/DELETE OEM-only).
 --   *  3 Field-appendable tables: fixed_asset_meters, geo_points, fixed_asset_geo_points
 --        (INSERT when parent visible; UPDATE/DELETE OEM-only).
 -- Strictly Acyclic RLS DAG:
---   parties / fixed_assets / agreements / inventory_items / product_prices / supplier_products / party_contact_mechs / lots (0 subqueries)
---   contact_mechs -> facilities, facility_contact_mechs / facility_parties -> facilities -> fixed_assets
---   item_issuances / inventory_transfers -> inventory_items (& facilities), fixed_asset_maints -> fixed_assets
+--   parties / fixed_assets / agreements / inventory_items / product_prices / supplier_products / party_contact_mechs / lots / product_categories / product_category_members (0 subqueries)
+--   agreement_product_appls -> agreement_versions -> agreements
+--   contact_mechs -> facilities, facility_contact_mechs / facility_parties / facility_assocs / physical_inventories -> facilities -> fixed_assets
+--   item_issuances / inventory_transfers / inventory_item_variances -> inventory_items (& facilities / physical_inventories), fixed_asset_maints -> fixed_assets
 --   cust_request_parties / cust_request_statuses / claim_* / return_headers -> warranty_claims -> fixed_assets
 --   return_items / return_statuses / shipment_receipts -> return_headers
 --   data_resource_blobs -> data_resources -> claim_contents -> warranty_claims
@@ -1903,7 +2046,7 @@ CREATE POLICY rls_comm_events_oem_delete ON communication_events FOR DELETE
         AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
     );
 
--- 8.6 Tier B (35 tables): Parent-scoped & resource-scoped FORCE RLS
+-- 8.6 Tier B (39 tables): Parent-scoped & resource-scoped FORCE RLS
 ALTER TABLE facilities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE facilities FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_facilities_select ON facilities FOR SELECT
@@ -2888,14 +3031,155 @@ CREATE POLICY rls_shipment_receipts_select ON shipment_receipts FOR SELECT
         )
     );
 
--- 8.7 Tier C (13 tables): Tenant-scoped SELECT on shared geo, catalog, lot, FX & numbering reference tables (11 + 35 + 13 = 59/59 tenant tables)
+-- V5.0 Tier B tables (4 tables): agreement_product_appls, facility_assocs, physical_inventories, inventory_item_variances
+ALTER TABLE agreement_product_appls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE agreement_product_appls FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_agreement_product_appls_select ON agreement_product_appls FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM agreement_versions av
+                JOIN agreements a ON a.agreement_id = av.agreement_id
+                WHERE av.version_id = agreement_product_appls.version_id
+                  AND a.party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+
+ALTER TABLE facility_assocs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE facility_assocs FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_facility_assocs_select ON facility_assocs FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM facilities f
+                WHERE (f.facility_id = facility_assocs.facility_id OR f.facility_id = facility_assocs.facility_id_to)
+                  AND f.tenant_id = facility_assocs.tenant_id
+            )
+        )
+    );
+
+ALTER TABLE physical_inventories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE physical_inventories FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_physical_inventories_select ON physical_inventories FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM facilities f
+                WHERE f.facility_id = physical_inventories.facility_id
+                  AND f.tenant_id = physical_inventories.tenant_id
+            )
+        )
+    );
+CREATE POLICY rls_physical_inventories_insert ON physical_inventories FOR INSERT
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM facilities f
+                WHERE f.facility_id = physical_inventories.facility_id
+                  AND f.tenant_id = physical_inventories.tenant_id
+                  AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_physical_inventories_update ON physical_inventories FOR UPDATE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM facilities f
+                WHERE f.facility_id = physical_inventories.facility_id
+                  AND f.tenant_id = physical_inventories.tenant_id
+                  AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    )
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM facilities f
+                WHERE f.facility_id = physical_inventories.facility_id
+                  AND f.tenant_id = physical_inventories.tenant_id
+                  AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_physical_inventories_oem_delete ON physical_inventories FOR DELETE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+ALTER TABLE inventory_item_variances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inventory_item_variances FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_inventory_item_variances_select ON inventory_item_variances FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM inventory_items ii
+                WHERE ii.inventory_item_id = inventory_item_variances.inventory_item_id
+                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_inventory_item_variances_insert ON inventory_item_variances FOR INSERT
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR (
+                EXISTS (
+                    SELECT 1 FROM inventory_items ii
+                    WHERE ii.inventory_item_id = inventory_item_variances.inventory_item_id
+                      AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                )
+                AND EXISTS (
+                    SELECT 1 FROM physical_inventories pi
+                    JOIN facilities f ON f.facility_id = pi.facility_id
+                    WHERE pi.physical_inventory_id = inventory_item_variances.physical_inventory_id
+                      AND pi.tenant_id = inventory_item_variances.tenant_id
+                      AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                )
+            )
+        )
+    );
+CREATE POLICY rls_inventory_item_variances_oem_update ON inventory_item_variances FOR UPDATE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    )
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+CREATE POLICY rls_inventory_item_variances_oem_delete ON inventory_item_variances FOR DELETE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+-- 8.7 Tier C (15 tables): Tenant-scoped SELECT on shared geo, catalog, category, lot, FX & numbering reference tables (11 + 39 + 15 = 65/65 tenant tables)
 DO $$
 DECLARE
     tbl TEXT;
 BEGIN
     FOREACH tbl IN ARRAY ARRAY[
         'geos', 'geo_assocs', 'geo_points',
-        'warranty_policy_templates', 'products', 'product_maints', 'good_identifications', 'product_contents',
+        'warranty_policy_templates', 'products', 'product_categories', 'product_category_members',
+        'product_maints', 'good_identifications', 'product_contents',
         'product_assocs', 'standard_repair_times', 'lots', 'uom_conversions_dated', 'document_number_generators'
     ]
     LOOP
@@ -2908,7 +3192,7 @@ BEGIN
     END LOOP;
 END $$;
 
--- 8.8 OEM-write-only guard across all 42 OEM-authoritative tables (INSERT / UPDATE / DELETE require app.dealer_id IS NULL)
+-- 8.8 OEM-write-only guard across all 46 OEM-authoritative tables (INSERT / UPDATE / DELETE require app.dealer_id IS NULL)
 DO $$
 DECLARE
     tbl TEXT;
@@ -2916,10 +3200,10 @@ BEGIN
     FOREACH tbl IN ARRAY ARRAY[
         'parties', 'party_roles', 'party_relationships', 'user_logins', 'party_identifications',
         'contact_mechs', 'party_contact_mechs',
-        'geos', 'geo_assocs', 'agreements', 'agreement_versions', 'agreement_terms', 'agreement_geographical_appls', 'warranty_policy_templates',
+        'geos', 'geo_assocs', 'agreements', 'agreement_versions', 'agreement_terms', 'agreement_geographical_appls', 'agreement_product_appls', 'warranty_policy_templates',
         'annual_quotas', 'sales_transactions',
-        'products', 'product_prices', 'supplier_products', 'product_maints', 'good_identifications', 'product_contents', 'product_assocs', 'standard_repair_times',
-        'facilities', 'facility_contact_mechs', 'facility_parties', 'facility_locations', 'product_facilities', 'lots',
+        'products', 'product_categories', 'product_category_members', 'product_prices', 'supplier_products', 'product_maints', 'good_identifications', 'product_contents', 'product_assocs', 'standard_repair_times',
+        'facilities', 'facility_contact_mechs', 'facility_parties', 'facility_assocs', 'facility_locations', 'product_facilities', 'lots',
         'fixed_assets', 'fixed_asset_idents', 'fixed_asset_registrations', 'asset_warranty_coverages',
         'rule_evaluation_logs', 'cust_request_parties', 'claim_adjudication_overrides', 'return_items', 'shipment_receipts',
         'uom_conversions_dated', 'document_number_generators', 'settlement_documents'
@@ -2953,7 +3237,7 @@ BEGIN
 END $$;
 
 -- ============================================================================
--- 9. Append-Only Immutability Triggers (8 Ledger Tables)
+-- 9. Append-Only Immutability Triggers (9 Ledger Tables)
 -- ============================================================================
 CREATE OR REPLACE FUNCTION prevent_ledger_mutation()
 RETURNS TRIGGER AS $$
@@ -3009,4 +3293,8 @@ CREATE TRIGGER trg_cust_request_statuses_append_only
 
 CREATE TRIGGER trg_shipment_receipts_append_only
     BEFORE UPDATE OR DELETE ON shipment_receipts
+    FOR EACH ROW EXECUTE FUNCTION prevent_ledger_mutation();
+
+CREATE TRIGGER trg_inventory_item_variances_append_only
+    BEFORE UPDATE OR DELETE ON inventory_item_variances
     FOR EACH ROW EXECUTE FUNCTION prevent_ledger_mutation();

@@ -8,6 +8,7 @@
 
 ## 2. 文档索引
 - [文档导航中心](docs/README.md) — 三分钟找到所需文档
+- [业务背景与需求原点](docs/业务背景.md) — 自包含业务入门：北美油田设备经销链条、三大协议坑点与业务→仓库映射
 - [项目概览](docs/项目概览.md) — 双端架构、14 角色路由、3D 管线与跨仓模型
 - [全量文档索引](docs/文档索引.md) — 本仓文档、PoC、GTL 2026 资产与跨仓设计稿
 - [Product Twin PoC 架构与验收](docs/drafts/product-twin-poc/README.md) — 独立前后端分离包驱动 3D PoC（`c8e2cc5`）

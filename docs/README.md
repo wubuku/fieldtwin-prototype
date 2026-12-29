@@ -7,6 +7,7 @@
 
 | 我想…… | 先读 |
 |--------|------|
+| 零门槛搞懂「业务背景与需求原点」（自包含，新人必读） | [业务背景](业务背景.md) |
 | 快速了解项目全貌与 14 角色路由 | [项目概览](项目概览.md) |
 | 查找本仓全部文档、PoC 与 3D 资产 | [文档索引](文档索引.md) |
 | 理解前后端分离 3D 包驱动 PoC 架构（`c8e2cc5`） | [Product Twin PoC README](drafts/product-twin-poc/README.md) |
@@ -19,13 +20,14 @@
 | 层级 | 位置 | 作用 |
 |------|------|------|
 | 入口 | `README.md`、`AGENTS.md`、`docs/README.md` | 人类与 AI Agent 导航入口 |
-| 总览与索引 | `docs/项目概览.md`、`docs/文档索引.md`、`docs/缺口清单.md` | 全局架构地图与缺口追踪 |
+| 总览与索引 | `docs/业务背景.md`、`docs/项目概览.md`、`docs/文档索引.md`、`docs/缺口清单.md` | 业务需求原点、全局架构地图与缺口追踪 |
 | 草稿与 PoC | `docs/drafts/product-twin-poc/`、`docs/drafts/gtl-2026/` | 独立可运行 PoC 与源资产 |
 | 仓内领域真相源 | `docs/architecture/` | 领域模型、DDL、术语表与 Archify |
 
 ## 主题导航
 
-### 架构与原型
+### 业务与架构总览
+- [业务背景与需求原点](业务背景.md) — **自包含入门**：北美油田设备经销链条、阶梯返利/年度考核/质保审批坑点、为什么需要 3D 与业务→仓库映射
 - [项目概览](项目概览.md) — 双端技术栈、路由与 RBAC 矩阵、3D 渲染管线
 - [根目录 README](../README.md) — 桌面端 3 大核心视图快速说明
 
@@ -44,8 +46,8 @@
 - [缺口清单](缺口清单.md)
 
 ## 推荐阅读路径
-- **AI Agent**：`AGENTS.md` → `docs/README.md` → `docs/项目概览.md` → 按任务跳转 `product-twin-poc/README.md` 或跨仓 `GLOSSARY.md`。
-- **前端/全栈开发者**：`docs/项目概览.md` → `docs/drafts/product-twin-poc/README.md`（重点看「架构设计（面向开发者）」）。
+- **首次接触仓库的开发者 / 产品**：`docs/业务背景.md` → `docs/项目概览.md` → `docs/drafts/product-twin-poc/README.md`。
+- **AI Agent**：`AGENTS.md` → `docs/README.md` → `docs/业务背景.md` / `docs/项目概览.md` → 按任务跳转 `product-twin-poc/README.md` 或 `docs/architecture/GLOSSARY.md`。
 
 ## 维护规则
 - 新增文档 → 立即更新 `文档索引.md` 与本文件，并 `git add`。

@@ -18,8 +18,67 @@ import type { WarrantyScenario } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import {
   SAMPLE_AGREEMENT_RULE,
+  evaluateExceptionPolicy,
   evaluateWarrantyAdjudication,
+  type WarrantyLineInput,
 } from '@/domain/rule-engine';
+
+function parseLeadingQty(qtyLabel: string, fallback = 1): number {
+  const match = qtyLabel.match(/[\d.]+/);
+  return match ? Number.parseFloat(match[0]) : fallback;
+}
+
+function buildScenarioEngineLines(scenario: WarrantyScenario): WarrantyLineInput[] {
+  return scenario.lineItems.map((line) => {
+    const qty = parseLeadingQty(line.claimedQty, 1);
+
+    if (line.code.startsWith('TRV-')) {
+      return {
+        line_code: line.code,
+        line_type: 'TRAVEL',
+        claimed_qty: qty,
+        claimed_unit_rate: line.unitRate,
+        round_trip_km: qty,
+      };
+    }
+
+    if (line.code.startsWith('LBR-')) {
+      const srtStandardHours =
+        line.code === 'LBR-FBK-200'
+          ? null
+          : line.code === 'LBR-SRT-442' || line.code === 'LBR-SRT-BF07'
+            ? 1.5
+            : undefined;
+      return {
+        line_code: line.code,
+        line_type: 'LABOR',
+        claimed_qty: qty,
+        claimed_unit_rate: line.unitRate,
+        srt_standard_hours: srtStandardHours,
+        component_group: line.code === 'LBR-ENG-310' ? 'DIESEL_ENGINE' : undefined,
+        part_category: line.code === 'LBR-PM-050' ? 'FILTERS' : undefined,
+      };
+    }
+
+    const componentGroup =
+      line.code === 'KB-V3800-FR09'
+        ? 'DIESEL_ENGINE'
+        : line.code === 'BF-4LTHB7P-ASM07'
+          ? 'CONTROLLER_ECU'
+          : undefined;
+    const partCategory = line.code === 'FLT-G100-PM500' ? 'FILTERS' : undefined;
+
+    return {
+      line_code: line.code,
+      line_type: 'PART',
+      claimed_qty: qty,
+      claimed_unit_rate: line.unitRate,
+      catalog_match_status: scenario.catalogMatchStatus,
+      component_group: componentGroup,
+      part_category: partCategory,
+    };
+  });
+}
 
 export interface AdjudicationVerdictPanelProps {
   readonly scenario: WarrantyScenario;
@@ -156,7 +215,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   scenario,
   coldWeatherOverride,
   onToggleOverride,
-  finalPayout,
+  finalPayout: _finalPayoutProp,
   isSettled,
   onSettle,
   isAppealed = false,
@@ -170,7 +229,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
   const [simulateComeback, setSimulateComeback] = React.useState(false);
 
-  // Single Source of Truth: deterministic rule engine adjudication from 03-sample-agreement-rule.json
+  // Single Source of Truth: pass full PART / LABOR (SRT) / TRAVEL (km) / PASS_THROUGH lines into deterministic rule engine
   const engineEval = React.useMemo(
     () =>
       evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
@@ -180,29 +239,78 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         stock_wait_months: scenario.stockWaitMonths,
         has_maintenance_log: true,
         ocr_min_confidence: 0.994,
-        attached_evidence_types: ['WEATHER_LOG', 'FAILED_PART_PHOTO', 'HOUR_METER_PHOTO', 'WORK_ORDER_PDF'],
-        lines: [
-          {
-            line_code: scenario.partNumber,
-            line_type: 'PART',
-            claimed_qty: 1,
-            claimed_unit_rate: scenario.standardPayout,
-          },
+        attached_evidence_types: [
+          'WEATHER_LOG',
+          'FAILED_PART_PHOTO',
+          'HOUR_METER_PHOTO',
+          'WORK_ORDER_PDF',
+          'MAINTENANCE_LOG',
         ],
+        lines: buildScenarioEngineLines(scenario),
         prior_same_part_claim: simulateComeback
           ? { claim_number: 'WC-2026-0712', days_since_prior_claim: 38, hours_since_prior_claim: 145 }
           : null,
-        exception_request: scenario.supportsColdWeatherOverride
-          ? {
+        exception_request:
+          scenario.supportsColdWeatherOverride && coldWeatherOverride
+            ? {
+                reason_code: 'EX_COLD_WEATHER_EXTRACTION',
+                ambient_temp_celsius: -28,
+                requested_overage_hours: 0.6,
+                requested_delta_amount: scenario.overrideDelta,
+              }
+            : null,
+      }),
+    [scenario, simulateComeback, coldWeatherOverride],
+  );
+
+  // Gate preview for EX_COLD_WEATHER_EXTRACTION (always visible on starter scenario regardless of toggle)
+  const coldGatePreview = React.useMemo(
+    () =>
+      scenario.supportsColdWeatherOverride
+        ? evaluateExceptionPolicy(
+            SAMPLE_AGREEMENT_RULE,
+            {
               reason_code: 'EX_COLD_WEATHER_EXTRACTION',
               ambient_temp_celsius: -28,
               requested_overage_hours: 0.6,
               requested_delta_amount: scenario.overrideDelta,
-            }
-          : null,
-      }),
-    [scenario, simulateComeback],
+            },
+            ['WEATHER_LOG', 'FAILED_PART_PHOTO'],
+          )
+        : null,
+    [scenario],
   );
+
+  const engineLineByCode = React.useMemo(
+    () => new Map(engineEval.lines.map((l) => [l.line_code, l])),
+    [engineEval],
+  );
+
+  const srtDeduction = React.useMemo(
+    () =>
+      engineEval.lines
+        .filter((l) => l.line_type === 'LABOR' && l.status === 'TRUNCATED')
+        .reduce((sum, l) => sum + (l.claimed_amount - l.approved_amount), 0),
+    [engineEval],
+  );
+
+  const travelRetainerDeduction = React.useMemo(
+    () =>
+      engineEval.lines
+        .filter((l) => l.line_type === 'TRAVEL' && l.status === 'TRUNCATED')
+        .reduce((sum, l) => sum + (l.claimed_amount - l.approved_amount), 0),
+    [engineEval],
+  );
+
+  const passThroughTotal = React.useMemo(
+    () =>
+      engineEval.lines
+        .filter((l) => l.status === 'PASS_THROUGH')
+        .reduce((sum, l) => sum + l.claimed_amount, 0),
+    [engineEval],
+  );
+
+  const engineFinalPayout = engineEval.total_approved_amount;
 
   const coldPolicy = SAMPLE_AGREEMENT_RULE.warranty_policy.exception_policies.find(
     (p) => p.reason_code === 'EX_COLD_WEATHER_EXTRACTION',
@@ -229,7 +337,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
       : []),
   ];
 
-  const exceptionGates = (engineEval.exception_evaluation?.gates ?? []).map((gate) => {
+  const exceptionGates = (coldGatePreview?.gates ?? []).map((gate) => {
     if (gate.gate_code === 'AMBIENT_TEMP') {
       return {
         code: gate.gate_code,
@@ -522,6 +630,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               <tbody className="divide-y divide-hairline bg-paper dark:divide-zinc-800 dark:bg-zinc-950">
                 {scenario.lineItems.map((line) => {
                   const zhLine = isZh ? LINE_ITEM_ZH[line.code] : undefined;
+                  const engineLine = engineLineByCode.get(line.code);
+                  const resolvedClaimed = engineLine?.claimed_amount ?? line.claimedAmount;
+                  const resolvedApproved = engineLine?.approved_amount ?? line.approvedAmount;
+                  const isTruncated = engineLine ? engineLine.status === 'TRUNCATED' : line.status === 'CAPPED';
+                  const isRejected = engineLine ? engineLine.status === 'REJECTED' : line.status === 'REJECTED';
+                  const isPassThrough = engineLine ? engineLine.status === 'PASS_THROUGH' : line.status === 'OEM_PASSTHROUGH';
                   const rawNote = zhLine ? zhLine.ruleNote : line.ruleNote;
                   const displayNote = canSeePricing
                     ? rawNote
@@ -534,21 +648,22 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
                           {line.code} · {displayNote}
+                          {engineLine?.pass_through_oem ? ` [${engineLine.pass_through_oem}]` : ''}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">
-                        <div>{canSeePricing ? formatCad(line.claimedAmount) : isZh ? '金额已屏蔽' : 'MASKED'}</div>
+                        <div>{canSeePricing ? formatCad(resolvedClaimed) : isZh ? '金额已屏蔽' : 'MASKED'}</div>
                         <div className="text-[10px]">{line.claimedQty}</div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
                         <div
                           className={cn(
-                            canSeePricing && line.status === 'CAPPED' && 'text-amber-signal',
-                            canSeePricing && line.status === 'REJECTED' && 'text-crimson',
+                            canSeePricing && (isTruncated || isPassThrough) && 'text-amber-signal',
+                            canSeePricing && isRejected && 'text-crimson',
                             !canSeePricing && 'text-slate-muted',
                           )}
                         >
-                          {canSeePricing ? formatCad(line.approvedAmount) : isZh ? '金额已屏蔽' : 'MASKED'}
+                          {canSeePricing ? formatCad(resolvedApproved) : isZh ? '金额已屏蔽' : 'MASKED'}
                         </div>
                         <div className="text-[10px] font-normal text-slate-muted">
                           {line.approvedQty}
@@ -658,6 +773,37 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
       </div>
 
       <div className="mt-6 space-y-4 border-t border-hairline pt-5 dark:border-zinc-800">
+        {canSeePricing && (
+          <div
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[6px] border border-hairline bg-canvas/70 px-3 py-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800 dark:bg-zinc-900/70"
+            data-testid="engine-payout-breakdown"
+          >
+            <span>
+              {isZh ? '基础核定' : 'Base'}:{' '}
+              <strong className="text-ink dark:text-zinc-200">{formatCad(engineEval.base_approved_amount)}</strong>
+            </span>
+            {srtDeduction > 0 && (
+              <span className="text-amber-signal">
+                {isZh ? 'SRT 截断' : 'SRT Cap'}: -{formatCad(srtDeduction)}
+              </span>
+            )}
+            {travelRetainerDeduction > 0 && (
+              <span className="text-amber-signal">
+                {isZh ? '差旅保留金扣除' : 'Travel Retainer'}: -{formatCad(travelRetainerDeduction)}
+              </span>
+            )}
+            {passThroughTotal > 0 && (
+              <span>
+                {isZh ? '原厂穿透追偿' : 'OEM Pass-Through'}: {formatCad(passThroughTotal)}
+              </span>
+            )}
+            {engineEval.override_delta_amount > 0 && (
+              <span className="text-amber-signal">
+                {isZh ? '例外覆写' : 'Override'}: +{formatCad(engineEval.override_delta_amount)}
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex items-baseline justify-between">
           <div>
             <div className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
@@ -670,7 +816,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             )}
           </div>
           <div className="font-mono text-2xl font-semibold tabular-nums text-ink dark:text-zinc-100">
-            {canSeePricing ? formatCad(finalPayout) : isZh ? '金额已屏蔽' : 'PRICING MASKED'}
+            {canSeePricing ? formatCad(engineFinalPayout) : isZh ? '金额已屏蔽' : 'PRICING MASKED'}
           </div>
         </div>
 

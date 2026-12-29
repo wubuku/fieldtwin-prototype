@@ -232,12 +232,15 @@ export function evaluateWarrantyAdjudication(
   const thresholds = rule.warranty_policy.approval_thresholds;
   const fallback = rule.warranty_policy.fallback_policy;
 
-  // 1. Dual-dimension warranty clock (whichever comes first)
-  const monthsPassed = input.months_elapsed <= clock.duration_months;
+  // 1. Dual-dimension warranty clock (whichever comes first, with stock_grace_limit_months penalty)
+  const stockWaitMonths = Math.max(0, input.stock_wait_months ?? 0);
+  const excessStockMonths = round2(
+    Math.max(0, stockWaitMonths - clock.stock_grace_limit_months),
+  );
+  const effectiveMonthsElapsed = round2(input.months_elapsed + excessStockMonths);
+  const monthsPassed = effectiveMonthsElapsed <= clock.duration_months;
   const hoursPassed = input.hours_logged <= clock.max_engine_hours;
-  const stockGracePassed =
-    input.stock_wait_months === undefined ||
-    input.stock_wait_months <= clock.stock_grace_limit_months;
+  const stockGracePassed = excessStockMonths === 0;
   const dualClockPassed = monthsPassed && hoursPassed;
 
   trace.push({
@@ -245,7 +248,7 @@ export function evaluateWarrantyAdjudication(
     clause_ref: 'warranty_policy.coverage_clock.duration_months',
     passed: monthsPassed,
     verdict: monthsPassed ? 'PASS' : 'EXPIRED',
-    detail: `${input.months_elapsed}m vs ${clock.duration_months}m limit (stock grace ${input.stock_wait_months ?? 0}m <= ${clock.stock_grace_limit_months}m: ${stockGracePassed ? 'PASS' : 'EXCEEDED'}).`,
+    detail: `raw=${input.months_elapsed}m + excess_stock=${excessStockMonths}m (stock_wait=${stockWaitMonths}m vs grace=${clock.stock_grace_limit_months}m: ${stockGracePassed ? 'PASS' : 'PENALTY'}) => effective=${effectiveMonthsElapsed}m vs ${clock.duration_months}m limit.`,
   });
   trace.push({
     rule_id: 'WARRANTY_HOUR_CLOCK',
@@ -255,9 +258,11 @@ export function evaluateWarrantyAdjudication(
     detail: `${input.hours_logged}h vs ${clock.max_engine_hours}h limit (whichever_comes_first=true).`,
   });
 
-  // Maintenance log check (>500h)
+  // Maintenance log check (>500h, Fail-Closed)
   const needsPmLog = input.hours_logged > exclusions.require_maintenance_log_above_hours;
-  const pmLogPassed = !needsPmLog || input.has_maintenance_log !== false;
+  const hasMaintenanceLog =
+    input.has_maintenance_log ?? input.attached_evidence_types.includes('MAINTENANCE_LOG');
+  const pmLogPassed = !needsPmLog || hasMaintenanceLog;
   trace.push({
     rule_id: 'WARRANTY_PM_LOG_GATE',
     clause_ref: 'warranty_policy.exclusions.require_maintenance_log_above_hours',
@@ -391,7 +396,44 @@ export function evaluateWarrantyAdjudication(
         rma_required: claimedAmount > thresholds.rma_required_above_part_cost,
       });
     } else if (line.line_type === 'LABOR') {
+      const matchedPassThrough = line.component_group
+        ? rule.warranty_policy.pass_through_oems.find(
+            (p) => p.component_group === line.component_group,
+          )
+        : undefined;
+
+      if (matchedPassThrough) {
+        lineResults.push({
+          line_code: line.line_code,
+          line_type: 'LABOR',
+          status: 'PASS_THROUGH',
+          claimed_amount: claimedAmount,
+          approved_amount: 0,
+          approved_qty: 0,
+          reason_code: `PASS_THROUGH_${matchedPassThrough.oem_name.toUpperCase()}`,
+          pass_through_oem: matchedPassThrough.oem_name,
+          rma_required: false,
+        });
+        allRejected = false;
+        continue;
+      }
+
       allPassThrough = false;
+      if (line.part_category && wearSet.has(line.part_category.toUpperCase())) {
+        lineResults.push({
+          line_code: line.line_code,
+          line_type: 'LABOR',
+          status: 'REJECTED',
+          claimed_amount: claimedAmount,
+          approved_amount: 0,
+          approved_qty: 0,
+          reason_code: 'WEAR_AND_TEAR_EXCLUDED',
+          pass_through_oem: null,
+          rma_required: false,
+        });
+        continue;
+      }
+
       if (comeback.triggered && comeback.action === 'REJECT_LABOR_ONLY') {
         lineResults.push({
           line_code: line.line_code,
@@ -517,6 +559,11 @@ export function evaluateWarrantyAdjudication(
         overrideDeltaAmount > thresholds.first_line_override_cap_amount
           ? 'FOUR_EYES_P10'
           : 'FIRST_LINE_P1';
+    } else {
+      // Fail-closed: denied exception requests MUST NOT fall through to AUTO_APPROVED
+      overrideDeltaAmount = 0;
+      requiresHumanReview = true;
+      reasons.push(`EXCEPTION_DENIED_HUMAN_REVIEW_REQUIRED: ${exceptionEvaluation.reason_code}`);
     }
   }
 

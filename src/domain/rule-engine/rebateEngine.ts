@@ -17,14 +17,19 @@ function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+function sortTiersByMinAmount(tiers: readonly DiscountTier[]): DiscountTier[] {
+  return [...tiers].sort((a, b) => a.min_amount - b.min_amount);
+}
+
 function resolveActiveTier(
   tiers: readonly DiscountTier[],
   qualifyingAmount: number,
   qualifyingUnits?: number,
 ): DiscountTier {
+  const sortedTiers = sortTiersByMinAmount(tiers);
   const safeAmount = Math.max(0, qualifyingAmount);
-  let matched = tiers[0];
-  for (const tier of tiers) {
+  let matched = sortedTiers[0];
+  for (const tier of sortedTiers) {
     const meetsAmount = safeAmount >= tier.min_amount;
     const meetsUnits =
       tier.min_units == null ||
@@ -40,13 +45,25 @@ function resolveActiveTier(
 function computeIncrementalBenefit(
   tiers: readonly DiscountTier[],
   qualifyingAmount: number,
+  activeTier: DiscountTier,
 ): number {
+  const sortedTiers = sortTiersByMinAmount(tiers);
   const safeAmount = Math.max(0, qualifyingAmount);
+  const activeIdx = sortedTiers.findIndex((t) => t.tier_code === activeTier.tier_code);
+  const capIdx = activeIdx >= 0 ? activeIdx : 0;
+
   let total = 0;
-  for (const tier of tiers) {
+  for (let i = 0; i <= capIdx; i += 1) {
+    const tier = sortedTiers[i];
     if (safeAmount <= tier.min_amount) continue;
+    // Tiers above activeTier are never eligible; any volume beyond activeTier.max_amount
+    // remains priced at activeTier.discount_rate_pct (capped by min_units eligibility).
     const upper =
-      tier.max_amount == null ? safeAmount : Math.min(safeAmount, tier.max_amount);
+      i === capIdx
+        ? safeAmount
+        : tier.max_amount == null
+          ? Math.min(safeAmount, sortedTiers[i + 1].min_amount)
+          : Math.min(safeAmount, tier.max_amount);
     const slice = Math.max(0, upper - tier.min_amount);
     total += slice * (tier.discount_rate_pct / 100);
   }
@@ -61,14 +78,15 @@ export function evaluateTierProgram(
 ): RebateProgramEvaluation {
   const safeAmount = Math.max(0, qualifyingAmount);
   const effectiveMethod: TierCalcMethod = calcMethodOverride ?? program.tier_calc_method;
-  const activeTier = resolveActiveTier(program.tiers, safeAmount, qualifyingUnits);
-  const activeIndex = program.tiers.findIndex((t) => t.tier_code === activeTier.tier_code);
+  const sortedTiers = sortTiersByMinAmount(program.tiers);
+  const activeTier = resolveActiveTier(sortedTiers, safeAmount, qualifyingUnits);
+  const activeIndex = sortedTiers.findIndex((t) => t.tier_code === activeTier.tier_code);
   const nextTier =
-    activeIndex >= 0 && activeIndex + 1 < program.tiers.length
-      ? program.tiers[activeIndex + 1]
+    activeIndex >= 0 && activeIndex + 1 < sortedTiers.length
+      ? sortedTiers[activeIndex + 1]
       : null;
 
-  const incrementalBenefit = computeIncrementalBenefit(program.tiers, safeAmount);
+  const incrementalBenefit = computeIncrementalBenefit(sortedTiers, safeAmount, activeTier);
   const cliffRetroactiveBenefit = round2(safeAmount * (activeTier.discount_rate_pct / 100));
   const appliedBenefit =
     effectiveMethod === 'CLIFF_RETROACTIVE'

@@ -373,3 +373,269 @@ describe('External Agent MCP Facade Guardrails (FieldTwin Iron Law)', () => {
     assert.equal(validAppeal.requires_human_signoff, true);
   });
 });
+
+describe('R37 Edge-Case Hardening & Stdio MCP Server E2E', () => {
+  // R37-1: Denied exception on low-amount claim MUST NOT fail-open to AUTO_APPROVED
+  it('1. routes low-amount claim with denied exception to PENDING_HUMAN_REVIEW (never AUTO_APPROVED)', () => {
+    const result = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R37-LOW-DENIED-EX',
+      months_elapsed: 10,
+      hours_logged: 350, // <= 500h so PM log not required
+      attached_evidence_types: ['WORK_ORDER_PDF', 'FAILED_PART_PHOTO'], // missing WEATHER_LOG
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+      exception_request: {
+        reason_code: 'EX_COLD_WEATHER_EXTRACTION',
+        ambient_temp_celsius: -28,
+        requested_overage_hours: 0.6,
+        requested_delta_amount: 142.5,
+      },
+    });
+
+    assert.equal(result.exception_evaluation?.eligible, false);
+    assert.equal(result.override_delta_amount, 0);
+    assert.equal(result.total_approved_amount, 300);
+    assert.equal(result.verdict, 'PENDING_HUMAN_REVIEW');
+    assert.equal(result.approval_tier_required, 'FIRST_LINE_P1');
+  });
+
+  // R37-2: stock_grace_limit_months penalty participates in dual-dimension calendar clock
+  it('2. adds excess stock_wait_months beyond stock_grace_limit_months into effectiveMonthsElapsed', () => {
+    const expiredByStockPenalty = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R37-STOCK-GRACE',
+      months_elapsed: 23,
+      stock_wait_months: 8, // 2m over 6m grace -> effective 25m > 24m
+      hours_logged: 400,
+      attached_evidence_types: ['WORK_ORDER_PDF'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+
+    assert.equal(expiredByStockPenalty.dual_clock_passed, false);
+    assert.equal(expiredByStockPenalty.verdict, 'AUTO_REJECTED');
+    assert.equal(expiredByStockPenalty.total_approved_amount, 0);
+    const calTrace = expiredByStockPenalty.trace.find((t) => t.rule_id === 'WARRANTY_CALENDAR_CLOCK');
+    assert.ok(calTrace);
+    assert.equal(calTrace.passed, false);
+    assert.ok(calTrace.detail.includes('excess_stock=2m'));
+    assert.ok(calTrace.detail.includes('effective=25m'));
+  });
+
+  // R37-3: >500h PM log gate is Fail-Closed when has_maintenance_log omitted and MAINTENANCE_LOG absent
+  it('3. enforces Fail-Closed >500h maintenance log gate when has_maintenance_log is omitted', () => {
+    const missingPm = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R37-PM-FAILCLOSED',
+      months_elapsed: 12,
+      hours_logged: 1_200,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+
+    const pmTrace = missingPm.trace.find((t) => t.rule_id === 'WARRANTY_PM_LOG_GATE');
+    assert.ok(pmTrace);
+    assert.equal(pmTrace.passed, false);
+    assert.equal(pmTrace.verdict, 'MISSING_PM_LOG');
+    assert.equal(missingPm.verdict, 'PENDING_HUMAN_REVIEW');
+    assert.ok(missingPm.reasons.includes('MAINTENANCE_LOG_MISSING_ABOVE_500H'));
+
+    // Passing MAINTENANCE_LOG in attached_evidence_types satisfies the gate without explicit boolean
+    const withEvidencePm = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R37-PM-EVIDENCE',
+      months_elapsed: 12,
+      hours_logged: 1_200,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'MAINTENANCE_LOG'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+    const pmTraceOk = withEvidencePm.trace.find((t) => t.rule_id === 'WARRANTY_PM_LOG_GATE');
+    assert.ok(pmTraceOk);
+    assert.equal(pmTraceOk.passed, true);
+    assert.equal(withEvidencePm.verdict, 'AUTO_APPROVED');
+  });
+
+  // R37-4: INCREMENTAL rebate respects min_units cap and unsorted tiers
+  it('4. caps INCREMENTAL rebate at activeTier (min_units) and handles unsorted tiers safely', () => {
+    // WHOLEGOODS_FY26 in 03-sample-agreement-rule.json: T1 (0..750k, 0u, 2%), T2 (750k..1.5M, 10u, 4%), T3 (1.5M+, 20u, 6%)
+    // Case A: $1,600,000 with only 8 units (< T2 10 units & < T3 20 units) -> capped at T1 (2.0%) = $32,000
+    const cappedAtT1 = evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+      programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          qualifying_amount: 1_600_000,
+          qualifying_units: 8,
+          calc_method_override: 'INCREMENTAL',
+        },
+      ],
+    });
+    assert.equal(cappedAtT1.programs[0].active_tier.tier_code, 'T1_BASE');
+    assert.equal(cappedAtT1.programs[0].incremental_benefit, 32_000);
+    assert.equal(cappedAtT1.programs[0].applied_benefit, 32_000);
+
+    // Case B: $1,600,000 with 10 units (meets T2 10 units, fails T3 20 units) -> capped at T2 (4.0%)
+    // 750k * 2% (15k) + 850k * 4% (34k) = $49,000 (NOT $51,000 with T3 6% on top $100k)
+    const cappedAtT2 = evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+      programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          qualifying_amount: 1_600_000,
+          qualifying_units: 10,
+          calc_method_override: 'INCREMENTAL',
+        },
+      ],
+    });
+    assert.equal(cappedAtT2.programs[0].active_tier.tier_code, 'T2_REGIONAL');
+    assert.equal(cappedAtT2.programs[0].incremental_benefit, 49_000);
+    assert.equal(cappedAtT2.programs[0].applied_benefit, 49_000);
+
+    // Case C: Unsorted tiers copy-sorted safely without mutating input
+    const unsortedRule = {
+      ...SAMPLE_AGREEMENT_RULE,
+      discount_policy: {
+        tier_programs: [
+          {
+            ...SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs[0],
+            tiers: [
+              SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs[0].tiers[2],
+              SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs[0].tiers[0],
+              SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs[0].tiers[1],
+            ],
+          },
+        ],
+      },
+    };
+    const fromUnsorted = evaluateRebatePrograms(unsortedRule, {
+      programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          qualifying_amount: 1_600_000,
+          qualifying_units: 10,
+          calc_method_override: 'INCREMENTAL',
+        },
+      ],
+    });
+    assert.equal(fromUnsorted.programs[0].active_tier.tier_code, 'T2_REGIONAL');
+    assert.equal(fromUnsorted.programs[0].applied_benefit, 49_000);
+    // Input tiers order remained untouched
+    assert.equal(unsortedRule.discount_policy.tier_programs[0].tiers[0].tier_code, 'T3_PREMIER');
+  });
+
+  // R37-5: Stdio JSON-RPC 2.0 MCP server E2E subprocess test
+  it('5. runs src/domain/mcp/server.ts over stdio for initialize, tools/list, valid call, and ACTIVE block', async () => {
+    const { spawn } = await import('node:child_process');
+    const procMod = await import('node:process');
+
+    const child = spawn(procMod.default.execPath, ['src/domain/mcp/server.ts'], {
+      cwd: procMod.default.cwd(),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    const responses: Array<Record<string, unknown>> = [];
+    let buffer = '';
+    let stderrText = '';
+
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      stderrText += chunk;
+    });
+
+    const done = new Promise<void>((resolve, reject) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        buffer += chunk;
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          responses.push(JSON.parse(trimmed) as Record<string, unknown>);
+          if (responses.length >= 4) {
+            child.stdin.end();
+          }
+        }
+      });
+      child.on('error', reject);
+      child.on('close', () => resolve());
+    });
+
+    const send = (payload: unknown) => {
+      child.stdin.write(`${JSON.stringify(payload)}\n`);
+    };
+
+    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
+    send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    send({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: {
+        name: 'fieldtwin_evaluate_rebate_simulation',
+        arguments: {
+          programs: [{ program_code: 'WHOLEGOODS_FY26', qualifying_amount: 1_550_000, qualifying_units: 22 }],
+        },
+      },
+    });
+    send({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'fieldtwin_prepare_agreement_draft_diff',
+        arguments: {
+          agreement_code: 'AGR-CA-2026-PH01',
+          base_version: 2,
+          requested_status: 'ACTIVE',
+          proposed_changes: [
+            {
+              json_pointer: '/warranty_policy/labor_reimbursement/approved_hourly_rate',
+              old_value: 125,
+              new_value: 135,
+              pdf_page: 14,
+              pdf_section: 'Schedule B §2.1',
+              verbatim_quote: 'Approved warranty labor rate shall be CAD $135.00/hr.',
+              ocr_confidence: 0.992,
+            },
+          ],
+        },
+      },
+    });
+
+    await done;
+    assert.equal(stderrText, '');
+    assert.equal(responses.length, 4);
+
+    // 1. initialize
+    const initResp = responses[0] as { id: number; result: { serverInfo: { name: string } } };
+    assert.equal(initResp.id, 1);
+    assert.equal(initResp.result.serverInfo.name, 'fieldtwin-deterministic-mcp');
+
+    // 2. tools/list
+    const listResp = responses[1] as { id: number; result: { tools: Array<{ name: string }> } };
+    assert.equal(listResp.id, 2);
+    assert.equal(listResp.result.tools.length, 4);
+
+    // 3. valid simulation call
+    const simResp = responses[2] as {
+      id: number;
+      result: { isError: boolean; structuredContent: { combined_benefit: number } };
+    };
+    assert.equal(simResp.id, 3);
+    assert.equal(simResp.result.isError, false);
+    assert.equal(simResp.result.structuredContent.combined_benefit, 93_000);
+
+    // 4. forbidden ACTIVE activation blocked
+    const blockResp = responses[3] as {
+      id: number;
+      result: { isError: boolean; structuredContent: { ok: boolean; error_code: string } };
+    };
+    assert.equal(blockResp.id, 4);
+    assert.equal(blockResp.result.isError, true);
+    assert.equal(blockResp.result.structuredContent.ok, false);
+    assert.equal(blockResp.result.structuredContent.error_code, 'FORBIDDEN_DIRECT_ACTIVATION');
+  });
+});

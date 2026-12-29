@@ -21,6 +21,7 @@
 ```bash
 # 桌面端原型与确定性规则引擎测试（端口 5179）
 npm run typecheck && npm test && npm run build
+npm run mcp:server   # 零依赖 Stdio JSON-RPC 2.0 MCP Server
 npm run dev
 
 # 移动端原型（端口 5181）

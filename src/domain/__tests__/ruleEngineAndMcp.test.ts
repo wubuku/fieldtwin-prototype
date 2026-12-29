@@ -638,4 +638,81 @@ describe('R37 Edge-Case Hardening & Stdio MCP Server E2E', () => {
     assert.equal(blockResp.result.structuredContent.ok, false);
     assert.equal(blockResp.result.structuredContent.error_code, 'FORBIDDEN_DIRECT_ACTIVATION');
   });
+
+  // R37-6: Importing handleJsonRpcMessage from server.ts must not attach stdin / hang process
+  it('6. safely imports handleJsonRpcMessage from server.ts without auto-starting stdio listener', async () => {
+    const { handleJsonRpcMessage } = await import('../mcp/server.ts');
+    const resp = handleJsonRpcMessage({ jsonrpc: '2.0', id: 99, method: 'ping' }) as {
+      id: number;
+      result: Record<string, unknown>;
+    };
+    assert.equal(resp.id, 99);
+    assert.deepEqual(resp.result, {});
+  });
+
+  // R38-7: L3 PowerHaus FY26 ST-4420-12V direct claim + Kubota DIESEL_ENGINE pass-through routing
+  it('7. runs L3 PowerHaus FY26 direct ST-4420-12V claim and Kubota DIESEL_ENGINE pass-through routing', () => {
+    const kubotaPassThrough = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R38-L3-KUBOTA',
+      months_elapsed: 14.0,
+      hours_logged: 1_120.0,
+      has_maintenance_log: true,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'MAINTENANCE_LOG'],
+      lines: [
+        {
+          line_code: 'OEM-KB-V3800',
+          line_type: 'PART',
+          component_group: 'DIESEL_ENGINE',
+          catalog_match_status: 'BOM_MATCHED',
+          claimed_qty: 1,
+          claimed_unit_rate: 1_850,
+        },
+        {
+          line_code: 'LBR-KB-V3800',
+          line_type: 'LABOR',
+          component_group: 'DIESEL_ENGINE',
+          claimed_qty: 4.0,
+          claimed_unit_rate: 125,
+          srt_standard_hours: 4.0,
+        },
+      ],
+    });
+    assert.equal(kubotaPassThrough.dual_clock_passed, true);
+    assert.equal(kubotaPassThrough.lines[0].status, 'PASS_THROUGH');
+    assert.equal(kubotaPassThrough.lines[0].pass_through_oem, 'Kubota');
+    assert.equal(kubotaPassThrough.lines[0].approved_amount, 0);
+  });
+
+  // R38-8: L0 uncataloged part (IGN-MOD-750) with missing SRT triggers fallback_policy (2.0h cap + human review)
+  it('8. routes L0 uncataloged part IGN-MOD-750 with missing SRT through fallback_policy default cap', () => {
+    const l0Fallback = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R38-L0-FALLBACK',
+      months_elapsed: 9.4,
+      hours_logged: 648.2,
+      has_maintenance_log: true,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'MAINTENANCE_LOG'],
+      lines: [
+        {
+          line_code: 'IGN-MOD-750',
+          line_type: 'PART',
+          catalog_match_status: 'UNCATALOGED',
+          claimed_qty: 1,
+          claimed_unit_rate: 220,
+        },
+        {
+          line_code: 'LBR-L0-IGN',
+          line_type: 'LABOR',
+          catalog_match_status: 'WHOLE_UNIT',
+          claimed_qty: 3.5,
+          claimed_unit_rate: 125,
+          srt_standard_hours: null,
+        },
+      ],
+    });
+    assert.equal(l0Fallback.dual_clock_passed, true);
+    assert.equal(l0Fallback.verdict, 'PENDING_HUMAN_REVIEW');
+    assert.equal(l0Fallback.lines[0].status, 'PENDING_HUMAN_REVIEW');
+    assert.equal(l0Fallback.lines[1].approved_qty, 2.0);
+    assert.equal(l0Fallback.lines[1].approved_amount, 250);
+  });
 });

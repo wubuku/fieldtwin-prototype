@@ -14,7 +14,6 @@ export interface UseWarrantyAdjudicationResult {
   readonly selectScenario: (id: ScenarioId) => void;
   readonly coldWeatherOverride: boolean;
   readonly toggleColdWeatherOverride: () => void;
-  readonly finalPayout: number;
   readonly settledScenarios: Readonly<Record<string, boolean>>;
   readonly settleCurrentScenario: () => void;
   readonly appealedScenarios: Readonly<Record<string, boolean>>;
@@ -72,12 +71,6 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
     }));
   };
 
-  const finalPayout = useMemo(() => {
-    if (scenario.supportsColdWeatherOverride && coldWeatherOverride) {
-      return scenario.standardPayout + scenario.overrideDelta;
-    }
-    return scenario.standardPayout;
-  }, [scenario, coldWeatherOverride]);
 
   const settleCurrentScenario = () => {
     setSettledScenarios((prev) => ({ ...prev, [scenario.id]: true }));
@@ -99,7 +92,6 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
     selectScenario,
     coldWeatherOverride,
     toggleColdWeatherOverride,
-    finalPayout,
     settledScenarios,
     settleCurrentScenario,
     appealedScenarios,

@@ -32,7 +32,6 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
     selectScenario,
     coldWeatherOverride,
     toggleColdWeatherOverride,
-    finalPayout,
     settledScenarios,
     settleCurrentScenario,
     appealedScenarios,
@@ -96,7 +95,6 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             scenario={scenario}
             coldWeatherOverride={coldWeatherOverride}
             onToggleOverride={toggleColdWeatherOverride}
-            finalPayout={finalPayout}
             isSettled={Boolean(settledScenarios[scenario.id])}
             onSettle={settleCurrentScenario}
             isAppealed={Boolean(appealedScenarios[scenario.id])}

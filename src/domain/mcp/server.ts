@@ -11,6 +11,7 @@
 
 import * as readline from 'node:readline';
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import {
   MCP_TOOL_HANDLERS,
   MCP_TOOL_MANIFEST,
@@ -207,7 +208,7 @@ export function handleJsonRpcMessage(raw: unknown): JsonRpcResponse | null {
   return makeError(id, -32601, `Method not found: ${req.method}`);
 }
 
-function startStdioServer(): void {
+export function startStdioServer(): void {
   const rl = readline.createInterface({
     input: process.stdin,
     crlfDelay: Infinity,
@@ -233,4 +234,7 @@ function startStdioServer(): void {
   });
 }
 
-startStdioServer();
+const entryHref = process.argv[1] ? pathToFileURL(process.argv[1]).href : null;
+if (entryHref === import.meta.url) {
+  startStdioServer();
+}

@@ -615,13 +615,13 @@ export const OFFLINE_PACKS = [
     id: 'bom',
     titleEn: 'G100-T4F 3D Cutaway & SupplierProduct Ref',
     titleZh: 'G100-T4F 3D 剖面与供应商料号包',
-    meta: 'V5.3 · 18.2 MB',
+    meta: 'V5.4 · 18.2 MB',
   },
   {
     id: 'srt',
     titleEn: 'SRT & ProductMaint PM Templates (FY26)',
     titleZh: 'SRT 工时与 ProductMaint 保养模板（FY26）',
-    meta: 'V5.3 · 1.4 MB',
+    meta: 'V5.4 · 1.4 MB',
   },
   {
     id: 'fleet',

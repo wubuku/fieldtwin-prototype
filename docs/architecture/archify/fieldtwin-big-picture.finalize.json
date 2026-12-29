@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "explainer",
   "quality": "showcase",
-  "startedAt": "2026-12-28T15:51:16.956Z",
+  "startedAt": "2026-12-29T14:20:29.613Z",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "4f1dd2d0f1de3c0fb25095392673f71353f23d9388b11c2c5add8dcc2078c762",
-    "bytes": 18135
+    "sha256": "6bb6104d3863f5395228780e255dbcde9294f96e09acbd519093d20f539e2680",
+    "bytes": 20315
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "3f5330be51fe2435bd5adbff36e31748f5703b525a45f1d45d82b22a82ff3920",
-    "bytes": 1692021
+    "sha256": "e55c7537e75cf51b19da811ad9b664c3664bab16a94be59ee963f43aab6b0cbd",
+    "bytes": 1707800
   },
   "stages": {
     "browser-check": {
@@ -35,8 +35,6 @@
         "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
         "--quality",
         "showcase",
-        "--repo-root",
-        "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype",
         "--json"
       ],
       "receipt": {
@@ -44,8 +42,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "4f1dd2d0f1de3c0fb25095392673f71353f23d9388b11c2c5add8dcc2078c762",
-          "bytes": 18135
+          "sha256": "6bb6104d3863f5395228780e255dbcde9294f96e09acbd519093d20f539e2680",
+          "bytes": 20315
         },
         "validation": {
           "checksPassed": 4,
@@ -60,7 +58,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 638,
+      "durationMs": 697,
       "command": [
         "/Users/yangjiefeng/.nvm/versions/node/v24.21.0/bin/node",
         "/Users/yangjiefeng/.agents/skills/archify/bin/archify.mjs",
@@ -70,20 +68,18 @@
         "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
         "--quality",
         "showcase",
-        "--repo-root",
-        "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "5d794e92-a6f6-4b4a-939c-27c752408f8f",
+        "receiptId": "f9fb7e46-5dde-420e-bdf0-4da6ba2a40dc",
         "ok": true,
         "command": "deliver",
         "type": "explainer",
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
         "output": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
         "explainer": {
-          "preparedSha256": "4ec37f25962686418703c638d22f497cea6071c625963966258c6e59a45e8ff9",
+          "preparedSha256": "4630dc999b2f617c7a568aa70a25ca47ad79bd5032c66d35511ed5e335c5a027",
           "dependencies": [
             {
               "kind": "diagram-spec",
@@ -97,8 +93,8 @@
               "id": "domain-erd",
               "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-domain-model.erd.json",
               "relativePath": "fieldtwin-domain-model.erd.json",
-              "sha256": "d09394fa06898cb94efd2e114875049c9e01ad1d17aff9d74e42abe0ed264ddb",
-              "bytes": 16042
+              "sha256": "9905d28c799e624a1657ebcb169e6d8ed995ca8d07d8247ef761b2ad2c27b734",
+              "bytes": 16136
             },
             {
               "kind": "diagram-spec",
@@ -110,12 +106,12 @@
           ]
         },
         "specification": {
-          "sha256": "4f1dd2d0f1de3c0fb25095392673f71353f23d9388b11c2c5add8dcc2078c762",
-          "bytes": 18135
+          "sha256": "6bb6104d3863f5395228780e255dbcde9294f96e09acbd519093d20f539e2680",
+          "bytes": 20315
         },
         "artifact": {
-          "sha256": "3f5330be51fe2435bd5adbff36e31748f5703b525a45f1d45d82b22a82ff3920",
-          "bytes": 1692021
+          "sha256": "e55c7537e75cf51b19da811ad9b664c3664bab16a94be59ee963f43aab6b0cbd",
+          "bytes": 1707800
         },
         "validation": {
           "checksPassed": 4,
@@ -129,18 +125,60 @@
           {
             "code": "explainer/writing-sentence-length",
             "severity": "warning",
-            "message": "Sentence has 79 reading units, above the configured zh limit of 50.",
+            "message": "Sentence has 89 reading units, above the configured zh limit of 50.",
             "subject": {
-              "line": 90,
+              "line": 96,
               "component": "prose",
               "panelId": "conceptual-domain-model",
               "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md"
             },
             "evidence": {
               "rule": "sentence-length",
-              "reason": "Sentence has 79 reading units, above the configured zh limit of 50.",
+              "reason": "Sentence has 89 reading units, above the configured zh limit of 50.",
               "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
-              "units": 79,
+              "units": 89,
+              "limit": 50
+            },
+            "supportedFixes": [
+              "Split at a logical action or condition boundary while preserving qualifications and causal links."
+            ]
+          },
+          {
+            "code": "explainer/writing-sentence-length",
+            "severity": "warning",
+            "message": "Sentence has 55 reading units, above the configured zh limit of 50.",
+            "subject": {
+              "line": 157,
+              "component": "list",
+              "panelId": "reflection-roadmap",
+              "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md"
+            },
+            "evidence": {
+              "rule": "sentence-length",
+              "reason": "Sentence has 55 reading units, above the configured zh limit of 50.",
+              "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
+              "units": 55,
+              "limit": 50
+            },
+            "supportedFixes": [
+              "Split at a logical action or condition boundary while preserving qualifications and causal links."
+            ]
+          },
+          {
+            "code": "explainer/writing-sentence-length",
+            "severity": "warning",
+            "message": "Sentence has 59 reading units, above the configured zh limit of 50.",
+            "subject": {
+              "line": 158,
+              "component": "list",
+              "panelId": "reflection-roadmap",
+              "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md"
+            },
+            "evidence": {
+              "rule": "sentence-length",
+              "reason": "Sentence has 59 reading units, above the configured zh limit of 50.",
+              "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
+              "units": 59,
               "limit": 50
             },
             "supportedFixes": [
@@ -160,12 +198,12 @@
           "reason": "disabled"
         }
       },
-      "stderr": "archify: Sentence has 79 reading units, above the configured zh limit of 50."
+      "stderr": "archify: Sentence has 89 reading units, above the configured zh limit of 50.\narchify: Sentence has 55 reading units, above the configured zh limit of 50.\narchify: Sentence has 59 reading units, above the configured zh limit of 50."
     },
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 329,
+      "durationMs": 346,
       "command": [
         "/Users/yangjiefeng/.nvm/versions/node/v24.21.0/bin/node",
         "/Users/yangjiefeng/.agents/skills/archify/bin/archify.mjs",
@@ -178,15 +216,15 @@
         "file": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
         "family": "explainer",
         "artifact": {
-          "sha256": "3f5330be51fe2435bd5adbff36e31748f5703b525a45f1d45d82b22a82ff3920",
-          "bytes": 1692021
+          "sha256": "e55c7537e75cf51b19da811ad9b664c3664bab16a94be59ee963f43aab6b0cbd",
+          "bytes": 1707800
         },
         "checks": [
           {
             "name": "explainer_structure",
             "ok": true,
             "details": [
-              "136 unique DOM IDs"
+              "142 unique DOM IDs"
             ]
           },
           {
@@ -225,7 +263,7 @@
               "id": "fieldtwin-arch",
               "receipt": {
                 "ok": true,
-                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-AgRh0i/child.html",
+                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-sTIWc3/child.html",
                 "artifact": {
                   "sha256": "54be5de1433a11bccbf91d3b182931c9cfe8ea7c604c5c2db17ef3dad658abea",
                   "bytes": 845127
@@ -407,10 +445,10 @@
               "id": "domain-erd",
               "receipt": {
                 "ok": true,
-                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-05YOPF/child.html",
+                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-z7VqK6/child.html",
                 "artifact": {
-                  "sha256": "b9ffc5a41a021d136ef9831471f0cfe0feb10472e95437f657438668b3baf722",
-                  "bytes": 905383
+                  "sha256": "697eae3f8f8f1bd47124890c17dadb9e71f90dc5dbe5aab7e985ce67bc65915b",
+                  "bytes": 905953
                 },
                 "checks": [
                   {
@@ -477,10 +515,10 @@
                     "containerBorderRuns": 0,
                     "labelRouteClearanceIssues": 0,
                     "labelCanvasOverflowIssues": 0,
-                    "minLabelRouteClearance": 5.7,
+                    "minLabelRouteClearance": 7.9,
                     "desktopReadabilityIssues": 0,
                     "viewportHeightIssues": 0,
-                    "minProjectedNodeTextPx": 6.131868131868132,
+                    "minProjectedNodeTextPx": 6.052060737527116,
                     "maxBends": 2,
                     "routesOverSuggestedBends": 0,
                     "maxStretch": 1,
@@ -521,7 +559,7 @@
                       "id": "tenant"
                     },
                     "minimumSourceTextPx": 9,
-                    "minimumProjectedTextPx": 6.131868131868132,
+                    "minimumProjectedTextPx": 6.052060737527116,
                     "semanticTextCount": 190
                   },
                   "issues": []
@@ -532,7 +570,7 @@
               "id": "warranty-flow",
               "receipt": {
                 "ok": true,
-                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-jyoae9/child.html",
+                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-altSkc/child.html",
                 "artifact": {
                   "sha256": "5517508462756d120c670199c3e2a8c4bf435f40aa5c1882cb839c58e76b6c2d",
                   "bytes": 835784
@@ -659,7 +697,7 @@
         },
         "diagnostics": [],
         "provenance": "current",
-        "deliveryReceiptId": "5d794e92-a6f6-4b4a-939c-27c752408f8f"
+        "deliveryReceiptId": "f9fb7e46-5dde-420e-bdf0-4da6ba2a40dc"
       }
     }
   },
@@ -671,18 +709,60 @@
     {
       "code": "explainer/writing-sentence-length",
       "severity": "warning",
-      "message": "Sentence has 79 reading units, above the configured zh limit of 50.",
+      "message": "Sentence has 89 reading units, above the configured zh limit of 50.",
       "subject": {
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-        "line": 90,
+        "line": 96,
         "component": "prose",
         "panelId": "conceptual-domain-model"
       },
       "evidence": {
-        "reason": "Sentence has 79 reading units, above the configured zh limit of 50.",
+        "reason": "Sentence has 89 reading units, above the configured zh limit of 50.",
         "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
         "rule": "sentence-length",
-        "units": 79,
+        "units": 89,
+        "limit": 50
+      },
+      "supportedFixes": [
+        "Split at a logical action or condition boundary while preserving qualifications and causal links."
+      ]
+    },
+    {
+      "code": "explainer/writing-sentence-length",
+      "severity": "warning",
+      "message": "Sentence has 55 reading units, above the configured zh limit of 50.",
+      "subject": {
+        "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
+        "line": 157,
+        "component": "list",
+        "panelId": "reflection-roadmap"
+      },
+      "evidence": {
+        "reason": "Sentence has 55 reading units, above the configured zh limit of 50.",
+        "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
+        "rule": "sentence-length",
+        "units": 55,
+        "limit": 50
+      },
+      "supportedFixes": [
+        "Split at a logical action or condition boundary while preserving qualifications and causal links."
+      ]
+    },
+    {
+      "code": "explainer/writing-sentence-length",
+      "severity": "warning",
+      "message": "Sentence has 59 reading units, above the configured zh limit of 50.",
+      "subject": {
+        "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
+        "line": 158,
+        "component": "list",
+        "panelId": "reflection-roadmap"
+      },
+      "evidence": {
+        "reason": "Sentence has 59 reading units, above the configured zh limit of 50.",
+        "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
+        "rule": "sentence-length",
+        "units": 59,
         "limit": 50
       },
       "supportedFixes": [
@@ -695,8 +775,8 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-28T15:51:18.033Z",
-  "durationMs": 1077,
+  "finishedAt": "2026-12-29T14:20:30.948Z",
+  "durationMs": 1335,
   "update": {
     "status": "unavailable",
     "installedVersion": null,
@@ -706,6 +786,6 @@
     "source": null,
     "noticeRequired": false,
     "noticeText": null,
-    "reason": "timeout"
+    "reason": "cache-valid"
   }
 }

@@ -84,7 +84,6 @@ export interface AdjudicationVerdictPanelProps {
   readonly scenario: WarrantyScenario;
   readonly coldWeatherOverride: boolean;
   readonly onToggleOverride: () => void;
-  readonly finalPayout: number;
   readonly isSettled: boolean;
   readonly onSettle: () => void;
   readonly isAppealed?: boolean;
@@ -215,7 +214,6 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   scenario,
   coldWeatherOverride,
   onToggleOverride,
-  finalPayout: _finalPayoutProp,
   isSettled,
   onSettle,
   isAppealed = false,
@@ -229,6 +227,18 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
   const [simulateComeback, setSimulateComeback] = React.useState(false);
 
+  // Prototype scenario-derived evidence list; production API reads claim_contents.evidence_type from PostgreSQL
+  const scenarioEvidenceTypes = React.useMemo(() => {
+    const evidence: string[] = ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'FAILED_PART_PHOTO'];
+    if (scenario.supportsColdWeatherOverride) {
+      evidence.push('WEATHER_LOG');
+    }
+    if (scenario.id !== 'filter' || isAppealed) {
+      evidence.push('MAINTENANCE_LOG');
+    }
+    return evidence;
+  }, [scenario.id, scenario.supportsColdWeatherOverride, isAppealed]);
+
   // Single Source of Truth: pass full PART / LABOR (SRT) / TRAVEL (km) / PASS_THROUGH lines into deterministic rule engine
   const engineEval = React.useMemo(
     () =>
@@ -237,15 +247,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         months_elapsed: scenario.monthsElapsed,
         hours_logged: scenario.hoursLogged,
         stock_wait_months: scenario.stockWaitMonths,
-        has_maintenance_log: true,
         ocr_min_confidence: 0.994,
-        attached_evidence_types: [
-          'WEATHER_LOG',
-          'FAILED_PART_PHOTO',
-          'HOUR_METER_PHOTO',
-          'WORK_ORDER_PDF',
-          'MAINTENANCE_LOG',
-        ],
+        attached_evidence_types: scenarioEvidenceTypes,
         lines: buildScenarioEngineLines(scenario),
         prior_same_part_claim: simulateComeback
           ? { claim_number: 'WC-2026-0712', days_since_prior_claim: 38, hours_since_prior_claim: 145 }
@@ -260,7 +263,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               }
             : null,
       }),
-    [scenario, simulateComeback, coldWeatherOverride],
+    [scenario, scenarioEvidenceTypes, simulateComeback, coldWeatherOverride],
   );
 
   // Gate preview for EX_COLD_WEATHER_EXTRACTION (always visible on starter scenario regardless of toggle)

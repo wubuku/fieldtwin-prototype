@@ -28,6 +28,7 @@ declare module 'node:readline' {
 
 declare module 'node:process' {
   const proc: {
+    readonly argv: readonly string[];
     readonly stdin: unknown;
     readonly stdout: {
       write(chunk: string): boolean;
@@ -39,6 +40,10 @@ declare module 'node:process' {
     cwd(): string;
   };
   export default proc;
+}
+
+declare module 'node:url' {
+  export function pathToFileURL(path: string): { readonly href: string };
 }
 
 declare module 'node:child_process' {

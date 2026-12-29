@@ -28,6 +28,7 @@ import {
   SEASONAL_QUARTERS,
   useRebateSimulator,
 } from '@/hooks/useRebateSimulator';
+import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 
@@ -528,11 +529,11 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
               <span className="font-semibold text-ink dark:text-zinc-100">G100-T4F</span>
-              <span className="tabular-nums text-moss">{formatCadWhole(38500)} CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
+              <span className="tabular-nums text-moss">{formatCadWhole(38500)} · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
             </div>
             <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
               <span className="font-semibold text-ink dark:text-zinc-100">BF-4LTHB7P</span>
-              <span className="tabular-nums text-moss">{formatCadWhole(29800)} CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
+              <span className="tabular-nums text-moss">{formatCadWhole(29800)} · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
             </div>
             <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
               <span className="font-semibold text-ink dark:text-zinc-100">DEMO_UNIT</span>
@@ -545,70 +546,21 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <pre className="mt-4 overflow-x-auto rounded-[6px] border border-hairline bg-rail p-4 font-mono text-[11px] leading-relaxed text-zinc-200">
 {JSON.stringify(
   {
-    schema_version: '1.1.0',
-    agreement_meta: {
-      agreement_code: DEALER_CONTEXT.agreementId,
-      version: 2,
-      currency: 'CAD',
-      exclusivity_type: 'EXCLUSIVE',
-    },
+    ...SAMPLE_AGREEMENT_RULE,
     discount_policy: {
-      tier_programs: [
-        {
-          program_code: 'WHOLEGOODS_FY26',
-          eligible_categories: ['WHOLEGOODS'],
-          discount_mode: 'RETROACTIVE_REBATE',
-          tier_calc_method: calcMode,
-          tiers: REBATE_TIERS.map((tier) => ({
-            tier_code: tier.id.toUpperCase(),
-            min_amount: tier.minCad,
-            discount_rate_pct: Number((tier.rate * 100).toFixed(1)),
-          })),
-        },
-        {
-          program_code: 'PARTS_FY26',
-          eligible_categories: ['PARTS'],
-          discount_mode: 'OFF_INVOICE',
-          tier_calc_method: 'INCREMENTAL',
-          tiers: PARTS_OFF_INVOICE_TIERS.map((pt) => ({
-            tier_code: pt.id.toUpperCase(),
-            min_amount: pt.minCad,
-            discount_rate_pct: Number((pt.rate * 100).toFixed(1)),
-          })),
-        },
-      ],
+      ...SAMPLE_AGREEMENT_RULE.discount_policy,
+      tier_programs: SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs.map((program) =>
+        program.program_code === 'WHOLEGOODS_FY26'
+          ? { ...program, tier_calc_method: calcMode }
+          : program,
+      ),
     },
     exclusivity_quota: {
-      annual_minimum_amount: ANNUAL_EXCLUSIVITY_QUOTA_CAD,
-      minimum_parts_stock_amount: DEALER_CONTEXT.partsStockRequiredCad,
-      house_account_attainment_credit_pct: DEALER_CONTEXT.houseAccountCreditPct,
-      house_account_commission_pct: DEALER_CONTEXT.houseAccountCommissionPct,
-      cure_period_days: DEALER_CONTEXT.curePeriodDays,
-      quarterly_weight_pct: quotaPacingMode === 'SPRING_BREAKUP' ? [25, 15, 25, 35] : [25, 25, 25, 25],
-    },
-    warranty_policy: {
-      stock_grace_limit_months: DEALER_CONTEXT.stockGraceMonths,
-      rental_fleet_auto_start: true,
-      approved_hourly_rate: 125.0,
-      require_maintenance_log_above_hours: 500,
-      retainer_free_radius_km: 200,
-      travel_max_claim_cap_amount: 250.0,
-      first_line_override_cap_amount: 250.0,
-      rma_required_above_part_cost: 250.0,
-      pass_through_oems: [
-        'Kubota (36m/3000h)',
-        'Stamford (24m/2000h)',
-        'Kohler (36m/3000h)',
-        'Nidec Leroy-Somer (24m/2000h)',
-        'ComAp (24m/2000h)',
-      ],
-      fallback_policy: {
-        allow_whole_unit_claim: true,
-        unlisted_part_action: 'ROUTE_TO_HUMAN_REVIEW',
-        missing_srt_action: 'APPLY_DEFAULT_CAP_THEN_REVIEW',
-        default_labor_cap_hours: 2.0,
-        ai_advisory_wear_check: true,
-      },
+      ...SAMPLE_AGREEMENT_RULE.exclusivity_quota,
+      quarterly_weight_pct:
+        quotaPacingMode === 'SPRING_BREAKUP'
+          ? SAMPLE_AGREEMENT_RULE.exclusivity_quota.quarterly_weight_pct
+          : [25, 25, 25, 25],
     },
   },
   null,

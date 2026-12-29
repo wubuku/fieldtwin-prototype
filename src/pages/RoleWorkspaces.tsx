@@ -33,6 +33,8 @@ import {
   INITIAL_LEDGER_ENTRIES,
   REBATE_TIERS,
 } from '@/data/mockData';
+import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
+import { FORBIDDEN_AGENT_FINAL_STATUSES, MCP_TOOL_MANIFEST } from '@/domain/mcp/tools';
 import { useLocale } from '@/i18n/LocaleContext';
 import { cn, formatCadCompact, formatCadWhole } from '@/lib/utils';
 
@@ -1505,8 +1507,9 @@ export const ItAdminConsoleView: React.FC = () => {
           <div className="mt-4 space-y-2.5 text-xs">
             {[
               { name: 'rw_split_force_rls', state: '81 / 81', desc: isZh ? '读写分离 FORCE RLS（82 表 / 324 离散策略）：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加；data_resources 新增 OEM_INTERNAL 作用域，APPEALED 状态仅允许追加证据并禁止修改 claim_line_items（0 FOR ALL）' : 'Read/Write-Split FORCE RLS (82 tables / 324 discrete policies): 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; OEM_INTERNAL scope on data_resources; APPEALED allows evidence append while blocking claim_line_items edits (0 FOR ALL)' },
-              { name: 'ofbiz_canonical_core', state: 'V5.4 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV × R35 规范模型：clause_provenance_json / agent_runs（含 HITL reviewed_by_user_login_id）/ 复合外键 integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R35 canonical models: clause_provenance_json / agent_runs (incl. HITL reviewed_by_user_login_id) / composite FKs on integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + full V5.2 OFBiz entities' },
-              { name: 'db_guard_triggers', state: '12 TRIGGERS', desc: isZh ? '11 张只追加账本表挂接 prevent_ledger_mutation() + warranty_claims 挂接 guard_warranty_claim_dealer_mutation()（强制拦截经销商越权改写金额/状态，仅放行 REJECTED→APPEALED 合法跃迁）' : '11 append-only ledgers guarded by prevent_ledger_mutation() + warranty_claims guarded by guard_warranty_claim_dealer_mutation() (blocks dealer payout tampering, allows only REJECTED→APPEALED transition)' },
+              { name: 'ofbiz_canonical_core', state: 'V5.4 · R38', desc: isZh ? 'Apache OFBiz × FFV × R38 规范模型：clause_provenance_json / agent_runs（含 HITL reviewed_by_user_login_id）/ 复合外键 integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R38 canonical models: clause_provenance_json / agent_runs (incl. HITL reviewed_by_user_login_id) / composite FKs on integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + full V5.2 OFBiz entities' },
+              { name: 'deterministic_rule_engine_and_mcp', state: 'ZERO-LLM · 4 TOOLS', desc: isZh ? '零 LLM 纯 TypeScript 确定性规则引擎（src/domain/rule-engine/）+ Stdio JSON-RPC 2.0 MCP Server（npm run mcp:server），强制拦截 Agent 直激 ACTIVE 与直批 APPROVED/SETTLED/PAID' : 'Zero-LLM TypeScript deterministic rule engine (src/domain/rule-engine/) + Stdio JSON-RPC 2.0 MCP Server (npm run mcp:server) blocking direct ACTIVE/APPROVED/SETTLED/PAID transitions' },
+              { name: 'db_guard_triggers', state: '12 TRIGGERS', desc: isZh ? '11 张只追加账本表挂接 prevent_ledger_mutation() + warranty_claims 挂接 guard_warranty_claim_dealer_mutation()（强制拦截经销商越权改写金额/状态与索赔原事实列，仅放行 REJECTED→APPEALED 合法跃迁）' : '11 append-only ledgers guarded by prevent_ledger_mutation() + warranty_claims guarded by guard_warranty_claim_dealer_mutation() (blocks dealer payout/fact tampering, allows only REJECTED→APPEALED transition)' },
               { name: 'optimistic_concurrency', state: 'row_version · 12 TABLES', desc: isZh ? '12 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 agreements / warranty_claims / work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 12 mutable aggregates (If-Match / expectedVersion; incl. agreements, warranty_claims, work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段；product_prices RLS 屏蔽原厂内部成本' : 'Masks commercial pricing & rebates for P6; product_prices RLS hides OEM internal costs' },
@@ -1572,8 +1575,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V5.3 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V5.3 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V5.4 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V5.4 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1610,8 +1613,8 @@ export const WarrantyDirectorView: React.FC = () => {
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
-            <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? '原因码' : 'Reason Code'}</span>
-            <p className="mt-1 font-mono font-semibold text-ink">SEVERE_COLD_CORROSION</p>
+            <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? '例外策略码 (Schema v1.1.0)' : 'Exception Policy Code (v1.1.0)'}</span>
+            <p className="mt-1 font-mono font-semibold text-ink">EX_EMERGENCY_NO_PREAUTH</p>
           </div>
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? 'P1 上限' : 'P1 Cap'}</span>
@@ -2210,19 +2213,15 @@ export const SystemAgentPipelineView: React.FC = () => {
               {isZh ? '原件 PDF 摘录 · Page 7 §4.2(b)' : 'Source PDF Quote · Page 7 §4.2(b)'}
             </div>
             <p className="mt-2 italic leading-relaxed text-ink">
-              “Cold-weather extraction exceeding SRT 1.5h at ambient ≤ -25°C qualifies for up to +1.5h supplemental labor (capped at $250 CAD) with EXIF photo &amp; voice memo.”
+              “Cold-weather extraction exceeding SRT at ambient ≤ -25°C qualifies for up to +0.8h supplemental labor (capped at $250 CAD, P1 sign-off) with weather log &amp; failed-part photo.”
             </p>
           </div>
           <div className="rounded-[8px] border border-hairline bg-canvas p-3.5">
             <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
-              {isZh ? '编译后的确定性规则 · Schema v1.1.0' : 'Compiled Deterministic Rule · Schema v1.1.0'}
+              {isZh ? '编译后的确定性规则 · Schema v1.1.0（SSOT）' : 'Compiled Deterministic Rule · Schema v1.1.0 (SSOT)'}
             </div>
             <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-snug text-ink">
-{`exception_policies[0]: {
-  code: "EX_COLD_WEATHER_EXTRACTION",
-  ambient_c_max: -25, max_extra_hrs: 1.5,
-  max_delta_cad: 250, requires_exif_voice: true
-}`}
+{JSON.stringify(SAMPLE_AGREEMENT_RULE.warranty_policy.exception_policies[0], null, 2)}
             </pre>
           </div>
         </div>
@@ -2309,53 +2308,40 @@ export const SystemAgentPipelineView: React.FC = () => {
         ))}
       </div>
 
-      <Card className="mt-5 overflow-hidden">
+      <Card className="mt-5 overflow-hidden" data-testid="mcp-tool-manifest-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-5 py-3">
-          <h2 className="font-display text-sm font-semibold text-ink">
-            {isZh ? 'Agent-Friendly API / MCP 确定性工具门面' : 'Agent-Friendly API / MCP Deterministic Tool Facade'}
-          </h2>
+          <div>
+            <h2 className="font-display text-sm font-semibold text-ink">
+              {isZh ? '可运行 Stdio JSON-RPC 2.0 MCP 工具门面（npm run mcp:server）' : 'Runnable Stdio JSON-RPC 2.0 MCP Tool Facade (npm run mcp:server)'}
+            </h2>
+            <p className="font-mono text-[10px] text-slate-muted">
+              src/domain/mcp/server.ts · FORBIDDEN_AGENT_FINAL_STATUSES: {FORBIDDEN_AGENT_FINAL_STATUSES.join(' / ')}
+            </p>
+          </div>
           <div className="flex items-center gap-2">
-            <Badge tone="moss">FORCE RLS</Badge>
+            <Badge tone="moss">ZERO-LLM SSOT</Badge>
             <Badge tone="amber">expectedVersion · 412/409</Badge>
-            <Badge tone="neutral">Idempotent UUID</Badge>
+            <Badge tone="neutral">{MCP_TOOL_MANIFEST.length} MCP TOOLS</Badge>
           </div>
         </div>
         <div className="divide-y divide-hairline">
-          {[
-            {
-              endpoint: 'GET /api/v1/products/{code}/twin-manifest',
-              guard: 'ETag / 304',
-              desc: isZh ? '按需返回 PG BYTEA 3D GLB、product_feature_appls 特性规格与时态 ProductAssoc 部件前缀绑定' : 'Serves PG BYTEA 3D GLB manifest, product_feature_appls specs & temporal ProductAssoc mesh bindings',
-            },
-            {
-              endpoint: 'POST /api/v1/claims/pre-screen',
-              guard: 'client_submission_id',
-              desc: isZh ? '接收现场离线照片/语音，执行铭牌与小时表 OCR 预审草稿生成' : 'Ingests offline field photos/voice to produce OCR pre-screen claim draft',
-            },
-            {
-              endpoint: 'POST /api/v1/rules/evaluate',
-              guard: 'Append-Only Log',
-              desc: isZh ? '确定性代码结合 agreement_product_appls、product_prices (DEALER_NET)、work_efforts × time_entries 与 cust_request_parties 核定双维质保、SRT 截断与返利阶梯，写入 rule_evaluation_logs 与 cust_request_statuses' : 'Deterministic payout, SRT cap & rebate tier evaluation using agreement_product_appls, product_prices (DEALER_NET), work_efforts × time_entries & cust_request_parties with rule_evaluation_logs & cust_request_statuses',
-            },
-            {
-              endpoint: 'GET /api/v1/dealers/{id}/inventory-covenant',
-              guard: 'Tier A RLS',
-              desc: isZh ? '聚合 inventory_items × physical_inventories × inventory_item_variances × facility_assocs × lots × inventory_transfers 核定经销商 $75K 备件库存达标率、循环盘点差异与批次召回' : 'Aggregates inventory_items × physical_inventories × inventory_item_variances × facility_assocs × lots × inventory_transfers for $75K minimum parts stock, cycle-count variances & lot recall',
-            },
-            {
-              endpoint: 'POST /api/v1/assets/{sn}/maint-logs',
-              guard: 'If-Match / row_version',
-              desc: isZh ? '写入 OFBiz work_efforts × time_entries、fixed_asset_maints、item_issuances 及物流/收货 shipments / shipment_statuses / shipment_receipts 供确定性规则引擎校验，冲突严格区分 412 与 409' : 'Logs OFBiz work_efforts × time_entries, fixed_asset_maints, item_issuances & shipments / shipment_statuses / shipment_receipts for deterministic rule checks with 412 vs 409 concurrency guards',
-            },
-          ].map((tool) => (
-            <div key={tool.endpoint} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
-              <div>
-                <div className="font-mono font-semibold text-ink">{tool.endpoint}</div>
-                <div className="mt-0.5 text-[11px] text-slate-muted">{tool.desc}</div>
+          {MCP_TOOL_MANIFEST.map((tool) => (
+            <div key={tool.name} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
+              <div className="max-w-3xl">
+                <div className="font-mono font-semibold text-ink">{tool.name}</div>
+                <div className="mt-0.5 text-[11px] text-slate-muted">{tool.description}</div>
               </div>
-              <Badge tone="amber">{tool.guard}</Badge>
+              <div className="flex items-center gap-1.5">
+                <Badge tone={tool.read_only ? 'neutral' : 'amber'}>
+                  {tool.read_only ? 'READ_ONLY' : 'DRAFT / APPEAL ONLY'}
+                </Badge>
+                {tool.requires_human_signoff && <Badge tone="crimson">HITL SIGN-OFF</Badge>}
+              </div>
             </div>
           ))}
+        </div>
+        <div className="border-t border-hairline bg-canvas/70 px-5 py-2.5 font-mono text-[10px] text-slate-muted">
+          REST Companion (FORCE RLS · If-Match/row_version): GET /api/v1/products/&#123;code&#125;/twin-manifest · POST /api/v1/claims/pre-screen · POST /api/v1/rules/evaluate · GET /api/v1/dealers/&#123;id&#125;/inventory-covenant · POST /api/v1/assets/&#123;sn&#125;/maint-logs
         </div>
       </Card>
     </div>

@@ -71,6 +71,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     quotaPct,
     quotaRemainingCad,
     nextTierDeltaCad,
+    nextTierUnitsDelta,
     q2CumulativeActualCad,
     q2ExpectedTargetCad,
     q2PaceStatus,
@@ -198,6 +199,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                 {t.rebates.onlyPrefix}{' '}
                 <strong className="font-mono">{formatCad(nextTierDeltaCad)}</strong>{' '}
                 {t.rebates.neededForTier3}
+              </span>
+            ) : nextTierUnitsDelta > 0 ? (
+              <span className="flex items-center gap-1.5 text-amber-signal">
+                <TrendingUp className="h-4 w-4" />
+                {isZh
+                  ? `金额已达标，仍需补齐 ${nextTierUnitsDelta} 台整机解锁下一档`
+                  : `Spend threshold met — ${nextTierUnitsDelta} more unit(s) needed to unlock next tier`}
               </span>
             ) : (
               <span className="flex items-center gap-1.5 font-medium text-moss">

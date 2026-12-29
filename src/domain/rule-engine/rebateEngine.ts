@@ -95,6 +95,10 @@ export function evaluateTierProgram(
   const nextTierAmountDelta = nextTier
     ? round2(Math.max(0, nextTier.min_amount - safeAmount))
     : 0;
+  const nextTierUnitsDelta =
+    nextTier?.min_units != null && qualifyingUnits !== undefined
+      ? Math.max(0, nextTier.min_units - qualifyingUnits)
+      : 0;
 
   const trace: RuleTraceItem[] = [
     {
@@ -102,7 +106,7 @@ export function evaluateTierProgram(
       clause_ref: `discount_policy.tier_programs[${program.program_code}].tiers`,
       passed: true,
       verdict: activeTier.tier_code,
-      detail: `Volume ${safeAmount.toFixed(2)}${qualifyingUnits !== undefined ? ` (${qualifyingUnits} units)` : ''} resolved to ${activeTier.tier_code} (${activeTier.discount_rate_pct.toFixed(1)}%).`,
+      detail: `Volume ${safeAmount.toFixed(2)}${qualifyingUnits !== undefined ? ` (${qualifyingUnits} units)` : ''} resolved to ${activeTier.tier_code} (${activeTier.discount_rate_pct.toFixed(1)}%)${nextTier && nextTierAmountDelta === 0 && nextTierUnitsDelta > 0 ? ` — capped below ${nextTier.tier_code} by min_units shortfall (${nextTierUnitsDelta} units needed)` : ''}.`,
     },
     {
       rule_id: `CALC_METHOD_${program.program_code}`,
@@ -122,6 +126,7 @@ export function evaluateTierProgram(
     active_tier: activeTier,
     next_tier: nextTier,
     next_tier_amount_delta: nextTierAmountDelta,
+    next_tier_units_delta: nextTierUnitsDelta,
     incremental_benefit: incrementalBenefit,
     cliff_retroactive_benefit: cliffRetroactiveBenefit,
     applied_benefit: appliedBenefit,

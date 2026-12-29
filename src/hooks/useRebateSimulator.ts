@@ -94,6 +94,7 @@ export interface UseRebateSimulatorResult {
   readonly quotaPct: number;
   readonly quotaRemainingCad: number;
   readonly nextTierDeltaCad: number;
+  readonly nextTierUnitsDelta: number;
   readonly q2CumulativeActualCad: number;
   readonly q2ExpectedTargetCad: number;
   readonly q2PaceStatus: 'ON_TRACK' | 'WATCH' | 'AT_RISK';
@@ -202,6 +203,7 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     quotaPct,
     quotaRemainingCad,
     nextTierDeltaCad: wholegoodsEval.next_tier_amount_delta,
+    nextTierUnitsDelta: wholegoodsEval.next_tier_units_delta,
     q2CumulativeActualCad: seasonalEval.cumulative_actual,
     q2ExpectedTargetCad: seasonalEval.cumulative_expected_target,
     q2PaceStatus: seasonalEval.verdict,

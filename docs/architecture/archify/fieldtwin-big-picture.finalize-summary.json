@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "e5bfd0920413b9d707682d3421be63a1e84433b6f7a8b7cec7c47132b212e59a",
-    "bytes": 20512
+    "sha256": "581f4ddcc7b212c1bba8006c190f6d607dec5d8c59bede3fafd231fac7cc46cc",
+    "bytes": 20816
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "c8d8ce29d1d27618cdbd320a7c3806dd4a455f497f291d5faa32d2b0aeccb3fa",
-    "bytes": 1709069
+    "sha256": "af3c97a165bc878f7ff79d9ebd1695010747871d93e99674888eded451b71fa5",
+    "bytes": 1710655
   },
   "gates": {
     "validate": "pass",
@@ -28,7 +28,7 @@
       "message": "Sentence has 89 reading units, above the configured zh limit of 50.",
       "subject": {
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-        "line": 97,
+        "line": 98,
         "component": "prose",
         "panelId": "conceptual-domain-model"
       },
@@ -46,18 +46,18 @@
     {
       "code": "explainer/writing-sentence-length",
       "severity": "warning",
-      "message": "Sentence has 62 reading units, above the configured zh limit of 50.",
+      "message": "Sentence has 77 reading units, above the configured zh limit of 50.",
       "subject": {
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-        "line": 158,
+        "line": 159,
         "component": "list",
         "panelId": "reflection-roadmap"
       },
       "evidence": {
-        "reason": "Sentence has 62 reading units, above the configured zh limit of 50.",
+        "reason": "Sentence has 77 reading units, above the configured zh limit of 50.",
         "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
         "rule": "sentence-length",
-        "units": 62,
+        "units": 77,
         "limit": 50
       },
       "supportedFixes": [
@@ -67,18 +67,18 @@
     {
       "code": "explainer/writing-sentence-length",
       "severity": "warning",
-      "message": "Sentence has 62 reading units, above the configured zh limit of 50.",
+      "message": "Sentence has 78 reading units, above the configured zh limit of 50.",
       "subject": {
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-        "line": 159,
+        "line": 160,
         "component": "list",
         "panelId": "reflection-roadmap"
       },
       "evidence": {
-        "reason": "Sentence has 62 reading units, above the configured zh limit of 50.",
+        "reason": "Sentence has 78 reading units, above the configured zh limit of 50.",
         "example": "先查缓存。未命中时再查数据库。 / Check the cache first. Query the database on a miss.",
         "rule": "sentence-length",
-        "units": 62,
+        "units": 78,
         "limit": 50
       },
       "supportedFixes": [
@@ -96,7 +96,7 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 1073,
+  "durationMs": 1119,
   "browserCheck": {
     "requested": false,
     "ran": false

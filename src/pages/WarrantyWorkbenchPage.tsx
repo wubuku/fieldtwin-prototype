@@ -61,7 +61,10 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={scenario.has3DModel ? 'amber' : 'neutral'}>
+            {scenario.claimNumber} · {scenario.maturityLevel}
+          </Badge>
           <Badge tone="neutral">{DEALER_CONTEXT.agreementId}</Badge>
           <Badge tone="moss">{t.warranty.dualClockVerified}</Badge>
         </div>

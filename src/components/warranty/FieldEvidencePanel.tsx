@@ -258,27 +258,28 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
 
         {/* Dual-Dimension Warranty Clocks */}
         {(() => {
-          const monthsPct = Math.min(
-            100,
-            (scenario.monthsElapsed / scenario.monthsLimit) * 100,
-          );
-          const hoursPct = Math.min(
-            100,
-            (scenario.hoursLogged / scenario.hoursLimit) * 100,
-          );
+          const excessStockMonths = Math.max(0, scenario.stockWaitMonths - scenario.stockGraceMonths);
+          const effectiveMonths = scenario.monthsElapsed + excessStockMonths;
+          const calendarPassed = effectiveMonths <= scenario.monthsLimit;
+          const hoursPassed = scenario.hoursLogged <= scenario.hoursLimit;
+          const stockWithinGrace = scenario.stockWaitMonths <= scenario.stockGraceMonths;
+          const monthsPct = Math.min(100, (effectiveMonths / scenario.monthsLimit) * 100);
+          const hoursPct = Math.min(100, (scenario.hoursLogged / scenario.hoursLimit) * 100);
           return (
             <div className="grid grid-cols-1 divide-y divide-hairline border-t border-hairline bg-paper sm:grid-cols-2 sm:divide-x sm:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
               <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                    <Calendar className="h-3.5 w-3.5 text-moss" />
+                    <Calendar className={cn('h-3.5 w-3.5', calendarPassed ? 'text-moss' : 'text-crimson')} />
                     {t.warranty.calendarClock}
                   </span>
-                  <Badge tone="moss">{t.warranty.inWarranty}</Badge>
+                  <Badge tone={calendarPassed ? 'moss' : 'crimson'}>
+                    {calendarPassed ? t.warranty.inWarranty : isZh ? '已超日历质保' : 'CALENDAR EXPIRED'}
+                  </Badge>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
                   <span className="text-lg font-semibold text-ink dark:text-zinc-100">
-                    {scenario.monthsElapsed.toFixed(1)} MOS
+                    {effectiveMonths.toFixed(1)} MOS
                   </span>
                   <span className="text-xs text-slate-muted">
                     {t.warranty.limitPrefix} {scenario.monthsLimit.toFixed(1)} MOS
@@ -286,25 +287,29 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
                   <div
-                    className="h-full rounded-full bg-moss"
+                    className={cn('h-full rounded-full', calendarPassed ? 'bg-moss' : 'bg-crimson')}
                     style={{ width: `${monthsPct.toFixed(1)}%` }}
                   />
                 </div>
                 <p className="mt-1.5 font-mono text-[10px] text-slate-muted">
                   {isZh
-                    ? `出厂 ${scenario.shippedDate} → PDI ${scenario.commissioningDate} · 在库 ${scenario.stockWaitMonths.toFixed(1)} 月 ≤ ${scenario.stockGraceMonths} 月宽限`
-                    : `Ship ${scenario.shippedDate} → PDI ${scenario.commissioningDate} · ${scenario.stockWaitMonths.toFixed(1)}m ≤ ${scenario.stockGraceMonths}m grace`}
+                    ? `出厂 ${scenario.shippedDate} → PDI ${scenario.commissioningDate} · 在库 ${scenario.stockWaitMonths.toFixed(1)} 月 ${stockWithinGrace ? '≤' : '>'} ${scenario.stockGraceMonths} 月宽限`
+                    : `Ship ${scenario.shippedDate} → PDI ${scenario.commissioningDate} · ${scenario.stockWaitMonths.toFixed(1)}m ${stockWithinGrace ? '≤' : '>'} ${scenario.stockGraceMonths}m grace`}
                 </p>
               </div>
 
               <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-                    <Clock className="h-3.5 w-3.5 text-amber-signal" />
+                    <Clock className={cn('h-3.5 w-3.5', hoursPassed ? 'text-amber-signal' : 'text-crimson')} />
                     {t.warranty.engineHourClock}
                   </span>
-                  <Badge tone="amber">
-                    {hoursPct.toFixed(1)}% {t.warranty.usedSuffix}
+                  <Badge tone={hoursPassed ? 'amber' : 'crimson'}>
+                    {hoursPassed
+                      ? `${hoursPct.toFixed(1)}% ${t.warranty.usedSuffix}`
+                      : isZh
+                        ? '已超运行小时'
+                        : 'HOURS EXPIRED'}
                   </Badge>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
@@ -317,7 +322,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
                   <div
-                    className="h-full rounded-full bg-amber-signal"
+                    className={cn('h-full rounded-full', hoursPassed ? 'bg-amber-signal' : 'bg-crimson')}
                     style={{ width: `${hoursPct.toFixed(1)}%` }}
                   />
                 </div>

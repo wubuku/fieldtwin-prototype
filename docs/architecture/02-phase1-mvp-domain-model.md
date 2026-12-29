@@ -1,6 +1,6 @@
-# Phase 1 MVP 核心领域模型设计（V5.4 / R38 Apache OFBiz × FFV × R33–R38 第一性原理加固）
+# Phase 1 MVP 核心领域模型设计（V5.4 / R40 Apache OFBiz × FFV × R33–R40 第一性原理加固）
 
-本文档定义 **Phase 1 MVP（V5.4 / R38 基线）** 在**同一 FieldTwin 限界上下文**内的六大模块与 AI/集成平台层、实体关系（ER）、聚合根不变量、动态 3D Twin API、Agent-Friendly API 乐观锁写契约、`product-twin-poc` `.zip` 落库映射与核心业务状态机。本版本在 V5.3 基础上完成 R35–R38 数据库安全与确定性引擎闭环（`OEM_INTERNAL` 作用域隔离、`guard_warranty_claim_dealer_mutation()` 经销商越权改写守卫触发器、`APPEALED` 证据只追加/明细行禁改 RLS 拆分、`integration_import_batches` & `erp_sync_outbox` 复合外键、`agent_runs` HITL 人工复核审计列，以及零 LLM 确定性规则引擎 `src/domain/rule-engine/` 与可运行 Stdio JSON-RPC 2.0 MCP Server `src/domain/mcp/server.ts`），与 `04-postgresql-ddl-draft.sql`（**82 表 = `tenants` + 81 租户表，81/81 `FORCE RLS`、324 条离散策略、12 个防篡改/守卫触发器、12 张 `row_version` 乐观锁表，规则 Schema `v1.1.0`**）、`05-user-personas-and-domain-model-reflection.md`、`GLOSSARY.md` 及 `40-r38-architecture-archify-and-ui-polish.md` 保持 100% 一致。
+本文档定义 **Phase 1 MVP（V5.4 / R40 基线）** 在**同一 FieldTwin 限界上下文**内的六大模块与 AI/集成平台层、实体关系（ER）、聚合根不变量、动态 3D Twin API、Agent-Friendly API 乐观锁写契约、`product-twin-poc` `.zip` 落库映射与核心业务状态机。本版本在 V5.3 基础上完成 R35–R40 数据库安全与确定性引擎闭环（`OEM_INTERNAL` 作用域隔离、`guard_warranty_claim_dealer_mutation()` 经销商越权改写守卫触发器、`APPEALED` 证据只追加/明细行禁改 RLS 拆分、`integration_import_batches` & `erp_sync_outbox` 复合外键、`agent_runs` HITL 人工复核审计列，以及零 LLM 确定性规则引擎 `src/domain/rule-engine/` 与可运行 Stdio JSON-RPC 2.0 MCP Server `src/domain/mcp/server.ts`），与 `04-postgresql-ddl-draft.sql`（**82 表 = `tenants` + 81 租户表，81/81 `FORCE RLS`、324 条离散策略、12 个防篡改/守卫触发器、12 张 `row_version` 乐观锁表，规则 Schema `v1.1.0`**）、`05-user-personas-and-domain-model-reflection.md`、`GLOSSARY.md` 及 `42-r40-architecture-archify-and-ui-polish.md` 保持 100% 一致。
 
 ## 一、同一限界上下文内的六大核心模块（OFBiz 规范对齐）
 
@@ -16,11 +16,16 @@ FieldTwin 整体是**一个**维护统一概念完整性的限界上下文；在
 5. **质保理赔、索赔干系人、状态流水、人工覆写、双向 RMA、物流发运与验真收货（OFBiz CustRequest × Return × Shipment × Receipt，15 张租户表）**：`rule_evaluation_logs`（Append-only）、`warranty_claims`（挂接 `work_effort_id` + `client_submission_id`）、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`（Append-only + 四眼原则）、`cust_request_parties`、`cust_request_statuses`（Append-only）、`return_headers`、`return_items`、**`shipments`**（OFBiz `Shipment` × FFV：`SALES_SHIPMENT`/`SALES_RETURN`/`PURCHASE_RETURN`/`TRANSFER`，内置 `row_version`）、**`shipment_items`**（OFBiz `ShipmentItem`）、**`shipment_route_segments`**（OFBiz `ShipmentRouteSegment`：承运商/追踪号/起止场所）、**`shipment_statuses`**（OFBiz `ShipmentStatus`，第 10 张只追加不可变账本表）、`shipment_receipts`（Append-only，挂接 `shipment_id`/`shipment_item_id`）与 `return_statuses`（Append-only）。
 6. **财务结算、时态汇率、单据发号器与运营告警（OFBiz Invoice × UomConversionDated × Sequence × CommunicationEvent，4 张租户表）**：`uom_conversions_dated`（时态汇率表）、`document_number_generators`（租户级业务单号序列器，V5.1 扩展 `WORK_EFFORT`/`SHIPMENT`）、`settlement_documents`（Append-only）与 `communication_events`（OFBiz `CommunicationEvent`）。
 
-## 二、V5.4（R35）核心实体关系图（ER Model）
+## 二、V5.4（R40）核心实体关系图（ER Model · 全 82 表齐备）
 
 ```mermaid
 erDiagram
     Tenant ||--o{ Party : "owns_parties"
+    Tenant ||--o{ WarrantyPolicyTemplate : "shared_warranty_templates"
+    Tenant ||--o{ AgentRun : "audits_agent_runs"
+    Tenant ||--o{ IntegrationImportBatch : "stages_erp_imports"
+    IntegrationImportBatch ||--|{ IntegrationStagingRow : "validates_rows"
+
     Party ||--o{ PartyRole : "plays_roles"
     Party ||--o{ PartyRelationship : "temporal_org_link"
     Party ||--o{ UserLogin : "authenticates"
@@ -46,6 +51,8 @@ erDiagram
     DataResource ||--o| DataResourceBlob : "pg_bytea_1to1"
     ProductCategory ||--o{ ProductCategoryMember : "classifies_products"
     Product ||--o{ ProductCategoryMember : "belongs_to_category"
+    ProductFeature ||--o{ ProductFeatureAppl : "classifies_specs"
+    Product ||--o{ ProductFeatureAppl : "carries_features"
     Product ||--o{ GoodIdentification : "cross_ref_ids"
     Product ||--o{ ProductContent : "mounts_3d_media"
     ProductContent }o--|| DataResource : "references_resource"
@@ -83,9 +90,22 @@ erDiagram
     FixedAsset ||--o{ FixedAssetIdent : "multi_serials"
     FixedAsset ||--o{ FixedAssetRegistration : "compliance_certs"
     FixedAsset ||--o{ FixedAssetGeoPoint : "gps_history"
+    FixedAsset ||--o{ PartyFixedAssetAssignment : "custody_assignments"
+    Party ||--o{ PartyFixedAssetAssignment : "operates_or_leases"
     FixedAsset ||--|{ AssetWarrantyCoverage : "locks_policy_snapshot"
+    WarrantyPolicyTemplate ||--o{ AssetWarrantyCoverage : "template_baseline"
     FixedAsset ||--o{ FixedAssetMeter : "logs_meters"
     FixedAsset ||--o{ FixedAssetMaint : "logs_pdi_and_pm"
+    FixedAsset ||--o{ WorkEffort : "field_work_orders"
+    WorkEffort ||--o{ WorkEffortPartyAssignment : "dispatches_techs"
+    Party ||--o{ WorkEffortPartyAssignment : "assigned_to_work"
+    WorkEffort ||--o{ WorkEffortStatus : "append_only_we_status"
+    WorkEffort ||--o{ WorkEffortGoodStandard : "planned_parts"
+    Product ||--o{ WorkEffortGoodStandard : "planned_sku"
+    WorkEffort ||--o{ TimeEntry : "logs_field_hours"
+    WorkEffort ||--o{ FixedAssetMaint : "schedules_maint"
+    WorkEffort ||--o{ ItemIssuance : "issues_for_work"
+    WorkEffort ||--o{ WarrantyClaim : "backs_claim"
     FixedAssetMaint ||--o{ ItemIssuance : "consumes_parts"
 
     FixedAsset ||--o{ WarrantyClaim : "subject_of"
@@ -99,11 +119,17 @@ erDiagram
     WarrantyClaim ||--o{ ReturnHeader : "rma_and_subrogation"
     Facility ||--o{ ReturnHeader : "receives_rma_at"
     ReturnHeader ||--|{ ReturnItem : "four_state_inspection"
+    ReturnHeader ||--o{ Shipment : "ships_rma_or_subrogation"
+    Shipment ||--|{ ShipmentItem : "contains_items"
+    Shipment ||--o{ ShipmentRouteSegment : "carrier_tracking_legs"
+    Shipment ||--o{ ShipmentStatus : "append_only_ship_status"
+    Shipment ||--o{ ShipmentReceipt : "received_via"
     ReturnHeader ||--o{ ShipmentReceipt : "append_only_receipt"
     ShipmentReceipt ||--o{ InventoryItemDetail : "traces_receipt"
     ReturnHeader ||--o{ ReturnStatus : "append_only_rma_status"
 
     WarrantyClaim ||--o{ SettlementDocument : "settles_via"
+    SettlementDocument ||--o| ErpSyncOutbox : "queues_erp_sync"
     UomConversionDated ||--o{ SettlementDocument : "locks_fx_snapshot"
     RuleEvaluationLog ||--o{ SettlementDocument : "audits"
     Tenant ||--o{ DocumentNumberGenerator : "issues_doc_nos"
@@ -208,8 +234,8 @@ stateDiagram-v2
 
 面向 Codex 等外部 AI Agent 暴露 4 个确定性工具（内置 `FORBIDDEN_AGENT_FINAL_STATUSES = ['ACTIVE', 'APPROVED', 'PARTIALLY_APPROVED', 'SETTLED', 'PAID']` 硬门禁，严禁越权激活协议、放行超上限例外或直接签发财务凭证）：
 
-- `fieldtwin_evaluate_rebate_simulation`：调用零 LLM 返利与配额引擎，按 `tier_programs[]`（`CLIFF_RETROACTIVE` / `INCREMENTAL` 含 `min_units` 封顶）与 `quarterly_weight_pct` 季节配额权重试算返利与达标态；
-- `fieldtwin_adjudicate_warranty_claim`：调用零 LLM 质保核赔引擎，严格校验双维在保（含 `stock_grace_limit_months` 超库龄扣减）、Fail-Closed `>500h` 保养记录、SRT 截断、`comeback` 复发检测与 `exception_policies[]` 白名单上限；
+- `fieldtwin_evaluate_rebate_simulation`：调用零 LLM 返利与配额引擎，按 `tier_programs[]`（`CLIFF_RETROACTIVE` / `INCREMENTAL` 含 `min_units` 封顶，并输出 `next_tier_amount_delta` 与 `next_tier_units_delta` 双门槛缺口）与 `quarterly_weight_pct` 季节配额权重试算返利与达标态；
+- `fieldtwin_adjudicate_warranty_claim`：调用零 LLM 质保核赔引擎（`tools/list` 完整声明 `stock_wait_months`、`has_maintenance_log`、`ocr_min_confidence` 与 `lines[].pass_through_oem_name`），严格校验双维在保（含 `stock_grace_limit_months` 超库龄扣减）、Fail-Closed `>500h` 保养记录、SRT 截断、多原厂穿透匹配、`comeback` 复发检测与 `exception_policies[]` 白名单上限；
 - `fieldtwin_prepare_agreement_draft_diff`：将 PDF 条款解析结果组装为附带 `clause_provenance_json` 锚点的 `DRAFT` 差异包，硬拦截任何 `requested_status = 'ACTIVE'` 直激尝试；
 - `fieldtwin_prepare_claim_appeal_packet`：校验 `appeal_window_days`（15 天）与 `max_appeal_count`（1 次）后组装 `APPEALED` 补证申诉包，硬拦截任何 `APPROVED`/`SETTLED`/`PAID` 终态写请求。
 

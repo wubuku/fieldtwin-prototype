@@ -10,6 +10,7 @@ import {
   ASSETS,
   DEALER_CONTEXT,
   TWIN_HOTSPOTS,
+  WARRANTY_SCENARIOS,
   type TwinHotspot,
 } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
@@ -251,14 +252,14 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
               <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-ink dark:text-zinc-200">
                 <Layers className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
                 <span className="font-semibold">
-                  {twinMode === 'bf_3d' ? 'PH-BF4L-2026-00418' : DEALER_CONTEXT.assetSerial}
+                  {twinMode === 'bf_3d' ? WARRANTY_SCENARIOS.lighttower_3d.assetSerial : DEALER_CONTEXT.assetSerial}
                 </span>
                 <span className="text-slate-muted">·</span>
                 <span className="hidden truncate text-slate-muted sm:inline">
                   {twinMode === 'bf_3d'
                     ? isZh
-                      ? 'BlueForce 4LTHB7+ 液压照明灯塔'
-                      : 'BlueForce 4LTHB7+ Hydraulic Light Tower'
+                      ? WARRANTY_SCENARIOS.lighttower_3d.assetModelZh
+                      : WARRANTY_SCENARIOS.lighttower_3d.assetModelEn
                     : isZh
                       ? DEALER_CONTEXT.assetModelZh
                       : DEALER_CONTEXT.assetModel}
@@ -515,33 +516,43 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                   </div>
                 </div>
 
-                {/* Dual-Dimension Warranty Clock for BF-4LTHB7P (1 Year / 1,500 Hours) */}
+                {/* Dual-Dimension Warranty Clock for BF-4LTHB7P (SSOT from WARRANTY_SCENARIOS.lighttower_3d) */}
                 <div className="space-y-2.5 border-t border-hairline pt-4 dark:border-zinc-800">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
-                      {t.home.calendarClock}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-muted">
-                      6.2 / 12.0 MOS
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-                    <div className="h-full rounded-full bg-moss" style={{ width: '51.7%' }} />
-                  </div>
+                  {(() => {
+                    const bfScenario = WARRANTY_SCENARIOS.lighttower_3d;
+                    const bfMonthsPct = Math.min(100, (bfScenario.monthsElapsed / bfScenario.monthsLimit) * 100);
+                    const bfHoursPct = Math.min(100, (bfScenario.hoursLogged / bfScenario.hoursLimit) * 100);
+                    return (
+                      <>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
+                            {t.home.calendarClock}
+                          </span>
+                          <span className="font-mono tabular-nums text-slate-muted">
+                            {bfScenario.monthsElapsed.toFixed(1)} / {bfScenario.monthsLimit.toFixed(1)} MOS
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                          <div className="h-full rounded-full bg-moss" style={{ width: `${bfMonthsPct.toFixed(1)}%` }} />
+                        </div>
 
-                  <div className="flex items-center justify-between pt-1 text-xs">
-                    <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
-                      <ShieldAlert className="h-3.5 w-3.5 text-amber-signal" />
-                      {t.home.engineHourClock}
-                    </span>
-                    <span className="font-mono tabular-nums text-amber-signal">
-                      486.0 / 1,500 HRS (32.4%)
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
-                    <div className="h-full rounded-full bg-amber-signal" style={{ width: '32.4%' }} />
-                  </div>
+                        <div className="flex items-center justify-between pt-1 text-xs">
+                          <span className="flex items-center gap-1.5 font-medium text-ink dark:text-zinc-200">
+                            <ShieldAlert className="h-3.5 w-3.5 text-amber-signal" />
+                            {t.home.engineHourClock}
+                          </span>
+                          <span className="font-mono tabular-nums text-amber-signal">
+                            {bfScenario.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} /{' '}
+                            {bfScenario.hoursLimit.toLocaleString('en-US')} HRS ({bfHoursPct.toFixed(1)}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                          <div className="h-full rounded-full bg-amber-signal" style={{ width: `${bfHoursPct.toFixed(1)}%` }} />
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 

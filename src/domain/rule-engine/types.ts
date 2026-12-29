@@ -207,6 +207,7 @@ export interface RebateProgramEvaluation {
   readonly active_tier: DiscountTier;
   readonly next_tier: DiscountTier | null;
   readonly next_tier_amount_delta: number;
+  readonly next_tier_units_delta: number;
   readonly incremental_benefit: number;
   readonly cliff_retroactive_benefit: number;
   readonly applied_benefit: number;

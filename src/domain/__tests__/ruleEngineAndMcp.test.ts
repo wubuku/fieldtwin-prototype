@@ -813,4 +813,75 @@ describe('R37 Edge-Case Hardening & Stdio MCP Server E2E', () => {
     assert.equal(res.lines[0].approved_qty, 3.5);
     assert.equal(res.lines[0].approved_amount, 437.5);
   });
+
+  // R40-12: next_tier_units_delta exposes min_units shortfall when amount already meets next tier
+  it('12. exposes next_tier_units_delta when amount meets next tier but qualifying_units falls short', () => {
+    const cappedByUnits = evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+      programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          qualifying_amount: 1_550_000,
+          qualifying_units: 18, // >= $1.5M but < 20 units required for T3_PREMIER
+        },
+      ],
+    });
+    const wgShort = cappedByUnits.programs[0];
+    assert.equal(wgShort.active_tier.tier_code, 'T2_REGIONAL');
+    assert.equal(wgShort.next_tier?.tier_code, 'T3_PREMIER');
+    assert.equal(wgShort.next_tier_amount_delta, 0);
+    assert.equal(wgShort.next_tier_units_delta, 2);
+    assert.ok(wgShort.trace[0].detail.includes('min_units shortfall (2 units needed)'));
+
+    const unlocked = evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+      programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          qualifying_amount: 1_550_000,
+          qualifying_units: 20,
+        },
+      ],
+    });
+    assert.equal(unlocked.programs[0].active_tier.tier_code, 'T3_PREMIER');
+    assert.equal(unlocked.programs[0].next_tier_amount_delta, 0);
+    assert.equal(unlocked.programs[0].next_tier_units_delta, 0);
+  });
+
+  // R40-13: MCP_TOOL_MANIFEST & Stdio tools/list declare stock_wait_months, has_maintenance_log, ocr_min_confidence & pass_through_oem_name
+  it('13. exposes stock_wait_months, has_maintenance_log, ocr_min_confidence, and pass_through_oem_name in MCP schema', async () => {
+    const claimTool = MCP_TOOL_MANIFEST.find((t) => t.name === 'fieldtwin_adjudicate_warranty_claim');
+    assert.ok(claimTool);
+    const props = claimTool.input_schema.properties as Record<string, Record<string, unknown>>;
+    assert.ok(props.stock_wait_months);
+    assert.ok(props.has_maintenance_log);
+    assert.ok(props.ocr_min_confidence);
+    const lineItemProps = (props.lines.items as { properties: Record<string, unknown> }).properties;
+    assert.ok(lineItemProps.pass_through_oem_name);
+
+    const { handleJsonRpcMessage } = await import('../mcp/server.ts');
+    const listResp = handleJsonRpcMessage({ jsonrpc: '2.0', id: 40, method: 'tools/list' }) as {
+      result: { tools: Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }> };
+    };
+    const listedClaimTool = listResp.result.tools.find((t) => t.name === 'fieldtwin_adjudicate_warranty_claim');
+    assert.ok(listedClaimTool);
+    assert.ok('stock_wait_months' in listedClaimTool.inputSchema.properties);
+    assert.ok('has_maintenance_log' in listedClaimTool.inputSchema.properties);
+    assert.ok('ocr_min_confidence' in listedClaimTool.inputSchema.properties);
+  });
+
+  // R40-14: MCP fieldtwin_adjudicate_warranty_claim honors stock_wait_months penalty -> AUTO_REJECTED
+  it('14. rejects over-grace-period stock_wait_months claim via MCP fieldtwin_adjudicate_warranty_claim', () => {
+    const mcpResult = fieldtwin_adjudicate_warranty_claim({
+      claim_number: 'WC-R40-MCP-STOCK-GRACE',
+      months_elapsed: 23,
+      stock_wait_months: 8, // 2m beyond 6m grace -> effective 25m > 24m
+      hours_logged: 420,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+    assert.equal(mcpResult.allowed_next_status, 'AUTO_REJECTED');
+    assert.equal(mcpResult.adjudication.dual_clock_passed, false);
+    assert.equal(mcpResult.adjudication.total_approved_amount, 0);
+  });
 });

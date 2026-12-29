@@ -256,6 +256,7 @@ export interface WarrantyLineInput {
   readonly line_type: 'PART' | 'LABOR' | 'TRAVEL';
   readonly part_category?: string;
   readonly component_group?: string;
+  readonly pass_through_oem_name?: string;
   readonly catalog_match_status?: 'BOM_MATCHED' | 'CATALOG_MATCHED' | 'WHOLE_UNIT' | 'UNCATALOGED';
   readonly claimed_qty: number;
   readonly claimed_unit_rate: number;

@@ -56,6 +56,7 @@ function buildScenarioEngineLines(scenario: WarrantyScenario): WarrantyLineInput
         claimed_unit_rate: line.unitRate,
         srt_standard_hours: srtStandardHours,
         component_group: line.code === 'LBR-ENG-310' ? 'DIESEL_ENGINE' : undefined,
+        pass_through_oem_name: line.code === 'LBR-ENG-310' ? 'Kubota' : undefined,
         part_category: line.code === 'LBR-PM-050' ? 'FILTERS' : undefined,
       };
     }
@@ -66,6 +67,12 @@ function buildScenarioEngineLines(scenario: WarrantyScenario): WarrantyLineInput
         : line.code === 'BF-4LTHB7P-ASM07'
           ? 'CONTROLLER_ECU'
           : undefined;
+    const passThroughOemName =
+      line.code === 'KB-V3800-FR09'
+        ? 'Kubota'
+        : line.code === 'BF-4LTHB7P-ASM07'
+          ? 'ComAp'
+          : undefined;
     const partCategory = line.code === 'FLT-G100-PM500' ? 'FILTERS' : undefined;
 
     return {
@@ -75,6 +82,7 @@ function buildScenarioEngineLines(scenario: WarrantyScenario): WarrantyLineInput
       claimed_unit_rate: line.unitRate,
       catalog_match_status: scenario.catalogMatchStatus,
       component_group: componentGroup,
+      pass_through_oem_name: passThroughOemName,
       part_category: partCategory,
     };
   });
@@ -278,10 +286,10 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               requested_overage_hours: 0.6,
               requested_delta_amount: scenario.overrideDelta,
             },
-            ['WEATHER_LOG', 'FAILED_PART_PHOTO'],
+            scenarioEvidenceTypes,
           )
         : null,
-    [scenario],
+    [scenario, scenarioEvidenceTypes],
   );
 
   const engineLineByCode = React.useMemo(
@@ -504,20 +512,28 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline/70 pt-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
             <span className="uppercase">{isZh ? '派工、计划备件与工时（WorkEffort V5.4）:' : 'WorkEffort V5.4:'}</span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-              WE-2026-0891 (FIELD_REPAIR · row_version)
+              {`WE-${scenario.claimNumber.replace(/^#?WC-/, '')}`} (FIELD_REPAIR · row_version)
             </span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
               PRTYASGN_ACCEPTED · Dave Kowalski
             </span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-              WEGS_PROD_NEEDED: ST-4420-12V × 1
+              {scenario.catalogMatchStatus === 'UNCATALOGED'
+                ? `WEGS_PROD_NEEDED: ${scenario.partNumber} (UNCATALOGED · L0)`
+                : `WEGS_PROD_NEEDED: ${scenario.partNumber} × 1`}
             </span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
               WE_SCHEDULED → WE_IN_PROGRESS → WE_COMPLETED
             </span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-              TimeEntry: STANDARD_LABOR 1.5h
-              {scenario.supportsColdWeatherOverride ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''}
+              {(() => {
+                const laborLine = engineEval.lines.find((l) => l.line_type === 'LABOR');
+                const hrs = laborLine ? laborLine.approved_qty : 0;
+                const baseLabel = `TimeEntry: STANDARD_LABOR ${hrs.toFixed(1)}h`;
+                return scenario.supportsColdWeatherOverride
+                  ? `${baseLabel} + COLD_WEATHER_EXTRACTION 0.6h`
+                  : baseLabel;
+              })()}
             </span>
             <button
               type="button"

@@ -1396,14 +1396,14 @@ export const EngineOemSubrogationView: React.FC = () => {
         badge={isZh ? '只读授权 · 外发脱敏' : 'Read-Only · Redacted'}
         badgeVariant="neutral"
         action={
-          <Button variant="secondary" size="sm" onClick={() => setExported(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setExported((v) => !v)}>
             {exported ? (
               <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
             ) : (
               <Download className="h-3.5 w-3.5" />
             )}
             {exported
-              ? isZh ? '已导出证据 ZIP' : 'Evidence ZIP Exported'
+              ? isZh ? '已导出证据 ZIP（点击重置）' : 'Evidence ZIP Exported (Reset)'
               : isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
           </Button>
         }
@@ -1507,8 +1507,8 @@ export const ItAdminConsoleView: React.FC = () => {
           <div className="mt-4 space-y-2.5 text-xs">
             {[
               { name: 'rw_split_force_rls', state: '81 / 81', desc: isZh ? '读写分离 FORCE RLS（82 表 / 324 离散策略）：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加；data_resources 新增 OEM_INTERNAL 作用域，APPEALED 状态仅允许追加证据并禁止修改 claim_line_items（0 FOR ALL）' : 'Read/Write-Split FORCE RLS (82 tables / 324 discrete policies): 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; OEM_INTERNAL scope on data_resources; APPEALED allows evidence append while blocking claim_line_items edits (0 FOR ALL)' },
-              { name: 'ofbiz_canonical_core', state: 'V5.4 · R38', desc: isZh ? 'Apache OFBiz × FFV × R38 规范模型：clause_provenance_json / agent_runs（含 HITL reviewed_by_user_login_id）/ 复合外键 integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R38 canonical models: clause_provenance_json / agent_runs (incl. HITL reviewed_by_user_login_id) / composite FKs on integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + full V5.2 OFBiz entities' },
-              { name: 'deterministic_rule_engine_and_mcp', state: 'ZERO-LLM · 4 TOOLS', desc: isZh ? '零 LLM 纯 TypeScript 确定性规则引擎（src/domain/rule-engine/）+ Stdio JSON-RPC 2.0 MCP Server（npm run mcp:server），强制拦截 Agent 直激 ACTIVE 与直批 APPROVED/SETTLED/PAID' : 'Zero-LLM TypeScript deterministic rule engine (src/domain/rule-engine/) + Stdio JSON-RPC 2.0 MCP Server (npm run mcp:server) blocking direct ACTIVE/APPROVED/SETTLED/PAID transitions' },
+              { name: 'ofbiz_canonical_core', state: 'V5.4 · R39', desc: isZh ? 'Apache OFBiz × FFV × R39 规范模型：clause_provenance_json / agent_runs（含 HITL reviewed_by_user_login_id）/ 复合外键 integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R39 canonical models: clause_provenance_json / agent_runs (incl. HITL reviewed_by_user_login_id) / composite FKs on integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + full V5.2 OFBiz entities' },
+              { name: 'deterministic_rule_engine_and_mcp', state: 'ZERO-LLM · 21 TESTS', desc: isZh ? '零 LLM 纯 TypeScript 确定性规则引擎（多原厂穿透匹配、400 km 差旅里程封顶、缺失 SRT 分支）+ Stdio JSON-RPC 2.0 MCP Server（npm run mcp:server），强制拦截 Agent 直激 ACTIVE 与直批 APPROVED/SETTLED/PAID' : 'Zero-LLM TypeScript deterministic rule engine (multi-OEM pass-through, 400 km travel cap, missing-SRT branching) + Stdio JSON-RPC 2.0 MCP Server (npm run mcp:server) blocking direct ACTIVE/APPROVED/SETTLED/PAID transitions' },
               { name: 'db_guard_triggers', state: '12 TRIGGERS', desc: isZh ? '11 张只追加账本表挂接 prevent_ledger_mutation() + warranty_claims 挂接 guard_warranty_claim_dealer_mutation()（强制拦截经销商越权改写金额/状态与索赔原事实列，仅放行 REJECTED→APPEALED 合法跃迁）' : '11 append-only ledgers guarded by prevent_ledger_mutation() + warranty_claims guarded by guard_warranty_claim_dealer_mutation() (blocks dealer payout/fact tampering, allows only REJECTED→APPEALED transition)' },
               { name: 'optimistic_concurrency', state: 'row_version · 12 TABLES', desc: isZh ? '12 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 agreements / warranty_claims / work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 12 mutable aggregates (If-Match / expectedVersion; incl. agreements, warranty_claims, work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },

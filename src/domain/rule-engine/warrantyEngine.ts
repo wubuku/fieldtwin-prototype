@@ -314,7 +314,10 @@ export function evaluateWarrantyAdjudication(
     if (line.line_type === 'PART') {
       const matchedPassThrough = line.component_group
         ? rule.warranty_policy.pass_through_oems.find(
-            (p) => p.component_group === line.component_group,
+            (p) =>
+              p.component_group === line.component_group &&
+              (!line.pass_through_oem_name ||
+                p.oem_name.toLowerCase() === line.pass_through_oem_name.toLowerCase()),
           )
         : undefined;
 
@@ -398,7 +401,10 @@ export function evaluateWarrantyAdjudication(
     } else if (line.line_type === 'LABOR') {
       const matchedPassThrough = line.component_group
         ? rule.warranty_policy.pass_through_oems.find(
-            (p) => p.component_group === line.component_group,
+            (p) =>
+              p.component_group === line.component_group &&
+              (!line.pass_through_oem_name ||
+                p.oem_name.toLowerCase() === line.pass_through_oem_name.toLowerCase()),
           )
         : undefined;
 
@@ -451,18 +457,19 @@ export function evaluateWarrantyAdjudication(
 
       const effectiveRate = Math.min(line.claimed_unit_rate, labor.approved_hourly_rate);
       const hasSrt = line.srt_standard_hours !== null && line.srt_standard_hours !== undefined;
-      const capHours = hasSrt
-        ? (line.srt_standard_hours as number)
-        : fallback.default_labor_cap_hours;
+      const applyFallbackCap =
+        !hasSrt && fallback.missing_srt_action === 'APPLY_DEFAULT_CAP_THEN_REVIEW';
 
       if (!hasSrt) {
         requiresHumanReview = true;
       }
 
-      const approvedQty =
-        labor.enforce_srt_cap || !hasSrt
-          ? Math.min(line.claimed_qty, capHours)
-          : line.claimed_qty;
+      let approvedQty = line.claimed_qty;
+      if (hasSrt && labor.enforce_srt_cap) {
+        approvedQty = Math.min(line.claimed_qty, line.srt_standard_hours as number);
+      } else if (applyFallbackCap) {
+        approvedQty = Math.min(line.claimed_qty, fallback.default_labor_cap_hours);
+      }
       const approvedAmount = round2(approvedQty * effectiveRate);
       const truncated = approvedQty < line.claimed_qty || effectiveRate < line.claimed_unit_rate;
 
@@ -470,12 +477,14 @@ export function evaluateWarrantyAdjudication(
       lineResults.push({
         line_code: line.line_code,
         line_type: 'LABOR',
-        status: truncated ? 'TRUNCATED' : 'APPROVED',
+        status: !hasSrt && !applyFallbackCap ? 'PENDING_HUMAN_REVIEW' : truncated ? 'TRUNCATED' : 'APPROVED',
         claimed_amount: claimedAmount,
         approved_amount: approvedAmount,
         approved_qty: approvedQty,
         reason_code: !hasSrt
-          ? 'FALLBACK_DEFAULT_LABOR_CAP'
+          ? applyFallbackCap
+            ? 'FALLBACK_DEFAULT_LABOR_CAP'
+            : 'FALLBACK_MISSING_SRT_REVIEW'
           : truncated
             ? 'SRT_LABOR_CAPPED'
             : 'SRT_LABOR_APPROVED',
@@ -502,7 +511,11 @@ export function evaluateWarrantyAdjudication(
 
       const freeRadius = travel.retainer_free_radius_km ?? 0;
       const rtKm = line.round_trip_km ?? line.claimed_qty;
-      const billableKm = Math.max(0, rtKm - freeRadius);
+      const effectiveRtKm =
+        travel.max_round_trip_km !== undefined
+          ? Math.min(rtKm, travel.max_round_trip_km)
+          : rtKm;
+      const billableKm = Math.max(0, effectiveRtKm - freeRadius);
       const ratePerKm = travel.rate_per_km ?? line.claimed_unit_rate;
       const rawTravel = round2(billableKm * ratePerKm);
       const capAmount = travel.max_claim_cap_amount ?? rawTravel;

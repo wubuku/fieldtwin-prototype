@@ -715,4 +715,102 @@ describe('R37 Edge-Case Hardening & Stdio MCP Server E2E', () => {
     assert.equal(l0Fallback.lines[1].approved_qty, 2.0);
     assert.equal(l0Fallback.lines[1].approved_amount, 250);
   });
+
+  // R39-9: Multi-OEM pass-through routing distinguishes Kohler vs Kubota and Nidec vs Stamford
+  it('9. routes Kohler DIESEL_ENGINE and Nidec Leroy-Somer ALTERNATOR to exact pass_through_oem_name', () => {
+    const multiOem = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R39-MULTI-OEM',
+      months_elapsed: 6.2,
+      hours_logged: 486.0,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        {
+          line_code: 'BF-4LTHB7P-ASM04',
+          line_type: 'PART',
+          component_group: 'DIESEL_ENGINE',
+          pass_through_oem_name: 'Kohler',
+          catalog_match_status: 'BOM_MATCHED',
+          claimed_qty: 1,
+          claimed_unit_rate: 2_400,
+        },
+        {
+          line_code: 'BF-4LTHB7P-ASM05',
+          line_type: 'PART',
+          component_group: 'ALTERNATOR',
+          pass_through_oem_name: 'Nidec Leroy-Somer',
+          catalog_match_status: 'BOM_MATCHED',
+          claimed_qty: 1,
+          claimed_unit_rate: 1_950,
+        },
+      ],
+    });
+
+    assert.equal(multiOem.verdict, 'OEM_PASS_THROUGH');
+    assert.equal(multiOem.lines[0].pass_through_oem, 'Kohler');
+    assert.equal(multiOem.lines[0].reason_code, 'PASS_THROUGH_KOHLER');
+    assert.equal(multiOem.lines[1].pass_through_oem, 'Nidec Leroy-Somer');
+    assert.equal(multiOem.lines[1].reason_code, 'PASS_THROUGH_NIDEC LEROY-SOMER');
+    assert.equal(multiOem.total_approved_amount, 0);
+  });
+
+  // R39-10: travel.max_round_trip_km (400 km) caps billable distance before applying rate_per_km
+  it('10. enforces travel.max_round_trip_km (400 km) cap before billing excess km', () => {
+    // 600 km round-trip: capped at 400 km -> 400 - 200 free radius = 200 billable km * $0.85 = $170.00 (not $250 cap)
+    const travelCapped = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R39-TRAVEL-KM-CAP',
+      months_elapsed: 8,
+      hours_logged: 420,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        {
+          line_code: 'TRV-REMOTE-600KM',
+          line_type: 'TRAVEL',
+          claimed_qty: 600,
+          claimed_unit_rate: 0.85,
+          round_trip_km: 600,
+        },
+      ],
+    });
+
+    assert.equal(travelCapped.lines[0].approved_qty, 200);
+    assert.equal(travelCapped.lines[0].approved_amount, 170);
+    assert.equal(travelCapped.lines[0].status, 'TRUNCATED');
+    assert.equal(travelCapped.lines[0].reason_code, 'TRAVEL_CAPPED');
+  });
+
+  // R39-11: fallback_policy.missing_srt_action === 'ROUTE_TO_HUMAN_REVIEW' keeps claimed hours un-truncated for P1 review
+  it('11. honors fallback_policy.missing_srt_action = ROUTE_TO_HUMAN_REVIEW without default cap truncation', () => {
+    const reviewOnlyRule = {
+      ...SAMPLE_AGREEMENT_RULE,
+      warranty_policy: {
+        ...SAMPLE_AGREEMENT_RULE.warranty_policy,
+        fallback_policy: {
+          ...SAMPLE_AGREEMENT_RULE.warranty_policy.fallback_policy,
+          missing_srt_action: 'ROUTE_TO_HUMAN_REVIEW' as const,
+        },
+      },
+    };
+
+    const res = evaluateWarrantyAdjudication(reviewOnlyRule, {
+      claim_number: 'WC-R39-MISSING-SRT-REVIEW',
+      months_elapsed: 9,
+      hours_logged: 400,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        {
+          line_code: 'LBR-L0-CUSTOM',
+          line_type: 'LABOR',
+          claimed_qty: 3.5,
+          claimed_unit_rate: 125,
+          srt_standard_hours: null,
+        },
+      ],
+    });
+
+    assert.equal(res.verdict, 'PENDING_HUMAN_REVIEW');
+    assert.equal(res.lines[0].status, 'PENDING_HUMAN_REVIEW');
+    assert.equal(res.lines[0].reason_code, 'FALLBACK_MISSING_SRT_REVIEW');
+    assert.equal(res.lines[0].approved_qty, 3.5);
+    assert.equal(res.lines[0].approved_amount, 437.5);
+  });
 });

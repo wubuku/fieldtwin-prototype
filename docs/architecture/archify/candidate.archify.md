@@ -33,6 +33,7 @@ FieldTwin 以**统一 `Product` × 可选多对多 BOM/3D 孪生 × 可执行合
 @source r34plan title="R34 / V5.3 增量补齐（82 表 81/81 RLS / Schema v1.1.0 / APPEALED）" path=docs/architecture/38-r33-remediation-v53-and-ui-polish-r34.md
 @source r35plan title="R35 / V5.4 空杯深度加固（12 守卫触发器 / OEM_INTERNAL / 全链路交互）" path=docs/architecture/39-r35-empty-cup-deep-audit-and-remediation.md
 @source r38plan title="R38 架构文档收口、Archify V5.4 实编同步与双端 UI/SSOT 精修" path=docs/architecture/40-r38-architecture-archify-and-ui-polish.md
+@source r39plan title="R39 架构反思、确定性引擎精修、Archify 同步与 UI/文档收口" path=docs/architecture/41-r39-architecture-archify-and-ui-polish.md
 
 ## 产品经理视角：按组织与三层边界划分用户 {#pm-personas}
 
@@ -95,7 +96,7 @@ FieldTwin 将物理部件、序列号台账、合同规则与财务凭证串成�
 
 FieldTwin 作为单个限界上下文维护统一的概念完整性；内部按职责拆为六个核心模块 + AI/集成平台层（**82 张表 = `tenants` + 81 张租户表**），用 12 个守卫触发器（11 只追加账本 + `guard_warranty_claim_dealer_mutation()`）、12 张 `row_version` 乐观锁表与 81/81 读写分离无环 `FORCE RLS` 保证财务与多租户安全可追溯。[](source:r35plan)
 
-@diagram erd id=domain-erd source=fieldtwin-domain-model.erd.json title="FieldTwin 概念层级领域模型（V5.4 · OFBiz × FFV × R38 82 表闭环）"
+@diagram erd id=domain-erd source=fieldtwin-domain-model.erd.json title="FieldTwin 概念层级领域模型（V5.4 · OFBiz × FFV × R39 82 表闭环）"
 
 @facts
 | 1. 身份与联系机制（OFBiz Party · 7 表） | 统一 `Party`、`PartyRole`、时态 `PartyRelationship`、`UserLogin`、`PartyIdentification` 与 `ContactMech`/`PartyContactMech`，覆盖原厂、经销商、一级配套商、大客户与外协技师。 |
@@ -154,5 +155,5 @@ FieldTwin 作为单个限界上下文维护统一的概念完整性；内部按�
 - [x] 全库 **82 表（`tenants` + 81 租户表）** 启用状态机级读写分离无环 `FORCE RLS`（读：`13A + 51B + 17C`；写：`52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加`；324 条离散策略，零 `FOR ALL`）。[](source:r35plan)
 - [x] **12 个守卫触发器**（11 张只追加账本表 `prevent_ledger_mutation()` + `warranty_claims` `guard_warranty_claim_dealer_mutation()`）与 **12 张核心可变聚合表** `row_version` 乐观锁全面落盘。[](source:r35plan)
 - [x] R34–R35（V5.3–V5.4）落地 `clause_provenance_json`、`agent_runs`（HITL 复核列）、`integration_import_batches`/`staging_rows`、`erp_sync_outbox`（复合外键 + `UNIQUE (tenant_id, doc_id)`）、`OEM_INTERNAL`、`APPEALED` 拆分 RLS 与规则 Schema `v1.1.0`。[](source:r35plan)
-- [x] 桌面端（`5179`）与离线移动端（`5181`，`NO PRICING`）全面落地双轨返利、Spring Breakup、4/4 例外边界、15d 申诉、条款溯源签批、ERP 导入/Outbox 交互与 `SAMPLE_AGREEMENT_RULE` 单一事实源，严守 Industrial Swiss 与四方铁律。[](source:r38plan)
-- [x] 用 PowerHaus FY26 规则 JSON（含 `fallback_policy`）在零 LLM 确定性引擎（`src/domain/rule-engine/`）与可运行 Stdio JSON-RPC 2.0 MCP Server（`src/domain/mcp/server.ts` / `npm run mcp:server`）跑通 L3（`ST-4420-12V` 直赔与 Kubota 追偿）与 L0（无 BOM 整机/自由录入配件兜底审核）全套 `npm test` 回归测试（18/18 全绿）。[](source:r38plan)
+- [x] 桌面端（`5179`）与离线移动端（`5181`，`NO PRICING`）全面落地双轨返利、Spring Breakup、4/4 例外边界、15d 申诉、条款溯源签批、ERP 导入/Outbox 交互、场景动态 `WorkEffort V5.4` 审计条与 `SAMPLE_AGREEMENT_RULE` 单一事实源，严守 Industrial Swiss 与四方铁律。[](source:r39plan)
+- [x] 用 PowerHaus FY26 规则 JSON（含 `fallback_policy`）在零 LLM 确定性引擎（`src/domain/rule-engine/`，覆盖多原厂穿透匹配、400 km 差旅里程封顶与缺失 SRT 双分支）与可运行 Stdio JSON-RPC 2.0 MCP Server（`src/domain/mcp/server.ts` / `npm run mcp:server`）跑通 L3/L0 全套 `npm test` 回归测试（21/21 全绿）。[](source:r39plan)

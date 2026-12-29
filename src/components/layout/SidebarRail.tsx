@@ -83,7 +83,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
         ];
       case 'p11':
         return [
-          { to: '/role/rma-inspector', label: isZh ? 'RMA 旧件质检' : 'RMA Core Dock', sublabel: isZh ? '三态验真与扣回' : 'Inspect & Clawback', icon: Wrench, badge: '2' },
+          { to: '/role/rma-inspector', label: isZh ? 'RMA 旧件质检' : 'RMA Core Dock', sublabel: isZh ? '四态验真与扣回' : '4-State Inspect & Clawback', icon: Wrench, badge: '2' },
           { to: '/warranty', label: isZh ? '关联理赔 #0891' : 'Linked Claim #0891', sublabel: isZh ? '查看返厂清单' : 'View Part Lines', icon: ShieldCheck },
         ];
       case 'p12':

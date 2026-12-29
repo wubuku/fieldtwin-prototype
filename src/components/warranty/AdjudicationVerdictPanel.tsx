@@ -275,6 +275,17 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               </span>
             )}
           </div>
+          {/* V5.1 OFBiz WorkEffort x TimeEntry non-pricing strip */}
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline/70 pt-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
+            <span className="uppercase">{isZh ? '派工与工时（WorkEffort × TimeEntry）:' : 'WorkEffort × TimeEntry:'}</span>
+            <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
+              WE-2026-0891 (FIELD_REPAIR · row_version)
+            </span>
+            <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
+              TimeEntry: STANDARD_LABOR 1.5h
+              {scenario.supportsColdWeatherOverride ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''}
+            </span>
+          </div>
         </div>
 
         <div className="space-y-2.5">

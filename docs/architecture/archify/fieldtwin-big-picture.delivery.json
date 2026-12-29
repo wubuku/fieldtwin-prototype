@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "receiptId": "5d794e92-a6f6-4b4a-939c-27c752408f8f",
+  "receiptId": "a5912a0e-37f3-40a2-bbc0-cdb304136afe",
   "status": "current",
   "command": "deliver",
   "type": "explainer",
   "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
   "output": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
   "specification": {
-    "sha256": "4f1dd2d0f1de3c0fb25095392673f71353f23d9388b11c2c5add8dcc2078c762",
-    "bytes": 18135
+    "sha256": "a2999148191b4b0e5b345cf840ffa14a564e58b024cc14e9a33fc80cbdc78330",
+    "bytes": 18693
   },
   "artifact": {
-    "sha256": "3f5330be51fe2435bd5adbff36e31748f5703b525a45f1d45d82b22a82ff3920",
-    "bytes": 1692021
+    "sha256": "df9a6998f8369f2ad203077392788562fdb451391a0bbfb9d73c52834228bad7",
+    "bytes": 1696355
   },
   "explainer": {
-    "preparedSha256": "4ec37f25962686418703c638d22f497cea6071c625963966258c6e59a45e8ff9",
+    "preparedSha256": "940a571baf5fd2fdc5cecd81fd5315bce8db670e95864b3bfae1efac95a56167",
     "dependencies": [
       {
         "kind": "diagram-spec",
@@ -29,8 +29,8 @@
         "id": "domain-erd",
         "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-domain-model.erd.json",
         "relativePath": "fieldtwin-domain-model.erd.json",
-        "sha256": "d09394fa06898cb94efd2e114875049c9e01ad1d17aff9d74e42abe0ed264ddb",
-        "bytes": 16042
+        "sha256": "ae6cec1430f517a1121d6eab04854e127e56d20e5e7fdbf6754cdf40ee60c8c7",
+        "bytes": 16108
       },
       {
         "kind": "diagram-spec",

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V5.0 · Apache OFBiz × FFV 66 表规范闭环）",
+    "title": "FieldTwin 概念层级领域模型（V5.1 · Apache OFBiz × FFV 74 表规范闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -30,7 +30,7 @@
       },
       {
         "id": "asset_twin",
-        "label": "产品分类、场所拓扑、盘点与维保领料",
+        "label": "产品特性、维保工单、工时与盘点领料",
         "focus": [
           "product",
           "asset",
@@ -38,11 +38,11 @@
           "product_price",
           "item_issuance"
         ],
-        "note": "统一 Product 联动 ProductCategory 分类树、FacilityAssoc 工程车拓扑、Lot 批次、PhysicalInventory × InventoryItemVariance 盘点差异与 ItemIssuance 领料。"
+        "note": "统一 Product 联动 ProductFeature 特性规格、WorkEffort × TimeEntry 现场工单工时、FacilityAssoc 工程车拓扑、Lot 批次、盘点差异与领料。"
       },
       {
         "id": "warranty_settlement",
-        "label": "核赔干系人、收货验真与财务结算",
+        "label": "核赔、双向物流发运验真与财务结算",
         "focus": [
           "asset",
           "warranty_cov",
@@ -50,7 +50,7 @@
           "claim_override",
           "settlement"
         ],
-        "note": "理赔绑定 CustRequestParty 干系人、质保快照与协议版本，全库 9 张只追加不可变账本审计闭环。"
+        "note": "理赔绑定 WorkEffort 工单、Shipment/RouteSegment/ShipmentStatus 物流闭环与质保快照，全库 10 张只追加不可变账本审计。"
       }
     ]
   },
@@ -133,8 +133,8 @@
           "key": "uk"
         },
         {
-          "name": "idents / suppliers",
-          "type": "ofbiz_ident"
+          "name": "features / suppliers",
+          "type": "ofbiz_feat"
         },
         {
           "name": "data_resources / contents",
@@ -198,7 +198,7 @@
       "tag": "资产与维保",
       "row": 1,
       "col": 2,
-      "width": 280,
+      "width": 312,
       "attributes": [
         {
           "name": "fixed_asset_id",
@@ -216,8 +216,8 @@
           "type": "ofbiz_geo"
         },
         {
-          "name": "idents / meters / maints",
-          "type": "ofbiz_ext"
+          "name": "work_efforts / time_entries",
+          "type": "assetmaint"
         },
         {
           "name": "lots / xfers / gps",
@@ -379,8 +379,8 @@
     },
     {
       "id": "claim_override",
-      "label": "ClaimOverride 覆写与收货",
-      "tag": "质保与覆写",
+      "label": "ClaimOverride · Shipment",
+      "tag": "质保与双向发运",
       "row": 3,
       "col": 2,
       "width": 280,
@@ -397,11 +397,11 @@
           "references": "claim.claim_id"
         },
         {
-          "name": "override_delta",
-          "type": "numeric"
+          "name": "shipments / route_segs",
+          "type": "opt_lock"
         },
         {
-          "name": "returns / receipts",
+          "name": "statuses / receipts",
           "type": "append_only"
         }
       ]
@@ -468,14 +468,14 @@
     },
     {
       "id": "item_issuance",
-      "label": "Lot · PhysInv · Issuance",
-      "tag": "V5.0 OFBiz 规范收口",
+      "label": "WorkEffort · TimeEntry",
+      "tag": "V5.1 OFBiz 规范收口",
       "row": 4,
       "col": 2,
-      "width": 248,
+      "width": 284,
       "attributes": [
         {
-          "name": "lot / phys_inv_id",
+          "name": "work_effort_id",
           "type": "uuid",
           "key": "pk"
         },
@@ -486,19 +486,19 @@
           "references": "asset.fixed_asset_id"
         },
         {
-          "name": "inventory_item_id",
-          "type": "uuid"
+          "name": "time_entries / issuance",
+          "type": "assetmaint"
         },
         {
-          "name": "variance / ver",
-          "type": "append_only"
+          "name": "row_version",
+          "type": "opt_lock"
         }
       ]
     },
     {
       "id": "comm_event",
       "label": "CommunicationEvent (OFBiz)",
-      "tag": "V4.5–V5.0 告警与状态",
+      "tag": "V4.5–V5.1 告警与状态",
       "row": 4,
       "col": 3,
       "width": 248,
@@ -642,28 +642,28 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "协议 SKU 净价、时态定价与 9 表不可变账本",
+      "title": "协议净价、ProductFeature 与 10 表不可变账本",
       "items": [
-        "AgreementVersion + AgreementProductAppl 锁定 SKU 协议净价与返利资格，续签不污染历史。",
-        "ProductPrice 按价格类型 RLS 过滤，物理屏蔽原厂成本对经销商可见。",
-        "9 张只追加账本表（含 InventoryItemVariance / ShipmentReceipt）挂载防篡改触发器。"
+        "AgreementProductAppl 锁定 SKU 协议净价，ProductFeature/Appl 承载极寒包与电压规格。",
+        "ProductPrice 按价格类型 RLS 过滤，物理屏蔽原厂内部制造标准成本对经销商可见。",
+        "10 张只追加账本表（含 ShipmentStatus / ShipmentReceipt / InventoryItemVariance）挂载防篡改触发器。"
       ]
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz × FFV：66 表 65/65 无环 FORCE RLS",
+      "title": "全面对齐 OFBiz × FFV：74 表 73/73 无环 FORCE RLS",
       "items": [
-        "ProductCategory 分类树 + FacilityAssoc 工程车拓扑 + PhysicalInventory 盘点差异全闭环。",
-        "Lot 批次追溯 + InventoryTransfer 调拨 + ItemIssuance 贯通库存不可变明细账。",
-        "65/65 租户表统一 app.tenant_id / app.dealer_id 契约（260 条离散策略，零 FOR ALL）。"
+        "WorkEffort × TimeEntry 贯通 FixedAssetMaint、ItemIssuance 领料与 WarrantyClaim 核赔。",
+        "Shipment × ShipmentItem × ShipmentRouteSegment × ShipmentStatus 补齐头程与退回物流闭环。",
+        "73/73 租户表统一 app.tenant_id / app.dealer_id 契约（292 条离散策略，零 FOR ALL）。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "OFBiz Return 收货验真与 9 表乐观锁写契约",
+      "title": "OFBiz Return 收货验真与 11 表乐观锁写契约",
       "items": [
-        "9 张核心可变聚合表（含 InventoryTransfer）内置 row_version 乐观锁（412 vs 409）。",
-        "CustRequestStatus、ReturnStatus、ShipmentReceipt 与 InventoryItemVariance 形成不可变审计链。",
+        "11 张核心可变聚合表（含 WorkEffort / Shipment）内置 row_version 乐观锁（412 vs 409）。",
+        "CustRequestStatus、ReturnStatus、ShipmentStatus 与 ShipmentReceipt 形成不可变审计链。",
         "SettlementDocument 联动 UomConversionDated 与 CommunicationEvent 跨角色告警。"
       ]
     }

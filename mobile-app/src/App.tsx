@@ -296,6 +296,7 @@ const App: React.FC = () => {
           </div>
           <button
             type="button"
+            aria-label={isZh ? '切换模拟网络' : 'Cycle simulated network'}
             onClick={() =>
               setNetworkMode((m) =>
                 m === 'offline' ? 'lte' : m === 'lte' ? 'wifi' : 'offline',
@@ -344,7 +345,7 @@ const App: React.FC = () => {
                         : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6 · V5.0' : 'Tech: Dave Kowalski · P6 · V5.0'}
+                {isZh ? '技师 Dave Kowalski · P6 · V5.1' : 'Tech: Dave Kowalski · P6 · V5.1'}
               </p>
             </div>
           </div>
@@ -356,6 +357,7 @@ const App: React.FC = () => {
             </span>
             <button
               type="button"
+              aria-label={isZh ? '切换界面语言' : 'Toggle language'}
               onClick={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
               className="inline-flex h-7 items-center gap-1 rounded border border-hairline bg-canvas px-2 font-mono text-[10px] font-semibold text-ink hover:bg-well"
             >
@@ -388,7 +390,7 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* V5.0 FacilityContactMech + GeoPoint + ProductCategory + FacilityAssoc Strip (NO PRICING) */}
+                {/* V5.1 FacilityContactMech + GeoPoint + ProductCategory + ProductFeature + FacilityAssoc Strip (NO PRICING) */}
                 <div className="space-y-1 rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="inline-flex items-center gap-1 text-ink">
@@ -403,6 +405,9 @@ const App: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-hairline/70 pt-1 text-[9.5px]">
                     <span className="text-ink">ProductCategory: {asset.productCategory}</span>
                     <span>FacilityAssoc: {asset.facilityAssoc}</span>
+                  </div>
+                  <div className="border-t border-hairline/70 pt-1 text-[9.5px] text-ink">
+                    ProductFeature: {asset.productFeatures}
                   </div>
                 </div>
 
@@ -576,7 +581,7 @@ const App: React.FC = () => {
                   </div>
                 )}
 
-                {/* V5.0 ItemIssuance + Lot + InventoryTransfer (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
+                {/* V5.1 ItemIssuance + Lot + InventoryTransfer (Truck Stock Bin -> FixedAssetMaint, NO PRICING) */}
                 <button
                   type="button"
                   role="switch"
@@ -603,6 +608,17 @@ const App: React.FC = () => {
                     <span className="h-5 w-5 rounded-full bg-white" />
                   </span>
                 </button>
+
+                {/* V5.1 WorkEffort x TimeEntry Field Labor Strip (NO PRICING) */}
+                <div className="rounded-[8px] border border-hairline bg-canvas px-3 py-2 font-mono text-[10px] text-slate-muted">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-ink">WorkEffort: WE-2026-0891 · FIELD_REPAIR</span>
+                    <span className="text-moss">TimeEntry</span>
+                  </div>
+                  <div className="mt-0.5 truncate">
+                    STANDARD_LABOR {part.srtHours}h{coldFlag ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''} · {isZh ? '无价格权限' : 'No Pricing'}
+                  </div>
+                </div>
 
                 <div className="space-y-2 rounded-[8px] border border-hairline bg-well p-3">
                   <div className="flex items-center justify-between gap-3">
@@ -793,7 +809,7 @@ const App: React.FC = () => {
                     }}
                   />
                   <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                    ISO-CUTAWAY · CACHED V5.0
+                    ISO-CUTAWAY · CACHED V5.1
                   </span>
 
                   {CUTAWAY_PARTS.map((p) => {
@@ -878,7 +894,7 @@ const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* V5.0 SupplierProduct Non-Pricing Reference */}
+                {/* V5.1 SupplierProduct Non-Pricing Reference */}
                 {part.supplierSku && (
                   <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-[10px]">
                     <span className="text-slate-muted">
@@ -1159,8 +1175,8 @@ const App: React.FC = () => {
                   onClick={() =>
                     showToast(
                       isZh
-                        ? '已校验全部管辖区域离线包为最新 (V5.0)'
-                        : 'All territory packs up to date (V5.0)',
+                        ? '已校验全部管辖区域离线包为最新 (V5.1)'
+                        : 'All territory packs up to date (V5.1)',
                     )
                   }
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"

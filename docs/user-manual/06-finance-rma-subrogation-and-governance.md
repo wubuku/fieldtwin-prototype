@@ -1,0 +1,61 @@
+# 第 06 章 · 财务账本、RMA 扣回、追偿与安全治理
+
+> **适用角色**：P3（财务结算经理）、P11（仓库 / RMA 质检员）、P8（一级配套原厂 Co-OEM）、P9（租户 IT 管理员）、AGT（系统 Agent 主体）、OPS（SaaS 平台运维）。
+> **核心场景**：Append-Only 结算账本与 ERP Outbox 幂等同步、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、外购件脱敏追偿、81/81 `FORCE RLS` 与外协账号熔断、AGT MCP 流水线以及 OPS 零默认权限审计提权。
+
+## 6.1 P3 财务结算账本与 ERP Outbox 对账
+
+P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保 Credit Memo、Q4 阶梯返利预提以及 P11 触发的 RMA Debit Memo：
+
+1. **Append-Only 不可变账本（11 张防篡改触发器）**：
+   - 数据库层对 11 张账本与审计表挂接 `prevent_ledger_mutation()` 触发器，**物理禁止 `UPDATE` 或 `DELETE` 已入账凭证**。若发生退货冲销或 RMA 扣回，系统只允许追加一条反向 `DEBIT_MEMO` 分录，确保财务稽核 100% 可回溯。
+2. **Excel 暂存导入与 ERP Outbox 幂等同步**：
+   - 面对老旧经销商或 ERP 尚未直连的场景，支持通过 `integration_import_batches` 批量导入对账暂存表并自动标红异常行；
+   - 向 NetSuite / SAP 等外部 ERP 推送凭证时统一走 `erp_sync_outbox` 事务发件箱，避免网络抖动造成重复入账或丢单。
+
+![P3 财务结算不可变账本与 ERP Outbox 同步工作台](./assets/07-desktop-p3-finance-erp.png)
+*图 6-1：P3 财务结算与对账工作台，展示 Append-Only 结算分录、Excel 暂存对账修复与 ERP Outbox 同步状态。*
+
+## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
+
+FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经销商退回原厂 与 `VENDOR_RETURN` 原厂退回一级配套商）与 `ReturnItem` 建立双向 RMA 闭环（`/role/rma-inspector`）：
+
+- **四态质检枚举（`return_items.inspection_status`）**：
+  1. `VERIFIED_DEFECTIVE`（确认原厂缺陷）：正常结案，维持已核赔的 Credit Memo。
+  2. `INSPECTION_ON_HOLD`（实验室复检挂起）：例如 `RMA-2026-4392`（Kubota 燃油导轨追偿件）需拆解复检，暂不触发扣回。
+  3. `NO_FAULT_FOUND`（检测无故障）：自动向 P3 账本队列推送 `DEBIT_MEMO` 扣回。
+  4. `NON_OEM_PART`（发现非原厂副厂件）：例如 `RMA-2026-4310`，顶部立即亮起红色横幅提示「当前有 1 件异常旧件已自动推送财务 (P3) 生成 `DEBIT_MEMO` 扣回队列」，并支持联动追踪承运 `Shipment` 与 `ShipmentReceipt` 不可变收货单。
+- **职责分离（SoD）**：P11 严守 `NO PRICING` 隔离，仅提交物理质检结论，无权直接修改财务赔付金额。
+
+![P11 仓库与 RMA 质检员双向退件验真工作台](./assets/12-desktop-p11-rma-clawback.png)
+*图 6-2：P11 双向 RMA 质检工作台，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
+
+## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
+
+当故障件属于外购核心总成（如 Kubota 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
+
+- **脱敏边界（`NO PRICING` + `OEM_INTERNAL` 隔离）**：向 P8 导出的追偿包（含 3D 定位、小时表照片、序列号与 `VENDOR_RETURN` RMA 运单）自动剥离终端租赁客户身份、经销商商业折扣以及标注为 `OEM_INTERNAL` 的原厂内部审校批注，保障商业机密不外泄。
+
+## 6.4 P9 租户 IT 治理：`FORCE RLS` 与外协账号即时熔断
+
+P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_id` 内，与 SaaS 平台运维（OPS）完全物理隔离：
+
+1. **安全底盘健康度总览**：集中核验 `81 / 81` 租户表启用读写分离 `FORCE RLS`（324 条离散策略，`0 FOR ALL`）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态。
+2. **连接器探活**：实时检测 NetSuite ERP、Azure Entra SSO（SAML 2.0）等外部集成延迟与连通性。
+3. **外协账号即时熔断（Exception Path）**：若某名外部承包商技师（如 `user_login_id=sub_tech_09`）离场或出现异常访问，P9 点击 **「模拟熔断外协账号」** 即可将 `user_logins.enabled` 置为 `N`，该账号的所有离线同步与 API 请求将在 PostgreSQL RLS 层立即返回 `403` 拒绝访问（见第 01 章图 1-1）。
+
+## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
+
+AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的后台 AI 预审与外部 MCP 工具暴露面（支持通过 `npm run mcp:server` 以零依赖 Stdio JSON-RPC 2.0 接入 Codex 等外部 Agent）：
+
+- **四步可审计流水线**：`01·OCR` 铭牌与小时表识别 → `02·RULES` 加载生效协议切片执行双维在保与保养校验 → `03·SRT` 工时与差旅费封顶计算 → `04·AUDIT` 写入不可变 `rule_evaluation_logs` 快照。
+- **条款溯源比对闸门（`clause_provenance_json`）**：左侧展示原件 PDF 页码与逐字摘录（如 `PAGE 7 §4.2(B)` 极寒 `-25°C` 额外工时条款），右侧展示编译后的确定性 Schema `v1.1.0` JSON，状态严格锁定为 `DRAFT (LOCKED)`，必须经人类点击 **「核验通过 (VERIFIED)」** 或 **「人工修订 (HUMAN_OVERRIDDEN)」** 后才允许进入激活流。
+
+![AGT 系统主体流水线与条款溯源比对闸门](./assets/15-desktop-agt-mcp-pipeline.png)
+*图 6-3：AGT 系统主体工作台，展示四步预审流水线与 `clause_provenance_json` 原文 PDF 摘录 vs. Schema `v1.1.0` JSON 的双栏人工核验闸门。*
+
+## 6.6 OPS SaaS 平台运维：零默认权限与限时提权审计
+
+OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 原则：
+- **默认态**：OPS 只能查看集群健康度、租户配额用量与脱敏错误指标，无法读取任何租户的合同、理赔或客户表。
+- **限时提权（Exception Path）**：当租户提交正式支持工单（例如 `TICKET-2026-0412`）请求排障时，OPS 必须关联审批工单号开启 **30 分钟限时只读提权窗口**，到期自动回收权限，全过程操作轨迹强制落盘留痕。

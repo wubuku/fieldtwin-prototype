@@ -1,0 +1,33 @@
+# 第 04 章 · 工程 BOM、L0→L3 渐进演进与 3D 数字孪生
+
+> **适用角色**：P4（售后工程与 BOM 管理员 `OEM_SERVICE_ENG_ADMIN`，严格遵循 `NO PRICING` 隔离）、P1（理赔经理，只读引用 BOM 与 3D 热点）。
+> **核心场景**：Apache OFBiz 统一 `Product × ProductAssoc` 模型、零阻断 L0→L3 冷启动演进、理赔反哺 BOM 候选收件箱、PostgreSQL `BYTEA` 零 S3 3D 资产托管与原生 Three.js 爆炸图联动。
+
+## 4.1 统一 `Product × ProductAssoc` 与 L0→L3 渐进成熟度
+
+传统工业软件往往强制要求在上线前录全所有机型的 3D 模型和完整 BOM，导致项目卡死在数据准备期。FieldTwin 采用 **统一产品实体（`products`）+ 时态产品关联（`product_assocs`）**，取消僵化的「整机/零件」双表枚举，支持任意机型从 **L0 零数据冷启动** 渐进演进至 **L3 实时 3D 爆炸图**：
+
+| 成熟度 | 含义 | 数据要求 | 在理赔与外勤端的降级表现 |
+|--------|------|----------|--------------------------|
+| **L0** | 无 BOM / 无 3D（冷启动） | 仅需整机主记录（如 `LH-750K` 75 万 BTU 无焰工业加热器，0 条子件边） | 走协议 `fallback_policy`，允许自由填报故障件号与工时，由人工复核后反哺建库 |
+| **L1** | 平面清单 / 2D 规格书 | 挂载 PDF 手册或静态 2D 简图，无结构化子件边 | 展示 2D 文档与常规质保规则 |
+| **L2** | 结构化时态 BOM + SRT | 已建立 `product_assocs` 子件关系与标准工时（如 `LT20-LED` 4 条活跃边），无 3D 网格 | 启用自动 SRT 工时截断与易损件黑名单校验，界面显示 2D 规格书 |
+| **L3** | 结构化 BOM + 实时 3D 爆炸图 | 具备 `product_assocs.mesh_binding_json` 多前缀网格绑定与 PostgreSQL `BYTEA` `.glb` 模型（如 `BF-4LTHB7P` 12 组 / 19 项子件、`G100-T4F`） | 桌面端与移动端均支持原生 Three.js 实时旋转、爆炸滑块、点击 3D 部件双向高亮 BOM 与 SRT 工时 |
+
+## 4.2 理赔反哺 BOM 候选收件箱（L0 → L2 自动化沉淀）
+
+当 L0 冷启动机型（例如 `LH-750K`）在理赔工作台产生首笔已核准索赔（如 `WC-2026-0912` 申报 `IGN-MOD-750` 燃烧器点火控制模块，实测标准工时 `2.0h`）后，系统自动向 P4 工作台顶部的 **「理赔反哺 BOM 候选收件箱」** 推送一条待审核沉淀建议：
+
+- **Happy Path（批准并沉淀）**：P4 工程管理员核对技术参数后点击 **「批准并沉淀为 L2 BOM」**，系统一键原子化创建 `products` 子件记录、带 `from_date` 生效区间的 `product_assocs` 关联边以及 SRT 标准工时基线，并将 `LH-750K` 成熟度自动升级为 **L2**。
+- **Exception Path（驳回）**：若该次维修属于非标改装件或一次性外协件，P4 点击 **「驳回」**，避免脏数据污染官方 BOM 树。
+
+## 4.3 PostgreSQL `BYTEA` 零 S3 架构与原生 Three.js 3D 爆炸图
+
+FieldTwin 坚持 **PostgreSQL-First（零外部 S3 / OSS 对象存储依赖）** 与 **零 `<iframe>` 原生 Three.js 渲染**：
+
+1. **二进制托管与强缓存**：所有 `.glb` 3D 模型、预览图与 CAD 附件统一存入 PostgreSQL `data_resources`（`BYTEA` 列启用 `STORAGE EXTERNAL` 免压缩，配合 `ETag` / `304 Not Modified` 响应头），通过 `GET /api/v1/products/{productId}/twin-manifest` 按需下发。
+2. **多前缀网格绑定（`mesh_binding_json`）**：每条 `ProductAssoc` 记录可绑定多个 3D Mesh 名称前缀（例如 `BlueForce 4LTHB7+` 的 12 组爆炸结构），点击右侧 BOM 列表中的任意子件，左侧 Three.js 画布立即聚焦高亮对应部件并支持一键展开爆炸视图。
+3. **`NO PRICING` 视角隔离**：P4 工程工作台仅展示技术规格（`ProductFeature` 如 `COLD_CLIMATE_KIT (-40°C)`、`CSA C22.2`）、SRT 标准工时与 3D 网格绑定，彻底屏蔽所有采购价、经销折扣与索赔金额。
+
+![P4 售后工程与统一产品 BOM 及 3D 数字孪生工作台](./assets/08-desktop-p4-3d-bom.png)
+*图 4-1：P4 售后工程与 BOM 管理员工作台，展示顶部的理赔反哺 BOM 候选收件箱（L0→L2）、4 款统一产品目录（含 L0/L2/L3 状态标签）以及下方实时 Three.js 3D 爆炸图与 `mesh_binding_json` 联动面板。*

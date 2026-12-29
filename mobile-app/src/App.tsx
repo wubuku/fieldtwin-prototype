@@ -43,6 +43,8 @@ import {
 import { MobileThreeTwinViewer } from './components/MobileThreeTwinViewer';
 
 type TabId = 'capture' | 'twin' | 'queue' | 'assets';
+type MobileRoleId = 'p6_inhouse' | 'p6_sub' | 'eu_qr' | 'p11_rma';
+type MobileRmaVerdict = 'VERIFIED_DEFECTIVE' | 'INSPECTION_ON_HOLD' | 'NO_FAULT_FOUND' | 'NON_OEM_PART';
 
 const QUEUE_KEY = 'fieldtwin_mobile_sync_queue_v2';
 
@@ -50,6 +52,10 @@ const App: React.FC = () => {
   const [locale, setLocale] = React.useState<MobileLocale>('zh');
   const isZh = locale === 'zh';
 
+  const [mobileRole, setMobileRole] = React.useState<MobileRoleId>('p6_inhouse');
+  const [euPdiSigned, setEuPdiSigned] = React.useState(true);
+  const [euDispatched, setEuDispatched] = React.useState(false);
+  const [rmaVerdict, setRmaVerdict] = React.useState<MobileRmaVerdict>('VERIFIED_DEFECTIVE');
   const [tab, setTab] = React.useState<TabId>('capture');
   const [networkMode, setNetworkMode] = React.useState<'offline' | 'lte' | 'wifi'>('offline');
   const [wifiOnly, setWifiOnly] = React.useState(true);
@@ -128,7 +134,12 @@ const App: React.FC = () => {
     }
   }, [partId, tab]);
 
-  const asset: MobileAsset = MOBILE_ASSETS[assetIdx];
+  const visibleAssets: readonly MobileAsset[] = React.useMemo(
+    () => (mobileRole === 'p6_sub' ? MOBILE_ASSETS.filter((a) => a.serial === 'PH-G100-2024-88412') : MOBILE_ASSETS),
+    [mobileRole],
+  );
+  const asset: MobileAsset =
+    mobileRole === 'p6_sub' ? visibleAssets[0] : MOBILE_ASSETS[assetIdx];
   const activeBomParts: readonly CutawayPart[] =
     asset.model === 'BF-4LTHB7P'
       ? BLUEFORCE_BOM_PARTS
@@ -252,7 +263,7 @@ const App: React.FC = () => {
     showToast(isZh ? '读数冲突已解决' : 'Hour meter conflict resolved');
   };
 
-  const filteredAssets = MOBILE_ASSETS.filter((a) => {
+  const filteredAssets = visibleAssets.filter((a) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -345,7 +356,13 @@ const App: React.FC = () => {
                         : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6 · V5.4' : 'Tech: Dave Kowalski · P6 · V5.4'}
+                {mobileRole === 'p6_inhouse'
+                  ? isZh ? '技师 Dave Kowalski · P6 自有 · V5.4' : 'Tech: Dave Kowalski · P6 · V5.4'
+                  : mobileRole === 'p6_sub'
+                    ? isZh ? '外协技师 · is_subcontractor=true · 仅 1 单' : 'Subcontractor · is_subcontractor=true · 1 Job'
+                    : mobileRole === 'eu_qr'
+                      ? isZh ? '终端施工方 · EU 免登录扫码 H5' : 'End User · EU Zero-Login QR H5'
+                      : isZh ? '仓库质检员 · P11 移动 RMA 验真' : 'Warehouse · P11 Mobile RMA'}
               </p>
             </div>
           </div>
@@ -367,8 +384,175 @@ const App: React.FC = () => {
           </div>
         </header>
 
+        {/* 4-Role Interactive Switcher Strip (NO PRICING across all mobile roles) */}
+        <div
+          className="grid grid-cols-4 gap-1 border-b border-hairline bg-well/80 px-2.5 py-1.5 font-mono text-[10px]"
+          data-testid="mobile-role-switcher"
+        >
+          {([
+            { id: 'p6_inhouse' as const, label: isZh ? 'P6 自有' : 'P6 Staff' },
+            { id: 'p6_sub' as const, label: isZh ? 'P6 外协' : 'P6 Sub' },
+            { id: 'eu_qr' as const, label: isZh ? 'EU 扫码' : 'EU QR' },
+            { id: 'p11_rma' as const, label: isZh ? 'P11 RMA' : 'P11 RMA' },
+          ]).map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => {
+                setMobileRole(r.id);
+                if (r.id === 'p6_sub') {
+                  setAssetIdx(MOBILE_ASSETS.findIndex((a) => a.serial === 'PH-G100-2024-88412'));
+                  setPartId('03');
+                }
+              }}
+              data-testid={`mobile-role-${r.id}`}
+              className={`rounded-[5px] py-1 font-semibold transition-colors ${
+                mobileRole === r.id
+                  ? 'bg-rail text-white'
+                  : 'bg-paper text-slate-muted hover:text-ink'
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+
         {/* Scrollable Content Area */}
         <main className="flex-1 overflow-y-auto px-3.5 pb-28 pt-3.5">
+          {mobileRole === 'eu_qr' ? (
+            <div className="space-y-3.5" data-testid="mobile-eu-qr-view">
+              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-slate-muted">
+                      {isZh ? '免登录设备铭牌扫码 · FixedAsset' : 'Zero-Login QR Check · FixedAsset'}
+                    </span>
+                    <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">PH-G100-2024-88412</div>
+                    <p className="text-xs text-slate-muted">G100-T4F · 100kW 拖车式柴油发电机</p>
+                  </div>
+                  <span className="rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                    {isZh ? '在保有效' : 'IN WARRANTY'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
+                  <div className="rounded-[8px] border border-hairline bg-well p-2.5">
+                    <span className="text-[10px] text-slate-muted">{isZh ? '日历剩余' : 'Calendar Left'}</span>
+                    <div className="mt-1 font-bold text-ink">5.7 / 24.0 MOS</div>
+                  </div>
+                  <div className="rounded-[8px] border border-hairline bg-well p-2.5">
+                    <span className="text-[10px] text-slate-muted">{isZh ? '小时剩余' : 'Hours Left'}</span>
+                    <div className="mt-1 font-bold text-ink">157.6 / 2,000 HRS</div>
+                  </div>
+                </div>
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEuPdiSigned((v) => !v);
+                      showToast(isZh ? 'PDI 交付启保状态已更新' : 'PDI sign-off updated');
+                    }}
+                    className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] border text-xs font-semibold ${
+                      euPdiSigned ? 'border-moss/40 bg-moss-bg text-moss' : 'border-rail bg-rail text-white'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {euPdiSigned
+                      ? isZh ? 'PDI 已签收 (PDI_SIGNED · 2024-06-14)' : 'PDI Signed (2024-06-14)'
+                      : isZh ? '确认交付并签署 PDI 启保' : 'Sign PDI Handover'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEuDispatched((v) => !v);
+                      showToast(isZh ? '已向 PowerHaus 发起停机派单 #WO-2026-9914' : 'Dispatched #WO-2026-9914');
+                    }}
+                    className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold text-white ${
+                      euDispatched ? 'bg-moss' : 'bg-amber-signal'
+                    }`}
+                  >
+                    <Wrench className="h-4 w-4" />
+                    {euDispatched
+                      ? isZh ? '已派单 #WO-2026-9914（PowerHaus 响应中）' : 'Dispatched #WO-2026-9914'
+                      : isZh ? '一键停机报修派单（免登录）' : '1-Tap Downtime Dispatch'}
+                  </button>
+                </div>
+                <p className="rounded-[6px] bg-well px-3 py-2 font-mono text-[10px] text-slate-muted">
+                  {isZh
+                    ? 'NO PRICING：仅暴露在保时钟与维保履历，不展示任何经销采购价、返利阶梯或内部核赔规则。'
+                    : 'NO PRICING: warranty clock & PM history only; zero commercial pricing exposed.'}
+                </p>
+              </section>
+            </div>
+          ) : mobileRole === 'p11_rma' ? (
+            <div className="space-y-3.5" data-testid="mobile-p11-rma-view">
+              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-slate-muted">
+                      {isZh ? '移动 RMA 扫码验真 · ReturnItem' : 'Mobile RMA Core Scan · ReturnItem'}
+                    </span>
+                    <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">RMA-2026-4418</div>
+                    <p className="text-xs text-slate-muted">ST-4420-12V · 启动马达总成 · PowerHaus</p>
+                  </div>
+                  <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                    CUSTOMER_RETURN
+                  </span>
+                </div>
+                <div className="rounded-[8px] border border-hairline bg-well px-3 py-2 font-mono text-[10px] text-slate-muted">
+                  SHP-2026-4418 · UPS 1Z999AA101 · FAC-OEM-RMA-EDM · NO PRICING
+                </div>
+                <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
+                  {(['VERIFIED_DEFECTIVE', 'INSPECTION_ON_HOLD', 'NO_FAULT_FOUND', 'NON_OEM_PART'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => {
+                        setRmaVerdict(v);
+                        showToast(isZh ? `已提交验真结果：${v}` : `Verdict logged: ${v}`);
+                      }}
+                      className={`min-h-[42px] rounded-[8px] border px-2 font-semibold transition-colors ${
+                        rmaVerdict === v
+                          ? v === 'VERIFIED_DEFECTIVE'
+                            ? 'border-moss bg-moss text-white'
+                            : v === 'INSPECTION_ON_HOLD'
+                              ? 'border-rail bg-rail text-white'
+                              : v === 'NO_FAULT_FOUND'
+                                ? 'border-amber-signal bg-amber-signal text-white'
+                                : 'border-crimson bg-crimson text-white'
+                          : 'border-hairline bg-canvas text-ink'
+                      }`}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                {(rmaVerdict === 'NO_FAULT_FOUND' || rmaVerdict === 'NON_OEM_PART') && (
+                  <div className="flex items-start gap-2 rounded-[8px] border border-crimson/35 bg-crimson-bg p-3 text-xs text-crimson">
+                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      {isZh
+                        ? `已自动推送财务（P3）生成 DEBIT_MEMO 扣回队列（原因：${rmaVerdict}）；质检端不可见扣回金额。`
+                        : `Auto-queued DEBIT_MEMO clawback to Finance (P3) for ${rmaVerdict}; dollar amount hidden on warehouse device.`}
+                    </span>
+                  </div>
+                )}
+              </section>
+            </div>
+          ) : (
+            <>
+              {mobileRole === 'p6_sub' && (
+                <div
+                  className="mb-3 flex items-start gap-2 rounded-[10px] border border-amber-signal/45 bg-amber-tint/70 px-3 py-2 text-[11px] text-ink"
+                  data-testid="subcontractor-scope-banner"
+                >
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                  <span>
+                    {isZh
+                      ? '外协技师最小权限（is_subcontractor=true）：仅可见已派发给本人的 1 台设备（PH-G100-2024-88412 / WE-2026-0891），禁止浏览 PowerHaus 其他在管设备。'
+                      : 'Subcontractor least-privilege (is_subcontractor=true): scoped strictly to 1 assigned WorkEffort (PH-G100-2024-88412); fleet browsing blocked.'}
+                  </span>
+                </div>
+              )}
           {tab === 'capture' && (
             <div className="space-y-3.5">
               {/* Asset Card */}
@@ -449,13 +633,16 @@ const App: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={mobileRole === 'p6_sub'}
                     onClick={() =>
                       selectAssetByIndex((assetIdx + 1) % MOBILE_ASSETS.length)
                     }
-                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 text-xs font-semibold text-ink hover:bg-well active:scale-[0.98]"
+                    className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] border border-hairline bg-paper px-3 text-xs font-semibold text-ink ${
+                      mobileRole === 'p6_sub' ? 'cursor-not-allowed opacity-45' : 'hover:bg-well active:scale-[0.98]'
+                    }`}
                   >
                     <ArrowLeftRight className="h-4 w-4 text-slate-muted" />
-                    {isZh ? '切换设备' : 'Switch Asset'}
+                    {mobileRole === 'p6_sub' ? (isZh ? '仅 1 台派工' : '1 Assigned') : (isZh ? '切换设备' : 'Switch Asset')}
                   </button>
                 </div>
               </section>
@@ -1282,6 +1469,8 @@ const App: React.FC = () => {
               )}
             </div>
           )}
+            </>
+          )}
         </main>
 
         {/* Conflict Resolution Modal */}
@@ -1350,7 +1539,8 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {/* Bottom 4-Tab Navigation */}
+        {/* Bottom 4-Tab Navigation (P6 Staff / Subcontractor) */}
+        {(mobileRole === 'p6_inhouse' || mobileRole === 'p6_sub') && (
         <nav className="sticky bottom-0 z-30 grid grid-cols-4 border-t border-hairline bg-paper px-1 py-1.5">
           {[
             { id: 'capture' as const, icon: Camera, label: isZh ? '离线采集' : 'Capture' },
@@ -1393,6 +1583,7 @@ const App: React.FC = () => {
             );
           })}
         </nav>
+        )}
 
       </div>
     </div>

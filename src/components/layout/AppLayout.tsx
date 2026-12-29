@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { SidebarRail } from './SidebarRail';
 import { PersonaSwitcher } from './PersonaSwitcher';
+import { AgentAssistDrawer } from './AgentAssistDrawer';
 
 export interface AppLayoutProps {
   readonly children: React.ReactNode;
@@ -16,6 +17,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           {children}
         </div>
       </main>
+      <AgentAssistDrawer />
     </div>
   );
 };

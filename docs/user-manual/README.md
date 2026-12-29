@@ -1,0 +1,29 @@
+# FieldTwin 产品用户手册（v1.0 · V5.4 / R41 全功能版）
+
+> **读者对象**：北美油田与工业设备原厂（OEM）理赔/渠道/财务/工程/RMA/IT 团队、授权经销商（Dealer）服务/财务/管理层与一线技师（自有与外协）、一级配套原厂（Co-OEM）、终端工地操作员（EU），以及面向产品与架构评审的研发团队。
+> **文档约定**：正文使用中文撰写，关键业务枚举、数据库字段名、Schema 键与状态机保留英文原名；所有嵌入式截图均采自最新桌面端（`1440×900`）与移动端（`390×844 @2x`）中文交互原型。
+
+## 1. 手册章节导航
+
+| 章节 | 覆盖角色 | 核心业务与异常路径 | 嵌入截图 |
+|------|----------|----------------------|----------|
+| [00 · 实施规划](00-implementation-plan.md) | 产品 / 架构 | 手册驱动走查规划、6 批次交付清单与验收标准 | — |
+| [01 · 产品入门、三层主体与 AI 铁律](01-getting-started-and-roles.md) | 全部 15 角色 | 3 层 15 主体权限边界、角色切换、`NO PRICING` 红线、四方协作铁律 | 图 04, 图 14 |
+| [02 · OEM 渠道协议、配额考核与返利推演](02-oem-channel-and-rebates.md) | P2, P7 | 协议版本 `DRAFT → PROVENANCE_VERIFIED → ACTIVE`、`CLIFF_RETROACTIVE` Q4 返利悬崖、Spring Breakup 季节配额与 30 天宽限期 | 图 05, 图 06 |
+| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, AGT | 双维时钟、SRT 截断、5 种异常路径拦截（缺气象日志/超在库宽限/30 天返修/二次申诉）、`APPEALED` 1/1 申诉、四眼复核 `P10 ≠ P1`、AI 代做助手与 MCP 铁律 | 图 01, 图 02, 图 03, 图 04, 图 11 |
+| [04 · 工程 BOM、L0→L3 演进与 3D 数字孪生](04-engineering-bom-and-3d-twin.md) | P4, P1 | 统一 `Product × ProductAssoc` L0→L3 渐进冷启动、理赔反哺 BOM 候选收件箱、PostgreSQL `BYTEA` 零 S3 原生 Three.js 3D 爆炸图与多前缀绑定 | 图 08 |
+| [05 · 经销商门户、离线移动外勤与扫码报修](05-dealer-and-mobile-field-ops.md) | P5, P6, P7, P12, EU | 经销商理赔与 RMA 发运、P7 补货测算、P12 `<$75K` 备件违约预警；移动端 P6 自有/外协（`is_subcontractor=true`）最小权限隔离、离线同步与小时表冲突裁决、EU 零登录扫码 H5、移动 P11 RMA | 图 09, 图 10, 图 13, 图 16, 图 17, 图 18, 图 19, 图 20 |
+| [06 · 财务账本、RMA 扣回、追偿与安全治理](06-finance-rma-subrogation-and-governance.md) | P3, P8, P9, P11, AGT, OPS | Append-Only 结算账本与 ERP Outbox 对账、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、P8 追偿脱敏、P9 租户 `FORCE RLS` 与外协熔断、AGT MCP 流水线、OPS 零默认权限与限时提权 | 图 07, 图 12, 图 14, 图 15 |
+| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI 反推校验 82 张表 PostgreSQL DDL、20/21 字段已落地核验及 Phase-2 `platform_support_elevations` 增量建议 | — |
+
+## 2. 按身份快速上手路径
+
+- **我是设备原厂（OEM）业务人员**：先读 [第 01 章](01-getting-started-and-roles.md) 了解权限与 AI 铁律 → 理赔团队读 [第 03 章](03-warranty-adjudication-and-exceptions.md)，渠道团队读 [第 02 章](02-oem-channel-and-rebates.md)，工程团队读 [第 04 章](04-engineering-bom-and-3d-twin.md)，财务与 RMA 团队读 [第 06 章](06-finance-rma-subrogation-and-governance.md)。
+- **我是授权经销商（Dealer）或一线技师**：读 [第 05 章](05-dealer-and-mobile-field-ops.md)（含桌面端 P5/P7/P12 与移动端 P6/EU 全套操作与离线异常处理）。
+- **我是租户 IT、系统架构师或 AI Agent 开发者**：先读 [第 01 章](01-getting-started-and-roles.md) 与 [第 06 章](06-finance-rma-subrogation-and-governance.md) 的 P9 / AGT / OPS 安全边界，再查阅 [第 07 章](07-ux-to-data-model-traceability.md) 的 UX→DDL 全链路追踪表。
+
+## 3. 核心术语红线速查
+
+- **`在管设备池` / `设备资产池`（对应英文 `Fleet`）**：在油田工业设备语境中，严禁将 `Fleet` 译为「车队」，统一指代拖车式发电机、移动照明灯塔、工业无焰加热器等在管固定资产（`FixedAsset`）集合。
+- **`NO PRICING` 隔离**：移动端全角色（P6 自有/外协、EU、移动 P11）及桌面端工程（P4）、追偿（P8）、IT（P9）、RMA（P11）视图严禁显示原厂结算单价、经销商进货折扣或返利金额。
+- **四方协作铁律**：Agent（内置对话 + MCP Server）只负责「审核前代做」；确定性规则引擎负责「裁决与例外边界」；人类角色负责「最终审核签批」；传统 GUI 作为「人审与兜底面」。

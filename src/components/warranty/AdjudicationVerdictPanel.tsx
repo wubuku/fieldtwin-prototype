@@ -18,6 +18,7 @@ import type { WarrantyScenario } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import {
   SAMPLE_AGREEMENT_RULE,
+  evaluateAppealEligibility,
   evaluateExceptionPolicy,
   evaluateWarrantyAdjudication,
   type WarrantyLineInput,
@@ -232,20 +233,28 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
+  type SimMode = 'normal' | 'missing_weather' | 'stock_expired' | 'comeback' | 'appeal_limit';
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
-  const [simulateComeback, setSimulateComeback] = React.useState(false);
+  const [simMode, setSimMode] = React.useState<SimMode>('normal');
+  const simulateComeback = simMode === 'comeback';
+
+  React.useEffect(() => {
+    setSimMode('normal');
+  }, [scenario.id]);
 
   // Prototype scenario-derived evidence list; production API reads claim_contents.evidence_type from PostgreSQL
   const scenarioEvidenceTypes = React.useMemo(() => {
     const evidence: string[] = ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'FAILED_PART_PHOTO'];
-    if (scenario.supportsColdWeatherOverride) {
+    if (scenario.supportsColdWeatherOverride && simMode !== 'missing_weather') {
       evidence.push('WEATHER_LOG');
     }
     if (scenario.id !== 'filter' || isAppealed) {
       evidence.push('MAINTENANCE_LOG');
     }
     return evidence;
-  }, [scenario.id, scenario.supportsColdWeatherOverride, isAppealed]);
+  }, [scenario.id, scenario.supportsColdWeatherOverride, isAppealed, simMode]);
+
+  const effectiveStockWaitMonths = simMode === 'stock_expired' ? 12 : scenario.stockWaitMonths;
 
   // Single Source of Truth: pass full PART / LABOR (SRT) / TRAVEL (km) / PASS_THROUGH lines into deterministic rule engine
   const engineEval = React.useMemo(
@@ -254,7 +263,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         claim_number: scenario.claimNumber,
         months_elapsed: scenario.monthsElapsed,
         hours_logged: scenario.hoursLogged,
-        stock_wait_months: scenario.stockWaitMonths,
+        stock_wait_months: effectiveStockWaitMonths,
         ocr_min_confidence: 0.994,
         attached_evidence_types: scenarioEvidenceTypes,
         lines: buildScenarioEngineLines(scenario),
@@ -271,7 +280,20 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               }
             : null,
       }),
-    [scenario, scenarioEvidenceTypes, simulateComeback, coldWeatherOverride],
+    [scenario, effectiveStockWaitMonths, scenarioEvidenceTypes, simulateComeback, coldWeatherOverride],
+  );
+
+  const appealLimitEval = React.useMemo(
+    () =>
+      simMode === 'appeal_limit'
+        ? evaluateAppealEligibility(SAMPLE_AGREEMENT_RULE, {
+            current_status: 'AUTO_REJECTED',
+            days_since_rejection: 4,
+            current_appeal_count: 1,
+            supplemental_evidence_types: ['MAINTENANCE_LOG'],
+          })
+        : null,
+    [simMode],
   );
 
   // Gate preview for EX_COLD_WEATHER_EXTRACTION (always visible on starter scenario regardless of toggle)
@@ -413,6 +435,84 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           </p>
         </div>
 
+        {/* Interactive Exception Path Simulator (Live Zero-LLM Deterministic Rule Engine) */}
+        <div
+          className="space-y-2 rounded-[8px] border border-hairline bg-well/50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60"
+          data-testid="exception-simulator-bar"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+              {isZh ? '确定性规则引擎 · 异常路径实时模拟' : 'Deterministic Engine · Live Exception Simulator'}
+            </span>
+            <Badge tone={simMode === 'normal' ? 'moss' : 'crimson'}>
+              {simMode === 'normal'
+                ? isZh ? '正常路径 (Happy Path)' : 'Happy Path'
+                : engineEval.verdict}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+            {([
+              { id: 'normal' as const, label: isZh ? '正常基线' : 'Baseline' },
+              { id: 'missing_weather' as const, label: isZh ? '缺气象日志（门禁拦截）' : 'No Weather Log' },
+              { id: 'stock_expired' as const, label: isZh ? '超库龄 12m（双时钟过保）' : '12m Stock Expired' },
+              { id: 'comeback' as const, label: isZh ? '60d/200h 返修命中' : 'Comeback Hit' },
+              { id: 'appeal_limit' as const, label: isZh ? '二次申诉超限 (1/1)' : '2nd Appeal Blocked' },
+            ]).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSimMode(opt.id)}
+                data-testid={`sim-mode-${opt.id}`}
+                className={cn(
+                  'rounded-[5px] border px-2 py-1 font-medium transition-colors',
+                  simMode === opt.id
+                    ? opt.id === 'normal'
+                      ? 'border-rail bg-rail text-white'
+                      : 'border-crimson bg-crimson text-white'
+                    : 'border-hairline bg-paper text-ink hover:bg-well dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {simMode !== 'normal' && (
+            <div
+              className="rounded-[6px] border border-crimson/35 bg-crimson-bg/70 px-3 py-2 font-mono text-[11px] text-crimson"
+              data-testid="exception-simulator-alert"
+            >
+              {simMode === 'missing_weather' && (
+                <span>
+                  {isZh
+                    ? '拦截：缺失 WEATHER_LOG，EX_COLD_WEATHER_EXTRACTION 门禁未通过（3/4），禁止开启人工覆写。'
+                    : 'BLOCKED: Missing WEATHER_LOG — EX_COLD_WEATHER_EXTRACTION gate failed (3/4); override disabled.'}
+                </span>
+              )}
+              {simMode === 'stock_expired' && (
+                <span>
+                  {isZh
+                    ? `拦截：在库 12.0m 超出 6.0m 宽限期，有效日历时钟 24.3m > 24.0m → ${engineEval.verdict}（核定额 $0.00）。`
+                    : `BLOCKED: 12.0m stock wait exceeds 6.0m grace → effective clock 24.3m > 24.0m → ${engineEval.verdict} ($0.00).`}
+                </span>
+              )}
+              {simMode === 'comeback' && (
+                <span>
+                  {isZh
+                    ? `返修拦截：距上次同部件理赔 WC-2026-0712 仅 38天 / 145h（≤60天/200h）→ ${engineEval.comeback.action}。`
+                    : `COMEBACK HIT: Prior claim WC-2026-0712 was 38d / 145h ago (≤60d/200h) → ${engineEval.comeback.action}.`}
+                </span>
+              )}
+              {simMode === 'appeal_limit' && appealLimitEval && (
+                <span>
+                  {isZh
+                    ? `申诉拦截：eligible=${String(appealLimitEval.eligible)} · ${appealLimitEval.reasons.join(' / ')}（max_appeal_count=1 已耗尽）。`
+                    : `APPEAL BLOCKED: eligible=${String(appealLimitEval.eligible)} · ${appealLimitEval.reasons.join(' / ')}`}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
@@ -537,7 +637,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             </span>
             <button
               type="button"
-              onClick={() => setSimulateComeback((v) => !v)}
+              onClick={() => setSimMode((m) => (m === 'comeback' ? 'normal' : 'comeback'))}
               data-testid="comeback-status-toggle"
               title={isZh ? '点击切换 60d/200h 返修命中模拟' : 'Click to toggle 60d/200h comeback simulation'}
               className={cn(
@@ -568,18 +668,27 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                 <Snowflake className="h-3.5 w-3.5 text-amber-signal" />
                 <span>exception_policies[0] · EX_COLD_WEATHER_EXTRACTION</span>
               </div>
-              <Badge tone="moss">{isZh ? '4/4 门禁通过' : '4/4 GATES PASS'}</Badge>
+              <Badge tone={coldGatePreview?.eligible ? 'moss' : 'crimson'}>
+                {coldGatePreview?.eligible
+                  ? isZh ? '4/4 门禁通过' : '4/4 GATES PASS'
+                  : isZh ? '3/4 门禁拦截' : '3/4 GATE BLOCKED'}
+              </Badge>
             </div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {exceptionGates.map((gate) => (
-                <div
-                  key={gate.code}
-                  className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950"
-                >
-                  <span className="text-slate-muted">{gate.label}</span>
-                  <span className="font-mono font-semibold text-moss">{gate.value}</span>
-                </div>
-              ))}
+              {exceptionGates.map((gate) => {
+                const failed = gate.value.includes('FAIL');
+                return (
+                  <div
+                    key={gate.code}
+                    className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950"
+                  >
+                    <span className="text-slate-muted">{gate.label}</span>
+                    <span className={cn('font-mono font-semibold', failed ? 'text-crimson' : 'text-moss')}>
+                      {gate.value}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -724,8 +833,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               <button
                 type="button"
                 role="switch"
-                aria-checked={coldWeatherOverride}
-                disabled={!canApproveOverride || isSettled}
+                aria-checked={coldWeatherOverride && Boolean(coldGatePreview?.eligible)}
+                disabled={!canApproveOverride || isSettled || !coldGatePreview?.eligible}
                 onClick={onToggleOverride}
                 title={
                   isSettled

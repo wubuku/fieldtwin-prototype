@@ -69,6 +69,8 @@ const PageHeader: React.FC<{
 export const ChannelManagerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [agreementState, setAgreementState] = React.useState<'DRAFT' | 'PROVENANCE_VERIFIED' | 'ACTIVE'>('DRAFT');
+  const [cureStarted, setCureStarted] = React.useState(false);
   const powerHausNetCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
   const powerHausQuotaPct = Number(((powerHausNetCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100).toFixed(1));
   const nextTier = REBATE_TIERS.find((tier) => tier.minCad > powerHausNetCad);
@@ -166,6 +168,45 @@ export const ChannelManagerView: React.FC = () => {
         ))}
       </div>
 
+      <Card className="mb-5 border-amber-signal/35 bg-amber-tint/35 p-4" data-testid="p2-agreement-activation-card">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">AGR-CA-2026-PH01 v2.2</span>
+              <Badge tone={agreementState === 'ACTIVE' ? 'moss' : agreementState === 'PROVENANCE_VERIFIED' ? 'amber' : 'neutral'}>
+                {agreementState}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {agreementState === 'DRAFT'
+                ? isZh ? 'AI 已编译修订草稿（v2.2）；激活前须经人工核对 PDF 条款溯源（防直接 DRAFT → ACTIVE）。' : 'AI compiled v2.2 draft; human provenance verification is required before activation.'
+                : agreementState === 'PROVENANCE_VERIFIED'
+                  ? isZh ? '条款溯源已核验（clause_provenance_json VERIFIED），现可由 P2 人工签批激活为 ACTIVE。' : 'Clause provenance verified; ready for P2 human activation.'
+                  : isZh ? '已激活生效（ACTIVE · row_version=4），确定性规则引擎已切换至 v2.2 切片。' : 'Activated (ACTIVE · row_version=4); deterministic rule engine switched to v2.2.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {agreementState === 'DRAFT' && (
+              <Button size="sm" variant="secondary" onClick={() => setAgreementState('PROVENANCE_VERIFIED')}>
+                {isZh ? '1. 核验条款溯源' : '1. Verify Provenance'}
+              </Button>
+            )}
+            {agreementState === 'PROVENANCE_VERIFIED' && (
+              <Button size="sm" onClick={() => setAgreementState('ACTIVE')}>
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {isZh ? '2. 人工签批激活 (ACTIVE)' : '2. Sign Off & Activate'}
+              </Button>
+            )}
+            {agreementState === 'ACTIVE' && (
+              <Button size="sm" variant="secondary" onClick={() => setAgreementState('DRAFT')}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                {isZh ? '重置演示' : 'Reset'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
           <h2 className="font-display text-sm font-semibold text-ink">
@@ -228,7 +269,20 @@ export const ChannelManagerView: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-5 py-3.5">
-                    <Badge tone={d.variant}>{d.status}</Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={d.variant}>{d.status}</Badge>
+                      {d.variant === 'crimson' && (
+                        <button
+                          type="button"
+                          onClick={() => setCureStarted((v) => !v)}
+                          className="rounded-[4px] border border-crimson/40 bg-crimson-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-crimson hover:bg-crimson hover:text-white"
+                        >
+                          {cureStarted
+                            ? isZh ? '已发 30 天宽限函' : '30d Cure Sent'
+                            : isZh ? '发起 30 天宽限期' : 'Start 30d Cure'}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1007,6 +1061,7 @@ export const EngineeringBomView: React.FC = () => {
 export const DealerServiceView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [rmaShipped, setRmaShipped] = React.useState(false);
 
   return (
     <div>
@@ -1036,7 +1091,10 @@ export const DealerServiceView: React.FC = () => {
             meta: isZh ? '原厂正在复核 -28°C 人工覆写（+$142.50）' : 'OEM reviewing -28°C override (+$142.50)',
             badge: isZh ? '待终审 · 预估 $630.00' : 'Pending · Est. $630.00',
             variant: 'amber' as const,
-            rma: isZh ? 'RMA 旧件需在 30 天内寄回' : 'Core RMA due in 30 days',
+            rma: rmaShipped
+              ? isZh ? 'RETURN_IN_TRANSIT · UPS 1Z999AA101' : 'RETURN_IN_TRANSIT · UPS 1Z999AA101'
+              : isZh ? 'RETURN_REQUESTED · 30 天内寄回' : 'RETURN_REQUESTED · Due in 30d',
+            canShipRma: true,
           },
           {
             title: isZh ? '#WC-2026-0874 · ECU 传感器' : '#WC-2026-0874 · ECU Sensor',
@@ -1065,11 +1123,22 @@ export const DealerServiceView: React.FC = () => {
               <h3 className="mt-2 font-display text-sm font-semibold text-ink">{c.title}</h3>
               <p className="mt-1 text-xs text-slate-muted">{c.meta}</p>
             </div>
-            <div className="mt-4 flex items-center justify-between gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-slate-muted">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-slate-muted">
               <span className="flex items-center gap-1.5">
                 <Package className="h-3.5 w-3.5 text-amber-signal" />
                 <span>{c.rma}</span>
               </span>
+              {'canShipRma' in c && c.canShipRma && (
+                <button
+                  type="button"
+                  onClick={() => setRmaShipped((v) => !v)}
+                  className="rounded-[4px] border border-hairline bg-canvas px-2 py-0.5 text-[10px] font-semibold text-ink hover:bg-well"
+                >
+                  {rmaShipped
+                    ? isZh ? '已登记运单' : 'Tracked'
+                    : isZh ? '登记 RMA 发运' : 'Log RMA Shipment'}
+                </button>
+              )}
               {'href' in c && c.href && (
                 <Link
                   to={c.href}
@@ -1279,14 +1348,16 @@ export const FieldTechMobileView: React.FC = () => {
 export const DealerExecView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const netYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const [extraUnits, setExtraUnits] = React.useState<0 | 2 | 4>(0);
+  const baseNetYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const netYtdCad = baseNetYtdCad + extraUnits * 42_500;
   const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
   const nextTier = REBATE_TIERS.find((tier) => tier.minCad > netYtdCad);
   const nextTierDeltaCad = nextTier ? Math.max(0, nextTier.minCad - netYtdCad) : 0;
   const nextTierProgressPct = nextTier ? Math.min(100, (netYtdCad / nextTier.minCad) * 100) : 100;
   const cliffUnlockDeltaCad = nextTier
     ? nextTier.minCad * nextTier.rate - netYtdCad * currentTier.rate
-    : 0;
+    : netYtdCad * currentTier.rate - baseNetYtdCad * REBATE_TIERS[1].rate;
   const quotaPct = Math.min(100, (netYtdCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100);
   const quotaRemainingCad = Math.max(0, ANNUAL_EXCLUSIVITY_QUOTA_CAD - netYtdCad);
 
@@ -1334,13 +1405,33 @@ export const DealerExecView: React.FC = () => {
                 : `Add 2 generator units before Dec 31 to retroactively lift full FY26 volume from ${currentTier.badge} (${formatCadCompact(netYtdCad * currentTier.rate)}) to ${nextTier?.badge ?? '6.0%'} (${formatCadCompact((nextTier?.minCad ?? 1_500_000) * (nextTier?.rate ?? 0.06))}).`}
             </p>
           </div>
-          <div className="mt-5">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">
+              {isZh ? '快速补单试算（$42,500/台）:' : 'Quick Restock ($42.5K/unit):'}
+            </span>
+            {([0, 2, 4] as const).map((u) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => setExtraUnits(u)}
+                className={cn(
+                  'rounded-[5px] border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors',
+                  extraUnits === u
+                    ? 'border-rail bg-rail text-white'
+                    : 'border-hairline bg-paper text-ink hover:bg-well',
+                )}
+              >
+                {u === 0 ? (isZh ? '当前基线' : 'Baseline') : `+${u} ${isZh ? '台' : 'units'}`}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4">
             <div className="flex justify-between font-mono text-[11px] text-slate-muted">
               <span>{formatCadCompact(netYtdCad)} / {formatCadCompact(nextTier?.minCad ?? 1_500_000)}</span>
               <span className="font-semibold text-ink">{nextTierProgressPct.toFixed(1)}%</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-well">
-              <div className="h-full rounded-full bg-amber-signal" style={{ width: `${nextTierProgressPct}%` }} />
+              <div className={cn('h-full rounded-full', nextTier ? 'bg-amber-signal' : 'bg-moss')} style={{ width: `${nextTierProgressPct}%` }} />
             </div>
           </div>
         </Card>
@@ -1483,6 +1574,8 @@ export const EngineOemSubrogationView: React.FC = () => {
 export const ItAdminConsoleView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [dealerSuspended, setDealerSuspended] = React.useState(false);
+  const [connectorPinged, setConnectorPinged] = React.useState(false);
 
   return (
     <div>
@@ -1496,7 +1589,29 @@ export const ItAdminConsoleView: React.FC = () => {
         }
         badge={isZh ? 'FORCE RLS 已启用' : 'FORCE RLS Active'}
         badgeVariant="moss"
+        action={
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setConnectorPinged((v) => !v)}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              {connectorPinged ? (isZh ? '已探活 · 142ms' : 'Pinged · 142ms') : (isZh ? '探活连接器' : 'Ping Connectors')}
+            </Button>
+            <Button size="sm" variant={dealerSuspended ? 'primary' : 'danger'} onClick={() => setDealerSuspended((v) => !v)}>
+              <Lock className="h-3.5 w-3.5" />
+              {dealerSuspended ? (isZh ? '恢复外协账号访问' : 'Restore Subcontractor') : (isZh ? '模拟熔断外协账号' : 'Suspend Subcontractor')}
+            </Button>
+          </div>
+        }
       />
+      {dealerSuspended && (
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-[8px] border border-crimson/35 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? '已熔断外协账号 user_login_id=sub_tech_09（enabled=N）：该账号所有离线同步与 API 请求将在 PostgreSQL RLS 层立即拒绝（403）。'
+              : 'Suspended subcontractor user_login_id=sub_tech_09 (enabled=N): all sync & API sessions revoked immediately at PostgreSQL RLS layer.'}
+          </span>
+          <Badge tone="crimson">RLS REVOKED</Badge>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card className="p-5">
@@ -1566,7 +1681,7 @@ export const ItAdminConsoleView: React.FC = () => {
 export const WarrantyDirectorView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const [approved, setApproved] = React.useState(false);
+  const [decision, setDecision] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED_NEEDS_EVIDENCE'>('PENDING');
 
   return (
     <div>
@@ -1592,10 +1707,12 @@ export const WarrantyDirectorView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-ink">OVR-2026-0118 · #WC-2026-0891</span>
-              <Badge tone={approved ? 'moss' : 'amber'}>
-                {approved
+              <Badge tone={decision === 'APPROVED' ? 'moss' : decision === 'REJECTED_NEEDS_EVIDENCE' ? 'crimson' : 'amber'}>
+                {decision === 'APPROVED'
                   ? isZh ? '二线已核准' : '2nd Sign-Off Complete'
-                  : isZh ? '待二线复核' : 'Awaiting 2nd Sign-Off'}
+                  : decision === 'REJECTED_NEEDS_EVIDENCE'
+                    ? isZh ? '已驳回补证' : 'Rejected · Needs Evidence'
+                    : isZh ? '待二线复核' : 'Awaiting 2nd Sign-Off'}
               </Badge>
             </div>
             <p className="mt-1 text-xs text-slate-muted">
@@ -1604,13 +1721,24 @@ export const WarrantyDirectorView: React.FC = () => {
                 : '1st Approver: Elena Vance (P1) · Base $487.50 + Override +$340.00 (Escalated Demo)'}
             </p>
           </div>
-          <Button size="sm" onClick={() => setApproved((v) => !v)}>
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            {approved
-              ? isZh ? '撤销复核' : 'Reset Demo'
-              : isZh ? '以总监身份复核通过' : 'Co-Sign as Director'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => setDecision('APPROVED')}>
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '总监复核通过' : 'Co-Sign Approve'}
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => setDecision('REJECTED_NEEDS_EVIDENCE')}>
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '驳回要求补证' : 'Reject · Needs Evidence'}
+            </Button>
+          </div>
         </div>
+        {decision === 'REJECTED_NEEDS_EVIDENCE' && (
+          <div className="mt-3 rounded-[6px] border border-crimson/35 bg-crimson-bg px-3.5 py-2 text-xs text-crimson">
+            {isZh
+              ? '已退回 P1：缺少井场应急抢修授权工单照片（EMERGENCY_DISPATCH_LOG），已写入 cust_request_statuses 审计流水。'
+              : 'Returned to P1: missing EMERGENCY_DISPATCH_LOG attachment; logged to append-only cust_request_statuses.'}
+          </div>
+        )}
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? '例外策略码 (Schema v1.1.0)' : 'Exception Policy Code (v1.1.0)'}</span>
@@ -1823,8 +1951,11 @@ export const RmaInspectorView: React.FC = () => {
 export const DealerFinancePartsView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const partsRatioPct = (DEALER_CONTEXT.partsStockCurrentCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
-  const partsBufferCad = DEALER_CONTEXT.partsStockCurrentCad - DEALER_CONTEXT.partsStockRequiredCad;
+  const [simulateShortfall, setSimulateShortfall] = React.useState(false);
+  const [reconciledMemos, setReconciledMemos] = React.useState(false);
+  const currentStockCad = simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad;
+  const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
+  const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
   const partsStockItems = [
     {
       sku: 'ST-4420-12V',
@@ -1904,30 +2035,44 @@ export const DealerFinancePartsView: React.FC = () => {
             ? '与服务经理（P5）分离报修与财务对账职责：跟踪 Credit/Debit Memo 到账及年度最低备件库存考核达标率。'
             : `Separates claim submission (P5) from AR memo reconciliation and ${formatCadCompact(DEALER_CONTEXT.partsStockRequiredCad)} minimum parts stocking covenant tracking.`
         }
-        badge={isZh ? `备件库存已达标 ${partsRatioPct.toFixed(1)}%` : `Parts Covenant Met (${partsRatioPct.toFixed(1)}%)`}
-        badgeVariant="moss"
+        badge={
+          simulateShortfall
+            ? isZh ? `备件库存违约预警 ${partsRatioPct.toFixed(1)}%` : `Parts Covenant Breach (${partsRatioPct.toFixed(1)}%)`
+            : isZh ? `备件库存已达标 ${partsRatioPct.toFixed(1)}%` : `Parts Covenant Met (${partsRatioPct.toFixed(1)}%)`
+        }
+        badgeVariant={simulateShortfall ? 'crimson' : 'moss'}
         action={
-          <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-            {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant={simulateShortfall ? 'primary' : 'danger'} onClick={() => setSimulateShortfall((v) => !v)}>
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {simulateShortfall ? (isZh ? '恢复达标库存' : 'Restore Compliant Stock') : (isZh ? '模拟跌破 $75K 考核线' : 'Simulate <$75K Breach')}
+            </Button>
+            <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+              {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         }
       />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card className="p-5">
+        <Card className={cn('p-5', simulateShortfall && 'border-crimson/45 bg-crimson-bg/35')}>
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
             {isZh ? 'FY26 最低备件库存考核（Minimum Parts Stock）' : 'Minimum Parts Stock Covenant'}
           </p>
           <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-ink">
-            {formatCadWhole(DEALER_CONTEXT.partsStockCurrentCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
+            {formatCadWhole(currentStockCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-well">
-            <div className="h-full rounded-full bg-moss" style={{ width: `${Math.min(100, partsRatioPct)}%` }} />
+            <div className={cn('h-full rounded-full', simulateShortfall ? 'bg-crimson' : 'bg-moss')} style={{ width: `${Math.min(100, partsRatioPct)}%` }} />
           </div>
-          <p className="mt-2 text-xs text-slate-muted">
-            {isZh
-              ? `高出考核基线 +${formatCadWhole(partsBufferCad)}，满足独家代理附带条件。`
-              : `+${formatCadWhole(partsBufferCad)} buffer above contractual exclusivity requirement.`}
+          <p className={cn('mt-2 text-xs', simulateShortfall ? 'font-semibold text-crimson' : 'text-slate-muted')}>
+            {simulateShortfall
+              ? isZh
+                ? `低于独家代理最低备件基线 ${formatCadWhole(partsBufferCad)}，将触发 30 天补货整改通知！`
+                : `${formatCadWhole(partsBufferCad)} below exclusivity covenant — triggers 30-day replenishment cure notice!`
+              : isZh
+                ? `高出考核基线 +${formatCadWhole(partsBufferCad)}，满足独家代理附带条件。`
+                : `+${formatCadWhole(partsBufferCad)} buffer above contractual exclusivity requirement.`}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-hairline pt-3 font-mono text-[10px] text-slate-muted">
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">PhysicalInventory: PI-2026-Q4-PH01 (Variance: 0 · Append-Only)</span>
@@ -1941,16 +2086,22 @@ export const DealerFinancePartsView: React.FC = () => {
           </div>
         </Card>
         <Card className="p-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
-            {isZh ? '待核销应收贷项单 / 借项单' : 'Pending AR Credit / Debit Memos'}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '待核销应收贷项单 / 借项单' : 'Pending AR Credit / Debit Memos'}
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => setReconciledMemos((v) => !v)}>
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {reconciledMemos ? (isZh ? '已核销对账' : 'Reconciled') : (isZh ? '标记财务核销' : 'Mark Reconciled')}
+            </Button>
+          </div>
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
-              <span className="font-mono font-semibold text-ink">CM-2026-4418</span>
+              <span className="font-mono font-semibold text-ink">CM-2026-4418 {reconciledMemos ? '· RECONCILED' : ''}</span>
               <span className="font-mono font-semibold tabular-nums text-moss">+$630.00 CAD</span>
             </div>
             <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
-              <span className="font-mono font-semibold text-ink">DM-2026-0087</span>
+              <span className="font-mono font-semibold text-ink">DM-2026-0087 {reconciledMemos ? '· RECONCILED' : ''}</span>
               <span className="font-mono font-semibold tabular-nums text-crimson">-$68,500.00 CAD</span>
             </div>
           </div>
@@ -2033,6 +2184,8 @@ export const DealerFinancePartsView: React.FC = () => {
 export const EndUserQrView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [pdiSigned, setPdiSigned] = React.useState(true);
+  const [downtimeReported, setDowntimeReported] = React.useState(false);
   const monthsRemaining = Math.max(0, DEALER_CONTEXT.monthsLimit - DEALER_CONTEXT.monthsElapsed);
   const hoursRemaining = Math.max(0, DEALER_CONTEXT.hoursLimit - DEALER_CONTEXT.hoursLogged);
 
@@ -2102,10 +2255,22 @@ export const EndUserQrView: React.FC = () => {
             ))}
           </div>
         </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={pdiSigned ? 'secondary' : 'primary'} onClick={() => setPdiSigned((v) => !v)}>
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {pdiSigned ? (isZh ? 'PDI 已签收 (PDI_SIGNED)' : 'PDI Signed') : (isZh ? '签署 PDI 交付启保' : 'Sign PDI Handover')}
+          </Button>
+          <Button size="sm" variant={downtimeReported ? 'secondary' : 'amber'} onClick={() => setDowntimeReported((v) => !v)}>
+            <Wrench className="h-3.5 w-3.5" />
+            {downtimeReported
+              ? isZh ? '已派单 #WO-2026-9914 (DISPATCHED)' : 'Dispatched #WO-2026-9914'
+              : isZh ? '一键停机报修派单' : '1-Tap Downtime Dispatch'}
+          </Button>
+        </div>
         <p className="mt-4 rounded-[6px] bg-well px-3 py-2 text-[11px] text-slate-muted">
           {isZh
-            ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· 不展示采购价格、返利或内部核赔规则。'
-            : 'Servicing contact: PowerHaus Equipment Rentals. Commercial pricing, rebates, and internal claim rules are never exposed.'}
+            ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· NO PRICING：不展示采购价格、返利或内部核赔规则。'
+            : 'Servicing contact: PowerHaus Equipment Rentals. NO PRICING: commercial pricing, rebates, and internal claim rules are never exposed.'}
         </p>
       </Card>
     </div>
@@ -2354,6 +2519,7 @@ export const SystemAgentPipelineView: React.FC = () => {
 export const PlatformOpsView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [elevationActive, setElevationActive] = React.useState(false);
 
   return (
     <div>
@@ -2365,14 +2531,32 @@ export const PlatformOpsView: React.FC = () => {
             ? '严格独立于租户 IT 管理员（P9）。默认无权读取任何 OEM 租户的经销协议、设备或财务明细，仅在授权支持工单时间窗内临时排障。'
             : 'Strictly separated from Tenant IT Admin (P9). Zero default access to tenant business rows; requires time-boxed support ticket elevation.'
         }
-        badge={isZh ? '默认零业务数据权限' : 'Zero Default Data Access'}
-        badgeVariant="crimson"
+        badge={elevationActive ? (isZh ? '限时提权中 · 30m 只读' : 'Elevated · 30m Read-Only') : (isZh ? '默认零业务数据权限' : 'Zero Default Data Access')}
+        badgeVariant={elevationActive ? 'amber' : 'crimson'}
+        action={
+          <Button size="sm" variant={elevationActive ? 'danger' : 'secondary'} onClick={() => setElevationActive((v) => !v)}>
+            <Lock className="h-3.5 w-3.5" />
+            {elevationActive
+              ? isZh ? '立即撤销工单提权' : 'Revoke Elevation Now'
+              : isZh ? '发起工单限时提权 (TICKET-2026-0412)' : 'Request Support Elevation'}
+          </Button>
+        }
       />
+      {elevationActive && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2.5 text-xs text-ink">
+          <span className="font-medium">
+            {isZh
+              ? '已开启 30 分钟审计提权会话（TICKET-2026-0412 · 租户 Apex Power）：仅限只读诊断，禁止写入或导出财务/返利明细，会话结束自动失效。'
+              : 'Active 30m audited elevation (TICKET-2026-0412 · Apex Power): read-only diagnostics only; financial export blocked; auto-expires.'}
+          </span>
+          <Badge tone="amber">AUDIT LOGGED</Badge>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
           { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '81 / 81', sub: isZh ? '82 表 · 52 OEM 独占写 · 23 受控写 · 6 现场追加 · 12 触发器 · 12 乐观锁' : '82 tables · 52 OEM-only · 23 controlled · 6 append · 12 triggers · 12 row_ver' },
-          { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
+          { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: elevationActive ? '1' : '0', sub: elevationActive ? (isZh ? 'TICKET-2026-0412 · 剩余 29m' : 'TICKET-2026-0412 · 29m left') : (isZh ? '全平台审计留痕' : 'Fully audited') },
         ].map((k) => (
           <Card key={k.label} className="p-5">
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">{k.label}</p>

@@ -277,7 +277,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           </div>
           {/* V5.2 OFBiz WorkEffort x PartyAssignment x Status x GoodStandard x TimeEntry non-pricing strip */}
           <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline/70 pt-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
-            <span className="uppercase">{isZh ? '派工、计划备件与工时（WorkEffort V5.2）:' : 'WorkEffort V5.2:'}</span>
+            <span className="uppercase">{isZh ? '派工、计划备件与工时（WorkEffort V5.3）:' : 'WorkEffort V5.3:'}</span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
               WE-2026-0891 (FIELD_REPAIR · row_version)
             </span>
@@ -293,6 +293,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
               TimeEntry: STANDARD_LABOR 1.5h
               {scenario.supportsColdWeatherOverride ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''}
+            </span>
+            <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-moss dark:border-zinc-700 dark:bg-zinc-950">
+              Comeback 60d/200h: CLEAR
+            </span>
+            <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-amber-signal dark:border-zinc-700 dark:bg-zinc-950">
+              Appeal: 15d (max 1) · EX_COLD_WEATHER_EXTRACTION
             </span>
           </div>
         </div>

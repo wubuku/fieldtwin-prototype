@@ -1341,8 +1341,8 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '77 / 77', desc: isZh ? '读写分离 FORCE RLS（78 表 / 308 离散策略）：48 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (78 tables / 308 discrete policies): 48 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V5.2 ALIGNED', desc: isZh ? 'Apache OFBiz × assetmaint × FFV 规范模型：PartyFixedAssetAssignment / WorkEffortPartyAssignment / WorkEffortStatus / WorkEffortGoodStandard / TimeEntry / ProductFeature / FacilityAssoc / PhysicalInventory × InventoryItemVariance / Lot / Shipment × RouteSegment × ShipmentStatus × ShipmentReceipt' : 'Apache OFBiz × assetmaint × FFV canonical models: PartyFixedAssetAssignment / WorkEffortPartyAssignment / WorkEffortStatus / WorkEffortGoodStandard / TimeEntry / ProductFeature / FacilityAssoc / PhysicalInventory × InventoryItemVariance / Lot / Shipment × RouteSegment × ShipmentStatus × ShipmentReceipt' },
+              { name: 'rw_split_force_rls', state: '81 / 81', desc: isZh ? '读写分离 FORCE RLS（82 表 / 324 离散策略）：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (82 tables / 324 discrete policies): 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V5.3 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV × R33 规范模型：clause_provenance_json / agent_runs / integration_import_batches / integration_staging_rows / erp_sync_outbox / APPEALED / Schema v1.1.0 (tier_programs, exception_policies[]) + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R33 canonical models: clause_provenance_json / agent_runs / integration_import_batches / integration_staging_rows / erp_sync_outbox / APPEALED / Schema v1.1.0 (tier_programs, exception_policies[]) + full V5.2 OFBiz entities' },
               { name: 'append_only_ledgers', state: '11 TRIGGERS', desc: isZh ? '11 张财务/库存/盘点差异/工单状态/物流/收货只追加账本表挂接 prevent_ledger_mutation()（含 work_effort_statuses、inventory_item_variances、cust_request_statuses、return_statuses、shipment_statuses 与 shipment_receipts）' : '11 append-only ledger tables guarded by prevent_ledger_mutation() (incl. work_effort_statuses, inventory_item_variances, cust_request_statuses, return_statuses, shipment_statuses & shipment_receipts)' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '11 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 11 mutable aggregates (If-Match / expectedVersion; incl. work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
@@ -1409,8 +1409,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V5.2 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V5.2 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V5.3 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V5.3 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -1982,6 +1982,21 @@ export const SystemAgentPipelineView: React.FC = () => {
         ))}
       </Card>
 
+      {/* R33 Iron Law: Four-Way Boundary Strip */}
+      <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-4">
+        {[
+          { title: isZh ? '1. Agent 审核前代做' : '1. Agent Prepares', desc: isZh ? 'App 对话 + MCP Server 整理证据、编译规则草稿与条款溯源' : 'App Chat + MCP drafts rules, OCR & clause provenance' },
+          { title: isZh ? '2. 确定性规则裁决' : '2. Deterministic Rules', desc: isZh ? 'Schema v1.1.0 算准返利/SRT/例外边界，禁止 Agent 推理覆盖' : 'Schema v1.1.0 bounds payouts & exception_policies[]' },
+          { title: isZh ? '3. 人工审核签批' : '3. Human Sign-Off', desc: isZh ? '规则激活、超阈值覆写与财务凭证签发严格保留给人' : 'Activation, overrides & memos require human approval' },
+          { title: isZh ? '4. 传统 GUI 兜底' : '4. Classic GUI Fallback', desc: isZh ? '共享同一确定性 API，保障 Agent 失效或低置信度可操作' : 'Same API serves review & fallback when Agent fails' },
+        ].map((b) => (
+          <Card key={b.title} className="p-3.5">
+            <div className="font-mono text-[11px] font-semibold text-ink">{b.title}</div>
+            <div className="mt-1 text-[11px] leading-snug text-slate-muted">{b.desc}</div>
+          </Card>
+        ))}
+      </div>
+
       <Card className="mt-5 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-5 py-3">
           <h2 className="font-display text-sm font-semibold text-ink">
@@ -2058,7 +2073,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '77 / 77', sub: isZh ? '78 表 · 48 OEM 独占写 · 23 受控写 · 6 现场追加 · 11 触发器' : '78 tables · 48 OEM-only · 23 controlled · 6 append · 11 triggers' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '81 / 81', sub: isZh ? '82 表 · 52 OEM 独占写 · 23 受控写 · 6 现场追加 · 11 触发器 · 12 乐观锁' : '82 tables · 52 OEM-only · 23 controlled · 6 append · 11 triggers · 12 row_ver' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

@@ -32,7 +32,7 @@
 | **同一限界上下文内的六大模块** | **Six Modules inside One Bounded Context** | FieldTwin 整体是**一个**维护统一概念完整性的限界上下文（Bounded Context）；其内部按职责划分为 6 个模块：1) 身份与组织边界、2) 协议与规则引擎、3) 交易与配额账本、4) 统一产品、可选 BOM 与资产孪生、5) 质保理赔/覆写与 RMA、6) 财务结算与审计。**不要将其称作「六个限界上下文」。** |
 | **四层语义绑定** | **Four-Layer Semantic Binding** | `3D Mesh ID` ↔ `BOM Part Number` ↔ `质保/免责/穿透规则` ↔ `标准工时 SRT`。这是低成本机型级 3D 数字孪生的核心工程资产。 |
 | **双轨架构** | **AI Cognitive Layer × Deterministic Engine** | 左轨（AI/LLM）只负责「看懂」非结构化输入；右轨（确定性代码）负责「算准」每一分钱，**严禁 LLM 直接计算返利或赔付金额**。 |
-| **全库三层读写分离 `FORCE RLS`** | **Read/Write-Split 3-Tier RLS (77 Tenant Tables)** | V5.2（R32）全库 **77 张租户表**（`tenants` + 77 租户表 = **78 表**）全部强制启用统一会话 GUC（`app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')`）的状态机级读写分离 PostgreSQL `FORCE RLS`（共计 `308` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略，零 `FOR ALL`，严格无环 DAG）：读隔离为 Tier A（13 直控表）+ Tier B（47 父级/作用域过滤表）+ Tier C（17 共享区域、坐标、目录、分类、特性、批次、维保模板、发号器与汇率表）；写权限拆分为 **48 张 OEM 独占写表** + **23 张经销商/收件方受控可写表** + **6 张现场追加表**（`fixed_asset_meters`、`geo_points`、`fixed_asset_geo_points`、`work_effort_statuses`、`time_entries`、`shipment_statuses`）。 |
+| **全库三层读写分离 `FORCE RLS`** | **Read/Write-Split 3-Tier RLS (81 Tenant Tables)** | V5.3（R34）全库 **81 张租户表**（`tenants` + 81 租户表 = **82 表**）全部强制启用统一会话 GUC（`app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')`）的状态机级读写分离 PostgreSQL `FORCE RLS`（共计 `324` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略，零 `FOR ALL`，严格无环 DAG）：读隔离为 Tier A（13 直控表）+ Tier B（51 父级/作用域过滤表）+ Tier C（17 共享区域、坐标、目录、分类、特性、批次、维保模板、发号器与汇率表）；写权限拆分为 **52 张 OEM 独占写表** + **23 张经销商/收件方受控可写表** + **6 张现场追加表**（`fixed_asset_meters`、`geo_points`、`fixed_asset_geo_points`、`work_effort_statuses`、`time_entries`、`shipment_statuses`）。 |
 
 ---
 

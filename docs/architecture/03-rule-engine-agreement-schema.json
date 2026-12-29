@@ -1,5 +1,5 @@
 {
-  "$id": "urn:fieldtwin:rules:distribution-agreement:v1.0.0",
+  "$id": "urn:fieldtwin:rules:distribution-agreement:v1.1.0",
   "title": "Oilfield & Jobsite Equipment Distribution Agreement Rule Specification",
   "description": "Deterministic executable rule schema (JSON Schema Draft 2020-12 compatible) compiled from North American oilfield/construction equipment dealer agreements. Governs tiered volume discounts/rebates, annual exclusivity quotas, and warranty/labor claim adjudication.",
   "type": "object",
@@ -15,7 +15,7 @@
   "properties": {
     "schema_version": {
       "type": "string",
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "agreement_meta": {
       "type": "object",
@@ -31,21 +31,48 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "agreement_code": { "type": "string", "minLength": 1 },
-        "version": { "type": "integer", "minimum": 1 },
-        "dealer_code": { "type": "string", "minLength": 1 },
-        "currency": { "type": "string", "enum": ["USD", "CAD"] },
-        "effective_from": { "type": "string", "format": "date" },
-        "effective_to": { "type": "string", "format": "date" },
+        "agreement_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dealer_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "USD",
+            "CAD"
+          ]
+        },
+        "effective_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "effective_to": {
+          "type": "string",
+          "format": "date"
+        },
         "territories": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "ISO region or custom territory codes, e.g. ['CA-AB', 'CA-SK', 'CA-BC'] or ['US-TX-PERMIAN']."
         },
         "exclusivity_type": {
           "type": "string",
-          "enum": ["EXCLUSIVE", "NON_EXCLUSIVE", "SEMI_EXCLUSIVE"]
+          "enum": [
+            "EXCLUSIVE",
+            "NON_EXCLUSIVE",
+            "SEMI_EXCLUSIVE"
+          ]
         },
         "source_document_sha256": {
           "type": "string",
@@ -56,64 +83,134 @@
     "discount_policy": {
       "type": "object",
       "required": [
-        "discount_mode",
-        "tier_calc_method",
-        "period_type",
-        "attainment_basis",
-        "eligible_categories",
-        "tiers"
+        "tier_programs"
       ],
       "additionalProperties": false,
       "properties": {
-        "discount_mode": {
-          "type": "string",
-          "enum": ["OFF_INVOICE", "RETROACTIVE_REBATE", "HYBRID"],
-          "description": "OFF_INVOICE applies immediately to new orders; RETROACTIVE_REBATE settles via periodic Credit Memo."
-        },
-        "tier_calc_method": {
-          "type": "string",
-          "enum": ["INCREMENTAL", "CLIFF_RETROACTIVE"],
-          "description": "INCREMENTAL discounts each marginal slice; CLIFF_RETROACTIVE applies the unlocked tier rate to all qualifying YTD volume."
-        },
-        "period_type": {
-          "type": "string",
-          "enum": ["CALENDAR_YEAR", "CONTRACT_YEAR", "QUARTERLY"]
-        },
-        "attainment_basis": {
-          "type": "string",
-          "enum": ["PO_DATE", "SHIP_DATE", "INVOICE_DATE", "PAID_DATE"]
-        },
-        "eligible_categories": {
+        "tier_programs": {
           "type": "array",
           "minItems": 1,
-          "items": {
-            "type": "string",
-            "enum": ["WHOLEGOODS", "PARTS", "ACCESSORIES", "DEMO_UNIT", "CLEARANCE"]
-          }
-        },
-        "exclude_house_accounts_from_rebate": {
-          "type": "boolean",
-          "default": true
-        },
-        "rebate_settlement_cadence": {
-          "type": "string",
-          "enum": ["QUARTERLY", "SEMI_ANNUAL", "ANNUAL"],
-          "default": "ANNUAL"
-        },
-        "tiers": {
-          "type": "array",
-          "minItems": 1,
+          "description": "Independent discount/rebate tracks (e.g., WHOLEGOODS retroactive rebate + PARTS off-invoice).",
           "items": {
             "type": "object",
-            "required": ["tier_code", "min_amount", "discount_rate_pct"],
+            "required": [
+              "program_code",
+              "eligible_categories",
+              "discount_mode",
+              "tier_calc_method",
+              "period_type",
+              "attainment_basis",
+              "tiers"
+            ],
             "additionalProperties": false,
             "properties": {
-              "tier_code": { "type": "string" },
-              "label": { "type": "string" },
-              "min_amount": { "type": "number", "minimum": 0 },
-              "max_amount": { "type": ["number", "null"], "minimum": 0 },
-              "min_units": { "type": ["integer", "null"], "minimum": 0 },
-              "discount_rate_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+              "program_code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "eligible_categories": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "WHOLEGOODS",
+                    "PARTS",
+                    "ACCESSORIES",
+                    "DEMO_UNIT",
+                    "CLEARANCE"
+                  ]
+                }
+              },
+              "discount_mode": {
+                "type": "string",
+                "enum": [
+                  "OFF_INVOICE",
+                  "RETROACTIVE_REBATE",
+                  "HYBRID"
+                ]
+              },
+              "tier_calc_method": {
+                "type": "string",
+                "enum": [
+                  "INCREMENTAL",
+                  "CLIFF_RETROACTIVE"
+                ]
+              },
+              "period_type": {
+                "type": "string",
+                "enum": [
+                  "CALENDAR_YEAR",
+                  "CONTRACT_YEAR",
+                  "QUARTERLY"
+                ]
+              },
+              "attainment_basis": {
+                "type": "string",
+                "enum": [
+                  "PO_DATE",
+                  "SHIP_DATE",
+                  "INVOICE_DATE",
+                  "PAID_DATE"
+                ]
+              },
+              "exclude_house_accounts_from_rebate": {
+                "type": "boolean",
+                "default": true
+              },
+              "rebate_settlement_cadence": {
+                "type": "string",
+                "enum": [
+                  "QUARTERLY",
+                  "SEMI_ANNUAL",
+                  "ANNUAL"
+                ],
+                "default": "ANNUAL"
+              },
+              "tiers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "tier_code",
+                    "min_amount",
+                    "discount_rate_pct"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier_code": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "min_amount": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max_amount": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "min_units": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "discount_rate_pct": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -129,9 +226,22 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "annual_minimum_amount": { "type": "number", "minimum": 0 },
-        "annual_minimum_units": { "type": ["integer", "null"], "minimum": 0 },
-        "minimum_parts_stock_amount": { "type": "number", "minimum": 0, "default": 0 },
+        "annual_minimum_amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "annual_minimum_units": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "minimum_parts_stock_amount": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0
+        },
         "house_account_attainment_credit_pct": {
           "type": "number",
           "minimum": 0,
@@ -152,8 +262,14 @@
           "maximum": 1,
           "description": "Triggers AT_RISK state if mid-year attainment / pro-rata target falls below this ratio."
         },
-        "cure_period_days": { "type": "integer", "minimum": 0 },
-        "allow_buy_up": { "type": "boolean", "default": true },
+        "cure_period_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "allow_buy_up": {
+          "type": "boolean",
+          "default": true
+        },
         "buy_up_penalty_pct": {
           "type": "number",
           "minimum": 0,
@@ -173,6 +289,23 @@
               "TERMINATE_AGREEMENT"
             ]
           }
+        },
+        "quarterly_weight_pct": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "default": [
+            25,
+            25,
+            25,
+            25
+          ],
+          "description": "Quarterly attainment weights summing to 100 (e.g., [25, 15, 25, 35] for Northern Spring Breakup seasonality)."
         }
       }
     },
@@ -185,7 +318,8 @@
         "exclusions",
         "pass_through_oems",
         "approval_thresholds",
-        "fallback_policy"
+        "fallback_policy",
+        "exception_policies"
       ],
       "additionalProperties": false,
       "properties": {
@@ -202,11 +336,24 @@
           "properties": {
             "start_date_basis": {
               "type": "string",
-              "enum": ["IN_SERVICE_DATE", "SHIP_DATE", "INVOICE_DATE"]
+              "enum": [
+                "IN_SERVICE_DATE",
+                "SHIP_DATE",
+                "INVOICE_DATE"
+              ]
             },
-            "duration_months": { "type": "integer", "minimum": 1 },
-            "max_engine_hours": { "type": "integer", "minimum": 1 },
-            "whichever_comes_first": { "type": "boolean", "const": true },
+            "duration_months": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_engine_hours": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "whichever_comes_first": {
+              "type": "boolean",
+              "const": true
+            },
             "stock_grace_limit_months": {
               "type": "integer",
               "minimum": 0,
@@ -222,16 +369,37 @@
               "minimum": 1,
               "default": 30,
               "description": "Max days after repair completion to submit warranty claim."
+            },
+            "appeal_window_days": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 15,
+              "description": "Days after AUTO_REJECTED/REJECTED during which dealer may submit supplemental evidence to APPEAL."
+            },
+            "max_appeal_count": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 1,
+              "description": "Maximum number of appeals permitted per claim."
             }
           }
         },
         "labor_reimbursement": {
           "type": "object",
-          "required": ["approved_hourly_rate", "enforce_srt_cap", "max_overage_tolerance_pct"],
+          "required": [
+            "approved_hourly_rate",
+            "enforce_srt_cap",
+            "max_overage_tolerance_pct"
+          ],
           "additionalProperties": false,
           "properties": {
-            "approved_hourly_rate": { "type": "number", "minimum": 0 },
-            "enforce_srt_cap": { "type": "boolean" },
+            "approved_hourly_rate": {
+              "type": "number",
+              "minimum": 0
+            },
+            "enforce_srt_cap": {
+              "type": "boolean"
+            },
             "max_overage_tolerance_pct": {
               "type": "number",
               "minimum": 0,
@@ -249,36 +417,78 @@
         },
         "travel_reimbursement": {
           "type": "object",
-          "required": ["eligible"],
+          "required": [
+            "eligible"
+          ],
           "additionalProperties": false,
           "properties": {
-            "eligible": { "type": "boolean" },
-            "rate_per_km": { "type": "number", "minimum": 0 },
-            "travel_hourly_rate": { "type": "number", "minimum": 0 },
+            "eligible": {
+              "type": "boolean"
+            },
+            "rate_per_km": {
+              "type": "number",
+              "minimum": 0
+            },
+            "travel_hourly_rate": {
+              "type": "number",
+              "minimum": 0
+            },
             "retainer_free_radius_km": {
               "type": "number",
               "minimum": 0,
               "default": 0,
               "description": "Round-trip km absorbed by the dealer territory retainer before travel reimbursement applies."
             },
-            "max_claim_cap_amount": { "type": "number", "minimum": 0 },
-            "max_round_trip_km": { "type": "number", "minimum": 0 }
+            "max_claim_cap_amount": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max_round_trip_km": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         "exclusions": {
           "type": "object",
-          "required": ["wear_and_tear_part_categories", "require_maintenance_log_above_hours"],
+          "required": [
+            "wear_and_tear_part_categories",
+            "require_maintenance_log_above_hours"
+          ],
           "additionalProperties": false,
           "properties": {
             "wear_and_tear_part_categories": {
               "type": "array",
-              "items": { "type": "string" },
+              "items": {
+                "type": "string"
+              },
               "description": "e.g. ['FILTERS', 'BELTS', 'BULBS', 'BATTERIES', 'TIRES', 'FLUIDS']."
             },
             "require_maintenance_log_above_hours": {
               "type": "integer",
               "minimum": 0,
               "description": "Require proof of scheduled PM service if asset hours exceed this threshold."
+            },
+            "comeback_window_days": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 60,
+              "description": "Repeat-failure comeback window in days on the same fixed_asset_id + product_id."
+            },
+            "comeback_window_hours": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 200,
+              "description": "Repeat-failure comeback window in engine hours on the same fixed_asset_id + product_id."
+            },
+            "comeback_action": {
+              "type": "string",
+              "enum": [
+                "FLAG_FOR_HUMAN_REVIEW",
+                "REJECT_LABOR_ONLY",
+                "REJECT_ALL"
+              ],
+              "default": "FLAG_FOR_HUMAN_REVIEW"
             }
           }
         },
@@ -287,7 +497,11 @@
           "description": "Major third-party sub-assemblies routed directly to Tier-1 Component OEMs (Pass-Through Vendors).",
           "items": {
             "type": "object",
-            "required": ["component_group", "oem_name", "routing_action"],
+            "required": [
+              "component_group",
+              "oem_name",
+              "routing_action"
+            ],
             "additionalProperties": false,
             "properties": {
               "component_group": {
@@ -303,10 +517,24 @@
                   "OTHER_TIER1_COMPONENT"
                 ]
               },
-              "oem_name": { "type": "string" },
-              "routing_action": { "type": "string", "enum": ["ROUTE_TO_OEM_PARTNER", "MANUAL_SPLIT_CLAIM"] },
-              "coverage_duration_months": { "type": "integer", "minimum": 1 },
-              "coverage_max_hours": { "type": "integer", "minimum": 1 }
+              "oem_name": {
+                "type": "string"
+              },
+              "routing_action": {
+                "type": "string",
+                "enum": [
+                  "ROUTE_TO_OEM_PARTNER",
+                  "MANUAL_SPLIT_CLAIM"
+                ]
+              },
+              "coverage_duration_months": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "coverage_max_hours": {
+                "type": "integer",
+                "minimum": 1
+              }
             }
           }
         },
@@ -320,14 +548,24 @@
           ],
           "additionalProperties": false,
           "properties": {
-            "auto_approve_max_amount": { "type": "number", "minimum": 0 },
+            "auto_approve_max_amount": {
+              "type": "number",
+              "minimum": 0
+            },
             "first_line_override_cap_amount": {
               "type": "number",
               "minimum": 0,
               "description": "Max single-claim override delta a first-line adjudicator (P1) may approve before triggering P10 four-eyes sign-off."
             },
-            "min_ocr_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
-            "rma_required_above_part_cost": { "type": "number", "minimum": 0 }
+            "min_ocr_confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "rma_required_above_part_cost": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         "fallback_policy": {
@@ -348,12 +586,18 @@
             },
             "unlisted_part_action": {
               "type": "string",
-              "enum": ["ROUTE_TO_HUMAN_REVIEW", "AUTO_REJECT"],
+              "enum": [
+                "ROUTE_TO_HUMAN_REVIEW",
+                "AUTO_REJECT"
+              ],
               "description": "Deterministic action for UNCATALOGED or WHOLE_UNIT lines not matched to a BOM."
             },
             "missing_srt_action": {
               "type": "string",
-              "enum": ["ROUTE_TO_HUMAN_REVIEW", "APPLY_DEFAULT_CAP_THEN_REVIEW"],
+              "enum": [
+                "ROUTE_TO_HUMAN_REVIEW",
+                "APPLY_DEFAULT_CAP_THEN_REVIEW"
+              ],
               "description": "Deterministic action when no Standard Repair Time (SRT) baseline exists for the claimed Product."
             },
             "default_labor_cap_hours": {
@@ -367,17 +611,94 @@
               "description": "Attach non-binding AI advisory wear-and-tear tags for P1 human review on uncataloged parts."
             }
           }
+        },
+        "exception_policies": {
+          "type": "array",
+          "description": "Deterministic exception boundaries. Agent may ONLY propose matching a declared policy; never invent or override.",
+          "items": {
+            "type": "object",
+            "required": [
+              "reason_code",
+              "condition_expression_desc",
+              "required_evidence_types",
+              "approval_tier"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "reason_code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "condition_expression_desc": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max_temp_celsius": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "max_overage_hours": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "max_delta_amount": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "required_evidence_types": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "approval_tier": {
+                "type": "string",
+                "enum": [
+                  "FIRST_LINE_P1",
+                  "FOUR_EYES_P10"
+                ]
+              }
+            }
+          }
         }
       }
     },
     "settlement_policy": {
       "type": "object",
-      "required": ["default_method", "erp_target"],
+      "required": [
+        "default_method",
+        "erp_target"
+      ],
       "additionalProperties": false,
       "properties": {
-        "default_method": { "type": "string", "enum": ["CREDIT_MEMO", "WIRE_TRANSFER"] },
-        "erp_target": { "type": "string", "enum": ["NETSUITE", "QUICKBOOKS_ONLINE", "MANUAL_CSV"] },
-        "auto_sync_to_erp": { "type": "boolean", "default": false }
+        "default_method": {
+          "type": "string",
+          "enum": [
+            "CREDIT_MEMO",
+            "WIRE_TRANSFER"
+          ]
+        },
+        "erp_target": {
+          "type": "string",
+          "enum": [
+            "NETSUITE",
+            "QUICKBOOKS_ONLINE",
+            "MANUAL_CSV"
+          ]
+        },
+        "auto_sync_to_erp": {
+          "type": "boolean",
+          "default": false
+        }
       }
     }
   }

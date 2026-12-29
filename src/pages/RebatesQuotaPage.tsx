@@ -298,13 +298,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </div>
         </div>
 
-        {/* V5.0 OFBiz AgreementProductAppl SKU-level contractual net price & rebate eligibility */}
+        {/* V5.3 OFBiz AgreementProductAppl + R33 Dual-Track Tiers / Spring Breakup / ERP Outbox */}
         <div className="mt-3 rounded-[6px] border border-hairline bg-canvas/80 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/80">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh
-                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.2）'
-                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.2)'}
+                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.3）'
+                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.3)'}
             </span>
             <span className="font-mono text-[10px] text-slate-muted">
               {DEALER_CONTEXT.agreementId} · v2
@@ -326,11 +326,28 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </div>
         </div>
 
+        {/* R33 / V5.3 Seasonality (Spring Breakup) & ERP Outbox Bar */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-well/60 px-3.5 py-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800 dark:bg-zinc-900/60">
+          <span>
+            {isZh
+              ? '双轨阶梯 (tier_programs)：WHOLEGOODS 追溯返利 + PARTS 下单即扣'
+              : 'Dual-Track tier_programs: WHOLEGOODS Rebate + PARTS Off-Invoice'}
+          </span>
+          <span>
+            {isZh
+              ? '春季解冻期权重 [Q1 25% · Q2 15% · Q3 25% · Q4 35%]'
+              : 'Spring Breakup Weights [Q1 25% · Q2 15% · Q3 25% · Q4 35%]'}
+          </span>
+          <span className="text-moss">
+            {isZh ? 'ERP Outbox: CSV / NetSuite / QuickBooks' : 'ERP Outbox: CSV / NetSuite / QuickBooks'}
+          </span>
+        </div>
+
         {showRuleJson && (
           <pre className="mt-4 overflow-x-auto rounded-[6px] border border-hairline bg-rail p-4 font-mono text-[11px] leading-relaxed text-zinc-200">
 {JSON.stringify(
   {
-    schema_version: '1.0.0',
+    schema_version: '1.1.0',
     agreement_meta: {
       agreement_code: DEALER_CONTEXT.agreementId,
       version: 2,
@@ -338,14 +355,25 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       exclusivity_type: 'EXCLUSIVE',
     },
     discount_policy: {
-      discount_mode: 'RETROACTIVE_REBATE',
-      tier_calc_method: calcMode,
-      exclude_house_accounts_from_rebate: true,
-      tiers: REBATE_TIERS.map((tier) => ({
-        tier_code: tier.id.toUpperCase(),
-        min_amount: tier.minCad,
-        discount_rate_pct: Number((tier.rate * 100).toFixed(1)),
-      })),
+      tier_programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          eligible_categories: ['WHOLEGOODS'],
+          discount_mode: 'RETROACTIVE_REBATE',
+          tier_calc_method: calcMode,
+          tiers: REBATE_TIERS.map((tier) => ({
+            tier_code: tier.id.toUpperCase(),
+            min_amount: tier.minCad,
+            discount_rate_pct: Number((tier.rate * 100).toFixed(1)),
+          })),
+        },
+        {
+          program_code: 'PARTS_FY26',
+          eligible_categories: ['PARTS'],
+          discount_mode: 'OFF_INVOICE',
+          tier_calc_method: 'INCREMENTAL',
+        },
+      ],
     },
     exclusivity_quota: {
       annual_minimum_amount: ANNUAL_EXCLUSIVITY_QUOTA_CAD,
@@ -353,6 +381,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       house_account_attainment_credit_pct: DEALER_CONTEXT.houseAccountCreditPct,
       house_account_commission_pct: DEALER_CONTEXT.houseAccountCommissionPct,
       cure_period_days: DEALER_CONTEXT.curePeriodDays,
+      quarterly_weight_pct: [25, 15, 25, 35],
     },
     warranty_policy: {
       stock_grace_limit_months: DEALER_CONTEXT.stockGraceMonths,

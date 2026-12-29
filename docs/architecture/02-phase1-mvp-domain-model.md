@@ -1,10 +1,10 @@
-# Phase 1 MVP 核心领域模型设计（V5.2 / R32 Apache OFBiz × FFV 深度规范收口）
+# Phase 1 MVP 核心领域模型设计（V5.3 / R34 Apache OFBiz × FFV × R33 第一性原理补齐）
 
-本文档定义 **Phase 1 MVP（V5.2 / R32 基线）** 在**同一 FieldTwin 限界上下文**内的六大模块、实体关系（ER）、聚合根不变量、动态 3D Twin API、Agent-Friendly API 乐观锁写契约、`product-twin-poc` `.zip` 落库映射与核心业务状态机。本版本深度吸收 Apache OFBiz（`ofbiz-framework` + `ofbiz-plugins/assetmaint`）及 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）实战模型：在 V5.0 基础上，R31 进一步落地 **`ProductFeature`** / **`ProductFeatureAppl`**、**`WorkEffort`** × **`TimeEntry`** 与 **`Shipment`** / **`ShipmentItem`** / **`ShipmentRouteSegment`** / **`ShipmentStatus`** 八张规范表，消除油田设备极寒/电压特性规格非结构化、现场维保工单与技师工时断链及头程/RMA 退回物流发运追踪缺口，与 `04-postgresql-ddl-draft.sql`（**78 表 = `tenants` + 77 租户表，77/77 `FORCE RLS`、308 条离散策略、11 不可变账本触发器、11 张 `row_version` 乐观锁表**）、`05-user-personas-and-domain-model-reflection.md`、`GLOSSARY.md` 及 `36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md` 保持 100% 一致。
+本文档定义 **Phase 1 MVP（V5.3 / R34 基线）** 在**同一 FieldTwin 限界上下文**内的六大模块、实体关系（ER）、聚合根不变量、动态 3D Twin API、Agent-Friendly API 乐观锁写契约、`product-twin-poc` `.zip` 落库映射与核心业务状态机。本版本深度吸收 Apache OFBiz（`ofbiz-framework` + `ofbiz-plugins/assetmaint`）及 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）实战模型：在 V5.0 基础上，R31 进一步落地 **`ProductFeature`** / **`ProductFeatureAppl`**、**`WorkEffort`** × **`TimeEntry`** 与 **`Shipment`** / **`ShipmentItem`** / **`ShipmentRouteSegment`** / **`ShipmentStatus`** 八张规范表，消除油田设备极寒/电压特性规格非结构化、现场维保工单与技师工时断链及头程/RMA 退回物流发运追踪缺口，与 `04-postgresql-ddl-draft.sql`（**82 表 = `tenants` + 81 租户表，81/81 `FORCE RLS`、324 条离散策略、11 不可变账本触发器、12 张 `row_version` 乐观锁表，规则 Schema `v1.1.0`**）、`05-user-personas-and-domain-model-reflection.md`、`GLOSSARY.md` 及 `36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md` 保持 100% 一致。
 
 ## 一、同一限界上下文内的六大核心模块（OFBiz 规范对齐）
 
-FieldTwin 整体是**一个**维护统一概念完整性的限界上下文；在此边界内，按职责划分为六个模块（`1 + 7 + 9 + 2 + 40 + 15 + 4 = 78` 表）：
+FieldTwin 整体是**一个**维护统一概念完整性的限界上下文；在此边界内，按职责划分为六个模块（`1 + 7 + 9 + 2 + 40 + 15 + 4 + 4(平台运行与集成) = 82` 表）：
 
 1. **身份与组织边界（OFBiz Party × ContactMech，7 张租户表）**：`parties`（合并 `Party`/`PartyGroup`/`Person`/`AutomatedAgent`，含 `party_class` 支撑零子查询无环 RLS）、`party_roles`（`PartyRole`）、`party_relationships`（`PartyRelationship` 时态雇佣/外协/归属关系，含 `is_subcontractor`）、`user_logins`（`UserLogin`，含 `UNIQUE (tenant_id, user_login_id)` 支撑复合外键审计）、`party_identifications`（OFBiz `PartyIdentification`，承载 CRA BN / AB WCB / COR / US EIN / DUNS）、`contact_mechs`（OFBiz `ContactMech` TPCH 单表模式：地址/电话/邮箱/网址）与 `party_contact_mechs`（OFBiz `PartyContactMech` 时态多用途联系绑定）。统一承接 OEM、经销商、外购件原厂（`COMPONENT_OEM`）、终端用户、系统 Agent 与平台运维。
 2. **协议、层级区域与规则引擎（OFBiz Agreement × Geo，9 张租户表）**：`geos`（`Geo` 国家/省州/油田盆地/销售战区）、`geo_assocs`（`GeoAssoc` 层级包含图，如 `CA-AB-NEBC → CA-AB + CA-BC-NE`）、`geo_points`（OFBiz `GeoPoint` 井场/资产 WGS84 坐标与高程，替代内联经纬度）、`agreements`（`Agreement` 合同主档）、`agreement_versions`（不可变生效切片 + `compiled_rule_json` + `source_data_resource_id` + `btree_gist` 排他）、`agreement_terms`（`AgreementTerm` 统一承载阶梯返利、最低配额与质保商务条款）、`agreement_product_appls`（OFBiz `AgreementProductAppl`，绑定协议版本级 SKU 专属协议净价 `contract_price` 与返利资格 `rebate_eligible`）、`agreement_geographical_appls`（复合外键引用 `geos`）、`warranty_policy_templates`（Tier C 共享质保基线模板）。
@@ -16,7 +16,7 @@ FieldTwin 整体是**一个**维护统一概念完整性的限界上下文；在
 5. **质保理赔、索赔干系人、状态流水、人工覆写、双向 RMA、物流发运与验真收货（OFBiz CustRequest × Return × Shipment × Receipt，15 张租户表）**：`rule_evaluation_logs`（Append-only）、`warranty_claims`（挂接 `work_effort_id` + `client_submission_id`）、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`（Append-only + 四眼原则）、`cust_request_parties`、`cust_request_statuses`（Append-only）、`return_headers`、`return_items`、**`shipments`**（OFBiz `Shipment` × FFV：`SALES_SHIPMENT`/`SALES_RETURN`/`PURCHASE_RETURN`/`TRANSFER`，内置 `row_version`）、**`shipment_items`**（OFBiz `ShipmentItem`）、**`shipment_route_segments`**（OFBiz `ShipmentRouteSegment`：承运商/追踪号/起止场所）、**`shipment_statuses`**（OFBiz `ShipmentStatus`，第 10 张只追加不可变账本表）、`shipment_receipts`（Append-only，挂接 `shipment_id`/`shipment_item_id`）与 `return_statuses`（Append-only）。
 6. **财务结算、时态汇率、单据发号器与运营告警（OFBiz Invoice × UomConversionDated × Sequence × CommunicationEvent，4 张租户表）**：`uom_conversions_dated`（时态汇率表）、`document_number_generators`（租户级业务单号序列器，V5.1 扩展 `WORK_EFFORT`/`SHIPMENT`）、`settlement_documents`（Append-only）与 `communication_events`（OFBiz `CommunicationEvent`）。
 
-## 二、V5.2（R32）核心实体关系图（ER Model）
+## 二、V5.3（R34）核心实体关系图（ER Model）
 
 ```mermaid
 erDiagram
@@ -119,7 +119,7 @@ erDiagram
    - 进入 `IN_RENTAL_FLEET`（自持租赁设备池自用）或 `IN_SERVICE`（终端交付 PDI）均立即触发启保并写入只读 `asset_warranty_coverages` 快照；
    - 双维在保判定（先到为准）：$\text{InWarranty} \iff (\text{claim\_date} \le \text{expires\_at\_date}) \land (\text{verified\_hours} \le \text{max\_engine\_hours})$；起保日优先取 PDI 启用日，若在库超过 `stock_grace_limit_months`（如 6 个月）则按发货日 + 宽限期自动强制启保。
 4. **`WarrantyClaim` × `CustRequestParty` × `CustRequestStatus` × `ClaimAdjudicationOverride` × `ReturnHeader`/`ReturnItem`/`ShipmentReceipt`/`ReturnStatus`**：
-   - 显式记录 `servicing_dealer_party_id`（实际维修并收款方），全库 **77 / 77 张租户表启用读写分离三层 `FORCE RLS`**（统一会话 GUC：`app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')`；读：13 Tier A + 47 Tier B + 17 Tier C；写：48 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加：`fixed_asset_meters`、`geo_points`、`fixed_asset_geo_points`、`work_effort_statuses`、`time_entries`、`shipment_statuses`；共 `308` 条离散策略，零 `FOR ALL`，严格无环 DAG）；
+   - 显式记录 `servicing_dealer_party_id`（实际维修并收款方），全库 **81 / 81 张租户表启用读写分离三层 `FORCE RLS`**（统一会话 GUC：`app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')`；读：13 Tier A + 51 Tier B + 17 Tier C；写：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加：`fixed_asset_meters`、`geo_points`、`fixed_asset_geo_points`、`work_effort_statuses`、`time_entries`、`shipment_statuses`；共 `324` 条离散策略，零 `FOR ALL`，严格无环 DAG）；
    - **`ProductPrice` × `AgreementProductAppl` × `SupplierProduct` 成本隔离不变量**：`product_prices` 采用 OFBiz 6 元业务键，Tier B RLS 在数据库内核级限制经销商仅可读 `LIST_PRICE` / `DEALER_NET` / `WARRANTY_REIMB`（物理屏蔽原厂 `DEFAULT_COST` / `AVERAGE_COST`）；`agreement_product_appls` 锁定特定协议版本下的 SKU 专属协议净价与返利资格，严格按协议所属经销商隔离；`supplier_products` 仅对 OEM 或对应供应商自身（`party_id = app.dealer_id`）开放读取，严防原厂上游采购与追偿底价泄露；
    - **`WorkEffort` × `TimeEntry` × `Lot` × `PhysicalInventory`/`InventoryItemVariance` 现场工单、工时与盘点闭环**：`work_efforts`（内置 `row_version`）通过 `fixed_asset_maints.schedule_work_effort_id`、`item_issuances.work_effort_id` 与 `warranty_claims.work_effort_id` 贯通维保、领料与理赔；`time_entries` 结构化沉淀技师现场工时（含 `COLD_WEATHER_EXTRACTION` 极寒拆装）；`physical_inventories` + `inventory_item_variances` 闭合 `$75K` 备件周期盘点盈亏差异审计；
    - **统一 `DataResource` × `OtherDataResource` 两段式动态加载 API**：前端严禁硬编码 BOM 与 `.glb` 路径。首先请求 `GET /api/v1/products/{productCode}/twin-manifest?asOfDate=YYYY-MM-DD` 拉取轻量 JSON 清单（仅查 `products` + `product_category_members` + `product_feature_appls` + `good_identifications` + `product_contents` + `data_resources` + `product_assocs`，绝不触碰 TOAST 页）；存在 `EXPLODED_3D_GLB` 时再按需请求 `GET /api/v1/data-resources/{dataResourceId}/content` 流式下载 `data_resource_blobs.data_resource_content`（带强 `ETag: "<content_sha256>"`、`304 Not Modified` 与 `immutable` 缓存头）；
@@ -162,6 +162,9 @@ stateDiagram-v2
     PENDING_HUMAN_REVIEW --> APPROVED : "人工全额批准(含覆写记录)"
     PENDING_HUMAN_REVIEW --> PARTIALLY_APPROVED : "人工核减后批准"
     PENDING_HUMAN_REVIEW --> REJECTED : "人工驳回"
+    AUTO_REJECTED --> APPEALED : "窗口期内补证申诉"
+    REJECTED --> APPEALED : "窗口期内补证申诉"
+    APPEALED --> PENDING_HUMAN_REVIEW : "重入人工复核队列"
     PENDING_SECOND_APPROVAL --> APPROVED : "二线总监复核通过并原子落库不可变覆写"
     PENDING_SECOND_APPROVAL --> REJECTED : "二线总监驳回超额覆写"
 
@@ -194,7 +197,7 @@ stateDiagram-v2
 借鉴 OFBiz / FFV 的 `StatusValidChange` 思想，Phase 1 不引入额外运行时配置表，而在应用层服务契约中固化以下合法跃迁矩阵，防止非法跨态修改：
 
 - **`ReturnHeader.status_id`（5 状态）**：`RETURN_REQUESTED` → `RETURN_ACCEPTED` / `RETURN_CANCELLED`；`RETURN_ACCEPTED` → `RETURN_RECEIVED` / `RETURN_CANCELLED`；`RETURN_RECEIVED` → `RETURN_COMPLETED`；`RETURN_COMPLETED` 与 `RETURN_CANCELLED` 为终态（不可逆）。
-- **`WarrantyClaim.status_id`（13 状态）**：`DRAFT` → `SUBMITTED`；`SUBMITTED` → `AI_PRE_SCREENING`；`AI_PRE_SCREENING` → `RULE_EVALUATED`；`RULE_EVALUATED` → `AUTO_REJECTED` / `AUTO_APPROVED` / `PENDING_HUMAN_REVIEW`；`PENDING_HUMAN_REVIEW` → `PENDING_SECOND_APPROVAL` / `APPROVED` / `PARTIALLY_APPROVED` / `REJECTED`；`PENDING_SECOND_APPROVAL` → `APPROVED` / `REJECTED`；`AUTO_APPROVED` / `APPROVED` / `PARTIALLY_APPROVED` → `AWAITING_RMA` / `SETTLED`；`AWAITING_RMA` → `SETTLED`；`SETTLED`、`AUTO_REJECTED`、`REJECTED` 为终态。
+- **`WarrantyClaim.status_id`（14 状态，R33/V5.3 新增 `APPEALED`）**：`DRAFT` → `SUBMITTED`；`SUBMITTED` → `AI_PRE_SCREENING`；`AI_PRE_SCREENING` → `RULE_EVALUATED`；`RULE_EVALUATED` → `AUTO_REJECTED` / `AUTO_APPROVED` / `PENDING_HUMAN_REVIEW`；`PENDING_HUMAN_REVIEW` → `PENDING_SECOND_APPROVAL` / `APPROVED` / `PARTIALLY_APPROVED` / `REJECTED`；`PENDING_SECOND_APPROVAL` → `APPROVED` / `REJECTED`；`AUTO_APPROVED` / `APPROVED` / `PARTIALLY_APPROVED` → `AWAITING_RMA` / `SETTLED`；`AWAITING_RMA` → `SETTLED`；`SETTLED`、`AUTO_REJECTED`、`REJECTED` 为终态。
 - **`ReturnItem.inspection_status`（6 状态）**：`PENDING_RECEIPT` → `INSPECTION_ON_HOLD` / `VERIFIED_DEFECTIVE` / `NO_FAULT_FOUND` / `NON_OEM_PART` / `OVERDUE_CLAWBACK`；`INSPECTION_ON_HOLD` → `VERIFIED_DEFECTIVE` / `NO_FAULT_FOUND` / `NON_OEM_PART`（挂起期间不触发财务扣回）。
 
 ## 五、Agent-Friendly API 与 MCP 工具门面契约（FFV 架构启发）

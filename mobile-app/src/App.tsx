@@ -345,7 +345,7 @@ const App: React.FC = () => {
                         : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6 · V5.2' : 'Tech: Dave Kowalski · P6 · V5.2'}
+                {isZh ? '技师 Dave Kowalski · P6 · V5.3' : 'Tech: Dave Kowalski · P6 · V5.3'}
               </p>
             </div>
           </div>
@@ -620,7 +620,7 @@ const App: React.FC = () => {
                     <span className="text-moss">PRTYASGN_ACCEPTED</span>
                   </div>
                   <div className="mt-0.5 truncate">
-                    WEGS_PROD_NEEDED: {part.code} × 1 · STANDARD_LABOR {part.srtHours}h{coldFlag ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''} · {isZh ? '无价格权限' : 'No Pricing'}
+                    WEGS_PROD_NEEDED: {part.code} × 1 · STANDARD_LABOR {part.srtHours}h{coldFlag ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''} · Comeback 60d/200h · Appeal 15d · {isZh ? '无价格权限' : 'No Pricing'}
                   </div>
                 </div>
 
@@ -813,7 +813,7 @@ const App: React.FC = () => {
                     }}
                   />
                   <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                    ISO-CUTAWAY · CACHED V5.2
+                    ISO-CUTAWAY · CACHED V5.3
                   </span>
 
                   {CUTAWAY_PARTS.map((p) => {
@@ -1179,8 +1179,8 @@ const App: React.FC = () => {
                   onClick={() =>
                     showToast(
                       isZh
-                        ? '已校验全部管辖区域离线包为最新 (V5.2)'
-                        : 'All territory packs up to date (V5.2)',
+                        ? '已校验全部管辖区域离线包为最新 (V5.3)'
+                        : 'All territory packs up to date (V5.3)',
                     )
                   }
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"

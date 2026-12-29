@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V5.2 · Apache OFBiz × FFV 78 表规范闭环）",
+    "title": "FieldTwin 概念层级领域模型（V5.3 · OFBiz × FFV × R33 82 表闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [

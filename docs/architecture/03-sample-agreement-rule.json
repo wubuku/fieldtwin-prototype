@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "agreement_meta": {
     "agreement_code": "AGR-CA-2026-PH01",
     "version": 2,
@@ -7,42 +7,90 @@
     "currency": "CAD",
     "effective_from": "2026-01-01",
     "effective_to": "2026-12-31",
-    "territories": ["CA-AB", "CA-BC"],
+    "territories": [
+      "CA-AB",
+      "CA-BC"
+    ],
     "exclusivity_type": "EXCLUSIVE",
     "source_document_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "discount_policy": {
-    "discount_mode": "RETROACTIVE_REBATE",
-    "tier_calc_method": "CLIFF_RETROACTIVE",
-    "period_type": "CALENDAR_YEAR",
-    "attainment_basis": "INVOICE_DATE",
-    "eligible_categories": ["WHOLEGOODS"],
-    "exclude_house_accounts_from_rebate": true,
-    "rebate_settlement_cadence": "ANNUAL",
-    "tiers": [
+    "tier_programs": [
       {
-        "tier_code": "T1_BASE",
-        "label": "Tier 1 · Base",
-        "min_amount": 0,
-        "max_amount": 750000,
-        "min_units": 0,
-        "discount_rate_pct": 2.0
+        "program_code": "WHOLEGOODS_FY26",
+        "eligible_categories": [
+          "WHOLEGOODS"
+        ],
+        "discount_mode": "RETROACTIVE_REBATE",
+        "tier_calc_method": "CLIFF_RETROACTIVE",
+        "period_type": "CALENDAR_YEAR",
+        "attainment_basis": "INVOICE_DATE",
+        "exclude_house_accounts_from_rebate": true,
+        "rebate_settlement_cadence": "ANNUAL",
+        "tiers": [
+          {
+            "tier_code": "T1_BASE",
+            "label": "Tier 1 · Base",
+            "min_amount": 0,
+            "max_amount": 750000,
+            "min_units": 0,
+            "discount_rate_pct": 2.0
+          },
+          {
+            "tier_code": "T2_REGIONAL",
+            "label": "Tier 2 · Regional",
+            "min_amount": 750000,
+            "max_amount": 1500000,
+            "min_units": 10,
+            "discount_rate_pct": 4.0
+          },
+          {
+            "tier_code": "T3_PREMIER",
+            "label": "Tier 3 · Premier",
+            "min_amount": 1500000,
+            "max_amount": null,
+            "min_units": 20,
+            "discount_rate_pct": 6.0
+          }
+        ]
       },
       {
-        "tier_code": "T2_REGIONAL",
-        "label": "Tier 2 · Regional",
-        "min_amount": 750000,
-        "max_amount": 1500000,
-        "min_units": 10,
-        "discount_rate_pct": 4.0
-      },
-      {
-        "tier_code": "T3_PREMIER",
-        "label": "Tier 3 · Premier",
-        "min_amount": 1500000,
-        "max_amount": null,
-        "min_units": 20,
-        "discount_rate_pct": 6.0
+        "program_code": "PARTS_FY26",
+        "eligible_categories": [
+          "PARTS"
+        ],
+        "discount_mode": "OFF_INVOICE",
+        "tier_calc_method": "INCREMENTAL",
+        "period_type": "CALENDAR_YEAR",
+        "attainment_basis": "INVOICE_DATE",
+        "exclude_house_accounts_from_rebate": true,
+        "rebate_settlement_cadence": "QUARTERLY",
+        "tiers": [
+          {
+            "tier_code": "P1_STD",
+            "label": "Parts Tier 1",
+            "min_amount": 0,
+            "max_amount": 100000,
+            "min_units": null,
+            "discount_rate_pct": 0.0
+          },
+          {
+            "tier_code": "P2_STOCK",
+            "label": "Parts Tier 2",
+            "min_amount": 100000,
+            "max_amount": 250000,
+            "min_units": null,
+            "discount_rate_pct": 5.0
+          },
+          {
+            "tier_code": "P3_MASTER",
+            "label": "Parts Tier 3",
+            "min_amount": 250000,
+            "max_amount": null,
+            "min_units": null,
+            "discount_rate_pct": 8.0
+          }
+        ]
       }
     ]
   },
@@ -56,7 +104,16 @@
     "cure_period_days": 30,
     "allow_buy_up": true,
     "buy_up_penalty_pct": 100,
-    "non_compliance_actions": ["REVOKE_EXCLUSIVITY", "FORFEIT_ANNUAL_REBATE"]
+    "non_compliance_actions": [
+      "REVOKE_EXCLUSIVITY",
+      "FORFEIT_ANNUAL_REBATE"
+    ],
+    "quarterly_weight_pct": [
+      25,
+      15,
+      25,
+      35
+    ]
   },
   "warranty_policy": {
     "coverage_clock": {
@@ -66,7 +123,9 @@
       "whichever_comes_first": true,
       "stock_grace_limit_months": 6,
       "rental_fleet_auto_start": true,
-      "claim_submission_window_days": 30
+      "claim_submission_window_days": 30,
+      "appeal_window_days": 15,
+      "max_appeal_count": 1
     },
     "labor_reimbursement": {
       "approved_hourly_rate": 125.0,
@@ -83,8 +142,18 @@
       "max_round_trip_km": 400
     },
     "exclusions": {
-      "wear_and_tear_part_categories": ["FILTERS", "BELTS", "BULBS", "BATTERIES", "TIRES", "FLUIDS"],
-      "require_maintenance_log_above_hours": 500
+      "wear_and_tear_part_categories": [
+        "FILTERS",
+        "BELTS",
+        "BULBS",
+        "BATTERIES",
+        "TIRES",
+        "FLUIDS"
+      ],
+      "require_maintenance_log_above_hours": 500,
+      "comeback_window_days": 60,
+      "comeback_window_hours": 200,
+      "comeback_action": "FLAG_FOR_HUMAN_REVIEW"
     },
     "pass_through_oems": [
       {
@@ -135,7 +204,33 @@
       "missing_srt_action": "APPLY_DEFAULT_CAP_THEN_REVIEW",
       "default_labor_cap_hours": 2.0,
       "ai_advisory_wear_check": true
-    }
+    },
+    "exception_policies": [
+      {
+        "reason_code": "EX_COLD_WEATHER_EXTRACTION",
+        "condition_expression_desc": "Ambient temperature <= -25°C with seized fastener corrosion photo evidence.",
+        "max_temp_celsius": -25,
+        "max_overage_hours": 0.8,
+        "max_delta_amount": 250.0,
+        "required_evidence_types": [
+          "WEATHER_LOG",
+          "FAILED_PART_PHOTO"
+        ],
+        "approval_tier": "FIRST_LINE_P1"
+      },
+      {
+        "reason_code": "EX_EMERGENCY_NO_PREAUTH",
+        "condition_expression_desc": "Active wellsite shutdown repair above P1 override cap requiring P10 four-eyes sign-off.",
+        "max_temp_celsius": null,
+        "max_overage_hours": 4.0,
+        "max_delta_amount": 1500.0,
+        "required_evidence_types": [
+          "WORK_ORDER_PDF",
+          "HOUR_METER_PHOTO"
+        ],
+        "approval_tier": "FOUR_EYES_P10"
+      }
+    ]
   },
   "settlement_policy": {
     "default_method": "CREDIT_MEMO",

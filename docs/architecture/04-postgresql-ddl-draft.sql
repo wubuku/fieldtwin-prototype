@@ -1,5 +1,5 @@
 -- ============================================================================
--- FieldTwin SaaS — V5.2 (R32) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
+-- FieldTwin SaaS — V5.3 (R34) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
 -- Apache OFBiz Core + ofbiz-plugins/assetmaint + FFV Deep Archaeology
 -- (PartyFixedAssetAssignment, WorkEffort, WorkEffortPartyAssignment, WorkEffortStatus,
 --  WorkEffortGoodStandard, TimeEntry, Shipment, ShipmentItem, ShipmentRouteSegment, ShipmentStatus,
@@ -28,7 +28,9 @@
 --   - 34-ofbiz-ffv-archaeology-v50-and-ui-polish-r30.md
 --   - 35-ofbiz-ffv-archaeology-v51-and-ui-polish-r31.md
 --   - 36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md
---   (6 modules inside ONE FieldTwin Bounded Context; 78 tables = tenants + 77 tenant tables; Zero AWS S3 in Phase 1).
+--   - 37-first-principles-gap-analysis-and-remediation.md
+--   - 38-r33-remediation-v53-and-ui-polish-r34.md
+--   (6 core modules + 4 AI/integration platform tables inside ONE FieldTwin Bounded Context; 82 tables = tenants + 81 tenant tables; Zero AWS S3 in Phase 1).
 --
 -- Key V4.0–V5.2 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
 --   1. OFBiz Party & ContactMech Model (party-entitymodel.xml + framework/security + FFV TPCH):
@@ -77,10 +79,10 @@
 --      + shipment_statuses (ShipmentStatus append-only) + shipment_receipts (ShipmentReceipt -> shipment_id / shipment_item_id);
 --      uom_conversions_dated (UomConversionDated); document_number_generators;
 --      settlement_documents (Invoice projection); communication_events (CommunicationEvent).
---   7. Production Multi-Tenancy & Optimistic Concurrency: 77/77 tenant tables protected by Read/Write-Split
---      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 13 Tier A + 47 Tier B + 17 Tier C;
---      Write: 48 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; 308 discrete policies, 0 FOR ALL,
---      strictly Acyclic DAG — zero recursion) + row_version on 11 mutable core aggregates (REST If-Match / MCP expectedVersion:
+--   7. Production Multi-Tenancy & Optimistic Concurrency: 81/81 tenant tables protected by Read/Write-Split
+--      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 13 Tier A + 51 Tier B + 17 Tier C;
+--      Write: 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; 324 discrete policies, 0 FOR ALL,
+--      strictly Acyclic DAG — zero recursion) + row_version on 12 mutable core aggregates (REST If-Match / MCP expectedVersion:
 --      412 Precondition Failed vs. 409 Conflict).
 --   8. End-to-End Ledger Immutability: 11 append-only tables guarded by prevent_ledger_mutation()
 --      (sales_transactions, rule_evaluation_logs, settlement_documents, claim_adjudication_overrides,
@@ -412,6 +414,7 @@ CREATE TABLE agreement_versions (
     travel_fee_cap              NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (travel_fee_cap >= 0),
     source_data_resource_id     UUID REFERENCES data_resources(data_resource_id) ON DELETE SET NULL, -- signed PDF in PG
     compiled_rule_json          JSONB NOT NULL,
+    clause_provenance_json      JSONB NOT NULL DEFAULT '{}'::jsonb, -- R33/V5.3: JSON Pointer -> PDF page/section/quote/confidence/review_status
     drafted_by_user_login_id    UUID REFERENCES user_logins(user_login_id),
     activated_by_user_login_id  UUID REFERENCES user_logins(user_login_id),
     activated_at                TIMESTAMPTZ,
@@ -1566,8 +1569,10 @@ CREATE TABLE warranty_claims (
                                     'DRAFT', 'SUBMITTED', 'AI_PRE_SCREENING', 'RULE_EVALUATED',
                                     'AUTO_REJECTED', 'AUTO_APPROVED', 'PENDING_HUMAN_REVIEW',
                                     'PENDING_SECOND_APPROVAL', 'APPROVED', 'PARTIALLY_APPROVED',
-                                    'REJECTED', 'AWAITING_RMA', 'SETTLED'
+                                    'REJECTED', 'APPEALED', 'AWAITING_RMA', 'SETTLED'
                                 )),
+    appeal_count                INTEGER NOT NULL DEFAULT 0 CHECK (appeal_count >= 0),
+    appealed_at                 TIMESTAMPTZ,
     failure_date                DATE NOT NULL,
     repair_completed_date       DATE,
     reported_meter_value        NUMERIC(10, 2) NOT NULL CHECK (reported_meter_value >= 0),
@@ -1708,7 +1713,7 @@ CREATE TABLE cust_request_statuses (
                                     'DRAFT', 'SUBMITTED', 'AI_PRE_SCREENING', 'RULE_EVALUATED',
                                     'AUTO_REJECTED', 'AUTO_APPROVED', 'PENDING_HUMAN_REVIEW',
                                     'PENDING_SECOND_APPROVAL', 'APPROVED', 'PARTIALLY_APPROVED',
-                                    'REJECTED', 'AWAITING_RMA', 'SETTLED'
+                                    'REJECTED', 'APPEALED', 'AWAITING_RMA', 'SETTLED'
                                 )),
     status_date                 TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     change_by_user_login_id     UUID NOT NULL REFERENCES user_logins(user_login_id),
@@ -2054,15 +2059,124 @@ CREATE INDEX idx_comm_events_recipient ON communication_events
     (tenant_id, party_id_to, status_id, datetime_started DESC);
 
 -- ============================================================================
+-- 7B. AI Runtime Orchestration, Clause Provenance & External Integration Layer (V5.3 / R34: +4 tenant tables)
+--     Preserves the FieldTwin Iron Law: Agent prepares BEFORE review (App Chat + MCP Server);
+--     Deterministic rules adjudicate & bound exceptions; Humans sign off; Classic GUI serves as fallback.
+-- ============================================================================
+
+-- R33 Agent run audit & HITL correction flywheel table (async OCR / PDF compile / voice transcribe / RAG)
+CREATE TABLE agent_runs (
+    agent_run_id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    run_type                    VARCHAR(40) NOT NULL CHECK (run_type IN (
+                                    'CONTRACT_COMPILE', 'CLAIM_OCR_PRESCREEN', 'VOICE_TRANSCRIBE',
+                                    'BOM_SEMANTIC_BIND', 'MANUAL_RAG_DIAGNOSE'
+                                )),
+    subject_entity_type         VARCHAR(40) NOT NULL CHECK (subject_entity_type IN (
+                                    'AGREEMENT_VERSION', 'WARRANTY_CLAIM', 'CLAIM_CONTENT', 'PRODUCT'
+                                )),
+    subject_entity_id           UUID NOT NULL,
+    input_data_resource_ids     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    model_id                    VARCHAR(128) NOT NULL,
+    prompt_version              VARCHAR(64) NOT NULL,
+    status_id                   VARCHAR(24) NOT NULL DEFAULT 'QUEUED' CHECK (status_id IN (
+                                    'QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'
+                                )),
+    min_confidence              NUMERIC(4, 3) CHECK (min_confidence IS NULL OR (min_confidence >= 0 AND min_confidence <= 1)),
+    output_summary_json         JSONB,
+    human_correction_diff_json  JSONB,
+    latency_ms                  INTEGER CHECK (latency_ms IS NULL OR latency_ms >= 0),
+    error_code                  VARCHAR(64),
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    completed_at                TIMESTAMPTZ,
+    UNIQUE (tenant_id, agent_run_id)
+);
+
+CREATE INDEX idx_agent_runs_subject ON agent_runs (tenant_id, subject_entity_type, subject_entity_id, created_at DESC);
+CREATE INDEX idx_agent_runs_status ON agent_runs (tenant_id, status_id, run_type);
+
+-- R33 External data ingestion batch header (Excel / CSV / Email / NetSuite / QuickBooks / Salesforce)
+CREATE TABLE integration_import_batches (
+    batch_id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    source_system               VARCHAR(32) NOT NULL CHECK (source_system IN (
+                                    'EXCEL_UPLOAD', 'EMAIL_INGEST', 'NETSUITE', 'QUICKBOOKS_ONLINE', 'SALESFORCE'
+                                )),
+    import_domain               VARCHAR(32) NOT NULL CHECK (import_domain IN (
+                                    'SALES_TRANSACTIONS', 'FIXED_ASSETS', 'WARRANTY_CLAIMS', 'PARTS_INVENTORY'
+                                )),
+    source_data_resource_id     UUID REFERENCES data_resources(data_resource_id) ON DELETE SET NULL,
+    status_id                   VARCHAR(32) NOT NULL DEFAULT 'STAGING' CHECK (status_id IN (
+                                    'STAGING', 'VALIDATED', 'PARTIALLY_COMMITTED', 'COMMITTED', 'FAILED'
+                                )),
+    total_rows                  INTEGER NOT NULL DEFAULT 0 CHECK (total_rows >= 0),
+    valid_rows                  INTEGER NOT NULL DEFAULT 0 CHECK (valid_rows >= 0),
+    error_rows                  INTEGER NOT NULL DEFAULT 0 CHECK (error_rows >= 0),
+    idempotency_key             VARCHAR(128) NOT NULL,
+    created_by_user_login_id    UUID REFERENCES user_logins(user_login_id),
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (tenant_id, batch_id),
+    UNIQUE (tenant_id, idempotency_key)
+);
+
+CREATE INDEX idx_import_batches_status ON integration_import_batches (tenant_id, status_id, created_at DESC);
+
+-- R33 Row-level staging & validation error isolation (prevents dirty rows from entering append-only ledgers)
+CREATE TABLE integration_staging_rows (
+    staging_row_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    batch_id                    UUID NOT NULL REFERENCES integration_import_batches(batch_id) ON DELETE CASCADE,
+    row_number                  INTEGER NOT NULL CHECK (row_number >= 1),
+    external_row_key            VARCHAR(128),
+    raw_payload_json            JSONB NOT NULL,
+    normalized_payload_json     JSONB,
+    validation_status           VARCHAR(24) NOT NULL DEFAULT 'PENDING' CHECK (validation_status IN (
+                                    'PENDING', 'VALID', 'DUPLICATE_SKIPPED', 'ERROR', 'COMMITTED'
+                                )),
+    error_messages_json         JSONB NOT NULL DEFAULT '[]'::jsonb,
+    committed_entity_id         UUID,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, batch_id) REFERENCES integration_import_batches(tenant_id, batch_id),
+    UNIQUE (tenant_id, batch_id, row_number)
+);
+
+CREATE INDEX idx_staging_rows_batch_status ON integration_staging_rows (tenant_id, batch_id, validation_status);
+
+-- R33 Financial settlement ERP write-back Outbox & reconciliation (12th row_version table)
+CREATE TABLE erp_sync_outbox (
+    outbox_id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    settlement_doc_id           UUID NOT NULL REFERENCES settlement_documents(doc_id) ON DELETE CASCADE,
+    erp_target                  VARCHAR(32) NOT NULL CHECK (erp_target IN (
+                                    'NETSUITE', 'QUICKBOOKS_ONLINE', 'CSV_EXPORT'
+                                )),
+    sync_status                 VARCHAR(24) NOT NULL DEFAULT 'PENDING' CHECK (sync_status IN (
+                                    'PENDING', 'EXPORTED_CSV', 'PUSHED', 'RECONCILED', 'FAILED_RETRYABLE', 'DEAD_LETTER'
+                                )),
+    attempt_count               INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+    next_retry_at               TIMESTAMPTZ,
+    external_erp_doc_id         VARCHAR(128),
+    erp_reconciled_amount       NUMERIC(18, 4),
+    discrepancy_amount          NUMERIC(18, 4),
+    last_error_message          TEXT,
+    row_version                 INTEGER NOT NULL DEFAULT 0 CHECK (row_version >= 0),
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (tenant_id, settlement_doc_id, erp_target)
+);
+
+CREATE INDEX idx_erp_outbox_status_retry ON erp_sync_outbox (tenant_id, sync_status, next_retry_at);
+
+-- ============================================================================
 -- 8. PostgreSQL Row-Level Security (RLS) — Read/Write-Split 3-Tier FORCE RLS
 -- ============================================================================
--- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 77 tenant tables):
+-- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 81 tenant tables):
 --   app.tenant_id  (UUID)
 --   app.dealer_id  (UUID of dealer party_id; empty string for OEM / Tenant IT / System Agent / elevated Platform Ops)
 --
--- Read-isolation tiers (77/77 tenant tables): 13 Tier A + 47 Tier B + 17 Tier C.
--- Write-authority split (77/77 tenant tables = 308 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
---   * 48 OEM-write-only tables: INSERT/UPDATE/DELETE require app.dealer_id IS NULL (Section 8.8 unified guard).
+-- Read-isolation tiers (81/81 tenant tables): 13 Tier A + 51 Tier B + 17 Tier C.
+-- Write-authority split (81/81 tenant tables = 324 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
+--   * 52 OEM-write-only tables: INSERT/UPDATE/DELETE require app.dealer_id IS NULL (Section 8.8 unified guard).
 --   * 23 Dealer/Recipient-controlled writable tables:
 --        warranty_claims, claim_line_items, claim_contents,
 --        cust_request_statuses (servicing dealer INSERT DRAFT/SUBMITTED while parent claim DRAFT/SUBMITTED; UPDATE/DELETE OEM-only + trigger),
@@ -2181,7 +2295,7 @@ CREATE POLICY rls_claims_update ON warranty_claims FOR UPDATE
             NULLIF(current_setting('app.dealer_id', true), '') IS NULL
             OR (
                 servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                AND status_id IN ('DRAFT', 'SUBMITTED')
+                AND status_id IN ('DRAFT', 'SUBMITTED', 'AUTO_REJECTED', 'REJECTED')
             )
         )
     )
@@ -2191,7 +2305,7 @@ CREATE POLICY rls_claims_update ON warranty_claims FOR UPDATE
             NULLIF(current_setting('app.dealer_id', true), '') IS NULL
             OR (
                 servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                AND status_id IN ('DRAFT', 'SUBMITTED')
+                AND status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
             )
         )
     );
@@ -2547,7 +2661,7 @@ CREATE POLICY rls_shipments_delete ON shipments FOR DELETE
         )
     );
 
--- 8.6 Tier B (47 tables): Parent-scoped & resource-scoped FORCE RLS
+-- 8.6 Tier B (51 tables): Parent-scoped & resource-scoped FORCE RLS
 ALTER TABLE facilities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE facilities FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_facilities_select ON facilities FOR SELECT
@@ -3334,13 +3448,13 @@ CREATE POLICY rls_cust_request_statuses_insert ON cust_request_statuses FOR INSE
         AND (
             NULLIF(current_setting('app.dealer_id', true), '') IS NULL
             OR (
-                cust_request_statuses.status_id IN ('DRAFT', 'SUBMITTED')
+                cust_request_statuses.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
                 AND EXISTS (
                     SELECT 1 FROM warranty_claims wc
                     WHERE wc.claim_id = cust_request_statuses.claim_id
                       AND wc.tenant_id = cust_request_statuses.tenant_id
                       AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      AND wc.status_id IN ('DRAFT', 'SUBMITTED')
+                      AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
                 )
             )
         )
@@ -4156,7 +4270,52 @@ CREATE POLICY rls_work_effort_good_standards_oem_delete ON work_effort_good_stan
         AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
     );
 
--- 8.7 Tier C (17 tables): Tenant-scoped SELECT on shared geo, catalog, category, feature, lot, FX & numbering reference tables (13 + 47 + 17 = 77/77 tenant tables)
+-- V5.3 / R34 Tier B tables (4 tables): agent_runs, integration_import_batches, integration_staging_rows, erp_sync_outbox
+-- (All 4 tables are OEM-write-only under Section 8.8 unified guard.)
+ALTER TABLE agent_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE agent_runs FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_agent_runs_select ON agent_runs FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR (
+                subject_entity_type = 'WARRANTY_CLAIM'
+                AND EXISTS (
+                    SELECT 1 FROM warranty_claims wc
+                    WHERE wc.claim_id = agent_runs.subject_entity_id
+                      AND wc.tenant_id = agent_runs.tenant_id
+                      AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                )
+            )
+        )
+    );
+
+ALTER TABLE integration_import_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE integration_import_batches FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_integration_import_batches_select ON integration_import_batches FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+ALTER TABLE integration_staging_rows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE integration_staging_rows FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_integration_staging_rows_select ON integration_staging_rows FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+ALTER TABLE erp_sync_outbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE erp_sync_outbox FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_erp_sync_outbox_select ON erp_sync_outbox FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+-- 8.7 Tier C (17 tables): Tenant-scoped SELECT on shared geo, catalog, category, feature, lot, FX & numbering reference tables (13 + 51 + 17 = 81/81 tenant tables)
 DO $$
 DECLARE
     tbl TEXT;
@@ -4178,7 +4337,7 @@ BEGIN
     END LOOP;
 END $$;
 
--- 8.8 OEM-write-only guard across all 48 OEM-authoritative tables (INSERT / UPDATE / DELETE require app.dealer_id IS NULL)
+-- 8.8 OEM-write-only guard across all 52 OEM-authoritative tables (INSERT / UPDATE / DELETE require app.dealer_id IS NULL)
 DO $$
 DECLARE
     tbl TEXT;
@@ -4192,7 +4351,8 @@ BEGIN
         'facilities', 'facility_contact_mechs', 'facility_parties', 'facility_assocs', 'facility_locations', 'product_facilities', 'lots',
         'fixed_assets', 'fixed_asset_idents', 'fixed_asset_registrations', 'asset_warranty_coverages',
         'rule_evaluation_logs', 'cust_request_parties', 'claim_adjudication_overrides', 'return_items', 'shipment_receipts',
-        'uom_conversions_dated', 'document_number_generators', 'settlement_documents'
+        'uom_conversions_dated', 'document_number_generators', 'settlement_documents',
+        'agent_runs', 'integration_import_batches', 'integration_staging_rows', 'erp_sync_outbox'
     ]
     LOOP
         EXECUTE format(

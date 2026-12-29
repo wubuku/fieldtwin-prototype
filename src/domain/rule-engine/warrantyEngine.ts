@@ -273,6 +273,22 @@ export function evaluateWarrantyAdjudication(
       : `Asset hours ${input.hours_logged}h <= ${exclusions.require_maintenance_log_above_hours}h: PM log not mandatory.`,
   });
 
+  // Claim submission window check (e.g. 30d post-repair, Fail-Closed)
+  const submissionWindowDays = clock.claim_submission_window_days;
+  const submissionWindowPassed =
+    submissionWindowDays === undefined ||
+    input.days_since_repair_completion === undefined ||
+    input.days_since_repair_completion <= submissionWindowDays;
+  if (submissionWindowDays !== undefined && input.days_since_repair_completion !== undefined) {
+    trace.push({
+      rule_id: 'WARRANTY_SUBMISSION_WINDOW',
+      clause_ref: 'warranty_policy.coverage_clock.claim_submission_window_days',
+      passed: submissionWindowPassed,
+      verdict: submissionWindowPassed ? 'PASS' : 'LATE_SUBMISSION',
+      detail: `Submitted ${input.days_since_repair_completion}d after repair completion vs ${submissionWindowDays}d window.`,
+    });
+  }
+
   // 2. Comeback repeat-failure check
   const comeback = evaluateComeback(rule, input.prior_same_part_claim);
   trace.push({
@@ -287,6 +303,7 @@ export function evaluateWarrantyAdjudication(
   const wearSet = new Set(
     exclusions.wear_and_tear_part_categories.map((c) => c.toUpperCase()),
   );
+  const partsMarkupFactor = 1 + (labor.parts_markup_pct ?? 0) / 100;
   const lineResults: WarrantyLineAdjudication[] = [];
   let requiresHumanReview = false;
   let allPassThrough = input.lines.length > 0;
@@ -305,6 +322,7 @@ export function evaluateWarrantyAdjudication(
         approved_qty: 0,
         reason_code: 'OUT_OF_WARRANTY_CLOCK',
         pass_through_oem: null,
+        pass_through_routing_action: null,
         rma_required: false,
       });
       allPassThrough = false;
@@ -331,6 +349,7 @@ export function evaluateWarrantyAdjudication(
           approved_qty: 0,
           reason_code: `PASS_THROUGH_${matchedPassThrough.oem_name.toUpperCase()}`,
           pass_through_oem: matchedPassThrough.oem_name,
+          pass_through_routing_action: matchedPassThrough.routing_action,
           rma_required: false,
         });
         allRejected = false;
@@ -347,6 +366,24 @@ export function evaluateWarrantyAdjudication(
           approved_qty: 0,
           reason_code: 'WEAR_AND_TEAR_EXCLUDED',
           pass_through_oem: null,
+          pass_through_routing_action: null,
+          rma_required: false,
+        });
+        allPassThrough = false;
+        continue;
+      }
+
+      if (line.catalog_match_status === 'WHOLE_UNIT' && !fallback.allow_whole_unit_claim) {
+        lineResults.push({
+          line_code: line.line_code,
+          line_type: 'PART',
+          status: 'REJECTED',
+          claimed_amount: claimedAmount,
+          approved_amount: 0,
+          approved_qty: 0,
+          reason_code: 'WHOLE_UNIT_CLAIM_NOT_ALLOWED',
+          pass_through_oem: null,
+          pass_through_routing_action: null,
           rma_required: false,
         });
         allPassThrough = false;
@@ -365,20 +402,23 @@ export function evaluateWarrantyAdjudication(
             approved_qty: 0,
             reason_code: 'UNCATALOGED_AUTO_REJECT',
             pass_through_oem: null,
+            pass_through_routing_action: null,
             rma_required: false,
           });
         } else {
           requiresHumanReview = true;
           allRejected = false;
+          const approvedPartAmount = round2(claimedAmount * partsMarkupFactor);
           lineResults.push({
             line_code: line.line_code,
             line_type: 'PART',
             status: 'PENDING_HUMAN_REVIEW',
             claimed_amount: claimedAmount,
-            approved_amount: claimedAmount,
+            approved_amount: approvedPartAmount,
             approved_qty: line.claimed_qty,
             reason_code: 'FALLBACK_UNLISTED_PART_REVIEW',
             pass_through_oem: null,
+            pass_through_routing_action: null,
             rma_required: claimedAmount > thresholds.rma_required_above_part_cost,
           });
         }
@@ -387,15 +427,17 @@ export function evaluateWarrantyAdjudication(
 
       allPassThrough = false;
       allRejected = false;
+      const approvedPartAmount = round2(claimedAmount * partsMarkupFactor);
       lineResults.push({
         line_code: line.line_code,
         line_type: 'PART',
         status: 'APPROVED',
         claimed_amount: claimedAmount,
-        approved_amount: claimedAmount,
+        approved_amount: approvedPartAmount,
         approved_qty: line.claimed_qty,
         reason_code: 'PART_COVERED',
         pass_through_oem: null,
+        pass_through_routing_action: null,
         rma_required: claimedAmount > thresholds.rma_required_above_part_cost,
       });
     } else if (line.line_type === 'LABOR') {
@@ -418,6 +460,7 @@ export function evaluateWarrantyAdjudication(
           approved_qty: 0,
           reason_code: `PASS_THROUGH_${matchedPassThrough.oem_name.toUpperCase()}`,
           pass_through_oem: matchedPassThrough.oem_name,
+          pass_through_routing_action: matchedPassThrough.routing_action,
           rma_required: false,
         });
         allRejected = false;
@@ -435,6 +478,7 @@ export function evaluateWarrantyAdjudication(
           approved_qty: 0,
           reason_code: 'WEAR_AND_TEAR_EXCLUDED',
           pass_through_oem: null,
+          pass_through_routing_action: null,
           rma_required: false,
         });
         continue;
@@ -450,6 +494,7 @@ export function evaluateWarrantyAdjudication(
           approved_qty: 0,
           reason_code: 'COMEBACK_LABOR_REJECTED',
           pass_through_oem: null,
+          pass_through_routing_action: null,
           rma_required: false,
         });
         continue;
@@ -489,6 +534,7 @@ export function evaluateWarrantyAdjudication(
             ? 'SRT_LABOR_CAPPED'
             : 'SRT_LABOR_APPROVED',
         pass_through_oem: null,
+        pass_through_routing_action: null,
         rma_required: false,
       });
     } else {
@@ -504,6 +550,7 @@ export function evaluateWarrantyAdjudication(
           approved_qty: 0,
           reason_code: 'TRAVEL_NOT_ELIGIBLE',
           pass_through_oem: null,
+          pass_through_routing_action: null,
           rma_required: false,
         });
         continue;
@@ -536,6 +583,7 @@ export function evaluateWarrantyAdjudication(
         reason_code:
           billableKm === 0 ? 'TRAVEL_ABSORBED_BY_RETAINER' : truncated ? 'TRAVEL_CAPPED' : 'TRAVEL_APPROVED',
         pass_through_oem: null,
+        pass_through_routing_action: null,
         rma_required: false,
       });
     }
@@ -612,6 +660,11 @@ export function evaluateWarrantyAdjudication(
   if (!pmLogPassed) {
     requiresHumanReview = true;
     reasons.push('MAINTENANCE_LOG_MISSING_ABOVE_500H');
+  }
+
+  if (!submissionWindowPassed) {
+    requiresHumanReview = true;
+    reasons.push('SUBMISSION_WINDOW_EXCEEDED');
   }
 
   if (comeback.triggered) {

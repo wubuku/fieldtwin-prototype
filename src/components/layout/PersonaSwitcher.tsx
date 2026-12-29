@@ -101,6 +101,7 @@ export const PersonaSwitcher: React.FC = () => {
             />
             <div
               role="menu"
+              aria-label={isZh ? '切换三层主体与角色视角' : 'Switch 3-tier principal and role'}
               className="absolute right-0 top-full z-50 mt-2 w-[340px] max-w-[92vw] rounded-[10px] border border-hairline bg-paper p-2 shadow-[0_12px_32px_rgba(20,20,22,0.14)] sm:w-[540px]"
             >
               <div className="mb-1.5 flex items-center justify-between border-b border-hairline px-2.5 pb-2 pt-1">

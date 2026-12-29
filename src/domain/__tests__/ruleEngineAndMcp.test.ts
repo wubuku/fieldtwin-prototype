@@ -884,4 +884,119 @@ describe('R37 Edge-Case Hardening & Stdio MCP Server E2E', () => {
     assert.equal(mcpResult.adjudication.dual_clock_passed, false);
     assert.equal(mcpResult.adjudication.total_approved_amount, 0);
   });
+
+  // R41-15: coverage_clock.claim_submission_window_days (30d) routes late claims to PENDING_HUMAN_REVIEW
+  it('15. flags claims submitted past claim_submission_window_days (30d) for human review (Fail-Closed)', () => {
+    const lateClaim = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R41-LATE-SUBMISSION',
+      months_elapsed: 10,
+      hours_logged: 380,
+      days_since_repair_completion: 42, // > 30d window
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+    assert.equal(lateClaim.verdict, 'PENDING_HUMAN_REVIEW');
+    assert.ok(lateClaim.reasons.includes('SUBMISSION_WINDOW_EXCEEDED'));
+    const windowTrace = lateClaim.trace.find((t) => t.rule_id === 'WARRANTY_SUBMISSION_WINDOW');
+    assert.ok(windowTrace);
+    assert.equal(windowTrace.passed, false);
+    assert.equal(windowTrace.verdict, 'LATE_SUBMISSION');
+
+    // MCP schema exposes days_since_repair_completion
+    const claimTool = MCP_TOOL_MANIFEST.find((t) => t.name === 'fieldtwin_adjudicate_warranty_claim');
+    const props = claimTool?.input_schema.properties as Record<string, unknown>;
+    assert.ok(props.days_since_repair_completion);
+  });
+
+  // R41-16: labor_reimbursement.parts_markup_pct applies to approved PART lines
+  it('16. applies labor_reimbursement.parts_markup_pct to covered PART lines while keeping 0% default intact', () => {
+    const markupRule = {
+      ...SAMPLE_AGREEMENT_RULE,
+      warranty_policy: {
+        ...SAMPLE_AGREEMENT_RULE.warranty_policy,
+        labor_reimbursement: {
+          ...SAMPLE_AGREEMENT_RULE.warranty_policy.labor_reimbursement,
+          parts_markup_pct: 10,
+        },
+      },
+    };
+    const res = evaluateWarrantyAdjudication(markupRule, {
+      claim_number: 'WC-R41-PARTS-MARKUP',
+      months_elapsed: 10,
+      hours_logged: 380,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+    assert.equal(res.lines[0].claimed_amount, 300);
+    assert.equal(res.lines[0].approved_amount, 330);
+    assert.equal(res.total_approved_amount, 330);
+  });
+
+  // R41-17: fallback_policy.allow_whole_unit_claim === false rejects WHOLE_UNIT PART lines
+  it('17. rejects WHOLE_UNIT PART lines when fallback_policy.allow_whole_unit_claim is false', () => {
+    const strictRule = {
+      ...SAMPLE_AGREEMENT_RULE,
+      warranty_policy: {
+        ...SAMPLE_AGREEMENT_RULE.warranty_policy,
+        fallback_policy: {
+          ...SAMPLE_AGREEMENT_RULE.warranty_policy.fallback_policy,
+          allow_whole_unit_claim: false,
+        },
+      },
+    };
+    const res = evaluateWarrantyAdjudication(strictRule, {
+      claim_number: 'WC-R41-NO-WHOLE-UNIT',
+      months_elapsed: 8,
+      hours_logged: 320,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        {
+          line_code: 'LH-750K',
+          line_type: 'PART',
+          catalog_match_status: 'WHOLE_UNIT',
+          claimed_qty: 1,
+          claimed_unit_rate: 450,
+        },
+      ],
+    });
+    assert.equal(res.verdict, 'AUTO_REJECTED');
+    assert.equal(res.lines[0].status, 'REJECTED');
+    assert.equal(res.lines[0].reason_code, 'WHOLE_UNIT_CLAIM_NOT_ALLOWED');
+    assert.equal(res.total_approved_amount, 0);
+  });
+
+  // R41-18: pass_through_routing_action exposes ROUTE_TO_OEM_PARTNER vs MANUAL_SPLIT_CLAIM
+  it('18. exposes pass_through_routing_action distinguishing ROUTE_TO_OEM_PARTNER vs MANUAL_SPLIT_CLAIM', () => {
+    const res = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R41-PASS-THROUGH-ROUTING',
+      months_elapsed: 6,
+      hours_logged: 420,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        {
+          line_code: 'BF-4LTHB7P-ASM04',
+          line_type: 'PART',
+          component_group: 'DIESEL_ENGINE',
+          pass_through_oem_name: 'Kohler',
+          claimed_qty: 1,
+          claimed_unit_rate: 2_400,
+        },
+        {
+          line_code: 'BF-4LTHB7P-ASM05',
+          line_type: 'PART',
+          component_group: 'ALTERNATOR',
+          pass_through_oem_name: 'Nidec Leroy-Somer',
+          claimed_qty: 1,
+          claimed_unit_rate: 1_950,
+        },
+      ],
+    });
+    assert.equal(res.verdict, 'OEM_PASS_THROUGH');
+    assert.equal(res.lines[0].pass_through_routing_action, 'ROUTE_TO_OEM_PARTNER');
+    assert.equal(res.lines[1].pass_through_routing_action, 'MANUAL_SPLIT_CLAIM');
+  });
 });

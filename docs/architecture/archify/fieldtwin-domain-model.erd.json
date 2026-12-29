@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V5.4 · OFBiz × FFV × R40 82 表闭环）",
+    "title": "FieldTwin 概念层级领域模型（V5.4 · OFBiz × FFV × R41 82 表闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -651,10 +651,10 @@
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz × FFV × R40：82 表 81/81 RLS + 零 LLM 引擎",
+      "title": "全面对齐 OFBiz × FFV × R41：82 表 81/81 RLS + 零 LLM 引擎",
       "items": [
         "WorkEffort × TimeEntry 贯通 FixedAssetMaint、ItemIssuance 领料与 WarrantyClaim 核赔。",
-        "零 LLM 确定性规则引擎与 Stdio JSON-RPC 2.0 MCP Server（npm test 24/24）防越权激活/放行。",
+        "零 LLM 确定性规则引擎与 Stdio JSON-RPC 2.0 MCP Server（npm test 28/28）防越权激活/放行。",
         "81/81 租户表统一 app.tenant_id / app.dealer_id 契约（324 条离散策略，零 FOR ALL）。"
       ]
     },

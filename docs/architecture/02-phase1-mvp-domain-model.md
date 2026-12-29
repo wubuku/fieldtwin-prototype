@@ -1,6 +1,6 @@
-# Phase 1 MVP 核心领域模型设计（V5.4 / R40 Apache OFBiz × FFV × R33–R40 第一性原理加固）
+# Phase 1 MVP 核心领域模型设计（V5.4 / R41 Apache OFBiz × FFV × R33–R41 第一性原理加固）
 
-本文档定义 **Phase 1 MVP（V5.4 / R40 基线）** 在**同一 FieldTwin 限界上下文**内的六大模块与 AI/集成平台层、实体关系（ER）、聚合根不变量、动态 3D Twin API、Agent-Friendly API 乐观锁写契约、`product-twin-poc` `.zip` 落库映射与核心业务状态机。本版本在 V5.3 基础上完成 R35–R40 数据库安全与确定性引擎闭环（`OEM_INTERNAL` 作用域隔离、`guard_warranty_claim_dealer_mutation()` 经销商越权改写守卫触发器、`APPEALED` 证据只追加/明细行禁改 RLS 拆分、`integration_import_batches` & `erp_sync_outbox` 复合外键、`agent_runs` HITL 人工复核审计列，以及零 LLM 确定性规则引擎 `src/domain/rule-engine/` 与可运行 Stdio JSON-RPC 2.0 MCP Server `src/domain/mcp/server.ts`），与 `04-postgresql-ddl-draft.sql`（**82 表 = `tenants` + 81 租户表，81/81 `FORCE RLS`、324 条离散策略、12 个防篡改/守卫触发器、12 张 `row_version` 乐观锁表，规则 Schema `v1.1.0`**）、`05-user-personas-and-domain-model-reflection.md`、`GLOSSARY.md` 及 `42-r40-architecture-archify-and-ui-polish.md` 保持 100% 一致。
+本文档定义 **Phase 1 MVP（V5.4 / R41 基线）** 在**同一 FieldTwin 限界上下文**内的六大模块与 AI/集成平台层、实体关系（ER）、聚合根不变量、动态 3D Twin API、Agent-Friendly API 乐观锁写契约、`product-twin-poc` `.zip` 落库映射与核心业务状态机。本版本在 V5.3 基础上完成 R35–R40 数据库安全与确定性引擎闭环（`OEM_INTERNAL` 作用域隔离、`guard_warranty_claim_dealer_mutation()` 经销商越权改写守卫触发器、`APPEALED` 证据只追加/明细行禁改 RLS 拆分、`integration_import_batches` & `erp_sync_outbox` 复合外键、`agent_runs` HITL 人工复核审计列，以及零 LLM 确定性规则引擎 `src/domain/rule-engine/` 与可运行 Stdio JSON-RPC 2.0 MCP Server `src/domain/mcp/server.ts`），与 `04-postgresql-ddl-draft.sql`（**82 表 = `tenants` + 81 租户表，81/81 `FORCE RLS`、324 条离散策略、12 个防篡改/守卫触发器、12 张 `row_version` 乐观锁表，规则 Schema `v1.1.0`**）、`05-user-personas-and-domain-model-reflection.md`、`GLOSSARY.md` 及 `42-r40-architecture-archify-and-ui-polish.md` 保持 100% 一致。
 
 ## 一、同一限界上下文内的六大核心模块（OFBiz 规范对齐）
 
@@ -16,7 +16,7 @@ FieldTwin 整体是**一个**维护统一概念完整性的限界上下文；在
 5. **质保理赔、索赔干系人、状态流水、人工覆写、双向 RMA、物流发运与验真收货（OFBiz CustRequest × Return × Shipment × Receipt，15 张租户表）**：`rule_evaluation_logs`（Append-only）、`warranty_claims`（挂接 `work_effort_id` + `client_submission_id`）、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`（Append-only + 四眼原则）、`cust_request_parties`、`cust_request_statuses`（Append-only）、`return_headers`、`return_items`、**`shipments`**（OFBiz `Shipment` × FFV：`SALES_SHIPMENT`/`SALES_RETURN`/`PURCHASE_RETURN`/`TRANSFER`，内置 `row_version`）、**`shipment_items`**（OFBiz `ShipmentItem`）、**`shipment_route_segments`**（OFBiz `ShipmentRouteSegment`：承运商/追踪号/起止场所）、**`shipment_statuses`**（OFBiz `ShipmentStatus`，第 10 张只追加不可变账本表）、`shipment_receipts`（Append-only，挂接 `shipment_id`/`shipment_item_id`）与 `return_statuses`（Append-only）。
 6. **财务结算、时态汇率、单据发号器与运营告警（OFBiz Invoice × UomConversionDated × Sequence × CommunicationEvent，4 张租户表）**：`uom_conversions_dated`（时态汇率表）、`document_number_generators`（租户级业务单号序列器，V5.1 扩展 `WORK_EFFORT`/`SHIPMENT`）、`settlement_documents`（Append-only）与 `communication_events`（OFBiz `CommunicationEvent`）。
 
-## 二、V5.4（R40）核心实体关系图（ER Model · 全 82 表齐备）
+## 二、V5.4（R41）核心实体关系图（ER Model · 全 82 表齐备）
 
 ```mermaid
 erDiagram

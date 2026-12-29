@@ -36,7 +36,7 @@
 - [BlueForce 4LTHB7+ BOM](drafts/gtl-2026/blueforce-4lthb7-exploded/BlueForce_4LTHB7+_BOM.md) — 12 组爆炸图 BOM 清单
 
 ### 领域模型与跨仓设计
-- [架构与领域模型总索引（README）](./architecture/README.md) — R1–R40 架构演进索引
+- [架构与领域模型总索引（README）](./architecture/README.md) — R1–R41 架构演进索引
 - [V5.4 PostgreSQL DDL](./architecture/04-postgresql-ddl-draft.sql) — 82 张表、81/81 `FORCE RLS`、324 策略、12 守卫触发器、12 `row_version`
 - [领域术语表 GLOSSARY](./architecture/GLOSSARY.md) — `Fleet` 等术语红线
 

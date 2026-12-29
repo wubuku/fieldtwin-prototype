@@ -667,7 +667,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
                           {line.code} · {displayNote}
-                          {engineLine?.pass_through_oem ? ` [${engineLine.pass_through_oem}]` : ''}
+                          {engineLine?.pass_through_oem
+                            ? ` [${engineLine.pass_through_oem}${
+                                engineLine.pass_through_routing_action
+                                  ? ` · ${engineLine.pass_through_routing_action}`
+                                  : ''
+                              }]`
+                            : ''}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">

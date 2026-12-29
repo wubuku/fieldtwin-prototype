@@ -25,6 +25,7 @@ export interface MobileAsset {
   readonly hoursUsed: number;
   readonly hoursMax: number;
   readonly inWarranty: boolean;
+  readonly workEffortId: string;
   readonly engineOem: string;
   readonly engineSn: string;
 }
@@ -94,6 +95,7 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     hoursUsed: 486.0,
     hoursMax: 1500,
     inWarranty: true,
+    workEffortId: 'WE-2026-0918',
     engineOem: 'Kohler KDI1903TCR (37kW)',
     engineSn: 'KH-1903-260418',
   },
@@ -121,6 +123,7 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     hoursUsed: 1842.4,
     hoursMax: 2000,
     inWarranty: true,
+    workEffortId: 'WE-2026-0891',
     engineOem: 'Kubota V3800 Tier-4F',
     engineSn: 'KB-V38-992014',
   },
@@ -148,6 +151,7 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     hoursUsed: 2104.0,
     hoursMax: 2000,
     inWarranty: false,
+    workEffortId: 'WE-2026-0874',
     engineOem: 'Kubota D1105',
     engineSn: 'KB-D11-552108',
   },
@@ -175,6 +179,7 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     hoursUsed: 648.2,
     hoursMax: 2000,
     inWarranty: true,
+    workEffortId: 'WE-2026-0912',
     engineOem: 'Perkins 404J-E22TA',
     engineSn: 'PK-404-778321',
   },

@@ -613,10 +613,10 @@ const App: React.FC = () => {
                   </span>
                 </button>
 
-                {/* V5.2 WorkEffort x PartyAssignment x GoodStandard x TimeEntry Field Labor Strip (NO PRICING) */}
+                {/* V5.4 WorkEffort x PartyAssignment x GoodStandard x TimeEntry Field Labor Strip (NO PRICING) */}
                 <div className="rounded-[8px] border border-hairline bg-canvas px-3 py-2 font-mono text-[10px] text-slate-muted">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink">WorkEffort: WE-2026-0891 · FIELD_REPAIR</span>
+                    <span className="font-semibold text-ink">WorkEffort: {asset.workEffortId} · FIELD_REPAIR</span>
                     <span className="text-moss">PRTYASGN_ACCEPTED</span>
                   </div>
                   <div className="mt-0.5 truncate">

@@ -67,6 +67,7 @@ export const MCP_TOOL_MANIFEST: readonly McpToolDefinition[] = [
         months_elapsed: { type: 'number' },
         hours_logged: { type: 'number' },
         stock_wait_months: { type: 'number' },
+        days_since_repair_completion: { type: 'number' },
         has_maintenance_log: { type: 'boolean' },
         ocr_min_confidence: { type: 'number' },
         attached_evidence_types: { type: 'array', items: { type: 'string' } },

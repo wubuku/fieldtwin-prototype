@@ -290,6 +290,7 @@ export interface WarrantyClaimInput {
   readonly months_elapsed: number;
   readonly hours_logged: number;
   readonly stock_wait_months?: number;
+  readonly days_since_repair_completion?: number;
   readonly has_maintenance_log?: boolean;
   readonly ocr_min_confidence?: number;
   readonly attached_evidence_types: readonly string[];
@@ -308,6 +309,7 @@ export interface WarrantyLineAdjudication {
   readonly approved_qty: number;
   readonly reason_code: string;
   readonly pass_through_oem: string | null;
+  readonly pass_through_routing_action: 'ROUTE_TO_OEM_PARTNER' | 'MANUAL_SPLIT_CLAIM' | null;
   readonly rma_required: boolean;
 }
 

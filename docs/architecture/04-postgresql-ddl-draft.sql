@@ -1,7 +1,8 @@
 -- ============================================================================
--- FieldTwin SaaS — V5.1 (R31) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
+-- FieldTwin SaaS — V5.2 (R32) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
 -- Apache OFBiz Core + ofbiz-plugins/assetmaint + FFV Deep Archaeology
--- (WorkEffort, TimeEntry, Shipment, ShipmentItem, ShipmentRouteSegment, ShipmentStatus,
+-- (PartyFixedAssetAssignment, WorkEffort, WorkEffortPartyAssignment, WorkEffortStatus,
+--  WorkEffortGoodStandard, TimeEntry, Shipment, ShipmentItem, ShipmentRouteSegment, ShipmentStatus,
 --  ProductFeature, ProductFeatureAppl, AgreementProductAppl, ProductCategory,
 --  ProductCategoryMember, FacilityAssoc, PhysicalInventory, InventoryItemVariance, Lot,
 --  FacilityParty, InventoryTransfer, CustRequestParty, ShipmentReceipt, ContactMech,
@@ -26,9 +27,10 @@
 --   - 33-ofbiz-plugins-ffv-deep-archaeology-v49-and-ui-polish-r29.md
 --   - 34-ofbiz-ffv-archaeology-v50-and-ui-polish-r30.md
 --   - 35-ofbiz-ffv-archaeology-v51-and-ui-polish-r31.md
---   (6 modules inside ONE FieldTwin Bounded Context; 74 tables = tenants + 73 tenant tables; Zero AWS S3 in Phase 1).
+--   - 36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md
+--   (6 modules inside ONE FieldTwin Bounded Context; 78 tables = tenants + 77 tenant tables; Zero AWS S3 in Phase 1).
 --
--- Key V4.0–V5.1 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
+-- Key V4.0–V5.2 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
 --   1. OFBiz Party & ContactMech Model (party-entitymodel.xml + framework/security + FFV TPCH):
 --      parties (Party + PartyGroup/Person/AutomatedAgent) + party_roles (PartyRole)
 --      + temporal party_relationships (PartyRelationship) + user_logins (UserLogin)
@@ -57,9 +59,13 @@
 --      + facility_locations (FacilityLocation) + product_facilities (ProductFacility safety stock)
 --      + lots (Lot x FFV Lot.yaml: batch recall & expiration traceability) + fixed_assets (FixedAsset)
 --      + inventory_items (InventoryItem with FK -> lots) + fixed_asset_idents (FixedAssetIdent)
---      + fixed_asset_registrations (FixedAssetRegistration) + asset_warranty_coverages
---      + fixed_asset_meters (FixedAssetMeter) + fixed_asset_geo_points (FixedAssetGeoPoint)
---      + work_efforts (WorkEffort x assetmaint x FFV: field repair / PM / PDI work orders) + time_entries (TimeEntry: actual labor hours)
+--      + fixed_asset_registrations (FixedAssetRegistration) + party_fixed_asset_assignments (PartyFixedAssetAssignment: temporal rental/lessee/custodian history)
+--      + asset_warranty_coverages + fixed_asset_meters (FixedAssetMeter) + fixed_asset_geo_points (FixedAssetGeoPoint)
+--      + work_efforts (WorkEffort x assetmaint x FFV: field repair / PM / PDI work orders)
+--      + work_effort_party_assignments (WorkEffortPartyAssignment x assetmaint: temporal tech/subcontractor dispatch)
+--      + work_effort_statuses (WorkEffortStatus: append-only work-order lifecycle audit trail)
+--      + work_effort_good_standards (WorkEffortGoodStandard x FFV: planned spare parts vs. issued/claimed)
+--      + time_entries (TimeEntry: actual labor hours)
 --      + fixed_asset_maints (FixedAssetMaint -> schedule_work_effort_id) + item_issuances (ItemIssuance -> work_effort_id)
 --      + inventory_transfers (InventoryTransfer x FFV) + physical_inventories (PhysicalInventory x FFV)
 --      + inventory_item_variances (InventoryItemVariance append-only) + inventory_item_details (InventoryItemDetail immutable ledger).
@@ -71,15 +77,15 @@
 --      + shipment_statuses (ShipmentStatus append-only) + shipment_receipts (ShipmentReceipt -> shipment_id / shipment_item_id);
 --      uom_conversions_dated (UomConversionDated); document_number_generators;
 --      settlement_documents (Invoice projection); communication_events (CommunicationEvent).
---   7. Production Multi-Tenancy & Optimistic Concurrency: 73/73 tenant tables protected by Read/Write-Split
---      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 13 Tier A + 43 Tier B + 17 Tier C;
---      Write: 48 OEM-write-only + 20 dealer/recipient-controlled + 5 field-appendable; 292 discrete policies, 0 FOR ALL,
+--   7. Production Multi-Tenancy & Optimistic Concurrency: 77/77 tenant tables protected by Read/Write-Split
+--      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 13 Tier A + 47 Tier B + 17 Tier C;
+--      Write: 48 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; 308 discrete policies, 0 FOR ALL,
 --      strictly Acyclic DAG — zero recursion) + row_version on 11 mutable core aggregates (REST If-Match / MCP expectedVersion:
 --      412 Precondition Failed vs. 409 Conflict).
---   8. End-to-End Ledger Immutability: 10 append-only tables guarded by prevent_ledger_mutation()
+--   8. End-to-End Ledger Immutability: 11 append-only tables guarded by prevent_ledger_mutation()
 --      (sales_transactions, rule_evaluation_logs, settlement_documents, claim_adjudication_overrides,
 --      inventory_item_variances, inventory_item_details, return_statuses, cust_request_statuses,
---      shipment_statuses, shipment_receipts).
+--      shipment_statuses, shipment_receipts, work_effort_statuses).
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -528,7 +534,7 @@ CREATE INDEX idx_sales_tx_dealer_date ON sales_transactions (tenant_id, dealer_p
 
 -- ============================================================================
 -- 5. Unified Product, Category, Feature, Pricing, Supplier, Facility, Lot, Inventory, Variance, Transfer, FixedAsset, WorkEffort, TimeEntry & Maint Twin
---    (Module 4: 34 more -> 36 tenant tables with DataResource; plus Module 2 bridge agreement_product_appls; L0 -> L1 -> L2 -> L3)
+--    (Module 4: 38 more -> 40 tenant tables with DataResource; plus Module 2 bridge agreement_product_appls; L0 -> L1 -> L2 -> L3)
 -- ============================================================================
 
 -- OFBiz Product (no static finished-good vs part enum; composition role derived from product_assocs)
@@ -1015,6 +1021,37 @@ CREATE TABLE fixed_assets (
 CREATE INDEX idx_fixed_assets_selling_status ON fixed_assets (tenant_id, selling_dealer_party_id, lifecycle_status);
 CREATE INDEX idx_fixed_assets_facility ON fixed_assets (tenant_id, current_facility_id) WHERE current_facility_id IS NOT NULL;
 
+-- Canonical Apache OFBiz PartyFixedAssetAssignment (accounting-entitymodel.xml):
+-- Temporal rental-fleet / lessee / custodian / subcontractor custody history on fixed_assets
+-- (replaces ad-hoc custody logs; mirrors OFBiz 4-part natural key partyId + roleTypeId + fixedAssetId + fromDate).
+CREATE TABLE party_fixed_asset_assignments (
+    party_fixed_asset_assignment_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                       UUID NOT NULL REFERENCES tenants(tenant_id),
+    party_id                        UUID NOT NULL REFERENCES parties(party_id),
+    role_type_id                    VARCHAR(48) NOT NULL CHECK (role_type_id IN (
+                                        'RENTAL_HOUSE', 'LESSEE', 'CUSTODIAN',
+                                        'SUBCONTRACTOR', 'OPERATOR', 'SERVICING_DEALER'
+                                    )),
+    fixed_asset_id                  UUID NOT NULL REFERENCES fixed_assets(fixed_asset_id) ON DELETE CASCADE,
+    from_date                       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thru_date                       TIMESTAMPTZ,
+    allocated_date                  TIMESTAMPTZ,
+    status_id                       VARCHAR(32) NOT NULL DEFAULT 'FA_ASGN_ASSIGNED' CHECK (status_id IN (
+                                        'FA_ASGN_REQUESTED', 'FA_ASGN_ASSIGNED',
+                                        'FA_ASGN_RETURNED', 'FA_ASGN_CANCELLED'
+                                    )),
+    comments                        TEXT,
+    created_at                      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, party_id) REFERENCES parties(tenant_id, party_id),
+    FOREIGN KEY (tenant_id, fixed_asset_id) REFERENCES fixed_assets(tenant_id, fixed_asset_id),
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE (tenant_id, party_id, role_type_id, fixed_asset_id, from_date)
+);
+
+CREATE INDEX idx_pfaa_asset_active ON party_fixed_asset_assignments (tenant_id, fixed_asset_id, from_date DESC)
+    WHERE thru_date IS NULL;
+CREATE INDEX idx_pfaa_party_role ON party_fixed_asset_assignments (tenant_id, party_id, role_type_id, status_id);
+
 -- Canonical Apache OFBiz Lot (product-entitymodel.xml:2349) x FFV Lot.yaml:
 -- Formal manufacturing/supplier batch master for safety recall tracking, shelf-life expiration & defect lot tracing.
 CREATE TABLE lots (
@@ -1206,6 +1243,89 @@ CREATE TABLE work_efforts (
 
 CREATE INDEX idx_work_efforts_dealer_status ON work_efforts (tenant_id, servicing_dealer_party_id, current_status_id);
 CREATE INDEX idx_work_efforts_asset ON work_efforts (tenant_id, fixed_asset_id) WHERE fixed_asset_id IS NOT NULL;
+
+-- Canonical Apache OFBiz WorkEffortPartyAssignment (workeffort-entitymodel.xml + assetmaint FixedAssetMaintWorkEffortAndPartyAssignment):
+-- Temporal technician / subcontractor / service manager dispatch & acceptance on work_efforts.
+CREATE TABLE work_effort_party_assignments (
+    work_effort_party_assignment_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                       UUID NOT NULL REFERENCES tenants(tenant_id),
+    work_effort_id                  UUID NOT NULL REFERENCES work_efforts(work_effort_id) ON DELETE CASCADE,
+    party_id                        UUID NOT NULL REFERENCES parties(party_id),
+    role_type_id                    VARCHAR(48) NOT NULL CHECK (role_type_id IN (
+                                        'FIELD_TECH', 'SUBCONTRACTOR', 'SERVICE_MANAGER', 'RMA_INSPECTOR'
+                                    )),
+    from_date                       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thru_date                       TIMESTAMPTZ,
+    assigned_by_user_login_id       UUID REFERENCES user_logins(user_login_id),
+    status_id                       VARCHAR(32) NOT NULL DEFAULT 'PRTYASGN_ASSIGNED' CHECK (status_id IN (
+                                        'PRTYASGN_OFFERED', 'PRTYASGN_ASSIGNED', 'PRTYASGN_ACCEPTED',
+                                        'PRTYASGN_COMPLETED', 'PRTYASGN_UNASSIGNED'
+                                    )),
+    status_date_time                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    facility_id                     UUID REFERENCES facilities(facility_id),
+    availability_status_id          VARCHAR(32) CHECK (
+                                        availability_status_id IS NULL OR availability_status_id IN (
+                                            'WEPA_AV_AVAILABLE', 'WEPA_AV_BUSY', 'WEPA_AV_AWAY'
+                                        )
+                                    ),
+    comments                        TEXT,
+    created_at                      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, work_effort_id) REFERENCES work_efforts(tenant_id, work_effort_id),
+    FOREIGN KEY (tenant_id, party_id) REFERENCES parties(tenant_id, party_id),
+    FOREIGN KEY (tenant_id, facility_id) REFERENCES facilities(tenant_id, facility_id),
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE (tenant_id, work_effort_id, party_id, role_type_id, from_date)
+);
+
+CREATE INDEX idx_wepa_work_effort ON work_effort_party_assignments (tenant_id, work_effort_id, status_id);
+CREATE INDEX idx_wepa_party_active ON work_effort_party_assignments (tenant_id, party_id, from_date DESC)
+    WHERE thru_date IS NULL;
+
+-- Canonical Apache OFBiz WorkEffortStatus (workeffort-entitymodel.xml):
+-- Append-only work-order lifecycle state transition audit trail (guarded by prevent_ledger_mutation()).
+CREATE TABLE work_effort_statuses (
+    work_effort_status_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
+    work_effort_id          UUID NOT NULL REFERENCES work_efforts(work_effort_id) ON DELETE CASCADE,
+    status_id               VARCHAR(32) NOT NULL CHECK (status_id IN (
+                                'WE_SCHEDULED', 'WE_IN_PROGRESS', 'WE_COMPLETED', 'WE_CANCELLED'
+                            )),
+    status_datetime         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    set_by_user_login_id    UUID NOT NULL REFERENCES user_logins(user_login_id),
+    reason                  TEXT,
+    FOREIGN KEY (tenant_id, work_effort_id) REFERENCES work_efforts(tenant_id, work_effort_id),
+    FOREIGN KEY (tenant_id, set_by_user_login_id) REFERENCES user_logins(tenant_id, user_login_id),
+    UNIQUE (tenant_id, work_effort_id, status_id, status_datetime)
+);
+
+CREATE INDEX idx_we_statuses_work_effort ON work_effort_statuses (tenant_id, work_effort_id, status_datetime DESC);
+
+-- Canonical Apache OFBiz WorkEffortGoodStandard (workeffort-entitymodel.xml + FFV WorkEffortGoodStandard.yaml):
+-- Structured planned spare parts & required tools on work_efforts for planned-vs-issued (item_issuances) & planned-vs-claimed (claim_line_items) comparison.
+CREATE TABLE work_effort_good_standards (
+    work_effort_good_standard_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                       UUID NOT NULL REFERENCES tenants(tenant_id),
+    work_effort_id                  UUID NOT NULL REFERENCES work_efforts(work_effort_id) ON DELETE CASCADE,
+    product_id                      UUID NOT NULL REFERENCES products(product_id),
+    work_effort_good_std_type_id    VARCHAR(32) NOT NULL DEFAULT 'WEGS_PROD_NEEDED' CHECK (work_effort_good_std_type_id IN (
+                                        'WEGS_PROD_NEEDED', 'WEGS_PROD_CONSUMED', 'WEGS_TOOL_REQUIRED'
+                                    )),
+    from_date                       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thru_date                       TIMESTAMPTZ,
+    status_id                       VARCHAR(32) NOT NULL DEFAULT 'WEGS_CREATED' CHECK (status_id IN (
+                                        'WEGS_CREATED', 'WEGS_COMPLETED', 'WEGS_CANCELLED'
+                                    )),
+    estimated_quantity              NUMERIC(12, 2) NOT NULL CHECK (estimated_quantity > 0),
+    estimated_cost                  NUMERIC(14, 4) CHECK (estimated_cost IS NULL OR estimated_cost >= 0),
+    created_at                      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, work_effort_id) REFERENCES work_efforts(tenant_id, work_effort_id),
+    FOREIGN KEY (tenant_id, product_id) REFERENCES products(tenant_id, product_id),
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE (tenant_id, work_effort_id, product_id, work_effort_good_std_type_id, from_date)
+);
+
+CREATE INDEX idx_wegs_work_effort ON work_effort_good_standards (tenant_id, work_effort_id, work_effort_good_std_type_id);
+CREATE INDEX idx_wegs_product ON work_effort_good_standards (tenant_id, product_id);
 
 -- Canonical Apache OFBiz TimeEntry (workeffort-entitymodel.xml x ofbiz-plugins/assetmaint):
 -- Field technician actual labor & travel hour entries (compared against SRT standard_hours during adjudication).
@@ -1936,14 +2056,14 @@ CREATE INDEX idx_comm_events_recipient ON communication_events
 -- ============================================================================
 -- 8. PostgreSQL Row-Level Security (RLS) — Read/Write-Split 3-Tier FORCE RLS
 -- ============================================================================
--- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 73 tenant tables):
+-- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 77 tenant tables):
 --   app.tenant_id  (UUID)
 --   app.dealer_id  (UUID of dealer party_id; empty string for OEM / Tenant IT / System Agent / elevated Platform Ops)
 --
--- Read-isolation tiers (73/73 tenant tables): 13 Tier A + 43 Tier B + 17 Tier C.
--- Write-authority split (73/73 tenant tables = 292 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
+-- Read-isolation tiers (77/77 tenant tables): 13 Tier A + 47 Tier B + 17 Tier C.
+-- Write-authority split (77/77 tenant tables = 308 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
 --   * 48 OEM-write-only tables: INSERT/UPDATE/DELETE require app.dealer_id IS NULL (Section 8.8 unified guard).
---   * 20 Dealer/Recipient-controlled writable tables:
+--   * 23 Dealer/Recipient-controlled writable tables:
 --        warranty_claims, claim_line_items, claim_contents,
 --        cust_request_statuses (servicing dealer INSERT DRAFT/SUBMITTED while parent claim DRAFT/SUBMITTED; UPDATE/DELETE OEM-only + trigger),
 --        return_headers (CUSTOMER_RETURN & from_party_id = app.dealer_id & own claim only),
@@ -1959,10 +2079,13 @@ CREATE INDEX idx_comm_events_recipient ON communication_events
 --        physical_inventories (dealer INSERT/UPDATE on own facilities.owner_party_id = app.dealer_id; DELETE OEM-only),
 --        inventory_item_variances (dealer INSERT on own inventory_items & own physical_inventories; UPDATE/DELETE OEM-only + trigger),
 --        inventory_item_details (owner_party_id = app.dealer_id via inventory_items INSERT; UPDATE/DELETE OEM-only + trigger),
+--        party_fixed_asset_assignments (selling/custodian dealer INSERT/UPDATE on own fixed_assets in REQUESTED/ASSIGNED/RETURNED; DELETE OEM-only),
 --        work_efforts (servicing_dealer_party_id = app.dealer_id INSERT/UPDATE; DELETE OEM-only),
+--        work_effort_party_assignments (servicing dealer INSERT/UPDATE on own work_efforts; DELETE OEM-only),
+--        work_effort_good_standards (servicing dealer INSERT/UPDATE on own work_efforts; DELETE OEM-only),
 --        fixed_asset_maints (servicing_dealer_party_id = app.dealer_id INSERT/UPDATE; DELETE OEM-only),
 --        communication_events (recipient-controlled UPDATE in COM_ENTERED/COM_IN_PROGRESS/COM_COMPLETE; INSERT/DELETE OEM-only).
---   *  5 Field-appendable tables: fixed_asset_meters, geo_points, fixed_asset_geo_points,
+--   *  6 Field-appendable tables: fixed_asset_meters, geo_points, fixed_asset_geo_points, work_effort_statuses,
 --        time_entries (INSERT on own servicing work_efforts; UPDATE/DELETE OEM-only),
 --        shipment_statuses (INSERT INPUT/PACKED/SHIPPED on own open SALES_RETURN shipment; UPDATE/DELETE OEM-only + trigger).
 -- Strictly Acyclic RLS DAG:
@@ -2424,7 +2547,7 @@ CREATE POLICY rls_shipments_delete ON shipments FOR DELETE
         )
     );
 
--- 8.6 Tier B (43 tables): Parent-scoped & resource-scoped FORCE RLS
+-- 8.6 Tier B (47 tables): Parent-scoped & resource-scoped FORCE RLS
 ALTER TABLE facilities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE facilities FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_facilities_select ON facilities FOR SELECT
@@ -3787,7 +3910,253 @@ CREATE POLICY rls_shipment_statuses_oem_delete ON shipment_statuses FOR DELETE
         AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
     );
 
--- 8.7 Tier C (17 tables): Tenant-scoped SELECT on shared geo, catalog, category, feature, lot, FX & numbering reference tables (13 + 43 + 17 = 73/73 tenant tables)
+-- V5.2 Tier B tables (4 tables): party_fixed_asset_assignments, work_effort_party_assignments, work_effort_statuses, work_effort_good_standards
+ALTER TABLE party_fixed_asset_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE party_fixed_asset_assignments FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_party_fixed_asset_assignments_select ON party_fixed_asset_assignments FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            OR EXISTS (
+                SELECT 1 FROM fixed_assets fa
+                WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
+                  AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
+                  AND (
+                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  )
+            )
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
+                  AND wc.tenant_id = party_fixed_asset_assignments.tenant_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_party_fixed_asset_assignments_insert ON party_fixed_asset_assignments FOR INSERT
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR (
+                status_id IN ('FA_ASGN_REQUESTED', 'FA_ASGN_ASSIGNED', 'FA_ASGN_RETURNED')
+                AND EXISTS (
+                    SELECT 1 FROM fixed_assets fa
+                    WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
+                      AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
+                      AND (
+                          fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      )
+                )
+            )
+        )
+    );
+CREATE POLICY rls_party_fixed_asset_assignments_update ON party_fixed_asset_assignments FOR UPDATE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM fixed_assets fa
+                WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
+                  AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
+                  AND (
+                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  )
+            )
+        )
+    )
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR (
+                status_id IN ('FA_ASGN_REQUESTED', 'FA_ASGN_ASSIGNED', 'FA_ASGN_RETURNED')
+                AND EXISTS (
+                    SELECT 1 FROM fixed_assets fa
+                    WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
+                      AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
+                      AND (
+                          fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      )
+                )
+            )
+        )
+    );
+CREATE POLICY rls_party_fixed_asset_assignments_oem_delete ON party_fixed_asset_assignments FOR DELETE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+ALTER TABLE work_effort_party_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE work_effort_party_assignments FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_work_effort_party_assignments_select ON work_effort_party_assignments FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
+                  AND we.tenant_id = work_effort_party_assignments.tenant_id
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_party_assignments_insert ON work_effort_party_assignments FOR INSERT
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
+                  AND we.tenant_id = work_effort_party_assignments.tenant_id
+                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_party_assignments_update ON work_effort_party_assignments FOR UPDATE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
+                  AND we.tenant_id = work_effort_party_assignments.tenant_id
+                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    )
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
+                  AND we.tenant_id = work_effort_party_assignments.tenant_id
+                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_party_assignments_oem_delete ON work_effort_party_assignments FOR DELETE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+ALTER TABLE work_effort_statuses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE work_effort_statuses FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_work_effort_statuses_select ON work_effort_statuses FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_statuses.work_effort_id
+                  AND we.tenant_id = work_effort_statuses.tenant_id
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_statuses_insert ON work_effort_statuses FOR INSERT
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR (
+                status_id IN ('WE_SCHEDULED', 'WE_IN_PROGRESS', 'WE_COMPLETED')
+                AND EXISTS (
+                    SELECT 1 FROM work_efforts we
+                    WHERE we.work_effort_id = work_effort_statuses.work_effort_id
+                      AND we.tenant_id = work_effort_statuses.tenant_id
+                      AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                )
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_statuses_oem_update ON work_effort_statuses FOR UPDATE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    )
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+CREATE POLICY rls_work_effort_statuses_oem_delete ON work_effort_statuses FOR DELETE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+ALTER TABLE work_effort_good_standards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE work_effort_good_standards FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_work_effort_good_standards_select ON work_effort_good_standards FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
+                  AND we.tenant_id = work_effort_good_standards.tenant_id
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_good_standards_insert ON work_effort_good_standards FOR INSERT
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
+                  AND we.tenant_id = work_effort_good_standards.tenant_id
+                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_good_standards_update ON work_effort_good_standards FOR UPDATE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
+                  AND we.tenant_id = work_effort_good_standards.tenant_id
+                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    )
+    WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM work_efforts we
+                WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
+                  AND we.tenant_id = work_effort_good_standards.tenant_id
+                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            )
+        )
+    );
+CREATE POLICY rls_work_effort_good_standards_oem_delete ON work_effort_good_standards FOR DELETE
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+    );
+
+-- 8.7 Tier C (17 tables): Tenant-scoped SELECT on shared geo, catalog, category, feature, lot, FX & numbering reference tables (13 + 47 + 17 = 77/77 tenant tables)
 DO $$
 DECLARE
     tbl TEXT;
@@ -3854,7 +4223,7 @@ BEGIN
 END $$;
 
 -- ============================================================================
--- 9. Append-Only Immutability Triggers (10 Ledger Tables)
+-- 9. Append-Only Immutability Triggers (11 Ledger Tables)
 -- ============================================================================
 CREATE OR REPLACE FUNCTION prevent_ledger_mutation()
 RETURNS TRIGGER AS $$
@@ -3918,4 +4287,8 @@ CREATE TRIGGER trg_inventory_item_variances_append_only
 
 CREATE TRIGGER trg_shipment_statuses_append_only
     BEFORE UPDATE OR DELETE ON shipment_statuses
+    FOR EACH ROW EXECUTE FUNCTION prevent_ledger_mutation();
+
+CREATE TRIGGER trg_work_effort_statuses_append_only
+    BEFORE UPDATE OR DELETE ON work_effort_statuses
     FOR EACH ROW EXECUTE FUNCTION prevent_ledger_mutation();

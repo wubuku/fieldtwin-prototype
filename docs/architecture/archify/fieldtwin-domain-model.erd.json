@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V5.1 · Apache OFBiz × FFV 74 表规范闭环）",
+    "title": "FieldTwin 概念层级领域模型（V5.2 · Apache OFBiz × FFV 78 表规范闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -468,8 +468,8 @@
     },
     {
       "id": "item_issuance",
-      "label": "WorkEffort · TimeEntry",
-      "tag": "V5.1 OFBiz 规范收口",
+      "label": "WorkEffort · 派工/备件",
+      "tag": "V5.2 OFBiz 规范收口",
       "row": 4,
       "col": 2,
       "width": 284,
@@ -486,11 +486,11 @@
           "references": "asset.fixed_asset_id"
         },
         {
-          "name": "time_entries / issuance",
+          "name": "party / status / parts",
           "type": "assetmaint"
         },
         {
-          "name": "row_version",
+          "name": "time_entry / row_ver",
           "type": "opt_lock"
         }
       ]
@@ -498,7 +498,7 @@
     {
       "id": "comm_event",
       "label": "CommunicationEvent (OFBiz)",
-      "tag": "V4.5–V5.1 告警与状态",
+      "tag": "V4.5–V5.2 告警与状态",
       "row": 4,
       "col": 3,
       "width": 248,

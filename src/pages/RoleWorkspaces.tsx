@@ -1341,9 +1341,9 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '73 / 73', desc: isZh ? '读写分离 FORCE RLS（74 表 / 292 离散策略）：48 OEM 独占写 + 20 经销商/收件方受控写 + 5 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (74 tables / 292 discrete policies): 48 OEM-write-only + 20 dealer/recipient-controlled + 5 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V5.1 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV 规范模型：AgreementProductAppl / ProductCategory / ProductFeature / FacilityAssoc / WorkEffort × TimeEntry / PhysicalInventory × InventoryItemVariance / Lot / FacilityParty / InventoryTransfer / CustRequestParty / Shipment × RouteSegment × ShipmentStatus × ShipmentReceipt' : 'Apache OFBiz × FFV canonical models: AgreementProductAppl / ProductCategory / ProductFeature / FacilityAssoc / WorkEffort × TimeEntry / PhysicalInventory × InventoryItemVariance / Lot / FacilityParty / InventoryTransfer / CustRequestParty / Shipment × RouteSegment × ShipmentStatus × ShipmentReceipt' },
-              { name: 'append_only_ledgers', state: '10 TRIGGERS', desc: isZh ? '10 张财务/库存/盘点差异/状态/物流/收货只追加账本表挂接 prevent_ledger_mutation()（含 inventory_item_variances、cust_request_statuses、return_statuses、shipment_statuses 与 shipment_receipts）' : '10 append-only ledger tables guarded by prevent_ledger_mutation() (incl. inventory_item_variances, cust_request_statuses, return_statuses, shipment_statuses & shipment_receipts)' },
+              { name: 'rw_split_force_rls', state: '77 / 77', desc: isZh ? '读写分离 FORCE RLS（78 表 / 308 离散策略）：48 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (78 tables / 308 discrete policies): 48 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
+              { name: 'ofbiz_canonical_core', state: 'V5.2 ALIGNED', desc: isZh ? 'Apache OFBiz × assetmaint × FFV 规范模型：PartyFixedAssetAssignment / WorkEffortPartyAssignment / WorkEffortStatus / WorkEffortGoodStandard / TimeEntry / ProductFeature / FacilityAssoc / PhysicalInventory × InventoryItemVariance / Lot / Shipment × RouteSegment × ShipmentStatus × ShipmentReceipt' : 'Apache OFBiz × assetmaint × FFV canonical models: PartyFixedAssetAssignment / WorkEffortPartyAssignment / WorkEffortStatus / WorkEffortGoodStandard / TimeEntry / ProductFeature / FacilityAssoc / PhysicalInventory × InventoryItemVariance / Lot / Shipment × RouteSegment × ShipmentStatus × ShipmentReceipt' },
+              { name: 'append_only_ledgers', state: '11 TRIGGERS', desc: isZh ? '11 张财务/库存/盘点差异/工单状态/物流/收货只追加账本表挂接 prevent_ledger_mutation()（含 work_effort_statuses、inventory_item_variances、cust_request_statuses、return_statuses、shipment_statuses 与 shipment_receipts）' : '11 append-only ledger tables guarded by prevent_ledger_mutation() (incl. work_effort_statuses, inventory_item_variances, cust_request_statuses, return_statuses, shipment_statuses & shipment_receipts)' },
               { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '11 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 11 mutable aggregates (If-Match / expectedVersion; incl. work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段；product_prices RLS 屏蔽原厂内部成本' : 'Masks commercial pricing & rebates for P6; product_prices RLS hides OEM internal costs' },
@@ -1409,8 +1409,8 @@ export const WarrantyDirectorView: React.FC = () => {
         title={isZh ? '四眼原则复核队列（超 $250 CAD 特批）' : 'Four-Eyes Escalation Queue (> $250 CAD)'}
         desc={
           isZh
-            ? '满足 V5.1 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
-            : 'Enforces V5.1 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
+            ? '满足 V5.2 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
+            : 'Enforces V5.2 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
         badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
         badgeVariant="amber"
@@ -2058,7 +2058,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '73 / 73', sub: isZh ? '74 表 · 48 OEM 独占写 · 20 受控写 · 5 现场追加 · 10 触发器' : '74 tables · 48 OEM-only · 20 controlled · 5 append · 10 triggers' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '77 / 77', sub: isZh ? '78 表 · 48 OEM 独占写 · 23 受控写 · 6 现场追加 · 11 触发器' : '78 tables · 48 OEM-only · 23 controlled · 6 append · 11 triggers' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

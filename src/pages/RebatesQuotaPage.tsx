@@ -15,7 +15,7 @@ import {
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn, formatCad, formatCadCompact } from '@/lib/utils';
+import { cn, formatCad, formatCadCompact, formatCadWhole } from '@/lib/utils';
 import {
   ANNUAL_EXCLUSIVITY_QUOTA_CAD,
   DEALER_CONTEXT,
@@ -303,8 +303,8 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh
-                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.0）'
-                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.0)'}
+                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.2）'
+                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.2)'}
             </span>
             <span className="font-mono text-[10px] text-slate-muted">
               {DEALER_CONTEXT.agreementId} · v2
@@ -313,11 +313,11 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
               <span className="font-semibold text-ink dark:text-zinc-100">G100-T4F</span>
-              <span className="tabular-nums text-moss">$38,500 CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
+              <span className="tabular-nums text-moss">{formatCadWhole(38500)} CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
             </div>
             <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
               <span className="font-semibold text-ink dark:text-zinc-100">BF-4LTHB7P</span>
-              <span className="tabular-nums text-moss">$29,800 CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
+              <span className="tabular-nums text-moss">{formatCadWhole(29800)} CAD · {isZh ? '计入返利' : 'ELIGIBLE'}</span>
             </div>
             <div className="flex items-center justify-between rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
               <span className="font-semibold text-ink dark:text-zinc-100">DEMO_UNIT</span>

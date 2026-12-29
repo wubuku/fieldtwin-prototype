@@ -345,7 +345,7 @@ const App: React.FC = () => {
                         : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
-                {isZh ? '技师 Dave Kowalski · P6 · V5.1' : 'Tech: Dave Kowalski · P6 · V5.1'}
+                {isZh ? '技师 Dave Kowalski · P6 · V5.2' : 'Tech: Dave Kowalski · P6 · V5.2'}
               </p>
             </div>
           </div>
@@ -390,8 +390,12 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* V5.1 FacilityContactMech + GeoPoint + ProductCategory + ProductFeature + FacilityAssoc Strip (NO PRICING) */}
+                {/* V5.2 PartyFixedAssetAssignment + FacilityContactMech + GeoPoint + ProductCategory + ProductFeature + FacilityAssoc Strip (NO PRICING) */}
                 <div className="space-y-1 rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-ink">
+                    <span>FA_ASGN_ASSIGNED · {isZh ? '托管: Northern Rig Services' : 'Custodian: Northern Rig Services'}</span>
+                    <span className="text-moss">RENTAL_HOUSE</span>
+                  </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="inline-flex items-center gap-1 text-ink">
                       <MapPin className="h-3 w-3 text-amber-signal" />
@@ -609,14 +613,14 @@ const App: React.FC = () => {
                   </span>
                 </button>
 
-                {/* V5.1 WorkEffort x TimeEntry Field Labor Strip (NO PRICING) */}
+                {/* V5.2 WorkEffort x PartyAssignment x GoodStandard x TimeEntry Field Labor Strip (NO PRICING) */}
                 <div className="rounded-[8px] border border-hairline bg-canvas px-3 py-2 font-mono text-[10px] text-slate-muted">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-ink">WorkEffort: WE-2026-0891 · FIELD_REPAIR</span>
-                    <span className="text-moss">TimeEntry</span>
+                    <span className="text-moss">PRTYASGN_ACCEPTED</span>
                   </div>
                   <div className="mt-0.5 truncate">
-                    STANDARD_LABOR {part.srtHours}h{coldFlag ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''} · {isZh ? '无价格权限' : 'No Pricing'}
+                    WEGS_PROD_NEEDED: {part.code} × 1 · STANDARD_LABOR {part.srtHours}h{coldFlag ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''} · {isZh ? '无价格权限' : 'No Pricing'}
                   </div>
                 </div>
 
@@ -809,7 +813,7 @@ const App: React.FC = () => {
                     }}
                   />
                   <span className="absolute left-2.5 top-2.5 rounded border border-hairline bg-paper/90 px-2 py-0.5 font-mono text-[10px] text-slate-muted">
-                    ISO-CUTAWAY · CACHED V5.1
+                    ISO-CUTAWAY · CACHED V5.2
                   </span>
 
                   {CUTAWAY_PARTS.map((p) => {
@@ -1175,8 +1179,8 @@ const App: React.FC = () => {
                   onClick={() =>
                     showToast(
                       isZh
-                        ? '已校验全部管辖区域离线包为最新 (V5.1)'
-                        : 'All territory packs up to date (V5.1)',
+                        ? '已校验全部管辖区域离线包为最新 (V5.2)'
+                        : 'All territory packs up to date (V5.2)',
                     )
                   }
                   className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"

@@ -120,9 +120,9 @@
 
 ---
 
-## 三、V5.1（R31）领域模型架构（单一限界上下文内的 6 大模块与 ER 图）
+## 三、V5.2（R32）领域模型架构（单一限界上下文内的 6 大模块与 ER 图）
 
-基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块（73 张租户表 + `tenants` = 74 张表，算式 `1 + 7 + 9 + 2 + 36 + 15 + 4 = 74`）**：
+基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块（77 张租户表 + `tenants` = 78 张表，算式 `1 + 7 + 9 + 2 + 40 + 15 + 4 = 78`）**：
 
 1. **身份与组织边界（OFBiz Party × ContactMech，7 张租户表）**：`parties`, `party_roles`, `party_relationships`, `user_logins`, `party_identifications`, `contact_mechs`, `party_contact_mechs`
 2. **协议、层级区域与商业规则（OFBiz Agreement × Geo，9 张租户表）**：`geos`, `geo_assocs`, `geo_points`, `agreements`, `agreement_versions`, `agreement_terms`, `agreement_product_appls`, `agreement_geographical_appls`, `warranty_policy_templates`
@@ -220,7 +220,7 @@ erDiagram
 
 为了避免过度设计拖慢 MVP 交付，建议按「现在不动以后返工成本极高」的原则做分层取舍：
 
-### 已纳入 Phase 1 MVP 并落地至 V5.1（R15–R31 Apache OFBiz × FFV 深度考古对齐）DDL（低成本、防返工）
+### 已纳入 Phase 1 MVP 并落地至 V5.2（R15–R32 Apache OFBiz × FFV 深度考古对齐）DDL（低成本、防返工）
 1. **全面对齐 Apache OFBiz 规范模型，零重复造轮子（R20）**：
    - **OFBiz Party**：`parties` + `party_roles` + `party_relationships` + `user_logins` 统一承接 OEM、经销商、外购件原厂（`COMPONENT_OEM`）、终端用户与系统 Agent；
    - **OFBiz Agreement**：`agreements` + `agreement_versions` + `agreement_terms` + `agreement_product_appls` + `agreement_geographical_appls`，用结构化条款、SKU 专属协议净价与独家地理适用表替代散落字段；
@@ -232,7 +232,7 @@ erDiagram
 5. **V4.2（R22）FFV × OFBiz 考古新增 3 张高价值规范表**：以 **`good_identifications`**（OFBiz `GoodIdentification`）取代非规范化的 `products.alt_identifiers_json`；引入 **`facilities`**（OFBiz `Facility`）统一建模 OEM 质检仓、经销商堆场与井场工地；引入 **`document_number_generators`** 统一承接 8 类业务单据租户级顺序发号（V5.1 扩展 `WORK_EFFORT`、`SHIPMENT`）。
 6. **V4.3（R23）FFV 深度考古补闭环（+3 张核心规范表与状态完善）**：新增 **`geos` + `geo_assocs`**（OFBiz 层级区域图谱）与 **`inventory_items`**（OFBiz `InventoryItem`），补齐 `COMPONENT_OEM_RETURN_DOCK` 与 `INSPECTION_ON_HOLD`。
 7. **V4.4（R24）OFBiz `FixedAssetMaint` + FFV 乐观锁写契约**：新增 `fixed_asset_maints` 闭合 PDI 启保与 `>500h` 预防性维保核验缺口；确立 `row_version` 乐观并发锁与 `412 vs 409` 写契约纪律。
-8. **全库 73 / 73 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V5.1 / R31 无环 DAG）**：统一使用 `app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')` 会话 GUC，共计 `292` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略（`0 FOR ALL`）：读隔离 `13 Tier A + 43 Tier B + 17 Tier C = 73`；写权限 `48 OEM 独占写 + 20 经销商/收件方受控写 + 5 现场追加 = 73`；**10 张只追加不可变账本表**全量受 `prevent_ledger_mutation()` 保护；**11 张可变聚合表**启用 `row_version` 乐观锁。
+8. **全库 77 / 77 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V5.2 / R32 无环 DAG）**：统一使用 `app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')` 会话 GUC，共计 `308` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略（`0 FOR ALL`）：读隔离 `13 Tier A + 47 Tier B + 17 Tier C = 77`；写权限 `48 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加 = 77`；**11 张只追加不可变账本表**全量受 `prevent_ledger_mutation()` 保护；**11 张可变聚合表**启用 `row_version` 乐观锁。
 9. **V4.6（R26）OFBiz `GeoPoint` / `ProductMaint` / `FixedAssetGeoPoint` / `PartyIdentification` / `FixedAssetRegistration` / `InventoryItemDetail` + `CommunicationEvent`**：归一化井场/资产 GPS 坐标、250h/500h/1000h PM 模板、法定税务/安全证照与不可变库存明细账，规范化跨角色沟通告警，全部 B-Tree 索引 100% `tenant_id` 前导。
 10. **V4.7（R27）OFBiz `ContactMech` / `PartyContactMech` / `FacilityLocation` / `ProductFacility` / `ReturnStatus`**：补齐 B2B 多用途联系机制、结构化仓库货位层级、仓库级安全库存考核阈值及 RMA 退件不可变状态流水。
 11. **V4.8（R28）OFBiz `ProductPrice` / `SupplierProduct` / `FacilityContactMech` / `ItemIssuance` / `CustRequestStatus`**：消除单列成本与供应商外键局限，以 `ItemIssuance` 闭合「库存 → 维保 → 流水」证据链，以 `CustRequestStatus` 建立索赔状态不可变审计流水，并通过 Tier B RLS 物理隔离原厂内部成本与上游采购底价。
@@ -245,3 +245,4 @@ erDiagram
 2. **自动定时逾期 RMA Debit Memo 批处理**：Phase 1 已在 `return_headers` / `return_items` / `shipments` / `shipment_receipts` / `return_statuses` 落库 `rma_due_date`、承运段追踪号、收货验真量与四态验真状态；Phase 2 增加定时作业自动生成逾期扣回借项单。
 3. **同部位 90 天重复索赔风控与 IoT 遥测自动写表**：Phase 1 已具备 `fixed_asset_idents`、`fixed_assets.parent_fixed_asset_id`、`fixed_asset_geo_points` 与多表计 `fixed_asset_meters`；Phase 2 接入 IoT 网关与重复索赔风控规则。
 4. **OFBiz 其余重量级子系统（刻意延后至 Phase 2）**：细粒度装箱明细 `ShipmentPackage`/`ShipmentPackageContent`、完整制造工艺路线 `WorkEffortGoodStandard`/`WorkEffortInventoryAssign`、`FacilityGroup`、原厂 ERP `OrderHeader`/`Invoice`/`AcctgTrans` 总账及运行时 `status_valid_changes` 表，避免在 MVP 阶段过早引入多余连接复杂度或替代宿主 ERP。
+15. **V5.2（R32）OFBiz `PartyFixedAssetAssignment` / `WorkEffortPartyAssignment` / `WorkEffortStatus` / `WorkEffortGoodStandard`**：以时态托管分配表记录租赁与外协保管历史；以 `WorkEffort` 派工、只追加状态轨迹（第 11 个 `prevent_ledger_mutation()` 触发器）与计划备件清单打通计划-实领-索赔三方核对闭环；同时明确暂缓 `AgreementRole`、`ShipmentPackage`、`ReturnAdjustment` 与完整 `OrderHeader`/`Invoice`/`Quote` 体系以防过度工程化。

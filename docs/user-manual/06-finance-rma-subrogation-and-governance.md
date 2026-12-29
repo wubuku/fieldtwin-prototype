@@ -14,7 +14,10 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
    - 向 NetSuite / SAP 等外部 ERP 推送凭证时统一走 `erp_sync_outbox` 事务发件箱，避免网络抖动造成重复入账或丢单。
 
 ![P3 财务结算不可变账本与 ERP Outbox 同步工作台](./assets/07-desktop-p3-finance-erp.png)
-*图 6-1：P3 财务结算与对账工作台，展示 Append-Only 结算分录、Excel 暂存对账修复与 ERP Outbox 同步状态。*
+*图 6-1：P3 财务结算与对账工作台基线态，展示 Append-Only 结算分录、Excel 暂存对账异常行（3 条待修复）与 ERP Outbox 待推队列。*
+
+![P3 修复暂存异常并完成 ERP Outbox 对账闭环](./assets/31-desktop-p3-finance-reconciled.png)
+*图 6-2：交互闭环态——点击修复 3 条暂存异常行并触发 ERP 同步后，批次状态跃迁为 `500/500 VALID · COMMITTED`，Outbox 凭证进入 `RECONCILED` 已对账态。*
 
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 
@@ -28,13 +31,17 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 - **职责分离（SoD）**：P11 严守 `NO PRICING` 隔离，仅提交物理质检结论，无权直接修改财务赔付金额。
 
 ![P11 仓库与 RMA 质检员双向退件验真工作台](./assets/12-desktop-p11-rma-clawback.png)
-*图 6-2：P11 双向 RMA 质检工作台，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
+*图 6-3：P11 双向 RMA 质检工作台，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
 
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
 当故障件属于外购核心总成（如 Kubota 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
 
 - **脱敏边界（`NO PRICING` + `OEM_INTERNAL` 隔离）**：向 P8 导出的追偿包（含 3D 定位、小时表照片、序列号与 `VENDOR_RETURN` RMA 运单）自动剥离终端租赁客户身份、经销商商业折扣以及标注为 `OEM_INTERNAL` 的原厂内部审校批注，保障商业机密不外泄。
+- **三态追偿交互流转**：Kubota 追偿审核员可在门户内对每笔追偿单执行 **`待追偿 (AWAITING_RECOVERY)` → `核准追偿赔付 (RECOVERY_APPROVED)`** 或 **异常路径：`提出争议 · 要求寄回旧件 (DISPUTED_REQUEST_CORE)`**，触发 `VENDOR_RETURN`（如 `RMA-2026-4392`）强制回寄核心旧件至 Kubota 实验室。
+
+![P8 一级配套原厂脱敏追偿门户与三态操作栏](./assets/33-desktop-p8-kubota-subrogation.png)
+*图 6-4：P8 一级配套原厂（Kubota）脱敏追偿门户，展示严格的 `NO PRICING` / 终端客户屏蔽边界，以及「核准追偿赔付 / 提出争议要求寄回旧件」交互操作栏。*
 
 ## 6.4 P9 租户 IT 治理：`FORCE RLS` 与外协账号即时熔断
 
@@ -42,7 +49,7 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 
 1. **安全底盘健康度总览**：集中核验 `81 / 81` 租户表启用读写分离 `FORCE RLS`（324 条离散策略，`0 FOR ALL`）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态。
 2. **连接器探活**：实时检测 NetSuite ERP、Azure Entra SSO（SAML 2.0）等外部集成延迟与连通性。
-3. **外协账号即时熔断（Exception Path）**：若某名外部承包商技师（如 `user_login_id=sub_tech_09`）离场或出现异常访问，P9 点击 **「模拟熔断外协账号」** 即可将 `user_logins.enabled` 置为 `N`，该账号的所有离线同步与 API 请求将在 PostgreSQL RLS 层立即返回 `403` 拒绝访问（见第 01 章图 1-1）。
+3. **外协账号即时熔断（Exception Path）**：若某名外部承包商技师（如 `user_login_id=sub_tech_09`）离场或出现异常访问，P9 点击 **「模拟熔断外协账号」** 即可将 `user_logins.enabled` 置为 `N`，该账号的所有离线同步与 API 请求将在 PostgreSQL RLS 层立即返回 `403` 拒绝访问（见第 01 章图 1-3）。
 
 ## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
 
@@ -52,10 +59,13 @@ AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的
 - **条款溯源比对闸门（`clause_provenance_json`）**：左侧展示原件 PDF 页码与逐字摘录（如 `PAGE 7 §4.2(B)` 极寒 `-25°C` 额外工时条款），右侧展示编译后的确定性 Schema `v1.1.0` JSON，状态严格锁定为 `DRAFT (LOCKED)`，必须经人类点击 **「核验通过 (VERIFIED)」** 或 **「人工修订 (HUMAN_OVERRIDDEN)」** 后才允许进入激活流。
 
 ![AGT 系统主体流水线与条款溯源比对闸门](./assets/15-desktop-agt-mcp-pipeline.png)
-*图 6-3：AGT 系统主体工作台，展示四步预审流水线与 `clause_provenance_json` 原文 PDF 摘录 vs. Schema `v1.1.0` JSON 的双栏人工核验闸门。*
+*图 6-5：AGT 系统主体工作台，展示四步预审流水线与 `clause_provenance_json` 原文 PDF 摘录 vs. Schema `v1.1.0` JSON 的双栏人工核验闸门。*
 
 ## 6.6 OPS SaaS 平台运维：零默认权限与限时提权审计
 
 OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 原则：
 - **默认态**：OPS 只能查看集群健康度、租户配额用量与脱敏错误指标，无法读取任何租户的合同、理赔或客户表。
-- **限时提权（Exception Path）**：当租户提交正式支持工单（例如 `TICKET-2026-0412`）请求排障时，OPS 必须关联审批工单号开启 **30 分钟限时只读提权窗口**，到期自动回收权限，全过程操作轨迹强制落盘留痕。
+- **限时提权（Exception Path）**：当租户提交正式支持工单（例如 `TICKET-2026-0412`）请求排障时，OPS 必须关联审批工单号点击开启 **30 分钟限时只读提权窗口**，界面立即亮起 `AUDIT LOGGED` 审计横幅并倒计时，到期自动回收权限，全过程操作轨迹强制落盘留痕。
+
+![OPS 平台运维 30 分钟限时只读提权激活态](./assets/35-desktop-ops-elevation-active.png)
+*图 6-6：OPS 平台运维工作台激活 `TICKET-2026-0412` 30 分钟限时只读提权后的实时状态，明确标注 `AUDIT LOGGED` 审计约束与到期自动回收机制。*

@@ -1473,6 +1473,7 @@ export const EngineOemSubrogationView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [exported, setExported] = React.useState(false);
+  const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE'>('AWAITING_RECOVERY');
 
   return (
     <div>
@@ -1487,25 +1488,64 @@ export const EngineOemSubrogationView: React.FC = () => {
         badge={isZh ? '只读授权 · 外发脱敏' : 'Read-Only · Redacted'}
         badgeVariant="neutral"
         action={
-          <Button variant="secondary" size="sm" onClick={() => setExported((v) => !v)}>
-            {exported ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
-            ) : (
-              <Download className="h-3.5 w-3.5" />
-            )}
-            {exported
-              ? isZh ? '已导出证据 ZIP（点击重置）' : 'Evidence ZIP Exported (Reset)'
-              : isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setExported((v) => !v)} data-testid="p8-export-zip-btn">
+              {exported ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {exported
+                ? isZh ? '已导出证据 ZIP' : 'Evidence ZIP Exported'
+                : isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
+            </Button>
+            <Button size="sm" variant={subState === 'RECOVERY_APPROVED' ? 'secondary' : 'primary'} onClick={() => setSubState('RECOVERY_APPROVED')} data-testid="p8-approve-btn">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '确认追偿赔付' : 'Approve Recovery'}
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => setSubState('DISPUTED_REQUEST_CORE')} data-testid="p8-dispute-btn">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '争议：要求寄回旧件复检' : 'Dispute: Request VENDOR_RETURN'}
+            </Button>
+          </div>
         }
       />
+
+      {subState !== 'AWAITING_RECOVERY' && (
+        <div
+          className={cn(
+            'mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-4 py-2.5 text-xs',
+            subState === 'RECOVERY_APPROVED'
+              ? 'border-moss/35 bg-moss-bg text-moss'
+              : 'border-crimson/35 bg-crimson-bg text-crimson',
+          )}
+          data-testid="p8-subrogation-status-banner"
+        >
+          <span className="font-medium">
+            {subState === 'RECOVERY_APPROVED'
+              ? isZh
+                ? 'Kubota 已确认代位追偿赔付（SUB-KB-9921）：自动通知主机厂财务（P3）核销应收追偿单。'
+                : 'Kubota confirmed subrogation recovery (SUB-KB-9921): Finance (P3) notified to clear AR.'
+              : isZh
+                ? 'Kubota 发起技术争议并要求寄回旧件拆解（VENDOR_RETURN · RMA-2026-4392）：已自动联动 P11 仓库生成发往 FAC-COEM-KB-ON 的退件单。'
+                : 'Kubota disputed & requested core teardown (VENDOR_RETURN · RMA-2026-4392): auto-linked to P11 warehouse dock FAC-COEM-KB-ON.'}
+          </span>
+          <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : 'crimson'}>{subState}</Badge>
+        </div>
+      )}
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-ink">SUB-KB-9921</span>
-              <Badge tone="amber">{isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}</Badge>
+              <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'DISPUTED_REQUEST_CORE' ? 'crimson' : 'amber'}>
+                {subState === 'RECOVERY_APPROVED'
+                  ? isZh ? 'Kubota 已确认赔付' : 'Recovery Approved'
+                  : subState === 'DISPUTED_REQUEST_CORE'
+                    ? isZh ? '争议 · 需寄回 VENDOR_RETURN' : 'Disputed · Core Requested'
+                    : isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}
+              </Badge>
             </div>
             <p className="mt-1 text-xs text-slate-muted">
               Kubota V3800 Tier-4F · Engine SN: <span className="font-mono">KB-V38-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>

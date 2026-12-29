@@ -233,7 +233,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
-  type SimMode = 'normal' | 'missing_weather' | 'stock_expired' | 'comeback' | 'appeal_limit';
+  type SimMode = 'normal' | 'missing_weather' | 'stock_expired' | 'comeback' | 'late_submission' | 'appeal_limit';
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
   const [simMode, setSimMode] = React.useState<SimMode>('normal');
   const simulateComeback = simMode === 'comeback';
@@ -264,6 +264,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         months_elapsed: scenario.monthsElapsed,
         hours_logged: scenario.hoursLogged,
         stock_wait_months: effectiveStockWaitMonths,
+        days_since_repair_completion: simMode === 'late_submission' ? 45 : 7,
         ocr_min_confidence: 0.994,
         attached_evidence_types: scenarioEvidenceTypes,
         lines: buildScenarioEngineLines(scenario),
@@ -280,7 +281,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               }
             : null,
       }),
-    [scenario, effectiveStockWaitMonths, scenarioEvidenceTypes, simulateComeback, coldWeatherOverride],
+    [scenario, effectiveStockWaitMonths, simMode, scenarioEvidenceTypes, simulateComeback, coldWeatherOverride],
   );
 
   const appealLimitEval = React.useMemo(
@@ -456,6 +457,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               { id: 'missing_weather' as const, label: isZh ? '缺气象日志（门禁拦截）' : 'No Weather Log' },
               { id: 'stock_expired' as const, label: isZh ? '超库龄 12m（双时钟过保）' : '12m Stock Expired' },
               { id: 'comeback' as const, label: isZh ? '60d/200h 返修命中' : 'Comeback Hit' },
+              { id: 'late_submission' as const, label: isZh ? '迟报 45d > 30d 窗口' : 'Late 45d > 30d' },
               { id: 'appeal_limit' as const, label: isZh ? '二次申诉超限 (1/1)' : '2nd Appeal Blocked' },
             ]).map((opt) => (
               <button
@@ -500,6 +502,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   {isZh
                     ? `返修拦截：距上次同部件理赔 WC-2026-0712 仅 38天 / 145h（≤60天/200h）→ ${engineEval.comeback.action}。`
                     : `COMEBACK HIT: Prior claim WC-2026-0712 was 38d / 145h ago (≤60d/200h) → ${engineEval.comeback.action}.`}
+                </span>
+              )}
+              {simMode === 'late_submission' && (
+                <span>
+                  {isZh
+                    ? `迟报窗口拦截：完工后 45 天提交 > claim_submission_window_days (30d) → Fail-Closed 路由 ${engineEval.verdict}（禁止自动直批）。`
+                    : `LATE SUBMISSION: Filed 45d post-repair > 30d claim_submission_window_days → Fail-Closed ${engineEval.verdict}.`}
                 </span>
               )}
               {simMode === 'appeal_limit' && appealLimitEval && (

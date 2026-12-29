@@ -77,6 +77,8 @@ export interface UseRebateSimulatorResult {
   readonly setCalcMode: (mode: RebateCalcMode) => void;
   readonly hasSimulatedInvoice: boolean;
   readonly toggleSimulatedInvoice: () => void;
+  readonly hasSimulatedReturnClawback: boolean;
+  readonly toggleSimulatedReturnClawback: () => void;
   readonly hasSimulatedPartsRestock: boolean;
   readonly toggleSimulatedPartsRestock: () => void;
   readonly quotaPacingMode: QuotaPacingMode;
@@ -103,13 +105,27 @@ export interface UseRebateSimulatorResult {
 export function useRebateSimulator(): UseRebateSimulatorResult {
   const [calcMode, setCalcMode] = useState<RebateCalcMode>('CLIFF_RETROACTIVE');
   const [hasSimulatedInvoice, setHasSimulatedInvoice] = useState<boolean>(false);
+  const [hasSimulatedReturnClawback, setHasSimulatedReturnClawback] = useState<boolean>(false);
   const [hasSimulatedPartsRestock, setHasSimulatedPartsRestock] = useState<boolean>(false);
   const [quotaPacingMode, setQuotaPacingMode] = useState<QuotaPacingMode>('SPRING_BREAKUP');
 
   const ledgerEntries = useMemo<readonly LedgerEntry[]>(() => {
-    if (!hasSimulatedInvoice) return INITIAL_LEDGER_ENTRIES;
-    return [
-      {
+    const extras: LedgerEntry[] = [];
+    if (hasSimulatedReturnClawback) {
+      extras.push({
+        id: 'cr-sim-450k',
+        date: '2026-12-26',
+        invoiceNo: 'CR-2026-0991 (SIM)',
+        model: '7x G100-T4F Q4 Order Cancellation & Return Reversal',
+        modelZh: '7 台 G100-T4F 第四季退货红字冲销（触发返利降档）',
+        units: -7,
+        type: 'CREDIT_RETURN',
+        amountCad: -450_000,
+        status: 'REVERSED',
+      });
+    }
+    if (hasSimulatedInvoice) {
+      extras.push({
         id: 'inv-sim-400k',
         date: '2026-12-23',
         invoiceNo: 'INV-2026-1590 (SIM)',
@@ -119,10 +135,10 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
         type: 'PURCHASE',
         amountCad: 400_000,
         status: 'SIMULATED',
-      },
-      ...INITIAL_LEDGER_ENTRIES,
-    ];
-  }, [hasSimulatedInvoice]);
+      });
+    }
+    return [...extras, ...INITIAL_LEDGER_ENTRIES];
+  }, [hasSimulatedInvoice, hasSimulatedReturnClawback]);
 
   const netYtdCad = useMemo(
     () => ledgerEntries.reduce((sum, item) => sum + item.amountCad, 0),
@@ -186,6 +202,8 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     setCalcMode,
     hasSimulatedInvoice,
     toggleSimulatedInvoice: () => setHasSimulatedInvoice((prev) => !prev),
+    hasSimulatedReturnClawback,
+    toggleSimulatedReturnClawback: () => setHasSimulatedReturnClawback((prev) => !prev),
     hasSimulatedPartsRestock,
     toggleSimulatedPartsRestock: () => setHasSimulatedPartsRestock((prev) => !prev),
     quotaPacingMode,

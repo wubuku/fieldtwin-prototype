@@ -54,6 +54,8 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     setCalcMode,
     hasSimulatedInvoice,
     toggleSimulatedInvoice,
+    hasSimulatedReturnClawback,
+    toggleSimulatedReturnClawback,
     hasSimulatedPartsRestock,
     toggleSimulatedPartsRestock,
     quotaPacingMode,
@@ -128,6 +130,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             variant={hasSimulatedInvoice ? 'secondary' : 'amber'}
             size="md"
             onClick={toggleSimulatedInvoice}
+            data-testid="toggle-sim-invoice-btn"
           >
             {hasSimulatedInvoice ? (
               <>
@@ -141,8 +144,35 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               </>
             )}
           </Button>
+
+          <Button
+            variant={hasSimulatedReturnClawback ? 'secondary' : 'danger'}
+            size="md"
+            onClick={toggleSimulatedReturnClawback}
+            data-testid="toggle-return-clawback-btn"
+          >
+            <AlertTriangle className="h-4 w-4" />
+            {hasSimulatedReturnClawback
+              ? isZh ? '撤销 -$450K 退货冲销' : 'Reset -$450K Return'
+              : isZh ? '模拟 -$450K 退货降档' : 'Sim -$450K Clawback'}
+          </Button>
         </div>
       </header>
+
+      {hasSimulatedReturnClawback && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg/80 px-4 py-3 text-xs text-crimson"
+          data-testid="return-clawback-alert"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {isZh
+              ? `退货红字冲销告警（CR-2026-0991）：净采购额跌回 ${formatCad(netYtdCad)}，返利档位自动回退至 ${activeTier.nameZh}（${activeTier.badge}），系统将向 P3 账本追加反向 DEBIT_MEMO 冲回已预提返利。`
+              : `Return Clawback Alert (CR-2026-0991): Net YTD dropped to ${formatCad(netYtdCad)}, tier downgraded to ${activeTier.name} (${activeTier.badge}); counter DEBIT_MEMO queued to Finance (P3).`}
+          </span>
+          <Badge tone="crimson">DEBIT_MEMO CLAWBACK</Badge>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="p-6 lg:col-span-7">

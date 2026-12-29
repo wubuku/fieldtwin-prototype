@@ -30,4 +30,7 @@ FieldTwin 坚持 **PostgreSQL-First（零外部 S3 / OSS 对象存储依赖）**
 3. **`NO PRICING` 视角隔离**：P4 工程工作台仅展示技术规格（`ProductFeature` 如 `COLD_CLIMATE_KIT (-40°C)`、`CSA C22.2`）、SRT 标准工时与 3D 网格绑定，彻底屏蔽所有采购价、经销折扣与索赔金额。
 
 ![P4 售后工程与统一产品 BOM 及 3D 数字孪生工作台](./assets/08-desktop-p4-3d-bom.png)
-*图 4-1：P4 售后工程与 BOM 管理员工作台，展示顶部的理赔反哺 BOM 候选收件箱（L0→L2）、4 款统一产品目录（含 L0/L2/L3 状态标签）以及下方实时 Three.js 3D 爆炸图与 `mesh_binding_json` 联动面板。*
+*图 4-1：P4 售后工程与 BOM 管理员工作台基线态，展示顶部的理赔反哺 BOM 候选收件箱（`LH-750K` 当前处于 `L0`）、4 款统一产品目录以及下方实时 Three.js 3D 爆炸图与 `mesh_binding_json` 联动面板。*
+
+![P4 批准理赔反哺候选后 LH-750K 从 L0 实时晋级为 L2](./assets/32-desktop-p4-bom-l0-promoted-l2.png)
+*图 4-2：交互态验证——P4 点击「批准并沉淀为 L2 BOM」后，候选条目标记为已入库，`LH-750K` 成熟度标签立即由 `L0` 跃迁为 `L2`，后续同类理赔自动启用结构化 SRT 校核。*

@@ -8,13 +8,13 @@
 | 章节 | 覆盖角色 | 核心业务与异常路径 | 嵌入截图 |
 |------|----------|----------------------|----------|
 | [00 · 实施规划](00-implementation-plan.md) | 产品 / 架构 | 手册驱动走查规划、6 批次交付清单与验收标准 | — |
-| [01 · 产品入门、三层主体与 AI 铁律](01-getting-started-and-roles.md) | 全部 15 角色 | 3 层 15 主体权限边界、角色切换、`NO PRICING` 红线、四方协作铁律 | 图 04, 图 14 |
-| [02 · OEM 渠道协议、配额考核与返利推演](02-oem-channel-and-rebates.md) | P2, P7 | 协议版本 `DRAFT → PROVENANCE_VERIFIED → ACTIVE`、`CLIFF_RETROACTIVE` Q4 返利悬崖、Spring Breakup 季节配额与 30 天宽限期 | 图 05, 图 06 |
-| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, AGT | 双维时钟、SRT 截断、5 种异常路径拦截（缺气象日志/超在库宽限/30 天返修/二次申诉）、`APPEALED` 1/1 申诉、四眼复核 `P10 ≠ P1`、AI 代做助手与 MCP 铁律 | 图 01, 图 02, 图 03, 图 04, 图 11 |
-| [04 · 工程 BOM、L0→L3 演进与 3D 数字孪生](04-engineering-bom-and-3d-twin.md) | P4, P1 | 统一 `Product × ProductAssoc` L0→L3 渐进冷启动、理赔反哺 BOM 候选收件箱、PostgreSQL `BYTEA` 零 S3 原生 Three.js 3D 爆炸图与多前缀绑定 | 图 08 |
-| [05 · 经销商门户、离线移动外勤与扫码报修](05-dealer-and-mobile-field-ops.md) | P5, P6, P7, P12, EU | 经销商理赔与 RMA 发运、P7 补货测算、P12 `<$75K` 备件违约预警；移动端 P6 自有/外协（`is_subcontractor=true`）最小权限隔离、离线同步与小时表冲突裁决、EU 零登录扫码 H5、移动 P11 RMA | 图 09, 图 10, 图 13, 图 16, 图 17, 图 18, 图 19, 图 20 |
-| [06 · 财务账本、RMA 扣回、追偿与安全治理](06-finance-rma-subrogation-and-governance.md) | P3, P8, P9, P11, AGT, OPS | Append-Only 结算账本与 ERP Outbox 对账、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、P8 追偿脱敏、P9 租户 `FORCE RLS` 与外协熔断、AGT MCP 流水线、OPS 零默认权限与限时提权 | 图 07, 图 12, 图 14, 图 15 |
-| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI 反推校验 82 张表 PostgreSQL DDL、20/21 字段已落地核验及 Phase-2 `platform_support_elevations` 增量建议 | — |
+| [01 · 产品入门、三层主体与 AI 铁律](01-getting-started-and-roles.md) | 全部 15 角色 | 3 层 15 主体权限边界、首页总览、越权拦截、`NO PRICING` 红线、四方协作铁律 | 图 04, 14, 21, 22 |
+| [02 · OEM 渠道协议、配额考核与返利推演](02-oem-channel-and-rebates.md) | P2, P7 | 协议版本 `DRAFT → PROVENANCE_VERIFIED → ACTIVE`、`CLIFF_RETROACTIVE` 第 3 档跳变、Q4 退货冲销降档 `DEBIT_MEMO`、Spring Breakup 与线性均摊对比 | 图 05, 06, 29, 30 |
+| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, AGT | 双维时钟、Three.js 3D 爆炸图拆单、Kubota OEM 穿透、L0 兜底反哺、极寒覆写 `SETTLED`、6 种异常路径（含 R41 迟报 `45d > 30d`）、`APPEALED` 首次申诉与 1/1 封顶、四眼复核 `P10 ≠ P1` | 图 01, 02, 03, 11, 23–28 |
+| [04 · 工程 BOM、L0→L3 演进与 3D 数字孪生](04-engineering-bom-and-3d-twin.md) | P4, P1 | 统一 `Product × ProductAssoc` L0→L3 渐进冷启动、理赔反哺 BOM 候选一键批准升级 `L0 → L2`、PostgreSQL `BYTEA` 零 S3 原生 Three.js 3D 爆炸图 | 图 08, 32 |
+| [05 · 经销商门户、离线移动外勤与扫码报修](05-dealer-and-mobile-field-ops.md) | P5, P6, P7, P12, EU | 经销商理赔与 RMA 发运、P7 补货测算、P12 `<$75K` 备件违约预警、EU 桌面/移动双端免登录扫码；移动端 P6 自有/外协隔离、3D 选件、设备池、离线同步队列与小时表冲突裁决、移动 P11 RMA | 图 09, 10, 13, 16–20, 34, 36–38 |
+| [06 · 财务账本、RMA 扣回、追偿与安全治理](06-finance-rma-subrogation-and-governance.md) | P3, P8, P9, P11, AGT, OPS | Append-Only 结算账本修复暂存与 ERP Outbox 对账、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、P8 Kubota 脱敏追偿三态流转、P9 `FORCE RLS` 与外协熔断、AGT MCP、OPS 30 分钟限时只读提权 | 图 07, 12, 14, 15, 31, 33, 35 |
+| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI（38 张真实交互截图）反推校验 82 张表 PostgreSQL DDL、R41 迟报/退货冲销/P8 退件追溯与 Phase-2 增量建议 | — |
 
 ## 2. 按身份快速上手路径
 

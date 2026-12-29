@@ -3,11 +3,17 @@ import {
   INITIAL_LEDGER_ENTRIES,
   REBATE_TIERS,
   ANNUAL_EXCLUSIVITY_QUOTA_CAD,
+  DEALER_CONTEXT,
   type LedgerEntry,
   type RebateTier,
 } from '@/data/mockData';
+import {
+  SAMPLE_AGREEMENT_RULE,
+  evaluateRebatePrograms,
+  type TierCalcMethod,
+} from '@/domain/rule-engine';
 
-export type RebateCalcMode = 'INCREMENTAL' | 'CLIFF_RETROACTIVE';
+export type RebateCalcMode = TierCalcMethod;
 export type QuotaPacingMode = 'SPRING_BREAKUP' | 'LINEAR';
 
 export interface PartsTier {
@@ -20,14 +26,33 @@ export interface PartsTier {
   readonly badge: string;
 }
 
-export const PARTS_OFF_INVOICE_TIERS: readonly PartsTier[] = [
-  { id: 'pt1', name: 'Base Parts', nameZh: '基础备件档', minCad: 0, maxCad: 100_000, rate: 0.04, badge: '4.0%' },
-  { id: 'pt2', name: 'Preferred Parts', nameZh: '优选备件档', minCad: 100_000, maxCad: 150_000, rate: 0.06, badge: '6.0%' },
-  { id: 'pt3', name: 'Stocking Partner', nameZh: '核心常备档', minCad: 150_000, maxCad: null, rate: 0.08, badge: '8.0%' },
-];
+const PARTS_PROGRAM_SPEC = SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs.find(
+  (p) => p.program_code === 'PARTS_FY26',
+);
+
+const PARTS_TIER_ZH_MAP: Record<string, string> = {
+  P1_STD: '标准备件档',
+  P2_STOCK: '常备库存档',
+  P3_MASTER: '核心备件主档',
+};
+
+/**
+ * Single Source of Truth: derived directly from 03-sample-agreement-rule.json (PARTS_FY26).
+ */
+export const PARTS_OFF_INVOICE_TIERS: readonly PartsTier[] = (
+  PARTS_PROGRAM_SPEC?.tiers ?? []
+).map((tier) => ({
+  id: tier.tier_code,
+  name: tier.label ?? tier.tier_code,
+  nameZh: PARTS_TIER_ZH_MAP[tier.tier_code] ?? tier.label ?? tier.tier_code,
+  minCad: tier.min_amount,
+  maxCad: tier.max_amount ?? null,
+  rate: tier.discount_rate_pct / 100,
+  badge: `${tier.discount_rate_pct.toFixed(1)}%`,
+}));
 
 export const PARTS_BASE_YTD_CAD = 142_500;
-export const PARTS_SIM_RESTOCK_CAD = 25_000;
+export const PARTS_SIM_RESTOCK_CAD = 120_000;
 
 export interface SeasonalQuarter {
   readonly quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
@@ -38,11 +63,13 @@ export interface SeasonalQuarter {
   readonly actualCad: number;
 }
 
+const SPRING_WEIGHTS = SAMPLE_AGREEMENT_RULE.exclusivity_quota.quarterly_weight_pct ?? [25, 15, 25, 35];
+
 export const SEASONAL_QUARTERS: readonly SeasonalQuarter[] = [
-  { quarter: 'Q1', labelEn: 'Q1 Winter Peak', labelZh: 'Q1 冬季钻采高峰', springWeightPct: 25, linearWeightPct: 25, actualCad: 520_000 },
-  { quarter: 'Q2', labelEn: 'Q2 Spring Breakup', labelZh: 'Q2 春季冻融限重期', springWeightPct: 15, linearWeightPct: 25, actualCad: 285_000 },
-  { quarter: 'Q3', labelEn: 'Q3 Summer Ramp', labelZh: 'Q3 夏季复工爬坡', springWeightPct: 25, linearWeightPct: 25, actualCad: 540_000 },
-  { quarter: 'Q4', labelEn: 'Q4 Winterization', labelZh: 'Q4 冬季备货冲刺', springWeightPct: 35, linearWeightPct: 25, actualCad: 495_000 },
+  { quarter: 'Q1', labelEn: 'Q1 Winter Peak', labelZh: 'Q1 冬季钻采高峰', springWeightPct: SPRING_WEIGHTS[0], linearWeightPct: 25, actualCad: 460_000 },
+  { quarter: 'Q2', labelEn: 'Q2 Spring Breakup', labelZh: 'Q2 春季冻融限重期', springWeightPct: SPRING_WEIGHTS[1], linearWeightPct: 25, actualCad: 265_000 },
+  { quarter: 'Q3', labelEn: 'Q3 Summer Ramp', labelZh: 'Q3 夏季复工爬坡', springWeightPct: SPRING_WEIGHTS[2], linearWeightPct: 25, actualCad: 490_000 },
+  { quarter: 'Q4', labelEn: 'Q4 Winterization', labelZh: 'Q4 冬季备货冲刺', springWeightPct: SPRING_WEIGHTS[3], linearWeightPct: 25, actualCad: 585_000 },
 ];
 
 export interface UseRebateSimulatorResult {
@@ -69,47 +96,7 @@ export interface UseRebateSimulatorResult {
   readonly nextTierDeltaCad: number;
   readonly q2CumulativeActualCad: number;
   readonly q2ExpectedTargetCad: number;
-  readonly q2PaceStatus: 'ON_TRACK' | 'AT_RISK';
-}
-
-function computeIncrementalRebate(volume: number): number {
-  let total = 0;
-  for (const tier of REBATE_TIERS) {
-    if (volume <= tier.minCad) continue;
-    const upper = tier.maxCad === null ? volume : Math.min(volume, tier.maxCad);
-    const slice = Math.max(0, upper - tier.minCad);
-    total += slice * tier.rate;
-  }
-  return total;
-}
-
-function computePartsIncrementalDiscount(volume: number): number {
-  let total = 0;
-  for (const tier of PARTS_OFF_INVOICE_TIERS) {
-    if (volume <= tier.minCad) continue;
-    const upper = tier.maxCad === null ? volume : Math.min(volume, tier.maxCad);
-    const slice = Math.max(0, upper - tier.minCad);
-    total += slice * tier.rate;
-  }
-  return total;
-}
-
-function resolveTier(volume: number): RebateTier {
-  for (let i = REBATE_TIERS.length - 1; i >= 0; i -= 1) {
-    if (volume >= REBATE_TIERS[i].minCad) {
-      return REBATE_TIERS[i];
-    }
-  }
-  return REBATE_TIERS[0];
-}
-
-function resolvePartsTier(volume: number): PartsTier {
-  for (let i = PARTS_OFF_INVOICE_TIERS.length - 1; i >= 0; i -= 1) {
-    if (volume >= PARTS_OFF_INVOICE_TIERS[i].minCad) {
-      return PARTS_OFF_INVOICE_TIERS[i];
-    }
-  }
-  return PARTS_OFF_INVOICE_TIERS[0];
+  readonly q2PaceStatus: 'ON_TRACK' | 'WATCH' | 'AT_RISK';
 }
 
 export function useRebateSimulator(): UseRebateSimulatorResult {
@@ -140,36 +127,58 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     () => ledgerEntries.reduce((sum, item) => sum + item.amountCad, 0),
     [ledgerEntries],
   );
-
-  const activeTier = useMemo(() => resolveTier(netYtdCad), [netYtdCad]);
-  const incrementalRebateCad = useMemo(() => computeIncrementalRebate(netYtdCad), [netYtdCad]);
-  const cliffRebateCad = useMemo(() => netYtdCad * activeTier.rate, [netYtdCad, activeTier]);
-  const rebateEarnedCad = calcMode === 'CLIFF_RETROACTIVE' ? cliffRebateCad : incrementalRebateCad;
+  const netYtdUnits = useMemo(
+    () => ledgerEntries.reduce((sum, item) => sum + item.units, 0),
+    [ledgerEntries],
+  );
 
   const partsYtdCad = PARTS_BASE_YTD_CAD + (hasSimulatedPartsRestock ? PARTS_SIM_RESTOCK_CAD : 0);
-  const activePartsTier = useMemo(() => resolvePartsTier(partsYtdCad), [partsYtdCad]);
-  const partsOffInvoiceDiscountCad = useMemo(
-    () => computePartsIncrementalDiscount(partsYtdCad),
-    [partsYtdCad],
+
+  const engineResult = useMemo(
+    () =>
+      evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+        programs: [
+          {
+            program_code: 'WHOLEGOODS_FY26',
+            qualifying_amount: netYtdCad,
+            qualifying_units: netYtdUnits,
+            calc_method_override: calcMode,
+          },
+          {
+            program_code: 'PARTS_FY26',
+            qualifying_amount: partsYtdCad,
+          },
+        ],
+        seasonal_quota: {
+          quarterly_actuals: [
+            SEASONAL_QUARTERS[0].actualCad,
+            SEASONAL_QUARTERS[1].actualCad,
+            SEASONAL_QUARTERS[2].actualCad,
+            SEASONAL_QUARTERS[3].actualCad,
+          ],
+          through_quarter: 2,
+          weight_override_pct:
+            quotaPacingMode === 'SPRING_BREAKUP' ? SPRING_WEIGHTS : [25, 25, 25, 25],
+          current_parts_stock_amount: DEALER_CONTEXT.partsStockCurrentCad,
+        },
+      }),
+    [calcMode, netYtdCad, netYtdUnits, partsYtdCad, quotaPacingMode],
   );
-  const combinedBenefitCad = rebateEarnedCad + partsOffInvoiceDiscountCad;
+
+  const wholegoodsEval = engineResult.programs[0];
+  const partsEval = engineResult.programs[1];
+  const seasonalEval = engineResult.seasonal_quota!;
+
+  const activeTier =
+    REBATE_TIERS.find((t) => t.minCad === wholegoodsEval.active_tier.min_amount) ??
+    REBATE_TIERS[0];
+
+  const activePartsTier =
+    PARTS_OFF_INVOICE_TIERS.find((pt) => pt.id === partsEval.active_tier.tier_code) ??
+    PARTS_OFF_INVOICE_TIERS[0];
 
   const quotaPct = Math.min(100, (netYtdCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100);
   const quotaRemainingCad = Math.max(0, ANNUAL_EXCLUSIVITY_QUOTA_CAD - netYtdCad);
-  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > netYtdCad);
-  const nextTierDeltaCad = nextTier ? Math.max(0, nextTier.minCad - netYtdCad) : 0;
-
-  // H1 (Q1 + Q2) cumulative actual: $520k + $285k = $805k CAD
-  // Under Spring Breakup (25% + 15% = 40% of $2.0M = $800k) -> ON_TRACK
-  // Under Linear (25% + 25% = 50% of $2.0M = $1,000k) -> false AT_RISK
-  const q2CumulativeActualCad = SEASONAL_QUARTERS[0].actualCad + SEASONAL_QUARTERS[1].actualCad;
-  const q2ExpectedWeightPct =
-    quotaPacingMode === 'SPRING_BREAKUP'
-      ? SEASONAL_QUARTERS[0].springWeightPct + SEASONAL_QUARTERS[1].springWeightPct
-      : SEASONAL_QUARTERS[0].linearWeightPct + SEASONAL_QUARTERS[1].linearWeightPct;
-  const q2ExpectedTargetCad = (ANNUAL_EXCLUSIVITY_QUOTA_CAD * q2ExpectedWeightPct) / 100;
-  const q2PaceStatus: 'ON_TRACK' | 'AT_RISK' =
-    q2CumulativeActualCad >= q2ExpectedTargetCad ? 'ON_TRACK' : 'AT_RISK';
 
   return {
     calcMode,
@@ -183,18 +192,18 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     ledgerEntries,
     netYtdCad,
     activeTier,
-    rebateEarnedCad,
-    incrementalRebateCad,
-    cliffRebateCad,
+    rebateEarnedCad: wholegoodsEval.applied_benefit,
+    incrementalRebateCad: wholegoodsEval.incremental_benefit,
+    cliffRebateCad: wholegoodsEval.cliff_retroactive_benefit,
     partsYtdCad,
     activePartsTier,
-    partsOffInvoiceDiscountCad,
-    combinedBenefitCad,
+    partsOffInvoiceDiscountCad: partsEval.applied_benefit,
+    combinedBenefitCad: engineResult.combined_benefit,
     quotaPct,
     quotaRemainingCad,
-    nextTierDeltaCad,
-    q2CumulativeActualCad,
-    q2ExpectedTargetCad,
-    q2PaceStatus,
+    nextTierDeltaCad: wholegoodsEval.next_tier_amount_delta,
+    q2CumulativeActualCad: seasonalEval.cumulative_actual,
+    q2ExpectedTargetCad: seasonalEval.cumulative_expected_target,
+    q2PaceStatus: seasonalEval.verdict,
   };
 }

@@ -260,7 +260,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Triggers AT_RISK state if mid-year attainment / pro-rata target falls below this ratio."
+          "description": "Triggers AT_RISK state if cumulative attainment / seasonal weighted target (computed from quarterly_weight_pct) falls below this ratio."
         },
         "cure_period_days": {
           "type": "integer",

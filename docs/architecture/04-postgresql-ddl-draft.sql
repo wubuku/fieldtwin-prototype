@@ -409,7 +409,7 @@ CREATE TABLE agreement_versions (
     effective_from              DATE NOT NULL,
     effective_to                DATE NOT NULL,
     discount_mode               VARCHAR(32) NOT NULL CHECK (discount_mode IN ('OFF_INVOICE', 'RETROACTIVE_REBATE', 'HYBRID')),
-    tier_calc_method            VARCHAR(32) NOT NULL CHECK (tier_calc_method IN ('INCREMENTAL', 'CLIFF_RETROACTIVE')),
+    tier_calc_method            VARCHAR(32) NOT NULL CHECK (tier_calc_method IN ('INCREMENTAL', 'CLIFF_RETROACTIVE', 'MIXED_BY_PROGRAM')),
     attainment_basis            VARCHAR(32) NOT NULL CHECK (attainment_basis IN ('PO_DATE', 'SHIP_DATE', 'INVOICE_DATE', 'PAID_DATE')),
     approved_labor_rate         NUMERIC(12, 2) NOT NULL CHECK (approved_labor_rate >= 0),
     travel_fee_cap              NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (travel_fee_cap >= 0),
@@ -424,7 +424,8 @@ CREATE TABLE agreement_versions (
     UNIQUE (tenant_id, version_id),
     UNIQUE (agreement_id, version_no),
     CHECK (effective_to >= effective_from),
-    CHECK (status_id <> 'ACTIVE' OR activated_by_user_login_id IS NOT NULL),
+    CHECK (discount_mode <> 'HYBRID' OR tier_calc_method = 'MIXED_BY_PROGRAM'),
+    CHECK (status_id <> 'ACTIVE' OR (activated_by_user_login_id IS NOT NULL AND clause_provenance_json <> '{}'::jsonb)),
     EXCLUDE USING gist (
         agreement_id WITH =,
         daterange(effective_from, effective_to, '[]') WITH &&
@@ -1671,7 +1672,8 @@ CREATE TABLE claim_contents (
     client_submission_id        UUID, -- offline mobile idempotency key
     evidence_type               VARCHAR(32) NOT NULL CHECK (evidence_type IN (
                                     'WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'NAMEPLATE_PHOTO',
-                                    'FAILED_PART_PHOTO', 'MAINTENANCE_LOG', 'VOICE_MEMO'
+                                    'FAILED_PART_PHOTO', 'MAINTENANCE_LOG', 'VOICE_MEMO',
+                                    'WEATHER_LOG', 'EMERGENCY_LOG', 'PREAUTH_WAIVER'
                                 )),
     ocr_extracted_json          JSONB,
     ocr_confidence              NUMERIC(4, 3) CHECK (ocr_confidence IS NULL OR (ocr_confidence >= 0 AND ocr_confidence <= 1)),
@@ -2016,6 +2018,7 @@ CREATE TABLE settlement_documents (
     fx_rate_snapshot        NUMERIC(12, 6) NOT NULL DEFAULT 1.000000 CHECK (fx_rate_snapshot > 0),
     fx_conversion_id        UUID REFERENCES uom_conversions_dated(conversion_id),
     rule_eval_log_id        UUID NOT NULL REFERENCES rule_evaluation_logs(eval_log_id),
+    -- Read-only projection cache synced from erp_sync_outbox.sync_status (Single Source of Truth)
     erp_sync_status         VARCHAR(32) NOT NULL DEFAULT 'PENDING'
                             CHECK (erp_sync_status IN ('PENDING', 'SYNCED', 'FAILED')),
     erp_doc_id              VARCHAR(128),
@@ -4503,9 +4506,10 @@ CREATE TRIGGER trg_work_effort_statuses_append_only
     FOR EACH ROW EXECUTE FUNCTION prevent_ledger_mutation();
 
 -- ============================================================================
--- 10. Dealer Claim Mutation Guard Trigger (V5.4 / R35 B2 Remediation)
---     Prevents servicing dealers from rolling back REJECTED -> DRAFT/SUBMITTED
---     or tampering with OEM-authoritative adjudication/financial columns.
+-- 10. Dealer Claim Mutation Guard Trigger (V5.4 / R35 B2 + R36 P0-1 Hardening)
+--     Prevents servicing dealers from rolling back REJECTED -> DRAFT/SUBMITTED,
+--     altering original claim facts during APPEALED transition, mutating
+--     claims in non-dealer statuses, or tampering with OEM adjudication fields.
 -- ============================================================================
 CREATE OR REPLACE FUNCTION guard_warranty_claim_dealer_mutation()
 RETURNS TRIGGER AS $$
@@ -4515,11 +4519,25 @@ BEGIN
             IF NEW.status_id <> 'APPEALED' THEN
                 RAISE EXCEPTION 'Dealer may only transition % claim to APPEALED', OLD.status_id;
             END IF;
+            -- DB defense-in-depth default cap (max 1); protocol-level coverage_clock.max_appeal_count
+            -- is additionally enforced by the deterministic rule engine before appeal submission.
             IF NEW.appeal_count <> OLD.appeal_count + 1 OR NEW.appeal_count > 1 THEN
                 RAISE EXCEPTION 'Dealer appeal_count must increment by 1 (max 1 appeal)';
             END IF;
             IF NEW.appealed_at IS NULL THEN
                 RAISE EXCEPTION 'appealed_at timestamp is required when appealing a claim';
+            END IF;
+            -- R36 P0-1: Freeze original claim fact columns during APPEALED transition
+            IF (OLD.fixed_asset_id, OLD.agreement_id, OLD.applied_version_id, OLD.applied_coverage_id,
+                OLD.servicing_dealer_party_id, OLD.work_effort_id, OLD.failure_date, OLD.repair_completed_date,
+                OLD.reported_meter_value, OLD.verified_meter_value, OLD.dtc_fault_code,
+                OLD.total_claimed_amount, OLD.currency_uom_id)
+               IS DISTINCT FROM
+               (NEW.fixed_asset_id, NEW.agreement_id, NEW.applied_version_id, NEW.applied_coverage_id,
+                NEW.servicing_dealer_party_id, NEW.work_effort_id, NEW.failure_date, NEW.repair_completed_date,
+                NEW.reported_meter_value, NEW.verified_meter_value, NEW.dtc_fault_code,
+                NEW.total_claimed_amount, NEW.currency_uom_id) THEN
+                RAISE EXCEPTION 'Dealer cannot alter original claim facts during APPEALED transition';
             END IF;
         ELSIF OLD.status_id IN ('DRAFT', 'SUBMITTED') THEN
             IF NEW.status_id NOT IN ('DRAFT', 'SUBMITTED') THEN
@@ -4528,6 +4546,9 @@ BEGIN
             IF NEW.appeal_count <> OLD.appeal_count THEN
                 RAISE EXCEPTION 'Dealer cannot modify appeal_count outside appeal transition';
             END IF;
+        ELSE
+            -- R36 P0-1: Defense-in-depth guard against mutations in any other lifecycle status
+            RAISE EXCEPTION 'Dealer cannot mutate warranty_claims in status %', OLD.status_id;
         END IF;
 
         IF (OLD.base_approved_amount, OLD.override_delta_amount, OLD.total_approved_amount,

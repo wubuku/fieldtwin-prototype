@@ -290,12 +290,12 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               {hasSimulatedPartsRestock ? (
                 <>
                   <RotateCcw className="h-3.5 w-3.5" />
-                  {isZh ? '撤销 +$25k 备件补库' : 'Reset +$25k Restock'}
+                  {isZh ? '撤销 +$120k 备件补库' : 'Reset +$120k Restock'}
                 </>
               ) : (
                 <>
                   <PlusCircle className="h-3.5 w-3.5" />
-                  {isZh ? '模拟 +$25k 备件补库' : 'Simulate +$25k Restock'}
+                  {isZh ? '模拟 +$120k 备件补库' : 'Simulate +$120k Restock'}
                 </>
               )}
             </Button>
@@ -443,16 +443,20 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                 : `H1 Actual ${formatCadCompact(q2CumulativeActualCad)} vs Target ${formatCadCompact(q2ExpectedTargetCad)}`}
             </span>
             <Badge
-              tone={q2PaceStatus === 'ON_TRACK' ? 'moss' : 'crimson'}
+              tone={q2PaceStatus === 'ON_TRACK' ? 'moss' : q2PaceStatus === 'WATCH' ? 'amber' : 'crimson'}
               data-testid="q2-pace-badge"
             >
               {q2PaceStatus === 'ON_TRACK'
                 ? isZh
                   ? 'ON_TRACK · 避免 Q2 误警'
                   : 'ON_TRACK · No False Alert'
-                : isZh
-                  ? 'AT_RISK · 线性模型误报'
-                  : 'AT_RISK · Linear False Alert'}
+                : q2PaceStatus === 'WATCH'
+                  ? isZh
+                    ? 'WATCH · 低于线性目标'
+                    : 'WATCH · Below Linear Target'
+                  : isZh
+                    ? 'AT_RISK · 线性模型误报'
+                    : 'AT_RISK · Linear False Alert'}
             </Badge>
           </div>
         </Card>

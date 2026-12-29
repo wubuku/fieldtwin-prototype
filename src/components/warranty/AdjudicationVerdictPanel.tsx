@@ -16,6 +16,10 @@ import { Button } from '@/components/ui/button';
 import { cn, formatCad, redactMonetaryText } from '@/lib/utils';
 import type { WarrantyScenario } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
+import {
+  SAMPLE_AGREEMENT_RULE,
+  evaluateWarrantyAdjudication,
+} from '@/domain/rule-engine';
 
 export interface AdjudicationVerdictPanelProps {
   readonly scenario: WarrantyScenario;
@@ -164,6 +168,45 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
+  const [simulateComeback, setSimulateComeback] = React.useState(false);
+
+  // Single Source of Truth: deterministic rule engine adjudication from 03-sample-agreement-rule.json
+  const engineEval = React.useMemo(
+    () =>
+      evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+        claim_number: scenario.claimNumber,
+        months_elapsed: scenario.monthsElapsed,
+        hours_logged: scenario.hoursLogged,
+        stock_wait_months: scenario.stockWaitMonths,
+        has_maintenance_log: true,
+        ocr_min_confidence: 0.994,
+        attached_evidence_types: ['WEATHER_LOG', 'FAILED_PART_PHOTO', 'HOUR_METER_PHOTO', 'WORK_ORDER_PDF'],
+        lines: [
+          {
+            line_code: scenario.partNumber,
+            line_type: 'PART',
+            claimed_qty: 1,
+            claimed_unit_rate: scenario.standardPayout,
+          },
+        ],
+        prior_same_part_claim: simulateComeback
+          ? { claim_number: 'WC-2026-0712', days_since_prior_claim: 38, hours_since_prior_claim: 145 }
+          : null,
+        exception_request: scenario.supportsColdWeatherOverride
+          ? {
+              reason_code: 'EX_COLD_WEATHER_EXTRACTION',
+              ambient_temp_celsius: -28,
+              requested_overage_hours: 0.6,
+              requested_delta_amount: scenario.overrideDelta,
+            }
+          : null,
+      }),
+    [scenario, simulateComeback],
+  );
+
+  const coldPolicy = SAMPLE_AGREEMENT_RULE.warranty_policy.exception_policies.find(
+    (p) => p.reason_code === 'EX_COLD_WEATHER_EXTRACTION',
+  );
 
   const lifecycleEvents = [
     ...scenario.custRequestStatuses,
@@ -186,28 +229,43 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
       : []),
   ];
 
-  const exceptionGates = [
-    {
-      code: 'AMBIENT_TEMP',
-      label: isZh ? '环境低温触发条件' : 'Ambient Temp Gate',
-      value: '-28°C ≤ -25°C',
-    },
-    {
-      code: 'LABOR_DELTA',
-      label: isZh ? '额外工时上限' : 'Extra Labor Cap',
-      value: '+0.6h ≤ +1.0h',
-    },
-    {
-      code: 'AUTHORITY_CAP',
-      label: isZh ? '一审覆写授权额度' : 'First-Line Authority Cap',
-      value: canSeePricing ? '+$142.50 ≤ $250 (P1)' : isZh ? 'P1 权限内（金额已屏蔽）' : 'Within P1 Cap (MASKED)',
-    },
-    {
-      code: 'EVIDENCE_REQ',
+  const exceptionGates = (engineEval.exception_evaluation?.gates ?? []).map((gate) => {
+    if (gate.gate_code === 'AMBIENT_TEMP') {
+      return {
+        code: gate.gate_code,
+        label: isZh ? '环境低温触发条件' : 'Ambient Temp Gate',
+        value: `${gate.actual} ${gate.threshold.replace('<=', '≤')}`,
+      };
+    }
+    if (gate.gate_code === 'OVERAGE_HOURS') {
+      return {
+        code: gate.gate_code,
+        label: isZh ? '额外工时上限' : 'Extra Labor Cap',
+        value: `${gate.actual} ${gate.threshold.replace('<=', '≤')}`,
+      };
+    }
+    if (gate.gate_code === 'DELTA_AMOUNT') {
+      const maxDelta = coldPolicy?.max_delta_amount ?? 250;
+      return {
+        code: gate.gate_code,
+        label: isZh ? '一审覆写授权额度' : 'First-Line Authority Cap',
+        value: canSeePricing
+          ? `+${gate.actual} ≤ $${maxDelta} (P1)`
+          : isZh
+            ? 'P1 权限内（金额已屏蔽）'
+            : 'Within P1 Cap (MASKED)',
+      };
+    }
+    return {
+      code: gate.gate_code,
       label: isZh ? '必备现场佐证' : 'Required Evidence',
-      value: isZh ? '现场照片 + 温度记录 PASS' : 'Photo + Temp Log PASS',
-    },
-  ];
+      value: gate.passed
+        ? 'WEATHER_LOG + FAILED_PART_PHOTO PASS'
+        : isZh
+          ? '缺失必备佐证 FAIL'
+          : 'MISSING EVIDENCE FAIL',
+    };
+  });
 
   return (
     <Card className="flex flex-col justify-between p-6">
@@ -350,11 +408,24 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               TimeEntry: STANDARD_LABOR 1.5h
               {scenario.supportsColdWeatherOverride ? ' + COLD_WEATHER_EXTRACTION 0.6h' : ''}
             </span>
-            <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-moss dark:border-zinc-700 dark:bg-zinc-950">
-              Comeback 60d/200h: CLEAR
-            </span>
+            <button
+              type="button"
+              onClick={() => setSimulateComeback((v) => !v)}
+              data-testid="comeback-status-toggle"
+              title={isZh ? '点击切换 60d/200h 返修命中模拟' : 'Click to toggle 60d/200h comeback simulation'}
+              className={cn(
+                'rounded-[4px] border px-1.5 py-0.5 transition-colors',
+                engineEval.comeback.triggered
+                  ? 'border-amber-signal/50 bg-amber-tint font-semibold text-amber-signal'
+                  : 'border-hairline bg-paper text-moss dark:border-zinc-700 dark:bg-zinc-950',
+              )}
+            >
+              Comeback {engineEval.comeback.window_days}d/{engineEval.comeback.window_hours}h:{' '}
+              {engineEval.comeback.triggered ? engineEval.comeback.action : 'CLEAR'}
+            </button>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-amber-signal dark:border-zinc-700 dark:bg-zinc-950">
-              Appeal: 15d (max 1) · EX_COLD_WEATHER_EXTRACTION
+              Appeal: {SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock.appeal_window_days ?? 15}d (max{' '}
+              {SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock.max_appeal_count ?? 1}) · EX_COLD_WEATHER_EXTRACTION
             </span>
           </div>
         </div>

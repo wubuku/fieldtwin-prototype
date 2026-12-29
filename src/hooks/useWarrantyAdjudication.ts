@@ -17,6 +17,8 @@ export interface UseWarrantyAdjudicationResult {
   readonly finalPayout: number;
   readonly settledScenarios: Readonly<Record<string, boolean>>;
   readonly settleCurrentScenario: () => void;
+  readonly appealedScenarios: Readonly<Record<string, boolean>>;
+  readonly submitAppealCurrentScenario: () => void;
   readonly lightboxPhoto: EvidencePhoto | null;
   readonly openLightbox: (id: EvidencePhoto['id']) => void;
   readonly closeLightbox: () => void;
@@ -36,6 +38,7 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
   const [scenarioId, setScenarioId] = useState<ScenarioId>(validInitial);
   const [overrideByScenario, setOverrideByScenario] = useState<Record<string, boolean>>({});
   const [settledScenarios, setSettledScenarios] = useState<Record<string, boolean>>({});
+  const [appealedScenarios, setAppealedScenarios] = useState<Record<string, boolean>>({});
   const [lightboxId, setLightboxId] = useState<EvidencePhoto['id'] | null>(null);
 
   useEffect(() => {
@@ -80,6 +83,11 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
     setSettledScenarios((prev) => ({ ...prev, [scenario.id]: true }));
   };
 
+  const submitAppealCurrentScenario = () => {
+    if (scenario.id !== 'filter') return;
+    setAppealedScenarios((prev) => ({ ...prev, [scenario.id]: true }));
+  };
+
   const lightboxPhoto = useMemo(
     () => scenario.evidencePhotos.find((p) => p.id === lightboxId) ?? null,
     [scenario, lightboxId],
@@ -94,6 +102,8 @@ export function useWarrantyAdjudication(): UseWarrantyAdjudicationResult {
     finalPayout,
     settledScenarios,
     settleCurrentScenario,
+    appealedScenarios,
+    submitAppealCurrentScenario,
     lightboxPhoto,
     openLightbox: (id) => setLightboxId(id),
     closeLightbox: () => setLightboxId(null),

@@ -1,5 +1,5 @@
 -- ============================================================================
--- FieldTwin SaaS — V5.3 (R34) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
+-- FieldTwin SaaS — V5.4 (R35) Phase 1 MVP PostgreSQL DDL (PostgreSQL 16+)
 -- Apache OFBiz Core + ofbiz-plugins/assetmaint + FFV Deep Archaeology
 -- (PartyFixedAssetAssignment, WorkEffort, WorkEffortPartyAssignment, WorkEffortStatus,
 --  WorkEffortGoodStandard, TimeEntry, Shipment, ShipmentItem, ShipmentRouteSegment, ShipmentStatus,
@@ -30,6 +30,7 @@
 --   - 36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md
 --   - 37-first-principles-gap-analysis-and-remediation.md
 --   - 38-r33-remediation-v53-and-ui-polish-r34.md
+--   - 39-r35-empty-cup-deep-audit-and-remediation.md
 --   (6 core modules + 4 AI/integration platform tables inside ONE FieldTwin Bounded Context; 82 tables = tenants + 81 tenant tables; Zero AWS S3 in Phase 1).
 --
 -- Key V4.0–V5.2 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
@@ -84,7 +85,7 @@
 --      Write: 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; 324 discrete policies, 0 FOR ALL,
 --      strictly Acyclic DAG — zero recursion) + row_version on 12 mutable core aggregates (REST If-Match / MCP expectedVersion:
 --      412 Precondition Failed vs. 409 Conflict).
---   8. End-to-End Ledger Immutability: 11 append-only tables guarded by prevent_ledger_mutation()
+--   8. End-to-End Ledger Immutability & Dealer Claim Guard: 11 append-only tables guarded by prevent_ledger_mutation() + 1 dealer-mutation guard trigger guard_warranty_claim_dealer_mutation() (12 triggers total)
 --      (sales_transactions, rule_evaluation_logs, settlement_documents, claim_adjudication_overrides,
 --      inventory_item_variances, inventory_item_details, return_statuses, cust_request_statuses,
 --      shipment_statuses, shipment_receipts, work_effort_statuses).
@@ -226,9 +227,9 @@ CREATE TABLE data_resources (
     data_resource_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
     resource_scope          VARCHAR(24) NOT NULL CHECK (resource_scope IN (
-                                'CATALOG_SHARED', 'AGREEMENT_SCOPED', 'CLAIM_SCOPED'
+                                'CATALOG_SHARED', 'AGREEMENT_SCOPED', 'CLAIM_SCOPED', 'OEM_INTERNAL'
                             )),
-    owner_dealer_party_id   UUID REFERENCES parties(party_id), -- NULL for CATALOG_SHARED; dealer party for AGREEMENT_SCOPED / CLAIM_SCOPED
+    owner_dealer_party_id   UUID REFERENCES parties(party_id), -- NULL for CATALOG_SHARED / OEM_INTERNAL; dealer party for AGREEMENT_SCOPED / CLAIM_SCOPED
     client_submission_id    UUID, -- offline mobile idempotency key for CLAIM_SCOPED uploads
     storage_provider        VARCHAR(24) NOT NULL DEFAULT 'PG_BYTEA'
                             CHECK (storage_provider IN ('PG_BYTEA', 'EXTERNAL_URI')),
@@ -244,13 +245,13 @@ CREATE TABLE data_resources (
     UNIQUE (tenant_id, client_submission_id),
     CONSTRAINT chk_data_resource_storage CHECK (
         (storage_provider = 'PG_BYTEA' AND object_info_uri IS NULL AND (
-            (resource_scope = 'CATALOG_SHARED' AND byte_size <= 52428800)
+            (resource_scope IN ('CATALOG_SHARED', 'OEM_INTERNAL') AND byte_size <= 52428800)
             OR (resource_scope IN ('AGREEMENT_SCOPED', 'CLAIM_SCOPED') AND byte_size <= 20971520)
         ))
         OR (storage_provider = 'EXTERNAL_URI' AND NULLIF(BTRIM(object_info_uri), '') IS NOT NULL)
     ),
     CONSTRAINT chk_data_resource_scope_owner CHECK (
-        (resource_scope = 'CATALOG_SHARED' AND owner_dealer_party_id IS NULL)
+        (resource_scope IN ('CATALOG_SHARED', 'OEM_INTERNAL') AND owner_dealer_party_id IS NULL)
         OR (resource_scope IN ('AGREEMENT_SCOPED', 'CLAIM_SCOPED') AND owner_dealer_party_id IS NOT NULL)
     )
 );
@@ -1597,7 +1598,8 @@ CREATE TABLE warranty_claims (
     UNIQUE (tenant_id, claim_number),
     UNIQUE (tenant_id, client_submission_id),
     CHECK (total_approved_amount = base_approved_amount + override_delta_amount),
-    CHECK (repair_completed_date IS NULL OR repair_completed_date >= failure_date)
+    CHECK (repair_completed_date IS NULL OR repair_completed_date >= failure_date),
+    CHECK (status_id <> 'APPEALED' OR (appeal_count >= 1 AND appealed_at IS NOT NULL))
 );
 
 CREATE INDEX idx_warranty_claims_status ON warranty_claims (tenant_id, status_id, created_at DESC);
@@ -2018,6 +2020,7 @@ CREATE TABLE settlement_documents (
                             CHECK (erp_sync_status IN ('PENDING', 'SYNCED', 'FAILED')),
     erp_doc_id              VARCHAR(128),
     issued_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (tenant_id, doc_id),
     UNIQUE (tenant_id, doc_number),
     CHECK (
         (doc_type = 'DEBIT_MEMO' AND source_amount <= 0 AND settlement_amount <= 0)
@@ -2085,10 +2088,15 @@ CREATE TABLE agent_runs (
     min_confidence              NUMERIC(4, 3) CHECK (min_confidence IS NULL OR (min_confidence >= 0 AND min_confidence <= 1)),
     output_summary_json         JSONB,
     human_correction_diff_json  JSONB,
+    reviewed_by_user_login_id   UUID REFERENCES user_logins(user_login_id),
+    reviewed_at                 TIMESTAMPTZ,
     latency_ms                  INTEGER CHECK (latency_ms IS NULL OR latency_ms >= 0),
     error_code                  VARCHAR(64),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     completed_at                TIMESTAMPTZ,
+    FOREIGN KEY (tenant_id, reviewed_by_user_login_id) REFERENCES user_logins(tenant_id, user_login_id),
+    CHECK (completed_at IS NULL OR completed_at >= created_at),
+    CHECK (human_correction_diff_json IS NULL OR (reviewed_by_user_login_id IS NOT NULL AND reviewed_at IS NOT NULL)),
     UNIQUE (tenant_id, agent_run_id)
 );
 
@@ -2115,6 +2123,8 @@ CREATE TABLE integration_import_batches (
     idempotency_key             VARCHAR(128) NOT NULL,
     created_by_user_login_id    UUID REFERENCES user_logins(user_login_id),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, source_data_resource_id) REFERENCES data_resources(tenant_id, data_resource_id) ON DELETE SET NULL,
+    CHECK (valid_rows + error_rows <= total_rows),
     UNIQUE (tenant_id, batch_id),
     UNIQUE (tenant_id, idempotency_key)
 );
@@ -2162,6 +2172,8 @@ CREATE TABLE erp_sync_outbox (
     row_version                 INTEGER NOT NULL DEFAULT 0 CHECK (row_version >= 0),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, settlement_doc_id) REFERENCES settlement_documents(tenant_id, doc_id) ON DELETE CASCADE,
+    CHECK (sync_status <> 'RECONCILED' OR (external_erp_doc_id IS NOT NULL AND erp_reconciled_amount IS NOT NULL)),
     UNIQUE (tenant_id, settlement_doc_id, erp_target)
 );
 
@@ -2853,66 +2865,103 @@ BEGIN
         );
     END LOOP;
 
-    -- Servicing-dealer R/W on claim_line_items & claim_contents only while parent claim is DRAFT/SUBMITTED
-    FOREACH tbl IN ARRAY ARRAY['claim_line_items', 'claim_contents']
-    LOOP
-        EXECUTE format(
-            'CREATE POLICY rls_%s_insert ON %I FOR INSERT WITH CHECK (
-                tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
-                    OR EXISTS (
-                        SELECT 1 FROM warranty_claims wc
-                        WHERE wc.claim_id = %I.claim_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
-                          AND wc.status_id IN (''DRAFT'', ''SUBMITTED'')
-                    )
-                )
-            )',
-            tbl, tbl, tbl
-        );
-        EXECUTE format(
-            'CREATE POLICY rls_%s_update ON %I FOR UPDATE USING (
-                tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
-                    OR EXISTS (
-                        SELECT 1 FROM warranty_claims wc
-                        WHERE wc.claim_id = %I.claim_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
-                          AND wc.status_id IN (''DRAFT'', ''SUBMITTED'')
-                    )
-                )
-            ) WITH CHECK (
-                tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
-                    OR EXISTS (
-                        SELECT 1 FROM warranty_claims wc
-                        WHERE wc.claim_id = %I.claim_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
-                          AND wc.status_id IN (''DRAFT'', ''SUBMITTED'')
-                    )
-                )
-            )',
-            tbl, tbl, tbl, tbl
-        );
-        EXECUTE format(
-            'CREATE POLICY rls_%s_delete ON %I FOR DELETE USING (
-                tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
-                    OR EXISTS (
-                        SELECT 1 FROM warranty_claims wc
-                        WHERE wc.claim_id = %I.claim_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
-                          AND wc.status_id IN (''DRAFT'', ''SUBMITTED'')
-                    )
-                )
-            )',
-            tbl, tbl, tbl
-        );
-    END LOOP;
+    -- V5.4 (B1): Split claim_line_items (DRAFT/SUBMITTED only — prevents tampering with adjudicated lines during appeal)
+    -- vs. claim_contents (DRAFT/SUBMITTED/APPEALED — allows servicing dealers to attach supplemental 500h PM logs on appeal)
+    CREATE POLICY rls_claim_line_items_insert ON claim_line_items FOR INSERT WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_line_items.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED')
+            )
+        )
+    );
+    CREATE POLICY rls_claim_line_items_update ON claim_line_items FOR UPDATE USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_line_items.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED')
+            )
+        )
+    ) WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_line_items.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED')
+            )
+        )
+    );
+    CREATE POLICY rls_claim_line_items_delete ON claim_line_items FOR DELETE USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_line_items.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED')
+            )
+        )
+    );
+
+    CREATE POLICY rls_claim_contents_insert ON claim_contents FOR INSERT WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_contents.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
+            )
+        )
+    );
+    CREATE POLICY rls_claim_contents_update ON claim_contents FOR UPDATE USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_contents.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
+            )
+        )
+    ) WITH CHECK (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_contents.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
+            )
+        )
+    );
+    CREATE POLICY rls_claim_contents_delete ON claim_contents FOR DELETE USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_contents.claim_id
+                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
+            )
+        )
+    );
 END $$;
 
 -- Tier B (continued): return_headers (dealer sees/edits ONLY CUSTOMER_RETURN; OEM VENDOR_RETURN subrogation strictly hidden)
@@ -3063,7 +3112,7 @@ CREATE POLICY rls_data_resources_update ON data_resources FOR UPDATE
                     SELECT 1 FROM claim_contents cc
                     JOIN warranty_claims wc ON wc.claim_id = cc.claim_id
                     WHERE cc.data_resource_id = data_resources.data_resource_id
-                      AND wc.status_id NOT IN ('DRAFT', 'SUBMITTED')
+                      AND wc.status_id NOT IN ('DRAFT', 'SUBMITTED', 'APPEALED')
                 )
             )
         )
@@ -3091,7 +3140,7 @@ CREATE POLICY rls_data_resources_delete ON data_resources FOR DELETE
                     SELECT 1 FROM claim_contents cc
                     JOIN warranty_claims wc ON wc.claim_id = cc.claim_id
                     WHERE cc.data_resource_id = data_resources.data_resource_id
-                      AND wc.status_id NOT IN ('DRAFT', 'SUBMITTED')
+                      AND wc.status_id NOT IN ('DRAFT', 'SUBMITTED', 'APPEALED')
                 )
             )
         )
@@ -4452,3 +4501,49 @@ CREATE TRIGGER trg_shipment_statuses_append_only
 CREATE TRIGGER trg_work_effort_statuses_append_only
     BEFORE UPDATE OR DELETE ON work_effort_statuses
     FOR EACH ROW EXECUTE FUNCTION prevent_ledger_mutation();
+
+-- ============================================================================
+-- 10. Dealer Claim Mutation Guard Trigger (V5.4 / R35 B2 Remediation)
+--     Prevents servicing dealers from rolling back REJECTED -> DRAFT/SUBMITTED
+--     or tampering with OEM-authoritative adjudication/financial columns.
+-- ============================================================================
+CREATE OR REPLACE FUNCTION guard_warranty_claim_dealer_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NULLIF(current_setting('app.dealer_id', true), '') IS NOT NULL THEN
+        IF OLD.status_id IN ('AUTO_REJECTED', 'REJECTED') THEN
+            IF NEW.status_id <> 'APPEALED' THEN
+                RAISE EXCEPTION 'Dealer may only transition % claim to APPEALED', OLD.status_id;
+            END IF;
+            IF NEW.appeal_count <> OLD.appeal_count + 1 OR NEW.appeal_count > 1 THEN
+                RAISE EXCEPTION 'Dealer appeal_count must increment by 1 (max 1 appeal)';
+            END IF;
+            IF NEW.appealed_at IS NULL THEN
+                RAISE EXCEPTION 'appealed_at timestamp is required when appealing a claim';
+            END IF;
+        ELSIF OLD.status_id IN ('DRAFT', 'SUBMITTED') THEN
+            IF NEW.status_id NOT IN ('DRAFT', 'SUBMITTED') THEN
+                RAISE EXCEPTION 'Dealer cannot directly set status_id to % from %', NEW.status_id, OLD.status_id;
+            END IF;
+            IF NEW.appeal_count <> OLD.appeal_count THEN
+                RAISE EXCEPTION 'Dealer cannot modify appeal_count outside appeal transition';
+            END IF;
+        END IF;
+
+        IF (OLD.base_approved_amount, OLD.override_delta_amount, OLD.total_approved_amount,
+            OLD.latest_eval_log_id, OLD.reviewed_by_user_login_id, OLD.review_comment,
+            OLD.ai_extracted_summary, OLD.ai_ocr_min_confidence)
+           IS DISTINCT FROM
+           (NEW.base_approved_amount, NEW.override_delta_amount, NEW.total_approved_amount,
+            NEW.latest_eval_log_id, NEW.reviewed_by_user_login_id, NEW.review_comment,
+            NEW.ai_extracted_summary, NEW.ai_ocr_min_confidence) THEN
+            RAISE EXCEPTION 'Dealer session cannot modify OEM-authoritative adjudication or financial fields on warranty_claims';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_guard_warranty_claim_dealer_mutation
+    BEFORE UPDATE ON warranty_claims
+    FOR EACH ROW EXECUTE FUNCTION guard_warranty_claim_dealer_mutation();

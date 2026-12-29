@@ -14,10 +14,10 @@
 | 文件 / 目录 | 说明 |
 | :--- | :--- |
 | [01-domain-knowledge-and-product-proposal.md](./01-domain-knowledge-and-product-proposal.md) | 北美油田设备经销行业知识、三大核心协议模块坑点、数字孪生赛道研判与三阶段 SaaS 立项提案 |
-| [02-phase1-mvp-domain-model.md](./02-phase1-mvp-domain-model.md) | **V5.3（R34）Phase 1 MVP 领域模型**：Apache OFBiz Core + `ofbiz-plugins/assetmaint` × FFV 规范收口（74 表 / 81/81 `FORCE RLS` / 292 策略 / 10 不可变触发器 / 11 表 `row_version`）、同一限界上下文六大模块、`row_version` 乐观锁写契约（`412 vs 409`）、两段式动态 3D API 与 `product-twin-poc` `.zip` 落库映射 |
-| [03-rule-engine-agreement-schema.json](./03-rule-engine-agreement-schema.json) | 经销协议可执行规则 JSON Schema（Draft 2020-12 兼容）：覆盖阶梯折扣/返利、年度考核、双维度在保、SRT 人工费、`fallback_policy` 兜底与结算凭证 |
-| [03-sample-agreement-rule.json](./03-sample-agreement-rule.json) | 规则 Schema 校验实例（PowerHaus FY26 `AGR-CA-2026-PH01` 完整可执行样例，R28 已修复 `CONTROLLER_ECU` 枚举并 100% 通过校验） |
-| [04-postgresql-ddl-draft.sql](./04-postgresql-ddl-draft.sql) | **V5.3（R34）PostgreSQL 16+ 建表 DDL**：82 张表（`tenants` + 81 张租户表）全面对齐 Apache OFBiz Core + `assetmaint` × FFV 规范（R31 新增 `ProductFeature`/`ProductFeatureAppl`/`WorkEffort`/`TimeEntry`/`Shipment`/`ShipmentItem`/`ShipmentRouteSegment`/`ShipmentStatus`）、全库 81/81 状态机级读写分离 `FORCE RLS`（324 条离散策略，0 `FOR ALL`）、10 张不可变账本、11 表 `row_version` 与全量 `tenant_id` 前导索引 |
+| [02-phase1-mvp-domain-model.md](./02-phase1-mvp-domain-model.md) | **V5.4（R35）Phase 1 MVP 领域模型**：Apache OFBiz Core + `ofbiz-plugins/assetmaint` × FFV × R33 第一性原理加固（82 表 / 81/81 `FORCE RLS` / 324 策略 / 12 守卫触发器 / 12 表 `row_version`）、同一限界上下文六大模块 + AI/集成层、`row_version` 乐观锁写契约（`412 vs 409`）、两段式动态 3D API 与 `product-twin-poc` `.zip` 落库映射 |
+| [03-rule-engine-agreement-schema.json](./03-rule-engine-agreement-schema.json) | 经销协议可执行规则 JSON Schema `v1.1.0`（Draft 2020-12 兼容）：覆盖双轨 `tier_programs[]`、Spring Breakup `quarterly_weight_pct`、双维度在保、SRT 人工费、`exception_policies[]`、`fallback_policy` 与结算凭证 |
+| [03-sample-agreement-rule.json](./03-sample-agreement-rule.json) | 规则 Schema `v1.1.0` 校验实例（PowerHaus FY26 `AGR-CA-2026-PH01` 完整可执行样例，100% 通过 Schema 校验） |
+| [04-postgresql-ddl-draft.sql](./04-postgresql-ddl-draft.sql) | **V5.4（R35）PostgreSQL 16+ 建表 DDL**：82 张表（`tenants` + 81 张租户表）全面对齐 Apache OFBiz Core + `assetmaint` × FFV × R33 规范，全库 81/81 状态机级读写分离 `FORCE RLS`（324 条离散策略，0 `FOR ALL`，含 `OEM_INTERNAL` 与 `APPEALED` 拆分）、12 个触发器（11 只追加账本 + `guard_warranty_claim_dealer_mutation()`）、12 表 `row_version`、复合外键与全量 `tenant_id` 前导索引 |
 | [05-user-personas-and-domain-model-reflection.md](./05-user-personas-and-domain-model-reflection.md) | **PM × 架构师双视角深度反思**：三层主体/角色矩阵（11 登录角色 + 3 外部/系统主体 + 平台运维）、初版模型 8 大结构性盲区剖析与 MVP 务实改造清单 |
 | [06-audit-and-improvement-plan.md](./06-audit-and-improvement-plan.md) | **第一轮全面审计与一次性改进规划**：三轮交叉检查收口后的架构、数据口径、算术、UI 设计语言与运行时问题清单及解决方案 |
 | [07-audit-and-improvement-plan-r2.md](./07-audit-and-improvement-plan-r2.md) | **第二轮深度审计与改进规划（R2）**：数据库层强约束与 `FORCE RLS` 扩展、跨端 `ST-4420-12V`/`KB-V3800-FR09` 责任边界统一、`OCR 99.4%` 与 P3/P6/P7 UI 精修 |
@@ -51,14 +51,15 @@
 | [35-ofbiz-ffv-archaeology-v51-and-ui-polish-r31.md](./35-ofbiz-ffv-archaeology-v51-and-ui-polish-r31.md) | **第三十一轮 OFBiz Framework/Plugins × FFV 深度考古（V5.1）与双端 UI/Archify 全量收口（R31，已落地）**：新增 `ProductFeature`/`ProductFeatureAppl`/`WorkEffort`/`TimeEntry`/`Shipment`/`ShipmentItem`/`ShipmentRouteSegment`/`ShipmentStatus`（74 表 / 73/73 `FORCE RLS` / 292 条离散策略 / 10 只追加触发器 / 11 表 `row_version`），同步双端 UI 与 Archify V5.1 Showcase 全景页 |
 | [36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md](./36-ofbiz-ffv-archaeology-v52-and-ui-polish-r32.md) | **R32**：OFBiz Core + `assetmaint` × FFV 深度考古（V5.2 `PartyFixedAssetAssignment`、`WorkEffortPartyAssignment`、`WorkEffortStatus`、`WorkEffortGoodStandard` 78 表）与 UI 细节打磨 |
 | [37-first-principles-gap-analysis-and-remediation.md](./37-first-principles-gap-analysis-and-remediation.md) | **R33 空杯架构评审：真实缺口分析与补全方案**：完整保留 V5.2 78 表基线，明确「Agent 是交互/认知入口（App 内置对话 + MCP Server）且不能替代或推理覆盖确定性规则（含例外策略）」，聚焦补全三大真实缺口（Agent 运行态与条款溯源、Excel/ERP 接入对账与 Outbox、规则 Schema 与状态机 5 处业务口径缝隙） |
-| [38-r33-remediation-v53-and-ui-polish-r34.md](./38-r33-remediation-v53-and-ui-polish-r34.md) | **R34（已落地）**：R33 第一性原理缺口补齐至 **V5.3（82 表 / 81/81 `FORCE RLS` / 324 策略 / 11 触发器 / 12 `row_version` / Schema `v1.1.0`）**，新增 `agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox`、`clause_provenance_json` 与 `APPEALED` 申诉状态机，并同步双端 UI 与 Archify V5.3 Showcase 全景页 |
+| [38-r33-remediation-v53-and-ui-polish-r34.md](./38-r33-remediation-v53-and-ui-polish-r34.md) | **R34（已落地）**：R33 第一性原理缺口补齐至 **V5.3（82 表 / 81/81 `FORCE RLS` / 324 策略 / 11 触发器 / 12 `row_version` / Schema `v1.1.0`）**，新增 `agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox`、`clause_provenance_json` 与 `APPEALED` 申诉状态机 |
+| [39-r35-empty-cup-deep-audit-and-remediation.md](./39-r35-empty-cup-deep-audit-and-remediation.md) | **R35（已落地）**：空杯深度审计与 **V5.4** 安全/外键加固（`OEM_INTERNAL`、`guard_warranty_claim_dealer_mutation()` 第 12 个触发器、`APPEALED` RLS 拆分、复合外键、`agent_runs` HITL 复核列）与前端全链路交互升级（双轨返利、Spring Breakup、4/4 例外边界、15d 申诉、条款溯源签批、ERP 导入暂存与 Outbox 对账） |
 | [GLOSSARY.md](./GLOSSARY.md) | **领域词汇表（Ubiquitous Language）**：统一中英术语、OFBiz 规范模型映射、核心不变量与已废弃术语对照 |
 | [ui-prototype/DESIGN.md](./ui-prototype/DESIGN.md) | `FieldTwin — Industrial Swiss Edition` 设计系统规范（暖石纸底 `#F5F4F0`、石墨导轨 `#141416`、信号琥珀 `#C25E00`、`Outfit` + `Geist` + `JetBrains Mono`） |
 | [ui-prototype/fieldtwin-prototype.html](./ui-prototype/fieldtwin-prototype.html) | 单文件静态可交互原型（3D 质保理赔工作台 + 阶梯返利与年度考核中枢） |
 | [ui-prototype/mobile-stitch/README.md](./ui-prototype/mobile-stitch/README.md) | **Stitch 移动端 App 3 屏设计稿归档索引与实机验证截图** |
-| [archify/fieldtwin-big-picture.html](./archify/fieldtwin-big-picture.html) | **Archify 系统全景 Big Picture HTML**（V5.1 Showcase 实编版：74 表、81/81 `FORCE RLS`、10 不可变触发器与双端 3D 原型拓扑） |
-| [archify/candidate.archify.md](./archify/candidate.archify.md) | Archify Explainer 声明式源码（V5.3 最新同步） |
-| [archify/fieldtwin-domain-model.erd.json](./archify/fieldtwin-domain-model.erd.json) | Archify 原生概念层级领域模型 ERD JSON（V5.3 最新同步） |
+| [archify/fieldtwin-big-picture.html](./archify/fieldtwin-big-picture.html) | **Archify 系统全景 Big Picture HTML**（V5.4 Showcase 实编版：82 表、81/81 `FORCE RLS`、324 策略、12 守卫触发器、12 `row_version` 与双端 3D 原型拓扑） |
+| [archify/candidate.archify.md](./archify/candidate.archify.md) | Archify Explainer 声明式源码（V5.4 最新同步） |
+| [archify/fieldtwin-domain-model.erd.json](./archify/fieldtwin-domain-model.erd.json) | Archify 原生概念层级领域模型 ERD JSON（V5.4 最新同步） |
 
 ## 独立可运行 React + Vite 原型仓库
 

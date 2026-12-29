@@ -244,7 +244,15 @@ export const ChannelManagerView: React.FC = () => {
 export const FinanceLedgerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const [synced, setSynced] = React.useState(false);
+  const [outboxStage, setOutboxStage] = React.useState<'PENDING' | 'EXPORTED_CSV' | 'RECONCILED'>('PENDING');
+  const [stagingFixed, setStagingFixed] = React.useState(false);
+  const synced = outboxStage !== 'PENDING';
+
+  const advanceOutbox = () => {
+    setOutboxStage((prev) =>
+      prev === 'PENDING' ? 'EXPORTED_CSV' : prev === 'EXPORTED_CSV' ? 'RECONCILED' : 'PENDING',
+    );
+  };
 
   const docs = [
     {
@@ -282,6 +290,48 @@ export const FinanceLedgerView: React.FC = () => {
     },
   ];
 
+  const stagingErrors = [
+    {
+      rowNo: '#114',
+      issue: isZh ? '未知旧料号 G100-T4F-OLD' : 'Unknown legacy SKU G100-T4F-OLD',
+      fix: isZh ? '映射至标准 Product G100-T4F' : 'Mapped to canonical Product G100-T4F',
+    },
+    {
+      rowNo: '#287',
+      issue: isZh ? '缺少 USD→CAD 汇率快照' : 'Missing USD→CAD FX snapshot',
+      fix: isZh ? '锁定当日央行汇率 1.3845' : 'Locked BoC FX rate 1.3845',
+    },
+    {
+      rowNo: '#419',
+      issue: isZh ? '重复发票号 INV-2026-8841' : 'Duplicate invoice INV-2026-8841',
+      fix: isZh ? '幂等跳过（已入账）' : 'Idempotent skip (already committed)',
+    },
+  ];
+
+  const outboxRows = [
+    {
+      id: 'OUTBOX-4418',
+      docNo: 'CM-2026-4418',
+      target: 'NetSuite CSV / REST',
+      status: outboxStage,
+      discrepancy: '$0.00',
+    },
+    {
+      id: 'OUTBOX-0087',
+      docNo: 'DM-2026-0087',
+      target: 'NetSuite CSV / REST',
+      status: 'RECONCILED' as const,
+      discrepancy: '$0.00',
+    },
+    {
+      id: 'OUTBOX-Q4PH',
+      docNo: 'RA-2026-Q4-PH',
+      target: 'NetSuite GL Accrual',
+      status: outboxStage === 'RECONCILED' ? ('RECONCILED' as const) : ('EXPORTED_CSV' as const),
+      discrepancy: '$0.00',
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -289,21 +339,23 @@ export const FinanceLedgerView: React.FC = () => {
         title={isZh ? '结算凭证账本与 ERP 对账队列' : 'Settlement Documents & ERP Sync Ledger'}
         desc={
           isZh
-            ? '追加式（Append-only）财务账本：统一管理贷项单（Credit Memo）、借项单（Debit Memo）、返利应计与汇率快照。'
-            : 'Append-only settlement ledger unifying Credit Memos, Debit Memos, Rebate Accruals, and locked FX snapshots.'
+            ? '追加式（Append-only）财务账本：统一管理贷项单（Credit Memo）、借项单（Debit Memo）、返利应计、上游导入暂存与 ERP 外发对账。'
+            : 'Append-only settlement ledger unifying Credit/Debit Memos, Rebate Accruals, upstream import staging, and ERP sync outbox.'
         }
         badge={isZh ? 'Append-Only 审计强约束' : 'Append-Only Audit'}
         badgeVariant="moss"
         action={
-          <Button size="sm" onClick={() => setSynced(true)}>
+          <Button size="sm" onClick={advanceOutbox}>
             {synced ? (
               <CheckCircle2 className="h-3.5 w-3.5" />
             ) : (
               <FileSpreadsheet className="h-3.5 w-3.5" />
             )}
-            {synced
-              ? isZh ? '已推送至 NetSuite' : 'Pushed to NetSuite'
-              : isZh ? '批量推送至 NetSuite' : 'Sync Batch to NetSuite'}
+            {outboxStage === 'RECONCILED'
+              ? isZh ? '已对账完成（点击重置）' : 'Reconciled (Reset)'
+              : outboxStage === 'EXPORTED_CSV'
+                ? isZh ? '确认 NetSuite 对账' : 'Confirm Reconciliation'
+                : isZh ? '导出并推送至 NetSuite' : 'Export & Push to NetSuite'}
           </Button>
         }
       />
@@ -355,6 +407,104 @@ export const FinanceLedgerView: React.FC = () => {
           </table>
         </div>
       </Card>
+
+      {/* V5.4 Upstream Import Staging & ERP Sync Outbox */}
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card className="overflow-hidden" data-testid="import-staging-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-5 py-3">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-ink">
+                {isZh ? '上游导入暂存（integration_import_batches）' : 'Upstream Import Staging (integration_import_batches)'}
+              </h2>
+              <p className="font-mono text-[10px] text-slate-muted">
+                BATCH-2026-1223 · EXCEL_UPLOAD · NetSuite PO/Invoice
+              </p>
+            </div>
+            <Badge tone={stagingFixed ? 'moss' : 'amber'} data-testid="staging-valid-badge">
+              {stagingFixed ? '500/500 VALID · COMMITTED' : '497/500 VALID · 3 ERROR'}
+            </Badge>
+          </div>
+          <div className="divide-y divide-hairline px-5 py-3 text-xs">
+            {stagingErrors.map((err) => (
+              <div key={err.rowNo} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div>
+                  <span className="font-mono font-semibold text-ink">{err.rowNo}</span>{' '}
+                  <span className={cn(stagingFixed ? 'text-slate-muted line-through' : 'text-ink')}>{err.issue}</span>
+                  <div className="mt-0.5 text-[11px] text-moss">{err.fix}</div>
+                </div>
+                <Badge tone={stagingFixed ? 'moss' : 'crimson'}>
+                  {stagingFixed ? 'RESOLVED' : 'ERROR'}
+                </Badge>
+              </div>
+            ))}
+            <div className="flex items-center justify-between pt-3">
+              <span className="font-mono text-[10px] text-slate-muted">
+                {isZh ? '支持行级纠错与幂等重提，不污染主账本' : 'Row-level repair & idempotent re-commit without mutating ledger'}
+              </span>
+              <Button
+                size="sm"
+                variant={stagingFixed ? 'secondary' : 'primary'}
+                onClick={() => setStagingFixed((v) => !v)}
+                data-testid="fix-staging-rows-btn"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {stagingFixed
+                  ? isZh ? '重置演示' : 'Reset Demo'
+                  : isZh ? '修复 3 条异常并提交' : 'Fix 3 Rows & Commit'}
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="overflow-hidden" data-testid="erp-outbox-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-5 py-3">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-ink">
+                {isZh ? 'ERP 外发与对账队列（erp_sync_outbox）' : 'ERP Sync Outbox & Reconciliation'}
+              </h2>
+              <p className="font-mono text-[10px] text-slate-muted">
+                UNIQUE (tenant_id, doc_id) · discrepancy_amount = $0.00
+              </p>
+            </div>
+            <Badge
+              tone={outboxStage === 'RECONCILED' ? 'moss' : outboxStage === 'EXPORTED_CSV' ? 'amber' : 'neutral'}
+              data-testid="outbox-status-badge"
+            >
+              {outboxStage}
+            </Badge>
+          </div>
+          <div className="divide-y divide-hairline px-5 py-3 text-xs">
+            {outboxRows.map((row) => (
+              <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div>
+                  <div className="font-mono font-semibold text-ink">
+                    {row.id} <span className="text-slate-muted">→ {row.docNo}</span>
+                  </div>
+                  <div className="text-[11px] text-slate-muted">
+                    {row.target} · {isZh ? '对账差异' : 'Discrepancy'}: <span className="font-mono text-moss">{row.discrepancy}</span>
+                  </div>
+                </div>
+                <Badge tone={row.status === 'RECONCILED' ? 'moss' : row.status === 'EXPORTED_CSV' ? 'amber' : 'neutral'}>
+                  {row.status}
+                </Badge>
+              </div>
+            ))}
+            <div className="flex items-center justify-between pt-3">
+              <span className="font-mono text-[10px] text-slate-muted">
+                PENDING → EXPORTED_CSV → RECONCILED
+              </span>
+              <Button size="sm" variant="secondary" onClick={advanceOutbox} data-testid="advance-outbox-btn">
+                <UploadCloud className="h-3.5 w-3.5" />
+                {outboxStage === 'PENDING'
+                  ? isZh ? '导出 CSV 批次' : 'Export CSV Batch'
+                  : outboxStage === 'EXPORTED_CSV'
+                    ? isZh ? '回写对账完成' : 'Mark Reconciled'
+                    : isZh ? '重置队列状态' : 'Reset Outbox'}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 };
@@ -897,10 +1047,11 @@ export const DealerServiceView: React.FC = () => {
           {
             title: isZh ? '#WC-2026-0862 · 燃烧器喷嘴' : '#WC-2026-0862 · Burner Nozzle',
             asset: 'PH-HT75-2025-11022',
-            meta: isZh ? 'SRT 上限 1.0h，已补充现场冰堵照片发起申诉' : 'Capped at 1.0h; ice-blockage photo dispute submitted',
-            badge: isZh ? '申诉处理中' : 'Dispute Open',
+            meta: isZh ? '15 天申诉窗口内已补充现场冰堵照片（appeal_count: 1/1），仅允许追加证据，禁止修改明细行' : 'Ice-blockage evidence appended within 15d appeal window (appeal_count: 1/1); evidence append-only',
+            badge: isZh ? 'APPEALED · 申诉 1/1' : 'APPEALED · 1/1',
             variant: 'crimson' as const,
-            rma: isZh ? '等待原厂裁决' : 'Awaiting OEM verdict',
+            rma: isZh ? '等待原厂复核裁决' : 'Awaiting OEM appeal review',
+            href: '/warranty?scenario=filter',
           },
         ].map((c) => (
           <Card key={c.title} className="flex flex-col justify-between p-5">
@@ -912,9 +1063,21 @@ export const DealerServiceView: React.FC = () => {
               <h3 className="mt-2 font-display text-sm font-semibold text-ink">{c.title}</h3>
               <p className="mt-1 text-xs text-slate-muted">{c.meta}</p>
             </div>
-            <div className="mt-4 flex items-center gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-slate-muted">
-              <Package className="h-3.5 w-3.5 text-amber-signal" />
-              <span>{c.rma}</span>
+            <div className="mt-4 flex items-center justify-between gap-1.5 border-t border-hairline pt-3 font-mono text-[11px] text-slate-muted">
+              <span className="flex items-center gap-1.5">
+                <Package className="h-3.5 w-3.5 text-amber-signal" />
+                <span>{c.rma}</span>
+              </span>
+              {'href' in c && c.href && (
+                <Link
+                  to={c.href}
+                  data-testid="p5-appeal-link"
+                  className="inline-flex items-center gap-1 font-medium text-amber-signal hover:underline"
+                >
+                  {isZh ? '打开申诉工作台' : 'Open Appeal'}
+                  <ArrowUpRight className="h-3 w-3" />
+                </Link>
+              )}
             </div>
           </Card>
         ))}
@@ -1341,10 +1504,10 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '81 / 81', desc: isZh ? '读写分离 FORCE RLS（82 表 / 324 离散策略）：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加（统一 app.tenant_id / app.dealer_id GUC；0 FOR ALL；无环 DAG）' : 'Read/Write-Split FORCE RLS (82 tables / 324 discrete policies): 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable (unified app.tenant_id / app.dealer_id GUCs; 0 FOR ALL; acyclic DAG)' },
-              { name: 'ofbiz_canonical_core', state: 'V5.3 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV × R33 规范模型：clause_provenance_json / agent_runs / integration_import_batches / integration_staging_rows / erp_sync_outbox / APPEALED / Schema v1.1.0 (tier_programs, exception_policies[]) + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R33 canonical models: clause_provenance_json / agent_runs / integration_import_batches / integration_staging_rows / erp_sync_outbox / APPEALED / Schema v1.1.0 (tier_programs, exception_policies[]) + full V5.2 OFBiz entities' },
-              { name: 'append_only_ledgers', state: '11 TRIGGERS', desc: isZh ? '11 张财务/库存/盘点差异/工单状态/物流/收货只追加账本表挂接 prevent_ledger_mutation()（含 work_effort_statuses、inventory_item_variances、cust_request_statuses、return_statuses、shipment_statuses 与 shipment_receipts）' : '11 append-only ledger tables guarded by prevent_ledger_mutation() (incl. work_effort_statuses, inventory_item_variances, cust_request_statuses, return_statuses, shipment_statuses & shipment_receipts)' },
-              { name: 'optimistic_concurrency', state: 'row_version · 412/409', desc: isZh ? '11 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 11 mutable aggregates (If-Match / expectedVersion; incl. work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
+              { name: 'rw_split_force_rls', state: '81 / 81', desc: isZh ? '读写分离 FORCE RLS（82 表 / 324 离散策略）：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加；data_resources 新增 OEM_INTERNAL 作用域，APPEALED 状态仅允许追加证据并禁止修改 claim_line_items（0 FOR ALL）' : 'Read/Write-Split FORCE RLS (82 tables / 324 discrete policies): 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; OEM_INTERNAL scope on data_resources; APPEALED allows evidence append while blocking claim_line_items edits (0 FOR ALL)' },
+              { name: 'ofbiz_canonical_core', state: 'V5.4 ALIGNED', desc: isZh ? 'Apache OFBiz × FFV × R35 规范模型：clause_provenance_json / agent_runs（含 HITL reviewed_by_user_login_id）/ 复合外键 integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R35 canonical models: clause_provenance_json / agent_runs (incl. HITL reviewed_by_user_login_id) / composite FKs on integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + full V5.2 OFBiz entities' },
+              { name: 'db_guard_triggers', state: '12 TRIGGERS', desc: isZh ? '11 张只追加账本表挂接 prevent_ledger_mutation() + warranty_claims 挂接 guard_warranty_claim_dealer_mutation()（强制拦截经销商越权改写金额/状态，仅放行 REJECTED→APPEALED 合法跃迁）' : '11 append-only ledgers guarded by prevent_ledger_mutation() + warranty_claims guarded by guard_warranty_claim_dealer_mutation() (blocks dealer payout tampering, allows only REJECTED→APPEALED transition)' },
+              { name: 'optimistic_concurrency', state: 'row_version · 12 TABLES', desc: isZh ? '12 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 agreements / warranty_claims / work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 12 mutable aggregates (If-Match / expectedVersion; incl. agreements, warranty_claims, work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段；product_prices RLS 屏蔽原厂内部成本' : 'Masks commercial pricing & rebates for P6; product_prices RLS hides OEM internal costs' },
               { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
@@ -1952,6 +2115,7 @@ export const EndUserQrView: React.FC = () => {
 export const SystemAgentPipelineView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [clauseStatus, setClauseStatus] = React.useState<'PENDING_REVIEW' | 'VERIFIED' | 'HUMAN_OVERRIDDEN'>('PENDING_REVIEW');
 
   const events = [
     { step: '01 · OCR', detail: isZh ? '铭牌/小时表提取完成：PH-G100-2024-88412 / 1,842.4 HRS（置信度 99.4%）' : 'Nameplate & hour-meter extracted: PH-G100-2024-88412 / 1,842.4 HRS (99.4%)' },
@@ -1960,15 +2124,50 @@ export const SystemAgentPipelineView: React.FC = () => {
     { step: '04 · AUDIT', detail: isZh ? '写入 rule_evaluation_logs 不可变快照，待人类 P1/P10 裁决人工覆写' : 'Immutable rule_evaluation_logs snapshot committed; awaiting human P1/P10 override' },
   ];
 
+  const agentRuns = [
+    {
+      runType: 'AGREEMENT_CLAUSE_EXTRACT',
+      modelId: 'gemini-2.5-pro',
+      promptVersion: 'v2.4.1',
+      minConfidence: '0.940',
+      latencyMs: '1,420 ms',
+      reviewer:
+        clauseStatus === 'PENDING_REVIEW'
+          ? isZh ? '待 P2 人工签批' : 'Awaiting P2 Sign-Off'
+          : clauseStatus === 'VERIFIED'
+            ? 'P2_MCHEN (VERIFIED)'
+            : 'P2_MCHEN (OVERRIDDEN)',
+      reviewed: clauseStatus !== 'PENDING_REVIEW',
+    },
+    {
+      runType: 'CLAIM_PRESCREEN_OCR',
+      modelId: 'gemini-2.5-flash',
+      promptVersion: 'v1.9.0',
+      minConfidence: '0.994',
+      latencyMs: '680 ms',
+      reviewer: 'AUTO_PASS (>=0.90)',
+      reviewed: true,
+    },
+    {
+      runType: 'APPEAL_EVIDENCE_TRIAGE',
+      modelId: 'gemini-2.5-pro',
+      promptVersion: 'v1.3.2',
+      minConfidence: '0.880',
+      latencyMs: '1,190 ms',
+      reviewer: 'P1_EVANCE (VERIFIED)',
+      reviewed: true,
+    },
+  ];
+
   return (
     <div>
       <PageHeader
         eyebrow={isZh ? 'AGT · 系统主体 · party_class = SYSTEM_AGENT' : 'AGT · System Principal · SYSTEM_AGENT'}
-        title={isZh ? 'AI 预审与确定性规则引擎执行日志' : 'AI Pre-Screen & Deterministic Rule Pipeline'}
+        title={isZh ? 'AI 预审、条款溯源签批与确定性规则流水线' : 'AI Pre-Screen, Clause Provenance & Deterministic Pipeline'}
         desc={
           isZh
-            ? '贯彻「AI 负责看懂，确定性代码负责算准」：SYSTEM_AGENT 无人工登录界面，仅在异步流水线中生成可审计草稿与计算快照。'
-            : 'Embodies "AI parses unstructured evidence, deterministic code computes payouts." Headless principal with immutable audit logs.'
+            ? '贯彻「AI 负责看懂，确定性代码负责算准」：SYSTEM_AGENT 无人工登录界面，仅在异步流水线中生成带置信度与原文溯源的可审计草稿，激活与赔付严格保留给人类。'
+            : 'Embodies "AI parses unstructured evidence, deterministic code computes payouts." Headless principal producing provenance-tagged drafts gated by human sign-off.'
         }
         badge="party_class = SYSTEM_AGENT"
         badgeVariant="amber"
@@ -1980,6 +2179,119 @@ export const SystemAgentPipelineView: React.FC = () => {
             <span className="text-ink">{e.detail}</span>
           </div>
         ))}
+      </Card>
+
+      {/* V5.4 Clause Provenance Diff Review Card (HITL Activation Gate) */}
+      <Card className="mt-5 overflow-hidden border-amber-signal/35" data-testid="clause-provenance-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-amber-tint/40 px-5 py-3 dark:bg-amber-signal/10">
+          <div>
+            <h2 className="font-display text-sm font-semibold text-ink">
+              {isZh ? '合同条款溯源比对与人工激活闸门（clause_provenance_json）' : 'Clause Provenance Diff Review & Activation Gate'}
+            </h2>
+            <p className="font-mono text-[10px] text-slate-muted">
+              AGR-CA-2026-PH01 v2.2 · PDF Page 7 §4.2(b) · confidence: 0.94
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge
+              tone={clauseStatus === 'PENDING_REVIEW' ? 'amber' : 'moss'}
+              data-testid="clause-status-badge"
+            >
+              {clauseStatus}
+            </Badge>
+            <Badge tone={clauseStatus === 'PENDING_REVIEW' ? 'neutral' : 'moss'}>
+              {clauseStatus === 'PENDING_REVIEW' ? 'DRAFT (LOCKED)' : 'READY → ACTIVE'}
+            </Badge>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-5 lg:grid-cols-2 text-xs">
+          <div className="rounded-[8px] border border-hairline bg-canvas p-3.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+              {isZh ? '原件 PDF 摘录 · Page 7 §4.2(b)' : 'Source PDF Quote · Page 7 §4.2(b)'}
+            </div>
+            <p className="mt-2 italic leading-relaxed text-ink">
+              “Cold-weather extraction exceeding SRT 1.5h at ambient ≤ -25°C qualifies for up to +1.5h supplemental labor (capped at $250 CAD) with EXIF photo &amp; voice memo.”
+            </p>
+          </div>
+          <div className="rounded-[8px] border border-hairline bg-canvas p-3.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+              {isZh ? '编译后的确定性规则 · Schema v1.1.0' : 'Compiled Deterministic Rule · Schema v1.1.0'}
+            </div>
+            <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-snug text-ink">
+{`exception_policies[0]: {
+  code: "EX_COLD_WEATHER_EXTRACTION",
+  ambient_c_max: -25, max_extra_hrs: 1.5,
+  max_delta_cad: 250, requires_exif_voice: true
+}`}
+            </pre>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-well/40 px-5 py-3">
+          <span className="font-mono text-[11px] text-slate-muted">
+            {clauseStatus === 'PENDING_REVIEW'
+              ? isZh ? '签批前禁止 DRAFT → ACTIVE 生效，防范 AI 幻觉条款进入结算' : 'DRAFT → ACTIVE blocked until human reviewer verifies or overrides extracted rule'
+              : isZh ? '已写入 reviewed_by_user_login_id 与 reviewed_at，允许发布为 ACTIVE 版本' : 'Logged reviewed_by_user_login_id & reviewed_at; unlocked for ACTIVE publication'}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant={clauseStatus === 'VERIFIED' ? 'secondary' : 'primary'}
+              onClick={() => setClauseStatus('VERIFIED')}
+              data-testid="verify-clause-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '核验通过 (VERIFIED)' : 'Verify (VERIFIED)'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setClauseStatus('HUMAN_OVERRIDDEN')}
+              data-testid="override-clause-btn"
+            >
+              {isZh ? '人工修订 (HUMAN_OVERRIDDEN)' : 'Override (HUMAN_OVERRIDDEN)'}
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* V5.4 agent_runs Execution Audit Table */}
+      <Card className="mt-5 overflow-hidden" data-testid="agent-runs-table">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-5 py-3">
+          <h2 className="font-display text-sm font-semibold text-ink">
+            {isZh ? 'Agent 执行审计日志（agent_runs · 含 HITL 复核列）' : 'Agent Execution Audit Log (agent_runs · HITL Columns)'}
+          </h2>
+          <span className="font-mono text-[11px] text-slate-muted">
+            reviewed_by_user_login_id · reviewed_at
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              <tr>
+                <th className="px-5 py-2.5">run_type</th>
+                <th className="px-5 py-2.5">model_id</th>
+                <th className="px-5 py-2.5">prompt_version</th>
+                <th className="px-5 py-2.5 text-right">min_confidence</th>
+                <th className="px-5 py-2.5 text-right">latency_ms</th>
+                <th className="px-5 py-2.5">reviewed_by_user_login_id</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {agentRuns.map((run) => (
+                <tr key={run.runType} className="hover:bg-well/40">
+                  <td className="px-5 py-3 font-mono font-semibold text-ink">{run.runType}</td>
+                  <td className="px-5 py-3 font-mono text-slate-muted">{run.modelId}</td>
+                  <td className="px-5 py-3 font-mono text-slate-muted">{run.promptVersion}</td>
+                  <td className="px-5 py-3 text-right font-mono font-semibold tabular-nums text-ink">{run.minConfidence}</td>
+                  <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-muted">{run.latencyMs}</td>
+                  <td className="px-5 py-3">
+                    <Badge tone={run.reviewed ? 'moss' : 'amber'}>{run.reviewer}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       {/* R33 Iron Law: Four-Way Boundary Strip */}
@@ -2073,7 +2385,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '81 / 81', sub: isZh ? '82 表 · 52 OEM 独占写 · 23 受控写 · 6 现场追加 · 11 触发器 · 12 乐观锁' : '82 tables · 52 OEM-only · 23 controlled · 6 append · 11 triggers · 12 row_ver' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '81 / 81', sub: isZh ? '82 表 · 52 OEM 独占写 · 23 受控写 · 6 现场追加 · 12 触发器 · 12 乐观锁' : '82 tables · 52 OEM-only · 23 controlled · 6 append · 12 triggers · 12 row_ver' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: '0', sub: isZh ? '全平台审计留痕' : 'Fully audited' },
         ].map((k) => (
           <Card key={k.label} className="p-5">

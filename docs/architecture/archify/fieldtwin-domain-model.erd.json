@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V5.3 · OFBiz × FFV × R33 82 表闭环）",
+    "title": "FieldTwin 概念层级领域模型（V5.4 · OFBiz × FFV × R35 82 表闭环）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -50,7 +50,7 @@
           "claim_override",
           "settlement"
         ],
-        "note": "理赔绑定 WorkEffort 工单、Shipment/RouteSegment/ShipmentStatus 物流闭环与质保快照，全库 10 张只追加不可变账本审计。"
+        "note": "理赔绑定 WorkEffort 工单、Shipment 物流闭环与质保快照，全库 12 个守卫触发器（11 只追加账本 + 经销商越权改写守卫）保驾护航。"
       }
     ]
   },
@@ -642,28 +642,28 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "协议净价、ProductFeature 与 10 表不可变账本",
+      "title": "协议溯源、规则 v1.1.0 与 12 守卫触发器",
       "items": [
-        "AgreementProductAppl 锁定 SKU 协议净价，ProductFeature/Appl 承载极寒包与电压规格。",
-        "ProductPrice 按价格类型 RLS 过滤，物理屏蔽原厂内部制造标准成本对经销商可见。",
-        "10 张只追加账本表（含 ShipmentStatus / ShipmentReceipt / InventoryItemVariance）挂载防篡改触发器。"
+        "clause_provenance_json + agent_runs（HITL 复核列）保障 AI 提取草稿经人工签批生效。",
+        "ProductPrice 按价格类型 RLS 过滤，data_resources 新增 OEM_INTERNAL 隔离原厂导入文件。",
+        "12 个守卫触发器：11 张只追加账本防篡改 + warranty_claims 阻断经销商申诉越权改写。"
       ]
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz × FFV：74 表 73/73 无环 FORCE RLS",
+      "title": "全面对齐 OFBiz × FFV × R35：82 表 81/81 FORCE RLS",
       "items": [
         "WorkEffort × TimeEntry 贯通 FixedAssetMaint、ItemIssuance 领料与 WarrantyClaim 核赔。",
-        "Shipment × ShipmentItem × ShipmentRouteSegment × ShipmentStatus 补齐头程与退回物流闭环。",
-        "73/73 租户表统一 app.tenant_id / app.dealer_id 契约（292 条离散策略，零 FOR ALL）。"
+        "integration_import_batches/staging_rows 与 erp_sync_outbox 闭合 Excel/ERP 导入对账。",
+        "81/81 租户表统一 app.tenant_id / app.dealer_id 契约（324 条离散策略，零 FOR ALL）。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "OFBiz Return 收货验真与 11 表乐观锁写契约",
+      "title": "OFBiz Return 验真与 12 表乐观锁写契约",
       "items": [
-        "11 张核心可变聚合表（含 WorkEffort / Shipment）内置 row_version 乐观锁（412 vs 409）。",
-        "CustRequestStatus、ReturnStatus、ShipmentStatus 与 ShipmentReceipt 形成不可变审计链。",
+        "12 张核心可变聚合表（含 WorkEffort / Shipment / erp_sync_outbox）内置 row_version（412 vs 409）。",
+        "APPEALED 窗口拆分 RLS：允许追加证据，禁止修改 claim_line_items 明细行。",
         "SettlementDocument 联动 UomConversionDated 与 CommunicationEvent 跨角色告警。"
       ]
     }

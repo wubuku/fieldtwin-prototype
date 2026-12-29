@@ -11,6 +11,8 @@ import {
   ChevronUp,
   Code2,
   ShieldCheck,
+  Layers,
+  CalendarRange,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +23,11 @@ import {
   DEALER_CONTEXT,
   REBATE_TIERS,
 } from '@/data/mockData';
-import { useRebateSimulator } from '@/hooks/useRebateSimulator';
+import {
+  PARTS_OFF_INVOICE_TIERS,
+  SEASONAL_QUARTERS,
+  useRebateSimulator,
+} from '@/hooks/useRebateSimulator';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 
@@ -47,15 +53,26 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     setCalcMode,
     hasSimulatedInvoice,
     toggleSimulatedInvoice,
+    hasSimulatedPartsRestock,
+    toggleSimulatedPartsRestock,
+    quotaPacingMode,
+    setQuotaPacingMode,
     ledgerEntries,
     netYtdCad,
     activeTier,
     rebateEarnedCad,
     incrementalRebateCad,
     cliffRebateCad,
+    partsYtdCad,
+    activePartsTier,
+    partsOffInvoiceDiscountCad,
+    combinedBenefitCad,
     quotaPct,
     quotaRemainingCad,
     nextTierDeltaCad,
+    q2CumulativeActualCad,
+    q2ExpectedTargetCad,
+    q2PaceStatus,
   } = useRebateSimulator();
 
   return (
@@ -247,6 +264,200 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
         </Card>
       </div>
 
+      {/* V5.4 (U1): Dual-Track tier_programs[] Interactive Simulator + Spring Breakup Seasonal Quota Pace */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-6" data-testid="dual-track-parts-card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-amber-signal" />
+              <div>
+                <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                  {isZh
+                    ? '备件轨道独立试算（PARTS_FY26 · 下单即扣）'
+                    : 'Parts Track Simulator (PARTS_FY26 · Off-Invoice)'}
+                </h2>
+                <p className="font-mono text-[10px] text-slate-muted">
+                  tier_programs[1] · OFF_INVOICE · INCREMENTAL
+                </p>
+              </div>
+            </div>
+            <Button
+              variant={hasSimulatedPartsRestock ? 'secondary' : 'amber'}
+              size="sm"
+              onClick={toggleSimulatedPartsRestock}
+              data-testid="toggle-parts-restock-btn"
+            >
+              {hasSimulatedPartsRestock ? (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {isZh ? '撤销 +$25k 备件补库' : 'Reset +$25k Restock'}
+                </>
+              ) : (
+                <>
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  {isZh ? '模拟 +$25k 备件补库' : 'Simulate +$25k Restock'}
+                </>
+              )}
+            </Button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {PARTS_OFF_INVOICE_TIERS.map((pt) => {
+              const isCurrent = pt.id === activePartsTier.id;
+              return (
+                <div
+                  key={pt.id}
+                  className={cn(
+                    'rounded-[6px] border px-2.5 py-2 transition-colors',
+                    isCurrent
+                      ? 'border-amber-signal bg-amber-tint/70 dark:bg-amber-signal/15'
+                      : 'border-hairline bg-canvas dark:border-zinc-800 dark:bg-zinc-900',
+                  )}
+                >
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span className="font-semibold text-ink dark:text-zinc-100">{pt.badge}</span>
+                    <span className="text-[10px] text-slate-muted">
+                      {pt.minCad === 0 ? '$0+' : `${formatCadCompact(pt.minCad)}+`}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-medium text-ink dark:text-zinc-200">
+                    {isZh ? pt.nameZh : pt.name}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2.5 rounded-[8px] border border-hairline bg-canvas px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <div>
+              <div className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '备件净采购额' : 'Parts YTD'}
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink dark:text-zinc-100" data-testid="parts-ytd-value">
+                {formatCadWhole(partsYtdCad)}
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '随单直扣累计' : 'Off-Invoice Disc.'}
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-moss" data-testid="parts-discount-value">
+                {formatCad(partsOffInvoiceDiscountCad)}
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '双轨综合收益' : 'Combined FY26'}
+              </div>
+              <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-amber-signal" data-testid="combined-benefit-value">
+                {formatCad(combinedBenefitCad)}
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-5 lg:col-span-6" data-testid="spring-breakup-card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <CalendarRange className="h-4 w-4 text-amber-signal" />
+              <div>
+                <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                  {isZh
+                    ? '春季冻融季配额节奏校验（Spring Breakup）'
+                    : 'Seasonal Quota Pacing (Spring Breakup)'}
+                </h2>
+                <p className="font-mono text-[10px] text-slate-muted">
+                  exclusivity_quota.quarterly_weight_pct · Alberta Road Bans
+                </p>
+              </div>
+            </div>
+            <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => setQuotaPacingMode('SPRING_BREAKUP')}
+                data-testid="pacing-spring-btn"
+                className={cn(
+                  'rounded-[4px] px-2.5 py-1 font-mono text-[10px] font-medium transition-colors',
+                  quotaPacingMode === 'SPRING_BREAKUP'
+                    ? 'bg-rail text-white'
+                    : 'text-slate-muted hover:text-ink',
+                )}
+              >
+                {isZh ? '冻融季权重' : 'Spring Breakup'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuotaPacingMode('LINEAR')}
+                data-testid="pacing-linear-btn"
+                className={cn(
+                  'rounded-[4px] px-2.5 py-1 font-mono text-[10px] font-medium transition-colors',
+                  quotaPacingMode === 'LINEAR'
+                    ? 'bg-rail text-white'
+                    : 'text-slate-muted hover:text-ink',
+                )}
+              >
+                {isZh ? '线性均摊 25%' : 'Linear 25%'}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {SEASONAL_QUARTERS.map((q) => {
+              const weightPct =
+                quotaPacingMode === 'SPRING_BREAKUP' ? q.springWeightPct : q.linearWeightPct;
+              const targetCad = (ANNUAL_EXCLUSIVITY_QUOTA_CAD * weightPct) / 100;
+              const ratio = Math.min(100, (q.actualCad / targetCad) * 100);
+              const met = q.actualCad >= targetCad;
+              return (
+                <div
+                  key={q.quarter}
+                  className={cn(
+                    'rounded-[6px] border px-2.5 py-2',
+                    q.quarter === 'Q2' && !met
+                      ? 'border-crimson/40 bg-crimson-bg/40'
+                      : 'border-hairline bg-canvas dark:border-zinc-800 dark:bg-zinc-900',
+                  )}
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px]">
+                    <span className="font-semibold text-ink dark:text-zinc-100">{q.quarter}</span>
+                    <span className="text-slate-muted">{weightPct}%</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-well dark:bg-zinc-800">
+                    <div
+                      style={{ width: `${ratio}%` }}
+                      className={cn('h-full rounded-full', met ? 'bg-moss' : 'bg-crimson')}
+                    />
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] tabular-nums text-slate-muted">
+                    {formatCadCompact(q.actualCad)} / {formatCadCompact(targetCad)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hairline bg-canvas px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="font-mono text-[11px] text-ink dark:text-zinc-200">
+              {isZh
+                ? `H1 实绩 ${formatCadCompact(q2CumulativeActualCad)} vs 门槛 ${formatCadCompact(q2ExpectedTargetCad)}`
+                : `H1 Actual ${formatCadCompact(q2CumulativeActualCad)} vs Target ${formatCadCompact(q2ExpectedTargetCad)}`}
+            </span>
+            <Badge
+              tone={q2PaceStatus === 'ON_TRACK' ? 'moss' : 'crimson'}
+              data-testid="q2-pace-badge"
+            >
+              {q2PaceStatus === 'ON_TRACK'
+                ? isZh
+                  ? 'ON_TRACK · 避免 Q2 误警'
+                  : 'ON_TRACK · No False Alert'
+                : isZh
+                  ? 'AT_RISK · 线性模型误报'
+                  : 'AT_RISK · Linear False Alert'}
+            </Badge>
+          </div>
+        </Card>
+      </div>
+
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -298,13 +509,13 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </div>
         </div>
 
-        {/* V5.3 OFBiz AgreementProductAppl + R33 Dual-Track Tiers / Spring Breakup / ERP Outbox */}
+        {/* V5.4 OFBiz AgreementProductAppl + R33 Dual-Track Tiers / Spring Breakup / ERP Outbox */}
         <div className="mt-3 rounded-[6px] border border-hairline bg-canvas/80 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/80">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh
-                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.3）'
-                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.3)'}
+                ? '协议版本 SKU 专属净价与返利资格（AgreementProductAppl · V5.4）'
+                : 'Contractual SKU Net Price & Rebate Eligibility (AgreementProductAppl · V5.4)'}
             </span>
             <span className="font-mono text-[10px] text-slate-muted">
               {DEALER_CONTEXT.agreementId} · v2
@@ -324,23 +535,6 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               <span className="text-amber-signal">{isZh ? '展车剔除返利' : 'EXCLUDED'}</span>
             </div>
           </div>
-        </div>
-
-        {/* R33 / V5.3 Seasonality (Spring Breakup) & ERP Outbox Bar */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-well/60 px-3.5 py-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800 dark:bg-zinc-900/60">
-          <span>
-            {isZh
-              ? '双轨阶梯 (tier_programs)：WHOLEGOODS 追溯返利 + PARTS 下单即扣'
-              : 'Dual-Track tier_programs: WHOLEGOODS Rebate + PARTS Off-Invoice'}
-          </span>
-          <span>
-            {isZh
-              ? '春季解冻期权重 [Q1 25% · Q2 15% · Q3 25% · Q4 35%]'
-              : 'Spring Breakup Weights [Q1 25% · Q2 15% · Q3 25% · Q4 35%]'}
-          </span>
-          <span className="text-moss">
-            {isZh ? 'ERP Outbox: CSV / NetSuite / QuickBooks' : 'ERP Outbox: CSV / NetSuite / QuickBooks'}
-          </span>
         </div>
 
         {showRuleJson && (
@@ -372,6 +566,11 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           eligible_categories: ['PARTS'],
           discount_mode: 'OFF_INVOICE',
           tier_calc_method: 'INCREMENTAL',
+          tiers: PARTS_OFF_INVOICE_TIERS.map((pt) => ({
+            tier_code: pt.id.toUpperCase(),
+            min_amount: pt.minCad,
+            discount_rate_pct: Number((pt.rate * 100).toFixed(1)),
+          })),
         },
       ],
     },
@@ -381,7 +580,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       house_account_attainment_credit_pct: DEALER_CONTEXT.houseAccountCreditPct,
       house_account_commission_pct: DEALER_CONTEXT.houseAccountCommissionPct,
       cure_period_days: DEALER_CONTEXT.curePeriodDays,
-      quarterly_weight_pct: [25, 15, 25, 35],
+      quarterly_weight_pct: quotaPacingMode === 'SPRING_BREAKUP' ? [25, 15, 25, 35] : [25, 25, 25, 25],
     },
     warranty_policy: {
       stock_grace_limit_months: DEALER_CONTEXT.stockGraceMonths,

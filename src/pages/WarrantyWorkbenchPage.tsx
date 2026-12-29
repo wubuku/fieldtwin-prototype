@@ -35,6 +35,8 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
     finalPayout,
     settledScenarios,
     settleCurrentScenario,
+    appealedScenarios,
+    submitAppealCurrentScenario,
     lightboxPhoto,
     openLightbox,
     closeLightbox,
@@ -75,8 +77,8 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 ? '当前为仓库 / RMA 质检员（P11）只读联查视图：可核对返厂配件与工单依据，无权修改赔付金额或签发贷项单。'
                 : 'Viewing as RMA Core Inspector (P11): inspect linked part lines and claim evidence. Payout overrides and Credit Memo issuance are locked.'
               : isZh
-                ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，最终签发贷项单与人工覆写由主机厂 P1 审批。'
-                : 'Viewing as Dealer Service Manager (P5): inspect rule citations and SRT line items. Final Credit Memo issuance & overrides require OEM P1 sign-off.'}
+                ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，支持对自动拒赔单发起申诉并补传 500h 保养日志；最终签发贷项单与人工覆写由主机厂 P1 审批。'
+                : 'Viewing as Dealer Service Manager (P5): inspect rule citations, file appeals with supplemental 500h PM logs on rejected claims; final Credit Memo issuance & overrides require OEM P1 sign-off.'}
           </span>
         </div>
       )}
@@ -97,6 +99,8 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             finalPayout={finalPayout}
             isSettled={Boolean(settledScenarios[scenario.id])}
             onSettle={settleCurrentScenario}
+            isAppealed={Boolean(appealedScenarios[scenario.id])}
+            onSubmitAppeal={submitAppealCurrentScenario}
             canApproveOverride={persona.canApproveOverride}
             canSeePricing={persona.canSeePricing}
           />

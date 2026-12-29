@@ -32,7 +32,7 @@
 | **同一限界上下文内的六大模块** | **Six Modules inside One Bounded Context** | FieldTwin 整体是**一个**维护统一概念完整性的限界上下文（Bounded Context）；其内部按职责划分为 6 个模块：1) 身份与组织边界、2) 协议与规则引擎、3) 交易与配额账本、4) 统一产品、可选 BOM 与资产孪生、5) 质保理赔/覆写与 RMA、6) 财务结算与审计。**不要将其称作「六个限界上下文」。** |
 | **四层语义绑定** | **Four-Layer Semantic Binding** | `3D Mesh ID` ↔ `BOM Part Number` ↔ `质保/免责/穿透规则` ↔ `标准工时 SRT`。这是低成本机型级 3D 数字孪生的核心工程资产。 |
 | **双轨架构** | **AI Cognitive Layer × Deterministic Engine** | 左轨（AI/LLM）只负责「看懂」非结构化输入；右轨（确定性代码）负责「算准」每一分钱，**严禁 LLM 直接计算返利或赔付金额**。 |
-| **全库三层读写分离 `FORCE RLS`** | **Read/Write-Split 3-Tier RLS (81 Tenant Tables)** | V5.3（R34）全库 **81 张租户表**（`tenants` + 81 租户表 = **82 表**）全部强制启用统一会话 GUC（`app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')`）的状态机级读写分离 PostgreSQL `FORCE RLS`（共计 `324` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略，零 `FOR ALL`，严格无环 DAG）：读隔离为 Tier A（13 直控表）+ Tier B（51 父级/作用域过滤表）+ Tier C（17 共享区域、坐标、目录、分类、特性、批次、维保模板、发号器与汇率表）；写权限拆分为 **52 张 OEM 独占写表** + **23 张经销商/收件方受控可写表** + **6 张现场追加表**（`fixed_asset_meters`、`geo_points`、`fixed_asset_geo_points`、`work_effort_statuses`、`time_entries`、`shipment_statuses`）。 |
+| **全库三层读写分离 `FORCE RLS`** | **Read/Write-Split 3-Tier RLS (81 Tenant Tables)** | V5.4（R35）全库 **81 张租户表**（`tenants` + 81 租户表 = **82 表**）全部强制启用统一会话 GUC（`app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')`）的状态机级读写分离 PostgreSQL `FORCE RLS`（共计 `324` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略，零 `FOR ALL`，严格无环 DAG）：读隔离为 Tier A（13 直控表）+ Tier B（51 父级/作用域过滤表，含 `OEM_INTERNAL` 隔离）+ Tier C（17 共享区域、坐标、目录、分类、特性、批次、维保模板、发号器与汇率表）；写权限拆分为 **52 张 OEM 独占写表** + **23 张经销商/收件方受控可写表**（含 `APPEALED` 仅追加证据/禁改明细行拆分）+ **6 张现场追加表**，辅以 **12 个守卫触发器**（11 只追加账本 + `guard_warranty_claim_dealer_mutation()`）。 |
 
 ---
 
@@ -91,7 +91,7 @@
 | **单据发号器（FFV/OFBiz 序列）** | `DocumentNumberGenerator` (`document_number_generators`) | 租户级单据顺序编号生成器，集中生成 `AGREEMENT`、`WARRANTY_CLAIM`、`RETURN_HEADER`、`WORK_EFFORT`、`SHIPMENT`、`CREDIT_MEMO`、`DEBIT_MEMO`、`REBATE_ACCRUAL` 人类可读业务单号，保证多租户并发无冲突。 |
 | **追加式不可变账本** | **Append-Only Ledger (11 Tables)** | `sales_transactions`、`rule_evaluation_logs`、`settlement_documents`、`claim_adjudication_overrides`、`inventory_item_variances`、`inventory_item_details`、`return_statuses`、`cust_request_statuses`、`shipment_receipts`、`shipment_statuses` 与 `work_effort_statuses` 共 **11 张财务/库存/盘点/发运/收货/工单状态审计账本表**严禁 `DELETE` 或修改核心字段（由触发器 `prevent_ledger_mutation()` 强制保护）；修正只能通过反向冲销或新增状态记录完成。 |
 | **离线同步幂等键** | `client_submission_id` | 移动端离线队列重传时附带的客户端 UUID；在 `warranty_claims`、`fixed_asset_meters`、`fixed_asset_maints`、`claim_contents` 上强制 `UNIQUE (tenant_id, client_submission_id)`，杜绝弱网重试产生重复工单、维保日志或证据。 |
-| **乐观并发写契约（FFV）** | `row_version` (`If-Match` / `expectedVersion`) | 11 张可变核心聚合表（含 `work_efforts`、`shipments`、`inventory_transfers`）携带 `row_version` 乐观锁；REST `If-Match` / MCP `expectedVersion` 失配固定返回 `412 Precondition Failed`，业务状态/幂等冲突返回 `409 Conflict`，且租户严格由验签 JWT 推导。 |
+| **乐观并发写契约（FFV）** | `row_version` (`If-Match` / `expectedVersion`) | 12 张可变核心聚合表（含 `work_efforts`、`shipments`、`inventory_transfers`、`erp_sync_outbox`）携带 `row_version` 乐观锁；REST `If-Match` / MCP `expectedVersion` 失配固定返回 `412 Precondition Failed`，业务状态/幂等冲突返回 `409 Conflict`，且租户严格由验签 JWT 推导。 |
 | **跨角色沟通与运营告警（OFBiz × FFV）** | `CommunicationEvent` (`communication_events`) | 对齐 OFBiz `CommunicationEvent`（替代原 `operational_notifications`），持久化返利悬崖、30 天宽限期、超阈值覆写升级、RMA 扣回、高库龄备件与 250h/500h 保养逾期告警，支持收件方审计留痕确认。 |
 | **无价格隔离原则** | `NO PRICING` | 现场维修技师移动端（端口 `5181`）的硬性安全边界，物理构建中彻底剔除采购价、折扣率、阶梯返利与贷项单金额。 |
 

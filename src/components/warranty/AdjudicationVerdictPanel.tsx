@@ -7,6 +7,8 @@ import {
   ShieldAlert,
   Lock,
   Sparkles,
+  Scale,
+  Upload,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +24,8 @@ export interface AdjudicationVerdictPanelProps {
   readonly finalPayout: number;
   readonly isSettled: boolean;
   readonly onSettle: () => void;
+  readonly isAppealed?: boolean;
+  readonly onSubmitAppeal?: () => void;
   readonly canApproveOverride?: boolean;
   readonly canSeePricing?: boolean;
 }
@@ -151,6 +155,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   finalPayout,
   isSettled,
   onSettle,
+  isAppealed = false,
+  onSubmitAppeal,
   canApproveOverride = true,
   canSeePricing = true,
 }) => {
@@ -158,6 +164,50 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
+
+  const lifecycleEvents = [
+    ...scenario.custRequestStatuses,
+    ...(isAppealed
+      ? [
+          {
+            statusId: 'APPEALED',
+            actor: 'P5 / Dealer',
+            timestamp: isZh ? '刚刚 · appeal_count=1/1' : 'Now · appeal_count=1/1',
+          },
+          {
+            statusId: 'PENDING_HUMAN_REVIEW',
+            actor: 'Rule Engine → P1',
+            timestamp: isZh ? '补传 500h 日志后重审' : 'Re-queued w/ 500h PM log',
+          },
+        ]
+      : []),
+    ...(isSettled
+      ? [{ statusId: 'SETTLED', actor: 'P1 / ERP', timestamp: isZh ? '刚刚' : 'Now' }]
+      : []),
+  ];
+
+  const exceptionGates = [
+    {
+      code: 'AMBIENT_TEMP',
+      label: isZh ? '环境低温触发条件' : 'Ambient Temp Gate',
+      value: '-28°C ≤ -25°C',
+    },
+    {
+      code: 'LABOR_DELTA',
+      label: isZh ? '额外工时上限' : 'Extra Labor Cap',
+      value: '+0.6h ≤ +1.0h',
+    },
+    {
+      code: 'AUTHORITY_CAP',
+      label: isZh ? '一审覆写授权额度' : 'First-Line Authority Cap',
+      value: canSeePricing ? '+$142.50 ≤ $250 (P1)' : isZh ? 'P1 权限内（金额已屏蔽）' : 'Within P1 Cap (MASKED)',
+    },
+    {
+      code: 'EVIDENCE_REQ',
+      label: isZh ? '必备现场佐证' : 'Required Evidence',
+      value: isZh ? '现场照片 + 温度记录 PASS' : 'Photo + Temp Log PASS',
+    },
+  ];
 
   return (
     <Card className="flex flex-col justify-between p-6">
@@ -167,7 +217,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <span className="font-mono text-xs text-slate-muted">
               {scenario.claimNumber} · {scenario.partNumber}
             </span>
-            <Badge tone={scenario.verdictTone}>{copy.verdictLabel}</Badge>
+            <Badge tone={isAppealed ? 'amber' : scenario.verdictTone} data-testid="verdict-status-badge">
+              {isAppealed
+                ? isZh
+                  ? '已申诉重审 · APPEALED'
+                  : 'APPEALED · Re-Review'
+                : copy.verdictLabel}
+            </Badge>
           </div>
           <h2 className="font-display text-2xl font-semibold text-ink dark:text-zinc-100">
             {copy.partTitle}
@@ -225,7 +281,10 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         </div>
 
         {/* OFBiz CustRequestStatus append-only lifecycle audit strip */}
-        <div className="space-y-2 rounded-[8px] border border-hairline bg-canvas/60 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+        <div
+          className="space-y-2 rounded-[8px] border border-hairline bg-canvas/60 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
+          data-testid="cust-request-statuses-strip"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh ? '状态审计流水（cust_request_statuses · 只追加）' : 'Lifecycle Audit (cust_request_statuses · Append-Only)'}
@@ -233,12 +292,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <span className="font-mono text-[10px] text-slate-muted">OFBiz CustRequestStatus</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-            {[
-              ...scenario.custRequestStatuses,
-              ...(isSettled
-                ? [{ statusId: 'SETTLED', actor: 'P1 / ERP', timestamp: isZh ? '刚刚' : 'Now' }]
-                : []),
-            ].map((evt, idx, arr) => (
+            {lifecycleEvents.map((evt, idx, arr) => (
               <React.Fragment key={`${evt.statusId}-${idx}`}>
                 <span
                   className={cn(
@@ -247,9 +301,11 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                       ? 'border-moss/40 bg-moss-bg font-semibold text-moss'
                       : evt.statusId === 'AUTO_REJECTED'
                         ? 'border-crimson/40 bg-crimson-bg font-semibold text-crimson'
-                        : idx === arr.length - 1
-                          ? 'border-amber-signal/40 bg-amber-tint font-semibold text-amber-signal'
-                          : 'border-hairline bg-paper text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
+                        : evt.statusId === 'APPEALED'
+                          ? 'border-amber-signal/50 bg-amber-tint font-semibold text-amber-signal'
+                          : idx === arr.length - 1
+                            ? 'border-amber-signal/40 bg-amber-tint font-semibold text-amber-signal'
+                            : 'border-hairline bg-paper text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
                   )}
                   title={`${evt.actor} · ${evt.timestamp}`}
                 >
@@ -275,9 +331,9 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               </span>
             )}
           </div>
-          {/* V5.2 OFBiz WorkEffort x PartyAssignment x Status x GoodStandard x TimeEntry non-pricing strip */}
+          {/* V5.4 OFBiz WorkEffort x PartyAssignment x Status x GoodStandard x TimeEntry non-pricing strip */}
           <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline/70 pt-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
-            <span className="uppercase">{isZh ? '派工、计划备件与工时（WorkEffort V5.3）:' : 'WorkEffort V5.3:'}</span>
+            <span className="uppercase">{isZh ? '派工、计划备件与工时（WorkEffort V5.4）:' : 'WorkEffort V5.4:'}</span>
             <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
               WE-2026-0891 (FIELD_REPAIR · row_version)
             </span>
@@ -302,6 +358,82 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             </span>
           </div>
         </div>
+
+        {/* V5.4 (U2): Structured exception_policies[] Deterministic Gate Card for starter scenario */}
+        {scenario.supportsColdWeatherOverride && (
+          <div
+            className="space-y-2 rounded-[8px] border border-amber-signal/35 bg-amber-tint/40 p-3.5 dark:bg-amber-signal/10"
+            data-testid="exception-policy-gate-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                <Snowflake className="h-3.5 w-3.5 text-amber-signal" />
+                <span>exception_policies[0] · EX_COLD_WEATHER_EXTRACTION</span>
+              </div>
+              <Badge tone="moss">{isZh ? '4/4 门禁通过' : '4/4 GATES PASS'}</Badge>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {exceptionGates.map((gate) => (
+                <div
+                  key={gate.code}
+                  className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950"
+                >
+                  <span className="text-slate-muted">{gate.label}</span>
+                  <span className="font-mono font-semibold text-moss">{gate.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* V5.4 (U2): Interactive Dealer Appeal & Supplemental Evidence Workflow for AUTO_REJECTED (filter) scenario */}
+        {scenario.id === 'filter' && (
+          <div
+            className={cn(
+              'space-y-2.5 rounded-[8px] border p-4 transition-colors',
+              isAppealed
+                ? 'border-amber-signal/45 bg-amber-tint/55 dark:bg-amber-signal/15'
+                : 'border-crimson/35 bg-crimson-bg/35',
+            )}
+            data-testid="dealer-appeal-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink dark:text-zinc-100">
+                <Scale className="h-4 w-4 text-amber-signal" />
+                <span>
+                  {isZh
+                    ? '经销商申诉与补传证据（appeal_window: 15d · 上限 1 次）'
+                    : 'Dealer Appeal & Supplemental Evidence (15d Window · Max 1)'}
+                </span>
+              </div>
+              <Badge tone={isAppealed ? 'amber' : 'neutral'} data-testid="appeal-count-badge">
+                {isAppealed ? 'appeal_count: 1 / 1' : 'appeal_count: 0 / 1'}
+              </Badge>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-400">
+              {isAppealed
+                ? isZh
+                  ? '已提交申诉并将状态由 AUTO_REJECTED 推进至 APPEALED → PENDING_HUMAN_REVIEW；已通过 claim_contents RLS（APPEALED 放行）补传 MAINT-500H-2026-0612.pdf，原索赔明细行（claim_line_items）保持防篡改锁定。'
+                  : 'Appeal filed (AUTO_REJECTED → APPEALED → PENDING_HUMAN_REVIEW). Supplemental MAINT-500H-2026-0612.pdf attached under claim_contents APPEALED RLS while claim_line_items remain locked.'
+                : isZh
+                  ? '若经销商主张该滤芯失效系上游油路异常所致，可在 15 天申诉窗口内补传 500h 保养日志（claim_contents），系统将按确定性规则转入 P1 人工复核。'
+                  : 'If the dealer contends premature failure due to upstream contamination, attach the 500h PM log (claim_contents) within 15 days to transition AUTO_REJECTED → APPEALED for P1 review.'}
+            </p>
+            {!isAppealed && onSubmitAppeal && (
+              <Button
+                variant="amber"
+                size="sm"
+                onClick={onSubmitAppeal}
+                data-testid="submit-appeal-btn"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {isZh
+                  ? '发起申诉并补传 500h 保养日志'
+                  : 'File Appeal & Attach 500h PM Log'}
+              </Button>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2.5">
           <div className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">

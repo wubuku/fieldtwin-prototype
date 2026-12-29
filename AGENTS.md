@@ -46,7 +46,12 @@ curl -s 127.0.0.1:18701/api/health
 | GTL 2026 源资产 | `docs/drafts/gtl-2026/` | — | 规格书 PDF、实拍图、Blender `.blend`/`.glb`/`.fbx`/`.step` 与 BOM |
 | 仓内领域设计目录 | `docs/architecture/` | — | V5.3 Apache OFBiz × FFV × R33 82 表 DDL（81/81 `FORCE RLS`）、术语表、Archify V5.3 全景页 |
 
-## 5. Agent 约束
+## 5. Agent 约束与核心架构铁律
+- **Agent / 规则 / 人审 / GUI 四方边界（第一原则）**：
+  - **Agent 负责「审核前代做」**：依靠推理整理非结构化数据、编译规则草稿、打包证据并调用工具，代替人在传统 GUI 上反复点击、录入与拖放（支持 App 内置对话 Agent 与面向 Codex 等外部 Agent 的 MCP Server）。
+  - **确定性规则负责「裁决与例外边界」**：包括「什么时候允许例外、前置条件、必需证据、封顶上限与审批层级」全部显式写进确定性规则，绝不允许 Agent 凭推理覆盖或发明例外。
+  - **人负责「最终审核签批」**：协议激活、超阈值覆写、财务凭证签发等关键门禁始终由人审核确认。
+  - **传统 GUI 负责「人审与兜底」**：与 Agent 共享同一套确定性后端 API 与规则校验，作为人机审校面以及 Agent 失效、低置信度或异常时的兜底操作界面；随着 Agent 成熟，日常手工点选传统 GUI 的频次会越来越低。
 - **原生 Three.js，禁用 `<iframe>`**：3D 渲染统一使用 React + Three.js（`WebGLRenderer` + `GLTFLoader` + `OrbitControls` + `RoomEnvironment`），禁止用 `<iframe>` 嵌入。
 - **术语红线**：`Fleet` 禁止译为「车队」（使用「在管设备」「设备台账」「自持租赁设备池」）。
 - **模型对齐红线**：Phase 1 为 **PostgreSQL-First（零 AWS S3）**；不引入静态「整机 vs 配件」枚举，组成关系由 `product_assocs` 表达。

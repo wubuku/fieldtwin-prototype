@@ -225,3 +225,7 @@
 ### 第 18 轮空杯核心 DDL 业务表全交互化闭环（R18：`124 → 129` 图 · `51/51` UX→DDL 闭环）
 - [x] **R18-1 · 补齐 5 张尚无交互 UI 的核心 DDL 业务表并逐图视觉验收（`125`–`129`）**：P4 批次质量召回通告 `FSB-2026-014`（`lots × fixed_assets`，14 台受影响含 3 台超保豁免，`125`，第 04 章）、P5 二手转售过户终止质保 `WARRANTY_VOID_RESALE`（`fixed_asset_registrations × party_fixed_asset_assignments`，`126`，第 05 章）、P2 经销商 WCB/COR 资质过期合规冻结 `COMPLIANCE_HOLD`（`party_identifications`，`127`，第 02 章）、P3 月末多单轧差批量结算与无跳号序列锁 `BAT-2026-12-0041`（`document_number_generators`，`128`，第 06 章），以及移动端 P6 跨区井场 GPS 电子围栏偏离 `518 km` 拦截（`fixed_asset_geo_points × agreement_geographical_appls`，`129`，第 05 章）。
 - [x] **R18-2 · 全册 129/129 零重复验收与单文件 HTML/PDF 重新编译**：双端 `tsc --noEmit` 0 错误、`npm test` 28/28 PASS、第 07 章升级至 **51/51 项**，`npm run manual:check` 129/129 零断链零孤立、129/129 SHA256 零重复，重编审阅版并推送 `origin/main`。
+
+### 第 19 轮空杯部分核准、IoT 遥测防倒拨、自动补货与实干工时闭环（R19：`129 → 133` 图 · `55/55` UX→DDL 闭环）
+- [x] **R19-1 · 4 处双端最终业务闭环代码增强与逐图视觉验收（`130`–`133`）**：P1 `/warranty` 混合行项部分核准 `PARTIALLY_APPROVED`（`ST-4420-12V` 核准 + `FLT-G100-PM500` 易损件拒赔，`130`，第 03 章）、P9 Phase-2 IoT CAN-Bus 遥测小时表拦截人工低读数倒拨 `METER_ROLLBACK_BLOCKED`（`131`，第 06 章）、P12 安全库存 Min-Max 自动补货采购单 `PO-REPL-2026-0412`（`132`，第 05 章），以及移动端 P6 `time_entries` 实干工时打卡与 SRT 超时拆解（`133`，第 05 章）。
+- [x] **R19-2 · 全册 133/133 零重复验收与单文件 HTML/PDF 重新编译**：双端 `tsc --noEmit` 0 错误、`npm test` 28/28 PASS、第 07 章升级至 **55/55 项**，`npm run manual:check` 133/133 零断链零孤立、133/133 SHA256 零重复，重编审阅版并推送 `origin/main`。

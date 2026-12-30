@@ -118,6 +118,11 @@
 ![P1 质保理赔分账路径：Stamford 外购发电机 MANUAL_SPLIT_CLAIM 人工拆单](./assets/70-desktop-p1-stamford-manual-split.png)
 *图 3-7g：切换至「Stamford 人工拆单」后，引擎命中 R41 `pass_through_oems[ALTERNATOR · Stamford]`（`MANUAL_SPLIT_CLAIM`），将外购发电机配件行标为穿透 `$0`（不计入整机厂赔付），同时独立核定保留人工费 `$187.50 CAD`。*
 
+- **混合行项部分核准（`PARTIALLY_APPROVED` · `claim_line_items` 独立裁决）**：当同一张理赔单同时申报在保核心件（如 `ST-4420-12V` 启动马达）与易损件黑名单耗材（如 `FLT-G100-PM500` 机油滤芯）时，确定性引擎对 `claim_line_items` 逐行独立裁决——行 1 `LINE_APPROVED (+$607.50 CAD)`、行 2 `LINE_REJECTED · WEAR_AND_TEAR_EXCLUDED ($0.00 CAD)`，整单输出 **`PARTIALLY_APPROVED`** 净核定 `$607.50 CAD`，避免因单条耗材误报导致整单驳回重提。
+
+![P1 质保理赔混合行项部分核准 PARTIALLY_APPROVED 分行裁决视图](./assets/130-desktop-p1-partially-approved-mixed-lines.png)
+*图 3-7g2：P1 混合行项部分核准态（`verdict = PARTIALLY_APPROVED`）——展示 `ST-4420-12V` 放行与 `FLT-G100-PM500` 命中 `WEAR_AND_TEAR_EXCLUDED` 独立拒赔的同单分行裁决。*
+
 ![P1 质保理赔异常路径：小时表运行 2,140h 超出 2,000h 上限按先到为准过保拒赔](./assets/72-desktop-p1-hours-clock-expired.png)
 *图 3-7h：切换至「超工时 2,140h (小时过保)」后，日历时钟（`18.3m ≤ 24.0m`）保持 `CHK-01` 绿勾，而运行小时 `2,140.0h > 2,000h` 触发 `whichever_comes_first = true`，`CHK-02` 实时标红并裁决 `AUTO_REJECTED`（核定额 `$0.00`），与图 3-7b 日历超库龄过保构成双维时钟的完整双态闭环。*
 

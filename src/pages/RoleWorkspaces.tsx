@@ -2652,6 +2652,7 @@ export const ItAdminConsoleView: React.FC = () => {
   const [dealerSuspended, setDealerSuspended] = React.useState(false);
   const [connectorPinged, setConnectorPinged] = React.useState(false);
   const [rlsProbeRun, setRlsProbeRun] = React.useState(false);
+  const [iotRollbackDemo, setIotRollbackDemo] = React.useState(false);
 
   return (
     <div>
@@ -2674,6 +2675,17 @@ export const ItAdminConsoleView: React.FC = () => {
             <Button size="sm" variant="secondary" onClick={() => setConnectorPinged((v) => !v)}>
               <RefreshCw className="h-3.5 w-3.5" />
               {connectorPinged ? (isZh ? '已探活 · 142ms' : 'Pinged · 142ms') : (isZh ? '探活连接器' : 'Ping Connectors')}
+            </Button>
+            <Button
+              size="sm"
+              variant={iotRollbackDemo ? 'primary' : 'secondary'}
+              onClick={() => setIotRollbackDemo((v) => !v)}
+              data-testid="p9-iot-rollback-btn"
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              {iotRollbackDemo
+                ? isZh ? '重置 IoT 倒拨演示' : 'Reset IoT Rollback Demo'
+                : isZh ? '模拟 IoT CAN-Bus 遥测倒拨检测' : 'Simulate IoT CAN-Bus Rollback Detection'}
             </Button>
             <Button size="sm" variant={dealerSuspended ? 'primary' : 'danger'} onClick={() => setDealerSuspended((v) => !v)}>
               <Lock className="h-3.5 w-3.5" />
@@ -2705,6 +2717,35 @@ export const ItAdminConsoleView: React.FC = () => {
           </div>
         </div>
       )}
+      {iotRollbackDemo && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson"
+          data-testid="p9-iot-rollback-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              Phase-2 IoT CAN-Bus {isZh ? '遥测与防舞弊校验' : 'Telemetry & Anti-Fraud Guard'}
+            </span>
+            <Badge tone="crimson">METER_ROLLBACK_BLOCKED</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? "fixed_asset_meters · source_type = 'IOT_CANBUS' 实时上报 1,842.4 HRS，拦截人工提交的异常低读数 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) → 返回 METER_ROLLBACK_BLOCKED 并推送 P1 异常审计队列。"
+              : "fixed_asset_meters · source_type = 'IOT_CANBUS' reports 1,842.4 HRS; manual low reading 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) intercepted → METER_ROLLBACK_BLOCKED and pushed to P1 anomaly audit queue."}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] md:grid-cols-2">
+            <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
+              iot_canbus_reading = 1,842.4 HRS (authoritative) · source_type = &apos;IOT_CANBUS&apos;
+            </div>
+            <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
+              manual_submission = 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) → METER_ROLLBACK_BLOCKED
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P9 仅显示遥测读数与审计状态，不出现任何金额' : 'P9 shows telemetry readings & audit status only — zero monetary amounts'}
+          </p>
+        </div>
+      )}
       {dealerSuspended && (
         <div className="mb-4 flex items-center justify-between gap-2 rounded-[8px] border border-crimson/35 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
           <span className="font-medium">
@@ -2731,7 +2772,7 @@ export const ItAdminConsoleView: React.FC = () => {
               { name: 'optimistic_concurrency', state: 'row_version · 12 TABLES', desc: isZh ? '12 张可变核心聚合表启用 row_version 乐观锁（If-Match / expectedVersion；含 agreements / warranty_claims / work_efforts / shipments / inventory_transfers）：版本陈旧返 412，业务状态冲突返 409' : 'row_version optimistic locking on 12 mutable aggregates (If-Match / expectedVersion; incl. agreements, warranty_claims, work_efforts, shipments & inventory_transfers): 412 stale vs 409 conflict' },
               { name: 'offline_sync_idempotency', state: 'UNIQUE UUID', desc: isZh ? 'warranty_claims / fixed_asset_meters / claim_contents 强制 client_submission_id 幂等去重' : 'client_submission_id deduplication on claims, FixedAssetMeter & ClaimContent' },
               { name: 'tech_pricing_mask', state: 'ENFORCED', desc: isZh ? '技师移动端自动剔除单价、折扣率与返利字段；product_prices RLS 屏蔽原厂内部成本' : 'Masks commercial pricing & rebates for P6; product_prices RLS hides OEM internal costs' },
-              { name: 'override_cap_p1', state: '$250 CAD', desc: isZh ? 'P1 理赔经理单笔特批上限；超额须总监二次复核' : 'Single override cap; higher requires director sign-off' },
+              { name: 'override_cap_p1', state: 'CAP ENFORCED', desc: isZh ? 'P1 理赔经理单笔特批上限已启用（NO PRICING：IT 管理员不可见金额）；超额须总监二次复核' : 'P1 single override cap enforced (NO PRICING: amount hidden from IT admin); higher requires director sign-off' },
             ].map((rule) => (
               <div key={rule.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
                 <div>
@@ -3267,6 +3308,7 @@ export const DealerFinancePartsView: React.FC = () => {
   const [reconciledMemos, setReconciledMemos] = React.useState(false);
   const [transferPosted, setTransferPosted] = React.useState(false);
   const [variancePosted, setVariancePosted] = React.useState(false);
+  const [replenishmentPoCreated, setReplenishmentPoCreated] = React.useState(false);
   const currentStockCad = (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad) - (variancePosted ? 1_610 : 0);
   const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
   const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
@@ -3369,6 +3411,17 @@ export const DealerFinancePartsView: React.FC = () => {
               <AlertTriangle className="h-3.5 w-3.5" />
               {simulateShortfall ? (isZh ? '恢复达标库存' : 'Restore Compliant Stock') : (isZh ? '模拟跌破 $75K 考核线' : 'Simulate <$75K Breach')}
             </Button>
+            <Button
+              size="sm"
+              variant={replenishmentPoCreated ? 'secondary' : 'primary'}
+              onClick={() => setReplenishmentPoCreated((v) => !v)}
+              data-testid="p12-minmax-po-btn"
+            >
+              <Package className="h-3.5 w-3.5" />
+              {replenishmentPoCreated
+                ? isZh ? '已生成补货采购单' : 'Replenishment PO Created'
+                : isZh ? '生成 Min-Max 安全库存补货单' : 'Generate Min-Max Replenishment PO'}
+            </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -3398,6 +3451,28 @@ export const DealerFinancePartsView: React.FC = () => {
               <Badge tone="crimson">BELOW MIN (5 &lt; 6)</Badge>
             </div>
           )}
+        </div>
+      )}
+      {replenishmentPoCreated && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-moss/40 bg-moss-bg/60 px-4 py-3 text-xs text-moss"
+          data-testid="p12-minmax-po-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">PO-REPL-2026-0412 · Min-Max {isZh ? '安全库存自动补货单' : 'Auto-Replenishment PO'}</span>
+            <Badge tone="moss">REPLENISHMENT PO CREATED</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '联动 product_facilities 安全库存下限与 work_effort_good_standards：自动补货 CMP-CTRL-IG200 × 4 与 ST-4420-12V × 2，补库估值 +$11,400.00 CAD，使常备备件库存安全回升至 $75,000 CAD 合规红线以上。'
+              : 'Linked to product_facilities min/max thresholds and work_effort_good_standards: auto-replenish CMP-CTRL-IG200 × 4 and ST-4420-12V × 2, valued at +$11,400.00 CAD, restoring parts stock above the $75,000 CAD compliance floor.'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">CMP-CTRL-IG200 × 4</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">ST-4420-12V × 2</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">+$11,400.00 CAD</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">&gt;= $75,000 CAD COVENANT</div>
+          </div>
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

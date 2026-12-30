@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（51 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（55 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -57,6 +57,10 @@
 | 49 | P2 经销商 WCB/COR 油田安全资质过期合规冻结（`WCB-AB-884120 · thru_date < CURRENT_DATE → COMPLIANCE_HOLD`），冻结新派工并暂缓 Q4 返利放款 | 经销商合规资质到期自动冻结 | `party_identifications`、`agreements`、`settlement_documents` | **已落地** |
 | 50 | P3 月末多单轧差批量结算（`3× CREDIT_MEMO +$4,820` 抵扣 `1× RMA DEBIT -$630` → 净应付 `+$4,190 CAD`）并锁定租户连续无跳号序列 `BAT-2026-12-0041` | 批量净额轧差与无跳号序列生成 | `settlement_documents`、`document_number_generators`（`SEQ#0041 · GAP_FREE_LOCKED`） | **已落地** |
 | 51 | 移动端 P6 跨区井场 GPS 电子围栏偏离拦截（`Fort McMurray` vs `Grande Prairie` 偏离 `518 km > 50 km`、`OUT_OF_FENCE`、`requires_p1_override=true`，严守 `NO PRICING`） | 井场地理围栏与跨区派工覆写校验 | `fixed_asset_geo_points`、`geo_points`、`agreement_geographical_appls` | **已落地** |
+| 52 | P1 `/warranty` 混合行项部分核准（`PARTIALLY_APPROVED`：`ST-4420-12V` `LINE_APPROVED +$607.50` 与 `FLT-G100-PM500` `WEAR_AND_TEAR_EXCLUDED $0.00` 同单分行独立裁决） | 行级混合裁决与易损件黑名单剔除 | `warranty_claims`（`PARTIALLY_APPROVED`）、`claim_line_items` | **已落地** |
+| 53 | P9 Phase-2 IoT CAN-Bus 遥测小时表接入（`1,842.4 HRS · source_type='IOT_CANBUS'`）自动拦截人工低读数倒拨（`1,210.0 HRS · -632.4 HRS → METER_ROLLBACK_BLOCKED`，严守 `NO PRICING`） | 遥测权威源防倒拨舞弊校验 | `fixed_asset_meters`（`source_type`、`reading_value`） | **已落地** |
+| 54 | P12 安全库存 Min-Max 自动补货采购单（`PO-REPL-2026-0412`：自动补货 `CMP-CTRL-IG200 × 4` + `ST-4420-12V × 2`，`+$11,400 CAD` 恢复 `$75K` 合规缓冲） | 安全库存下限触发补库建议 | `product_facilities`、`work_effort_good_standards`、`inventory_items` | **已落地** |
+| 55 | 移动端 P6 现场技师实干工时打卡（`Clock-In 08:15 → Clock-Out 10:33 · 2.3 HRS`）自动拆解为 `标准 SRT 1.5h` + `极寒超额 +0.8h`，严守 `NO PRICING` | 实干工时与 SRT 超时自动拆解 | `time_entries`、`standard_repair_times`、`work_efforts` | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -78,5 +82,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**129 张真实无头浏览器交互截图**（桌面端 102 张含 **17/17 全路由 100% 覆盖**、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 27 张含 **移动端 EN 双语**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**133 张真实无头浏览器交互截图**（桌面端 105 张含 **17/17 全路由 100% 覆盖**、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、混合行项 `PARTIALLY_APPROVED`、Phase-2 IoT CAN-Bus 倒拨检测、Min-Max 自动补货单、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 28 张含 **移动端 EN 双语**、**`time_entries` 实干工时与 SRT 拆解**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

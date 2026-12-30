@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   Camera,
   CheckCircle2,
+  Clock,
   ChevronRight,
   CloudUpload,
   Download,
@@ -69,6 +70,7 @@ const App: React.FC = () => {
   const [recording, setRecording] = React.useState(false);
   const [extraPhotos, setExtraPhotos] = React.useState(0);
   const [geofenceMismatch, setGeofenceMismatch] = React.useState(false);
+  const [timeEntriesLogged, setTimeEntriesLogged] = React.useState(false);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -857,6 +859,63 @@ const App: React.FC = () => {
                   </label>
                   <p className="font-mono text-[10px] text-slate-muted">
                     NO PRICING · {isZh ? '移动端仅显示定位、围栏与授权状态，不出现任何金额' : 'mobile shows GPS, geofence & authorization only — zero monetary amounts'}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                data-testid="mobile-p6-time-entries-btn"
+                onClick={() => setTimeEntriesLogged((v) => !v)}
+                className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
+                  timeEntriesLogged ? 'border-moss/45 bg-moss-bg/60' : 'border-hairline bg-paper'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                    {isZh ? '记录实干工时 (time_entries)' : 'Log Actual Labor (time_entries)'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                    {timeEntriesLogged
+                      ? 'Clock-In 08:15 → Clock-Out 10:33 · 实干 2.3 HRS'
+                      : 'time_entries × standard_repair_times · 2.3 HRS'}
+                  </div>
+                </div>
+                <span
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    timeEntriesLogged ? 'justify-end bg-moss' : 'justify-start bg-zinc-400'
+                  }`}
+                >
+                  <span className="h-5 w-5 rounded-full bg-white" />
+                </span>
+              </button>
+              {timeEntriesLogged && (
+                <div
+                  className="space-y-2 rounded-[10px] border border-moss/40 bg-moss-bg/45 p-3 text-xs text-ink"
+                  data-testid="mobile-p6-time-entries-card"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-moss">
+                      time_entries × standard_repair_times
+                    </span>
+                    <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                      FIELD_REPAIR · {asset.workEffortId}
+                    </span>
+                  </div>
+                  <div className="rounded-[6px] border border-moss/25 bg-paper px-2.5 py-2 font-mono text-[11px] font-semibold text-ink">
+                    Clock-In 08:15 → Clock-Out 10:33 · 实干 2.3 HRS
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px]">
+                    <div className="rounded-[5px] border border-moss/25 bg-paper px-2.5 py-1.5 text-moss">
+                      标准 SRT: 1.5 HRS (AUTO)
+                    </div>
+                    <div className="rounded-[5px] border border-amber-signal/35 bg-amber-tint/50 px-2.5 py-1.5 text-amber-signal">
+                      极寒超额: +0.8 HRS (EX_COLD_WEATHER_EXTRACTION · 待附件核验)
+                    </div>
+                  </div>
+                  <p className="font-mono text-[10px] text-slate-muted">
+                    NO PRICING · {isZh ? '移动端仅显示工时与 SRT 拆解，不出现任何金额' : 'mobile shows hours & SRT split only — zero monetary amounts'}
                   </p>
                 </div>
               )}

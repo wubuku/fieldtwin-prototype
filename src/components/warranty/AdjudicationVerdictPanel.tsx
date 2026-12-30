@@ -268,6 +268,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
     | 'high_value_cap'
     | 'manual_split_alternator';
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
+  const [mixedPartialApproved, setMixedPartialApproved] = React.useState(false);
   const [simMode, setSimMode] = React.useState<SimMode>('normal');
   const simulateComeback = simMode === 'comeback';
 
@@ -747,6 +748,76 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               <span>
                 {isZh ? '核定总额' : 'Total Approved'}:{' '}
                 <strong className="text-ink dark:text-zinc-200">{fmtMoney(engineEval.total_approved_amount)}</strong>
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hairline bg-well/40 px-3 py-2"
+          data-testid="warranty-partial-approve-bar"
+        >
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+            {isZh ? 'claim_line_items · 混合行项行级裁决' : 'claim_line_items · Mixed-Line Adjudication'}
+          </span>
+          <Button
+            size="sm"
+            variant={mixedPartialApproved ? 'secondary' : 'amber'}
+            onClick={() => setMixedPartialApproved((v) => !v)}
+            data-testid="warranty-partial-approve-btn"
+          >
+            <Scale className="h-3.5 w-3.5" />
+            {mixedPartialApproved
+              ? isZh ? '收起部分核准演示' : 'Hide Partial Approval'
+              : isZh ? '模拟混合行项部分核准 (PARTIALLY_APPROVED)' : 'Simulate Mixed-Line Partial Approval (PARTIALLY_APPROVED)'}
+          </Button>
+        </div>
+
+        {mixedPartialApproved && (
+          <div
+            className="space-y-2.5 rounded-[8px] border border-amber-signal/45 bg-amber-tint/40 p-3.5 dark:bg-amber-signal/10"
+            data-testid="warranty-partial-approval-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                <Scale className="h-3.5 w-3.5 text-amber-signal" />
+                <span>verdict = PARTIALLY_APPROVED · {scenario.claimNumber}</span>
+              </div>
+              <Badge tone="amber">PARTIALLY_APPROVED</Badge>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-moss/35 bg-moss-bg/45 px-3 py-2 text-xs">
+                <div>
+                  <div className="font-mono font-semibold text-ink">ST-4420-12V · {isZh ? '启动马达总成' : 'Starter Motor Assembly'}</div>
+                  <div className="font-mono text-[10px] text-moss">LINE_APPROVED · {isZh ? '行级核准' : 'line approved'}</div>
+                </div>
+                <span className="font-mono text-sm font-semibold text-moss">
+                  {canSeePricing ? '+$607.50 CAD' : isZh ? '金额已屏蔽' : 'MASKED'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-crimson/35 bg-crimson-bg/45 px-3 py-2 text-xs">
+                <div>
+                  <div className="font-mono font-semibold text-ink">FLT-G100-PM500 · {isZh ? '机油滤芯' : 'Oil Filter Element'}</div>
+                  <div className="font-mono text-[10px] text-crimson">
+                    LINE_REJECTED · WEAR_AND_TEAR_EXCLUDED · {isZh ? '命中易损件黑名单' : 'wear-and-tear blacklist hit'}
+                  </div>
+                </div>
+                <span className="font-mono text-sm font-semibold text-crimson">
+                  {canSeePricing ? '$0.00 CAD' : isZh ? '金额已屏蔽' : 'MASKED'}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
+              <span>
+                {isZh
+                  ? 'claim_line_items 行级独立裁决（互不牵连）'
+                  : 'claim_line_items adjudicated independently per line'}
+              </span>
+              <span>
+                {isZh ? '净核定额' : 'Net Approved'}:{' '}
+                <strong className="text-sm text-moss">
+                  {canSeePricing ? '$607.50 CAD' : isZh ? '金额已屏蔽' : 'MASKED'}
+                </strong>
               </span>
             </div>
           </div>

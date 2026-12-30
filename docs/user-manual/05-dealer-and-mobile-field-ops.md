@@ -76,6 +76,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![P12 仓车备件调拨与盘点差异登记实时联动视图](./assets/104-p12-transfer-and-variance-posted.png)
 *图 5-3c：P12 触发「调拨至服务车 TRK04」与「登记盘点差异 (-1)」后的实时库存台账——展示 `XFER-2026-0912 (row_version v2)` 与 `CMP-CTRL-IG200 BELOW MIN (5 < 6)` 告警，汇总库存估值同步扣减。*
 
+- **Min-Max 安全库存自动补货采购单（`product_facilities × work_effort_good_standards`）**：当明细行触及安全库存下限或逼近 `$75,000 CAD` 考核红线时，P12 点击 **「生成 Min-Max 安全库存补货单」**，系统自动汇总缺口生成 **`PO-REPL-2026-0412`**（补货 `CMP-CTRL-IG200 × 4` 与 `ST-4420-12V × 2`，补库估值 `+$11,400.00 CAD`），推动常备备件估值安全维持在合规红线以上。
+
+![P12 一键生成 Min-Max 安全库存自动补货采购单 PO-REPL-2026-0412](./assets/132-desktop-p12-minmax-replenishment-po.png)
+*图 5-3d：P12 安全库存自动补货态——展示 `PO-REPL-2026-0412 (REPLENISHMENT PO CREATED)` 联动 `product_facilities` 与 `work_effort_good_standards` 自动补库 `+$11,400.00 CAD`。*
+
 ---
 
 ## 5.2 移动端离线外勤 App（`NO PRICING` 全角色隔离）
@@ -100,6 +105,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P6 跨区井场 GPS 电子围栏偏离 518km 拦截与跨区说明必填态](./assets/129-mobile-p6-gps-geofence-mismatch.png)
 *图 5-4d：移动端 P6 GPS 电子围栏异常态——展示 `518 km > 50 km` 偏离告警、`agreement_geographical_appls: OUT_OF_FENCE`、`requires_p1_override = true` 与跨区应急派工必填框，严守 `NO PRICING`。*
+
+- **技师实干工时打卡与 SRT 超时自动拆解（`time_entries × standard_repair_times`）**：技师开启 **「记录实干工时 (`time_entries`)」** 后，移动端自动将 `Clock-In 08:15 → Clock-Out 10:33` 实干 `2.3 HRS` 拆解为 `标准 SRT: 1.5 HRS (AUTO)` 与 `极寒超额: +0.8 HRS (EX_COLD_WEATHER_EXTRACTION · 待附件核验)`，全程仅展示工时维度，严守移动端 `NO PRICING` 隔离。
+
+![移动端 P6 实干工时 time_entries 打卡与 SRT 超时自动拆解态](./assets/133-mobile-p6-time-entries-srt-breakdown.png)
+*图 5-4e：移动端 P6 实干工时拆解态——展示 `WE-2026-0918` 的 `2.3 HRS` 自动拆分为 `1.5 HRS` 标准 SRT 与 `+0.8 HRS` 极寒例外超额，全程零金额泄露。*
 
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*

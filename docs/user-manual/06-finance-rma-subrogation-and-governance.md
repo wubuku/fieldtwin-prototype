@@ -113,6 +113,11 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 ![P9 运行跨租户 FORCE RLS 隔离与乐观锁探针自检通过](./assets/102-p9-rls-isolation-probe.png)
 *图 6-4e：P9 跨租户 RLS 隔离与乐观锁探针结果——确认 `81 / 81 TABLES VERIFIED`、`0 rows leaked` 与 `HTTP 412 Precondition Failed` 乐观锁防并发覆写均正常工作。*
 
+5. **Phase-2 IoT CAN-Bus 遥测小时表接入与倒拨防舞弊校验（`fixed_asset_meters`）**：P9 点击 **「模拟 IoT CAN-Bus 遥测倒拨检测」**，可验证当权威 CAN-Bus 遥测（`source_type = 'IOT_CANBUS'`）已上报 `1,842.4 HRS` 时，任何人工提交的异常低读数（`1,210.0 HRS · MANUAL_OCR · -632.4 HRS`）都会立即触发红色 **`METER_ROLLBACK_BLOCKED`** 硬拦截并推送 P1 异常审计队列（严守 P9 `NO PRICING`）。
+
+![P9 Phase-2 IoT CAN-Bus 遥测小时表与人工低读数倒拨拦截告警](./assets/131-desktop-p9-iot-canbus-rollback-alert.png)
+*图 6-4f：P9 Phase-2 IoT 遥测防舞弊校验——权威 CAN-Bus `1,842.4 HRS` 自动拦截人工低报 `1,210.0 HRS` 并返回 `METER_ROLLBACK_BLOCKED`，全程严守 `NO PRICING`。*
+
 ## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
 
 AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的后台 AI 预审与外部 MCP 工具暴露面（支持通过 `npm run mcp:server` 以零依赖 Stdio JSON-RPC 2.0 接入 Codex 等外部 Agent）：

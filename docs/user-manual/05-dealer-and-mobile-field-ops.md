@@ -36,6 +36,9 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 经销商门户越权改价被 guard_warranty_claim_dealer_mutation 触发器 403 拦截](./assets/113-desktop-p5-dealer-tamper-blocked.png)
 *图 5-1e：P5 安全异常路径——尝试越权修改核定金额时被 PostgreSQL `guard_warranty_claim_dealer_mutation()` 触发器返回 `TRIGGER BLOCKED 403` 硬拦截。*
 
+![P5 经销商门户在 15 天窗口内合法发起首次申诉 APPEALED](./assets/116-desktop-p5-15d-appeal-filed.png)
+*图 5-1f：P5 合法申诉 Happy Path——点击「发起 15 天申诉 (#WC-0874)」后，状态由 `REJECTED` 合法跃迁为 `APPEALED (1/1)`，只追加上传 `CLAIM_APPEAL_EVIDENCE` 暴雪封路通讯中断证明并自动推入 P10 仲裁队列。*
+
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
 P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
 - **基线态**：显示距第 3 档（`6.0%`）追溯悬崖仅差 `$80,000 CAD`（当前 YTD 净采购额 `$1.42M CAD`，进度 `94.7%`）。
@@ -85,8 +88,14 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P6 自有技师离线采证界面](./assets/16-mobile-p6-offline-capture.png)
 *图 5-4b：独立移动端 P6 自有技师离线采证视图（`390×844 @2x`），展示离线指示灯、多设备切换与现场照片采集，全程严格遵循 `NO PRICING`。*
 
+![移动端 P6 极寒语音听写、追加多图与服务车备件领用采证态](./assets/117-mobile-p6-voice-dictation-photos-truck.png)
+*图 5-4c：移动端 P6 极寒 `-26°C` 戴手套高频采证态——同时开启语音转文字听写（「停止录音」实时波形）、追加 2 张现场照片、开启 `工程车备件领用 (ItemIssuance · TRUCK-04 · BIN-A3)` 与 `极寒腐蚀覆写申请 (≤ -25°C)` 开关。*
+
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
-*图 5-5：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*
+*图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*
+
+![移动端 P6 3D 爆炸图 100% 展开与 ComAp 控制柜热点选件态](./assets/118-mobile-p6-3d-exploded-picker.png)
+*图 5-5b：移动端 P6 将 3D 爆炸滑块拉至 `100%` 展开态——清晰分离 12 组机身部件并点选 `#07 左侧机罩与 ComAp 控制柜`（提示 `ComAp 原厂穿透 · SRT 1.5 HRS · 必退 RETURN_REQUESTED`），单手即可完成精准选件。*
 
 ![移动端 P6 在管设备池台账与离线缓存列表](./assets/37-mobile-p6-assets-fleet.png)
 *图 5-6a：移动端 P6「设备池」标签页，展示经销商在管设备池（严禁译为车队）的铭牌序列号、双维时钟进度与 L0/L2/L3 离线包就绪态。*
@@ -171,6 +180,9 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 EU 免登录扫码 H5 大客户直采直派 OEM 总部](./assets/114-mobile-eu-house-account-oem-direct.png)
 *图 5-11e：移动端 EU 免登录 H5 与桌面端 100% 场景对齐——切换至「大客户直服」后直接识别 `CNRL-G250-2025-00412 (HOUSE_ACCOUNT_CARVEOUT)` 并一键直派 OEM 总部 `#WO-OEM-2026-308`，全程严守 `NO PRICING`。*
+
+![移动端 EU 免登录扫码 H5 超保设备自动生成付费维保报价](./assets/119-mobile-eu-out-of-warranty-paid-quote.png)
+*图 5-11f：移动端 EU 免登录 H5 超保场景——切换至「超保付费」后标红 `PH-G100-2022-51009 · 已超保·付费 · 2,180 / 2,000 (+180)`，一键点击生成付费维保报价 `#SQ-2026-4108` 且严格执行 `NO PRICING`。*
 
 ### 5.2.5 P11 移动仓库扫码质检：四态验真与即刻扣回触发
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。

@@ -165,4 +165,17 @@
 - [x] **R9-3（桌面端 P6 `/role/field-mobile` 移动离线仿真桥接页 · 图 `78`）**：补齐桌面端 17 条路由中最后 1 条无截图路由，展示极寒 `-28°C` 离线采证仿真框、`商业价格已屏蔽 · 离线优先` 与独立移动端 `mobile-app/` 能力映射，达成 **17/17（100%）桌面路由覆盖**。
 - [x] **R9-4（全局 `AgentAssistDrawer` 正向路径 `DRAFT_PREPARED` · 图 `79`）**：点击「1. 正常代做：生成协议修订 DRAFT（带 PDF 溯源）」展示 `fieldtwin_prepare_agreement_draft_diff` 生成 `v2`（§6.2 第 14 页逐字引文、98.5% 置信度、锁定 `DRAFT` 需人工签批），与图 `04`（越权直激拦截）和图 `44`（`412 STALE_ROW_VERSION`）构成完整 3 态闭环。
 - [x] **R9-5（AGT 条款溯源核验通过 `VERIFIED` Happy Path · 图 `80`）**：在 `/role/system-agent` 点击「核验通过 (`VERIFIED`)」，徽章跃迁为绿色 `VERIFIED · READY → ACTIVE` 并写入 `reviewed_by_user_login_id` 与 `reviewed_at`，与图 `15`（`PENDING_REVIEW`）和图 `50`（`HUMAN_OVERRIDDEN`）构成完整 3 态 HITL 闭环。
-- [x] **R9-6（全量验收、80 图审阅版重编与远程推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（80/80 零断链零孤儿）全绿，本地重编 80 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`。
+- [x] **R9-6（全量验收、80 图审阅版重编与远程推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（80/80 零断链零孤儿）全绿，本地重编 80 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，提交 `cf18641` 并推送至 `origin/main`。
+
+---
+
+## 12. Round 10 全交互控件 100% 穷尽收口（已完成 · 80 → 85 张实机截图 · 35 项 UX→DDL 闭环）
+
+以空杯心态对 `src/components/layout/AgentAssistDrawer.tsx`、`src/pages/RoleWorkspaces.tsx`、`src/pages/RebatesQuotaPage.tsx` 及 `mobile-app/src/App.tsx` 的全部 `data-testid` 与 `useState` 逐一交叉审计，收口最后 5 处已实现但尚未留图的交互动作（总计 **85 张实机截图**、**35 项 UX→DDL 核验**）：
+
+- [x] **R10-1（全局 `AgentAssistDrawer` 第 3 项铁律：`EXCEPTION_POLICY_DENIED` · 图 `81`）**：点击「3. 例外边界：极寒工时申请 `+1.2h > +0.8h` 上限」，`fieldtwin_adjudicate_warranty_claim` 拒绝覆写（`override_delta=$0`）并强制降级至 `PENDING_HUMAN_REVIEW`。
+- [x] **R10-2（全局 `AgentAssistDrawer` 第 4 项铁律：`APPEAL_POLICY_REJECTED` · 图 `82`）**：点击「4. 申诉拦截：对已申诉单据发起二次申诉 (1/1)」，`fieldtwin_prepare_claim_appeal_packet` 拦截 `MAX_APPEAL_COUNT_EXCEEDED`，至此 **AI 代做抽屉 5/5 项铁律动作 100% 全覆盖**。
+- [x] **R10-3（P9 租户 IT 治理连接器健康探活 Happy Path · 图 `83`）**：在 `/role/it-admin` 点击「探活连接器」返回 `已探活 · 142ms`，展示 `NetSuite ERP` / `Azure Entra SSO` 健康连通与 `81/81 FORCE RLS` 基线，与图 `14` 外协熔断态形成完整双态。
+- [x] **R10-4（`/rebates` 实时 Schema `v1.1.0` 可执行规则 JSON 审计面板 · 图 `84`）**：点击「可执行规则 JSON」展开带 `source_document_sha256` 指纹的 Schema `v1.1.0` 完整规则 JSON 与 `AgreementProductAppl`（`G100-T4F` / `BF-4LTHB7P` / `DEMO_UNIT`）SKU 净价资格卡片。
+- [x] **R10-5（P8 脱敏证据 ZIP 一键导出 · 图 `85`）**：在 `/role/oem-subrogation` 点击「导出脱敏证据 ZIP」切换为绿色 `已导出证据 ZIP`，补齐 P8 `EXPORT_ZIP` / `RECOVERY_APPROVED` / `DISPUTED_REQUEST_CORE` 3 动作全态闭环。
+- [x] **R10-6（全量验收、85 图审阅版重编与远程推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（85/85 零断链零孤儿）全绿，本地重编 85 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`。

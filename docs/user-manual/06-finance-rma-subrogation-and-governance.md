@@ -61,13 +61,21 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P8 一级配套原厂脱敏追偿门户：争议并要求寄回旧件（Exception Path）](./assets/33-desktop-p8-kubota-subrogation.png)
 *图 6-4b：P8 一级配套原厂（Kubota）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态，自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
 
-## 6.4 P9 租户 IT 治理：`FORCE RLS` 与外协账号即时熔断
+- **脱敏证据 ZIP 一键导出（Phase-1 邮件/离线协同模式）**：在未开通直连 EDI 的早期协同阶段，Kubota 追偿审核员在 `AWAITING_RECOVERY` 状态下点击右上角 **「导出脱敏证据 ZIP」**，按钮即时切换为绿色 **`已导出证据 ZIP`**，导出包内仅包含 `KB-V3800-FR09` 配件明细、故障码 `SPN-157 FMI-18` 与 `1,842.4 HRS` 小时表 OCR 证据，严格剔除主机厂返利、经销商结算价与人工覆写额。
+
+![P8 一级配套原厂脱敏证据 ZIP 一键导出态](./assets/85-desktop-p8-kubota-export-sanitized-zip.png)
+*图 6-4c：P8 脱敏证据 ZIP 导出态——点击导出后按钮切换为绿色 `已导出证据 ZIP`，在 `AWAITING_RECOVERY` 状态下完成离线脱敏取证包下载，全程坚守 `NO PRICING` 与 `OEM_INTERNAL` 隔离边界。*
+
+## 6.4 P9 租户 IT 治理：`FORCE RLS`、连接器探活与外协账号即时熔断
 
 P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_id` 内，与 SaaS 平台运维（OPS）完全物理隔离：
 
-1. **安全底盘健康度总览**：集中核验 `81 / 81` 租户表启用读写分离 `FORCE RLS`（324 条离散策略，`0 FOR ALL`）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态。
-2. **连接器探活**：实时检测 NetSuite ERP、Azure Entra SSO（SAML 2.0）等外部集成延迟与连通性。
+1. **安全底盘健康度总览**：集中核验 `81 / 81` 租户表启用读写分离 `FORCE RLS`（324 条离散策略，`0 FOR ALL`）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态（`28 TESTS`）。
+2. **连接器健康探活（Happy Path）**：点击右上角 **「探活连接器」** 后，按钮即时刷新为 **`已探活 · 142ms`**，实时呈现 `NetSuite ERP (AR / Credit Memo) 在线 · 延迟 180ms`、`Azure Entra SSO (SAML 2.0) 已连接`，以及 Phase-2 规划中的 `Kubota Subrogation EDI（暂用 ZIP 导出）` 与 `Generator Telematics IoT（暂走 OCR）` 状态。
 3. **外协账号即时熔断（Exception Path）**：若某名外部承包商技师（如 `user_login_id=sub_tech_09`）离场或出现异常访问，P9 点击 **「模拟熔断外协账号」** 即可将 `user_logins.enabled` 置为 `N`，该账号的所有离线同步与 API 请求将在 PostgreSQL RLS 层立即返回 `403` 拒绝访问（见第 01 章图 1-3）。
+
+![P9 租户系统管理员单租户 FORCE RLS 健康基线与连接器探活（142ms）](./assets/83-desktop-p9-it-admin-connectors-healthy.png)
+*图 6-4d：P9 租户 IT 治理 Happy Path 基线态——点击「探活连接器」后返回 `已探活 · 142ms`，右侧展示 NetSuite ERP 与 Azure Entra SSO 健康连通状态，左侧展示 `81/81 FORCE RLS`、V5.4 R41 规范模型与 `12 TRIGGERS` 安全底盘，与第 01 章图 1-3 外协熔断态构成完整双态闭环。*
 
 ## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
 

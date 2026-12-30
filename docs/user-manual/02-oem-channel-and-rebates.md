@@ -73,3 +73,10 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 
 ![阶梯返利推演器：超额累进 INCREMENTAL 与达额缺台 min_units 门控拦截](./assets/73-desktop-rebate-incremental-units-shortfall.png)
 *图 2-6：`INCREMENTAL` 超额累进与 `min_units` 台数双门控——即使年度净采购额 `$1,540,000 CAD` 已越过 `$1.50M` 门槛，因累计仅 `18 < 20 台`，系统仍锁定第 2 档（`4.0%`，超额累进应计 `$46,600.00 CAD`）并明确提示 `仍需补齐 2 台整机解锁下一档`。*
+
+5. **独家代理治理条款、`AgreementProductAppl` SKU 资格与可执行规则 JSON 实时审计**：
+   - 在推演台底部「独家代理治理条款与例外口径」卡片中，业务与法务人员可直接核对三大硬口径（大客户直采 `50%` 计入配额 / `3%` 分佣 / 返利剔除、最低常备备件 `$84.2K / $75K CAD` 达标状态、30 天宽限期 `100%` 补差保独家），以及基于 V5.4 `AgreementProductAppl` 的协议版本 SKU 专属净价与返利资格清单（如 `G100-T4F` `$38,500 CAD` 计入返利、`BF-4LTHB7P` `$29,800 CAD` 计入返利、`DEMO_UNIT` 展车剔除返利）。
+   - 点击右上角 **「可执行规则 JSON」** 按钮，即可就地展开与当前推演器实时联动的 **Schema `v1.1.0` 完整可执行规则 JSON**（含 `source_document_sha256`、`tier_calc_method`、`tiers`、`exclusivity_quota` 与 `warranty_policy`），实现「纸面合同条款 ↔ 结构化可执行规则 ↔ 实时推演结果」三方 100% 透明可审计。
+
+![返利治理卡片与实时可执行规则 Schema v1.1.0 JSON 审计面板](./assets/84-desktop-rebate-rule-json-audit.png)
+*图 2-7：点击「可执行规则 JSON」展开的实时审计视图——上方呈现独家代理治理条款与 `AgreementProductAppl`（`G100-T4F` / `BF-4LTHB7P` / `DEMO_UNIT`）SKU 净价与返利资格，下方实时输出带 `source_document_sha256` 指纹的 Schema `v1.1.0` 可执行规则 JSON。*

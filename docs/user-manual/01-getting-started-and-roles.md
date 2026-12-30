@@ -64,7 +64,13 @@ FieldTwin 在设计之初就确立了不可逾越的**四方职责边界**，既
 ![AI 审核前代做助手抽屉与铁律拦截演示](./assets/04-desktop-agent-assist-drawer.png)
 *图 1-4b：Exception Path 演示——当测试「2. 越权测试：尝试直接激活 ACTIVE」时，确定性引擎立即返回 `FORBIDDEN_DIRECT_ACTIVATION` 红色拦截，强制状态留在 `DRAFT` 并要求 P2/P10 人工签批。*
 
-- **并发乐观锁契约（`412 PRECONDITION_FAILED / STALE_ROW_VERSION`）**：除越权状态跃迁外，全局 AI 助手抽屉还提供第 5 项并发乐观锁测试，模拟携带陈旧 `expectedVersion=2` 对已推进至 `row_version=3` 的记录发起提交；系统立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 拒绝盲写覆盖（与业务状态冲突 `409 CONFLICT` 严格区分），确保 12 张可变核心聚合表在多审理员或 Agent 并发协作下零静默覆盖。
+![AI 代做助手第 3 项铁律：极寒工时超额 +1.2h > +0.8h 上限拦截](./assets/81-desktop-agent-drawer-block-overage.png)
+*图 1-4c：Exception Path 演示——点击「3. 例外边界：极寒工时申请 +1.2h > +0.8h 上限」后，`fieldtwin_adjudicate_warranty_claim` 严格执行 `EX_COLD_WEATHER_EXTRACTION` 规则的 `+0.80h` 硬性封顶，返回红色 `EXCEPTION_POLICY_DENIED`（`override_delta=$0`，基础核定 `$672.50 CAD`），并强制降级至 `PENDING_HUMAN_REVIEW` 交由人工签批。*
+
+![AI 代做助手第 4 项铁律：已申诉单据二次申诉 1/1 上限拦截](./assets/82-desktop-agent-drawer-block-appeal.png)
+*图 1-4d：Exception Path 演示——点击「4. 申诉拦截：对已申诉单据发起二次申诉 (1/1)」后，`fieldtwin_prepare_claim_appeal_packet` 校验协议 `max_appeal_count = 1`，立即返回红色 `APPEAL_POLICY_REJECTED`（`BLOCKED (MAX_APPEAL_COUNT_EXCEEDED)`），拒绝再次进入 `APPEALED` 状态。*
+
+- **并发乐观锁契约（`412 PRECONDITION_FAILED / STALE_ROW_VERSION`）**：除上述 4 项铁律外，全局 AI 助手抽屉还提供第 5 项并发乐观锁测试（至此 **5/5 项铁律演示全覆盖**），模拟携带陈旧 `expectedVersion=2` 对已推进至 `row_version=3` 的记录发起提交；系统立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 拒绝盲写覆盖（与业务状态冲突 `409 CONFLICT` 严格区分），确保 12 张可变核心聚合表在多审理员或 Agent 并发协作下零静默覆盖。
 
 ![AI 代做助手第 5 项铁律：412 STALE_ROW_VERSION 乐观锁并发冲突拦截](./assets/44-desktop-agent-412-optimistic-lock.png)
 *图 1-5：点击「5. 并发乐观锁：陈旧版本提交」后，确定性接口校验 `expectedVersion=2 ≠ DB row_version=3`，立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 并要求刷新最新快照后重试。*

@@ -35,6 +35,11 @@
 ![P5 经销商服务经理协作只读视角联查质保工作台](./assets/90-desktop-p5-warranty-dealer-scoped.png)
 *图 3-1d：跨角色权限隔离（P5 经销商服务经理）——保留本经销商协议净价与 SRT 核定明细可见性，同时在页面顶部与底部显式锁定人工覆写与贷项单签发权限。*
 
+- **质保与渠道总监二线四眼复核视角（P10 联查 `/warranty`）**：当 P10 售后总监从复核队列下钻 `/warranty` 核查超 `$250 CAD` 例外工单时，顶部呈现绿色二线四眼复核横幅（`second_approved_by_user_login_id ≠ P1`），与 P1（图 3-1a）、P11（图 3-1c）、P5（图 3-1d）共同完成 `/warranty` 全部 4 类授权角色的 100% 权限视图闭环。
+
+![P10 质保总监在 /warranty 页面的二线四眼复核权限视角](./assets/93-desktop-p10-warranty-foureyes-view.png)
+*图 3-1e：跨角色权限隔离（P10 质保总监）——顶部绿色四眼复核横幅明确标示超 `$250 CAD` 联合终审权与 `second_approved_by_user_login_id ≠ P1` 数据库硬约束。*
+
 ## 3.2 四类典型理赔单场景走查（3D 拆单 / Co-OEM 穿透 / L0 冷启动兜底 / 极寒覆写结案）
 
 在左侧顶部案件选择器中，P1 审核员可切换系统内置的 5 类代表性油田理赔工单，覆盖从 L3 3D 数字孪生到 L0 无 BOM 冷启动、以及外购发动机原厂穿透的完整业务谱系：
@@ -141,6 +146,9 @@
 
 - **四眼硬约束**：数据库与引擎双重校验 `second_approved_by_user_login_id ≠ reviewed_by_user_login_id`，同一人绝不可既做初审又做复核。
 - **三态审核操作**：P10 可对升级单据执行 **`待复核 (PENDING)` → `核准特批 (APPROVED)`** 或 **`驳回要求补证 (REJECTED_NEEDS_EVIDENCE)`**；驳回后单据自动回退并记录不可变的驳回原因与证据缺口清单。
+
+![P10 质保总监四眼复核工作台（初始态：待二线复核 PENDING）](./assets/95-desktop-p10-director-pending.png)
+*图 3-10：P10 质保总监四眼复核队列初始态（`待二线复核`），展示超阈值例外单 `OVR-2026-0118` 与 `P10 ≠ P1 · PASS` 约束预检。*
 
 ![P10 质保总监四眼复核工作台（Happy Path：二线核准通过）](./assets/46-desktop-p10-director-approved.png)
 *图 3-10a：P10 质保总监四眼复核 Happy Path——校验 `P10 ≠ P1 · PASS` 后点击「总监复核通过」，单据跃迁为 `二线已核准`，正式放行超 `$250 CAD` 例外覆写。*

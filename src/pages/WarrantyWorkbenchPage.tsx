@@ -70,6 +70,20 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
         </div>
       </header>
 
+      {persona.id === 'p10' && (
+        <div
+          className="flex items-center gap-2.5 rounded-[8px] border border-moss/35 bg-moss-bg/60 px-4 py-2.5 text-xs text-ink"
+          data-testid="p10-director-warranty-banner"
+        >
+          <Eye className="h-4 w-4 shrink-0 text-moss" />
+          <span>
+            {isZh
+              ? '当前为质保与渠道总监（P10）二线四眼复核视角：具备超 $250 CAD 例外特批（如 EX_EMERGENCY_NO_PREAUTH）联合终审权，数据库强约束 second_approved_by_user_login_id ≠ P1。'
+              : 'Viewing as Warranty Director (P10 · Four-Eyes Co-Sign): authorized to co-sign > $250 CAD exceptions (e.g. EX_EMERGENCY_NO_PREAUTH), enforced by DB constraint second_approved_by_user_login_id ≠ P1.'}
+          </span>
+        </div>
+      )}
+
       {isReadOnlyRole && (
         <div className="flex items-center gap-2.5 rounded-[8px] border border-amber-signal/35 bg-amber-tint px-4 py-2.5 text-xs text-ink">
           <Eye className="h-4 w-4 shrink-0 text-amber-signal" />

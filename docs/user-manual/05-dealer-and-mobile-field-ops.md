@@ -135,8 +135,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 EU 终端用户零登录扫码 H5 界面](./assets/19-mobile-eu-qr.png)
 *图 5-10：移动端 EU 零登录扫码 H5 视图，展示设备铭牌状态与点击「一键停机报修派单」后生成的工单反馈。*
 
+![桌面端 EU 免登录门户交付前待签收 PDI 启保态](./assets/96-desktop-eu-qr-pdi-pending.png)
+*图 5-11a：桌面端 EU 免登录门户（`/role/end-user-qr`）交付前待签收态——高亮展示「签署 PDI 交付启保」与「一键停机报修派单」双动作入口，签收后正式锁定 24 月 / 2,000h 质保时钟。*
+
 ![桌面端 EU 免登录查保与停机报修门户](./assets/34-desktop-eu-qr-desktop.png)
-*图 5-11：桌面端 EU 免登录门户（`/role/end-user-qr`），展示完整 `250h / 500h / 1000h` 维保履历及一键触发停机派单 `#WO-2026-9914` 的确认回执。*
+*图 5-11b：桌面端 EU 完成 PDI 签收并点击停机报修后的确认回执态（`PDI 已签收 · 已派单 #WO-2026-9914 (DISPATCHED)`），附完整 `250h / 500h / 1000h` 维保履历。*
 
 ### 5.2.5 P11 移动仓库扫码质检：四态验真与即刻扣回触发
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。
@@ -148,5 +151,8 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P11 仓库扫码质检判定 INSPECTION_ON_HOLD 挂起送实验室复检](./assets/91-mobile-p11-rma-inspection-on-hold.png)
 *图 5-12b：移动端 P11 选中 `INSPECTION_ON_HOLD` 后的实验室挂起态——提交验真结果并暂缓财务扣回，等待台架拆检最终定责（见第 6 章图 6-3a/6-3b）。*
 
+![移动端 P11 仓库扫码质检判定 NO_FAULT_FOUND 触发 DEBIT_MEMO 扣回告警](./assets/97-mobile-p11-rma-no-fault-clawback.png)
+*图 5-12c：移动端 P11 选中 `NO_FAULT_FOUND`（检测无故障）后的异常扣回态——自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列且手持端严格遵循 `NO PRICING` 屏蔽金额。*
+
 ![移动端 P11 仓库扫码质检判定 NON_OEM_PART 触发 DEBIT_MEMO 扣回告警](./assets/52-mobile-p11-rma-non-oem-clawback.png)
-*图 5-12c：移动端 P11 点击 `NON_OEM_PART` 后的异常扣回态——立即弹出红色告警确认已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列，同时在手持端严格隐藏扣回金额。*
+*图 5-12d：移动端 P11 点击 `NON_OEM_PART`（非原厂副厂件）后的异常扣回态，与图 5-12a/b/c 共同实现移动端 RMA 全部 4 种验真枚举（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）100% 闭环覆盖。*

@@ -184,6 +184,27 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
         </div>
       </header>
 
+      {(persona.id === 'p7' || persona.id === 'p12' || persona.id === 'p3') && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/35 bg-amber-tint/70 px-4 py-2.5 text-xs text-ink"
+          data-testid="rebates-role-scope-banner"
+        >
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-signal" />
+            {persona.id === 'p3'
+              ? isZh
+                ? '当前为财务结算与对账经理（P3）返利预提审计视图：用于核对 FY26 返利计提基数、退货冲销 DEBIT_MEMO 与 ERP Outbox 入账口径。'
+                : 'Viewing as OEM Finance Controller (P3): audit FY26 rebate accrual base, return DEBIT_MEMO clawbacks, and ERP Outbox posting alignment.'
+              : isZh
+                ? `当前为${persona.roleZh}（${persona.code}）经销商本组织 RLS 只读沙盒：仅可见 PowerHaus 签约条款与自有采购台账，可进行补单/退货试算，无权修改协议规则或签发贷项单。`
+                : `Viewing as ${persona.roleEn} (${persona.code}) — Dealer-Scoped RLS Sandbox: restricted to PowerHaus contractual terms & own purchase ledger; simulation only, rule edits & Credit Memo issuance locked.`}
+          </span>
+          <Badge tone="amber">
+            {persona.id === 'p3' ? 'FINANCE AUDIT' : 'DEALER RLS · READ-ONLY'}
+          </Badge>
+        </div>
+      )}
+
       {hasSimulatedReturnClawback && (
         <div
           className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg/80 px-4 py-3 text-xs text-crimson"

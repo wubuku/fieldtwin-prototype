@@ -80,3 +80,8 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 
 ![返利治理卡片与实时可执行规则 Schema v1.1.0 JSON 审计面板](./assets/84-desktop-rebate-rule-json-audit.png)
 *图 2-7：点击「可执行规则 JSON」展开的实时审计视图——上方呈现独家代理治理条款与 `AgreementProductAppl`（`G100-T4F` / `BF-4LTHB7P` / `DEMO_UNIT`）SKU 净价与返利资格，下方实时输出带 `source_document_sha256` 指纹的 Schema `v1.1.0` 可执行规则 JSON。*
+
+- **跨角色组织隔离视角（P7 经销商老板 / P12 财务 / P3 原厂财务访问 `/rebates`）**：当经销商老板（P7）或财务主管（P12）进入 `/rebates` 进行补单与退货推演时，页面顶部自动弹出琥珀色 **`DEALER RLS · READ-ONLY`** 隔离横幅，明确限定仅可见本组织（PowerHaus）签约条款与自有采购台账，允许自由试算但严禁修改协议规则或签发贷项单。
+
+![P7 经销商老板在 /rebates 页面的本组织 RLS 只读沙盒视角](./assets/94-desktop-p7-rebates-dealer-sandbox.png)
+*图 2-6：经销商老板（P7）访问 `/rebates` 时的 `DEALER RLS · READ-ONLY` 本组织只读沙盒视图，与原厂渠道总监（P2）全局管理视图形成清晰的租户组织边界。*

@@ -185,3 +185,8 @@
 ### 第 11 轮空杯终极全分支闭环与可重复构建技能升级（R11：`87 → 92` 图 + SKILL 同步）
 - [x] **R11-1 · 全状态去重与 5 个高价值缺失分支补录（`88`–`92`）**：逐视图反查全部 `React.useState` 分支并肉眼比对历史截图，剔除重复态、将第 `14` 张 P9 熔断图升级为无裁切全页视图，同时补录 5 张零重复实机状态图——P8 Kubota 真实争议退回旧件态（`88`，`DISPUTED_REQUEST_CORE`，修正原图 33 实为 `AWAITING_RECOVERY` 基线的图注偏差）、P5 点击登记 RMA 发运后进入 `RETURN_IN_TRANSIT · UPS 1Z999AA101` 态（`89`）、P5 经销商协作视角联查 `/warranty`（`90`，与 P1/P11 构成同一工作台三重权限对比）、移动端 P11 实验室挂起复检 `INSPECTION_ON_HOLD`（`91`）及移动端 P6 外协技师「设备台账」单机隔离视图（`92`，仅 1 台已派工设备 `PH-G100-2024-88412`）；同步修正第 5 章 `/role/end-user` → `/role/end-user-qr` 路由拼写偏差。
 - [x] **R11-2 · 可重复手册构建技能升级（`.agents/skills/build-user-manual/SKILL.md`）**：同步更新仓库内置 `build-user-manual` SKILL，完整固化文首两栏可点击目录（`#doc-toc`）、章节 `↑ 返回目录`、原生 PDF 书签大纲（`outline=True`）、6 项自动门禁校验以及 Playwright 无头浏览器双端截图采集标准。
+
+### 第 12 轮跨角色视图补齐、四态枚举闭环与 35/35 可执行 DDL（R12：`92 → 97` 图）
+- [x] **R12-1 · 补齐 `/warranty`（P10）与 `/rebates`（P7/P12/P3）跨角色权限横幅**：在 `WarrantyWorkbenchPage.tsx` 为 P10 质保总监新增二线四眼复核绿色横幅（`second_approved_by_user_login_id ≠ P1`），在 `RebatesQuotaPage.tsx` 为 P7/P12 经销商与 P3 财务新增 `DEALER RLS · READ-ONLY` / `FINANCE AUDIT` 角色隔离横幅，并补录 `93`（P10 `/warranty`）与 `94`（P7 `/rebates`）实机截图。
+- [x] **R12-2 · 补齐最后 3 个状态枚举分支（`95`–`97`）**：补录 P10 四眼队列初始待审态（`95`，完成 `PENDING / APPROVED / REJECTED_NEEDS_EVIDENCE` 3/3 闭环）、桌面端 EU 交付前待签收 PDI 启保态（`96`）与移动端 P11 `NO_FAULT_FOUND` 无故障扣回态（`97`，完成移动端 RMA 4/4 枚举全闭环）。
+- [x] **R12-3 · 35/35 可执行 DDL 全闭环**：新增独立平台控制面脚本 `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`（`platform_support_elevations` + 30 分钟硬约束 + `guard_platform_support_elevation_mutation()` 不可变守卫），在不污染 81 张租户 `FORCE RLS` 表的前提下实现 UX→DDL 35/35 项全数可执行落地。

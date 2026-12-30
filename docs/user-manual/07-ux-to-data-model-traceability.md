@@ -40,11 +40,11 @@
 | 32 | 全局 AI 代做助手 5/5 铁律闭环（含 `DRAFT_PREPARED`、越权直激、极寒超额 `+1.2h > +0.8h` `EXCEPTION_POLICY_DENIED`、二次申诉 `1/1` `APPEAL_POLICY_REJECTED`、`412 STALE_ROW_VERSION`）与桌面端 P6 移动离线桥接页（`/role/field-mobile`） | `fieldtwin_prepare_agreement_draft_diff` / `fieldtwin_adjudicate_warranty_claim` / `fieldtwin_prepare_claim_appeal_packet` + RBAC 17/17 全路由守卫 | `agent_runs`, `agreement_versions` (`status_id='DRAFT'`, `clause_provenance_json`), `rule_evaluation_logs` | **已落地** |
 | 33 | `/rebates` 独家代理治理卡片、`AgreementProductAppl` SKU 专属净价/返利资格与实时 Schema `v1.1.0` 可执行规则 JSON 审计面板 | `03-sample-agreement-rule.json`（Schema `v1.1.0` 与推演器实时同步） | `agreement_versions` (`rule_json`, `source_document_sha256`), `agreement_product_appls` | **已落地** |
 | 34 | P8 脱敏证据 ZIP 一键导出（`AWAITING_RECOVERY`）与 P9 外部连接器实时探活（`NetSuite ERP` / `Azure Entra SSO`） | Phase-1 脱敏导出契约 + 连接器健康探针 | `data_resources` (`visibility_scope != 'OEM_INTERNAL'`), `erp_sync_outbox` | **已落地** |
-| 35 | OPS 平台运维默认零业务数据权限基线与 30 分钟限时提权工单审计（`TICKET-2026-0412`） | 平台控制面限时会话 | **见 7.2 节 Phase-2 平台控制面增量建议** | **Phase-2 规划** |
+| 35 | OPS 平台运维默认零业务数据权限基线与 30 分钟限时提权工单审计（`TICKET-2026-0412`） | 平台控制面限时会话 | `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`：`platform_support_elevations`（`chk_elevation_max_30m`、`READ_ONLY_AUDIT`、`guard_platform_support_elevation_mutation()` 只追加守卫） | **已落地（独立控制面 DDL）** |
 
 ## 7.2 走查发现的唯一数据模型增量建议（Phase-2 平台控制面）
 
-在全量 35 项 UX 反推核验中，**34/35 项业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，无任何租户业务表缺口。
+在全量 35 项 UX 反推核验中，**34/35 项租户业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，第 35 项平台控制面提权审计表也已以独立可执行 DDL（`docs/architecture/04b-platform-control-plane-ddl-phase2.sql`）落地，实现 **35/35 全链路可执行 DDL 闭环**。
 
 唯一识别出的增量项为 **OPS 平台运维 30 分钟限时提权审计记录**（对应 UI 中的 `TICKET-2026-0412` 开关）：
 
@@ -63,5 +63,5 @@
 
 - **TypeScript 静态检查**：`npm run typecheck` 通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**92 张真实无头浏览器交互截图**（桌面端 73 张含 **17/17 全路由 100% 覆盖** 与北美英文双语验证图 + 移动端 19 张含 **移动端 EN 双语** 与 **新建离线草稿 `OF-2026-023` 入队闭环**，覆盖全部 15 类主体、13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活健康基线/外协熔断双态、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、`INCREMENTAL` 与 `min_units` 双门控、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决与 OPS 默认零权限/提权双态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**97 张真实无头浏览器交互截图**（桌面端 77 张含 **17/17 全路由 100% 覆盖** 与北美英文双语验证图 + 移动端 20 张含 **移动端 EN 双语** 与 **新建离线草稿 `OF-2026-023` 入队闭环**，覆盖全部 15 类主体、13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活健康基线/外协熔断双态、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、`INCREMENTAL` 与 `min_units` 双门控、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决与 OPS 默认零权限/提权双态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

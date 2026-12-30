@@ -257,6 +257,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
     | 'normal'
     | 'missing_weather'
     | 'stock_expired'
+    | 'hours_expired'
     | 'comeback'
     | 'late_submission'
     | 'appeal_limit'
@@ -294,7 +295,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
       evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
         claim_number: scenario.claimNumber,
         months_elapsed: scenario.monthsElapsed,
-        hours_logged: simMode === 'no_maintenance_log' ? 1842 : scenario.hoursLogged,
+        hours_logged:
+          simMode === 'hours_expired'
+            ? 2140
+            : simMode === 'no_maintenance_log'
+              ? 1842
+              : scenario.hoursLogged,
         stock_wait_months: effectiveStockWaitMonths,
         days_since_repair_completion: simMode === 'late_submission' ? 45 : 7,
         has_maintenance_log: simMode === 'no_maintenance_log' ? false : undefined,
@@ -528,7 +534,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             {([
               { id: 'normal' as const, label: isZh ? '正常基线' : 'Baseline' },
               { id: 'missing_weather' as const, label: isZh ? '缺气象日志（门禁拦截）' : 'No Weather Log' },
-              { id: 'stock_expired' as const, label: isZh ? '超库龄 12m（双时钟过保）' : '12m Stock Expired' },
+              { id: 'stock_expired' as const, label: isZh ? '超库龄 12m（日历过保）' : '12m Stock Expired' },
+              { id: 'hours_expired' as const, label: isZh ? '超工时 2,140h（小时过保）' : '2,140h Clock Expired' },
               { id: 'comeback' as const, label: isZh ? '60d/200h 返修命中' : 'Comeback Hit' },
               { id: 'late_submission' as const, label: isZh ? '迟报 45d > 30d 窗口' : 'Late 45d > 30d' },
               { id: 'appeal_limit' as const, label: isZh ? '二次申诉超限 (1/1)' : '2nd Appeal Blocked' },
@@ -585,6 +592,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   {isZh
                     ? `拦截：在库 12.0m 超出 6.0m 宽限期，有效日历时钟 24.3m > 24.0m → ${engineEval.verdict}（核定额 $0.00）。`
                     : `BLOCKED: 12.0m stock wait exceeds 6.0m grace → effective clock 24.3m > 24.0m → ${engineEval.verdict} ($0.00).`}
+                </span>
+              )}
+              {simMode === 'hours_expired' && (
+                <span>
+                  {isZh
+                    ? `小时表时钟先到过保：日历 18.3m ≤ 24.0m 仍在保，但运行小时 2,140.0h > 2,000h（whichever_comes_first=true）→ ${engineEval.verdict}（核定额 $0.00）。`
+                    : `HOUR CLOCK EXPIRED FIRST: Calendar 18.3m ≤ 24.0m PASS, but 2,140.0h > 2,000h (whichever_comes_first=true) → ${engineEval.verdict} ($0.00).`}
                 </span>
               )}
               {simMode === 'comeback' && (
@@ -761,6 +775,11 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                 rawDetail = isZh
                   ? '在库 12.0 月超出 6.0 月宽限期 → 有效日历时钟 24.3 个月 > 24.0 个月（过保拒赔）'
                   : '12.0m stock wait exceeds 6.0m grace → effective clock 24.3m > 24.0m (EXPIRED)';
+              } else if (simMode === 'hours_expired' && item.ruleId === 'CHK-02') {
+                itemPassed = false;
+                rawDetail = isZh
+                  ? '运行小时 2,140.0 HRS > 2,000 HRS 上限（日历 18.3 月仍在保，按先到为准过保拒赔）'
+                  : '2,140.0 HRS > 2,000 HRS limit (calendar 18.3m still valid; whichever_comes_first EXPIRED)';
               } else if (simMode === 'low_ocr_confidence' && item.ruleId === 'CHK-02') {
                 itemPassed = false;
                 rawDetail = isZh

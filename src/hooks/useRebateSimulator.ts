@@ -87,6 +87,8 @@ export interface UseRebateSimulatorResult {
   readonly toggleSimulatedReturnClawback: () => void;
   readonly hasSimulatedPartsRestock: boolean;
   readonly toggleSimulatedPartsRestock: () => void;
+  readonly hasSimulatedUnitShortfall: boolean;
+  readonly toggleSimulatedUnitShortfall: () => void;
   readonly quotaPacingMode: QuotaPacingMode;
   readonly setQuotaPacingMode: (mode: QuotaPacingMode) => void;
   readonly ledgerEntries: readonly LedgerEntry[];
@@ -122,6 +124,7 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
   const [hasSimulatedInvoice, setHasSimulatedInvoice] = useState<boolean>(false);
   const [hasSimulatedReturnClawback, setHasSimulatedReturnClawback] = useState<boolean>(false);
   const [hasSimulatedPartsRestock, setHasSimulatedPartsRestock] = useState<boolean>(false);
+  const [hasSimulatedUnitShortfall, setHasSimulatedUnitShortfall] = useState<boolean>(false);
   const [hasSimulatedHouseAccount, setHasSimulatedHouseAccount] = useState<boolean>(false);
   const [quotaPacingMode, setQuotaPacingMode] = useState<QuotaPacingMode>('SPRING_BREAKUP');
 
@@ -140,6 +143,19 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
         status: 'REVERSED',
       });
     }
+    if (hasSimulatedUnitShortfall) {
+      extras.push({
+        id: 'inv-sim-unit-shortfall',
+        date: '2026-12-27',
+        invoiceNo: 'INV-2026-1599 (SIM)',
+        model: 'Custom High-ASP Skid Swap (+$120K net, -5 units → 18 < 20 min_units)',
+        modelZh: '高单价定制撬装换型（净额 +$120K，台数 -5 → 18 台 < 20 台门槛）',
+        units: -5,
+        type: 'PURCHASE',
+        amountCad: 120_000,
+        status: 'SIMULATED',
+      });
+    }
     if (hasSimulatedInvoice) {
       extras.push({
         id: 'inv-sim-400k',
@@ -154,7 +170,7 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
       });
     }
     return [...extras, ...INITIAL_LEDGER_ENTRIES];
-  }, [hasSimulatedInvoice, hasSimulatedReturnClawback]);
+  }, [hasSimulatedInvoice, hasSimulatedReturnClawback, hasSimulatedUnitShortfall]);
 
   const netYtdCad = useMemo(
     () => ledgerEntries.reduce((sum, item) => sum + item.amountCad, 0),
@@ -240,6 +256,8 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     toggleSimulatedReturnClawback: () => setHasSimulatedReturnClawback((prev) => !prev),
     hasSimulatedPartsRestock,
     toggleSimulatedPartsRestock: () => setHasSimulatedPartsRestock((prev) => !prev),
+    hasSimulatedUnitShortfall,
+    toggleSimulatedUnitShortfall: () => setHasSimulatedUnitShortfall((prev) => !prev),
     quotaPacingMode,
     setQuotaPacingMode,
     ledgerEntries,

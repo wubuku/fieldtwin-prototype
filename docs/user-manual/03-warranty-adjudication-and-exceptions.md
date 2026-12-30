@@ -61,15 +61,16 @@
 ![极寒例外覆写开启与签发贷项单 SETTLED 不可变锁定态](./assets/27-desktop-warranty-cold-override-settled.png)
 *图 3-5：在气象日志齐全前提下开启极寒 `-28°C` 覆写并完成签发后，单据进入 `SETTLED` 终审锁定态并生成财务贷项单号。*
 
-## 3.3 确定性异常路径模拟器与十二大边界拦截（Exception Paths）
+## 3.3 确定性异常路径模拟器与十三大边界拦截（Exception Paths）
 
-在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 12 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
+在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 13 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
 
 | 模式 | 触发条件 | 确定性引擎裁决结果 | 人工/系统后续动作 |
 |------|----------|----------------------|-------------------|
 | **正常基线** | 双维在保、证据齐全、SRT 封顶 | `AUTO_APPROVED` / 一线可签批 | 生成结算单并推送 P3 账本 |
 | **极寒缺气象日志** | 申请 `EX_COLD_WEATHER_EXTRACTION` 额外工时，但缺少 `WEATHER_LOG` | 例外门禁 `3/4` 未通过，`eligible=false`，拒绝覆写（`override_delta = $0`） | 保持基础 SRT 核定额，提示经销商补传气象局温度证明 |
 | **在库超 6 月宽限** | `stock_wait_months > 6.0` | 触发出厂日起算倒扣，校验日历时钟是否超期 | 超期则转入 `AUTO_REJECTED` 并附精确超期天数 |
+| **小时表先到过保 (`2,140h > 2,000h`)** | 日历时钟仍在保（`18.3m ≤ 24.0m`），但运行小时 `2,140.0h > 2,000h`（`whichever_comes_first = true`） | `CHK-01` 保持绿勾、`CHK-02` 实时标红，裁决 `AUTO_REJECTED`（核定额 `$0.00`） | 拒赔并锁定核定额，仅允许经销商在 15 天内凭换表记录发起 1 次申诉 |
 | **60d/200h 返修命中** | 同一 `FixedAsset` + 同一 `Product` 60 天 / 200 小时内重复索赔 | 触发 `FLAG_FOR_HUMAN_REVIEW` / `PENDING_HUMAN_REVIEW` 风险标记 | 强制升级人工复核，禁止一线自动核准 |
 | **申诉达 1/1 上限** | 单据已使用 1 次申诉额度后再次提交申诉 | 触发 `MAX_APPEAL_COUNT_EXCEEDED` 硬拦截 | 拒绝再次进入 `APPEALED` 状态，维持终审结论 |
 | **R41 迟报拦截 (`45d > 30d`)** | `days_since_repair_completion (45) > claim_submission_window_days (30)` | Fail-Closed 触发 `PENDING_HUMAN_REVIEW`，禁止自动核准 | 阻断自动放款，强制转交人工复核是否具备不可抗力迟报理由 |
@@ -106,6 +107,9 @@
 
 ![P1 质保理赔分账路径：Stamford 外购发电机 MANUAL_SPLIT_CLAIM 人工拆单](./assets/70-desktop-p1-stamford-manual-split.png)
 *图 3-7g：切换至「Stamford 人工拆单」后，引擎命中 R41 `pass_through_oems[ALTERNATOR · Stamford]`（`MANUAL_SPLIT_CLAIM`），将外购发电机配件行标为穿透 `$0`（不计入整机厂赔付），同时独立核定保留人工费 `$187.50 CAD`。*
+
+![P1 质保理赔异常路径：小时表运行 2,140h 超出 2,000h 上限按先到为准过保拒赔](./assets/72-desktop-p1-hours-clock-expired.png)
+*图 3-7h：切换至「超工时 2,140h (小时过保)」后，日历时钟（`18.3m ≤ 24.0m`）保持 `CHK-01` 绿勾，而运行小时 `2,140.0h > 2,000h` 触发 `whichever_comes_first = true`，`CHK-02` 实时标红并裁决 `AUTO_REJECTED`（核定额 `$0.00`），与图 3-7b 日历超库龄过保构成双维时钟的完整双态闭环。*
 
 ## 3.4 15 天申诉窗口与 `APPEALED` 单次申诉机制
 

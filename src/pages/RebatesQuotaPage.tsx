@@ -60,6 +60,8 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     toggleSimulatedReturnClawback,
     hasSimulatedPartsRestock,
     toggleSimulatedPartsRestock,
+    hasSimulatedUnitShortfall,
+    toggleSimulatedUnitShortfall,
     quotaPacingMode,
     setQuotaPacingMode,
     ledgerEntries,
@@ -154,6 +156,18 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                 {t.rebates.simulateOrder}
               </>
             )}
+          </Button>
+
+          <Button
+            variant={hasSimulatedUnitShortfall ? 'amber' : 'secondary'}
+            size="md"
+            onClick={toggleSimulatedUnitShortfall}
+            data-testid="toggle-unit-shortfall-btn"
+          >
+            <AlertTriangle className="h-4 w-4" />
+            {hasSimulatedUnitShortfall
+              ? isZh ? '撤销达额缺台模拟' : 'Reset Units Shortfall'
+              : isZh ? '模拟达额缺台 (18<20台)' : 'Sim Spend Met / Units Short'}
           </Button>
 
           <Button

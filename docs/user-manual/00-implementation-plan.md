@@ -140,4 +140,16 @@
   1. **`high_value_cap`（图 `69`）**：演示 `approval_thresholds.auto_approve_max_amount = $1,500.00 CAD` 阻断自动核准（`$1,867.50 → PENDING_HUMAN_REVIEW / FIRST_LINE_P1`）并同步触发 `rma_required_above_part_cost = $250.00` 强制旧件返厂（`rma_required = true`）；
   2. **`manual_split_alternator`（图 `70`）**：演示 R41 `pass_through_oems[ALTERNATOR · Stamford]` 的 `MANUAL_SPLIT_CLAIM` 人工拆单路由——外购发电机配件行标为 `PASS_THROUGH`（原厂赔付 `$0`），同时独立核定保留人工费 `$187.50 CAD`；
   3. **`appeal_window_expired`（图 `71`）**：演示 `coverage_clock.appeal_window_days = 15` 逾期拦截——即使首次申诉额度未消耗（`appeal_count = 0`），超过 15 天（`21d > 15d`）仍返回 `eligible = false · APPEAL_WINDOW_EXPIRED`。
-- [x] **R7-C（全量验证、71/71 零断链检查、重编本地审阅版 HTML/PDF 与推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（71/71 零断链零孤儿）全部通过，本地重编 71 图离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，干净提交并推送至 `origin/main`。
+- [x] **R7-C（全量验证、71/71 零断链检查、重编本地审阅版 HTML/PDF 与推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（71/71 零断链零孤儿）全部通过，本地重编 71 图离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，提交 `7686f3b`。
+
+---
+
+## 10. Round 8 双态闭环终极收口（已完成 · 71 → 75 张实机截图 · 31 项 UX→DDL 闭环）
+
+再次以空杯心态对照全部 15 类角色、双维质保时钟、返利算法与离线/治理双态进行交叉走查，精准补齐 4 处真实功能与双态缺口（总计 **75 张实机截图**、**31 项 UX→DDL 核验**）：
+
+- [x] **R8-1（P1 双维质保时钟「小时表先到过保」分支 · 图 `72`）**：在 `AdjudicationVerdictPanel.tsx` 新增 `hours_expired` 仿真模式（运行小时 `2,140.0h > 2,000h` 而日历 `18.3m ≤ 24.0m` 仍在保），直观演示 `whichever_comes_first = true` 下 `CHK-01` 绿勾 / `CHK-02` 标红并裁决 `AUTO_REJECTED ($0.00)`，与图 `45` 日历超库龄过保构成双维时钟完整双态。
+- [x] **R8-2（`/rebates` `INCREMENTAL` 超额累进算法与「达额缺台」`min_units` 门控 · 图 `73`）**：在 `useRebateSimulator.ts` 与 `RebatesQuotaPage.tsx` 新增 `toggle-unit-shortfall-btn`（`INV-2026-1599 (SIM)` 高单价置换 `+$120K / -5 台` → 净额 `$1,540,000 ≥ $1,500,000` 但仅 `18 < 20 台`），配合 `INCREMENTAL` 切换唤醒 `nextTierUnitsDelta = 2`（`金额已达标，仍需补齐 2 台整机解锁下一档`），锁定第 2 档 `4.0%`（应计 `$46,600.00 CAD`）。
+- [x] **R8-3（移动端 P6 离线态下 `409 Conflict` 裁决暂存 `DRAFT` · 图 `74`）**：实机验证断网（`离线`）状态下裁决 `OF-2026-018` 小时表冲突后，冲突计数归零（`冲突 0`）且单据保持 `DRAFT / 就绪待传`（`已裁决·待联网上传`），与图 `68`（`Wi-Fi · SUBMITTED`）构成严格一致的离线/在线双态闭环。
+- [x] **R8-4（OPS 平台运维默认零业务数据权限基线态 · 图 `75`）**：实机留档 `/role/platform-ops` 未开启 `TICKET-2026-0412` 时的默认零权限基线（`默认零业务数据权限`、`临时工单提权会话 = 0`），与图 `35`（30 分钟限时只读提权态）构成完整治理双态。
+- [x] **R8-5（全量验收与 75 图审阅版重编）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（75/75 零断链零孤儿）全部通过，本地重编 75 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`。

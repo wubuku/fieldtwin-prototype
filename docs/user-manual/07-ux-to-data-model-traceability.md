@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（29 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（31 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -34,11 +34,13 @@
 | 26 | 大额直批阈值拦截（`>$1,500 CAD → PENDING_HUMAN_REVIEW`）与高值备件必退 RMA（`>$250`） | `approval_thresholds.auto_approve_max_amount`, `rma_required_above_part_cost` | `warranty_claims`, `claim_line_items`, `return_headers` | **已落地** |
 | 27 | R41 外购发电机人工拆单追偿（`ALTERNATOR · Stamford → MANUAL_SPLIT_CLAIM`） | `pass_through_oems[].routing_action = MANUAL_SPLIT_CLAIM` | `warranty_claims`, `claim_line_items`, `rule_evaluation_logs` | **已落地** |
 | 28 | 首次申诉超 15 天窗口拦截（`21d > 15d → APPEAL_WINDOW_EXPIRED`） | `evaluateAppealEligibility` (`appeal_window_days = 15`) | `warranty_claims` (`appeal_count`, `reviewed_at`) | **已落地** |
-| 29 | OPS 平台运维 30 分钟限时提权工单审计（`TICKET-2026-0412`） | 平台控制面限时会话 | **见 7.2 节 Phase-2 平台控制面增量建议** | **Phase-2 规划** |
+| 29 | 双维时钟「小时表先到过保」（`2,140h > 2,000h` 而日历 `18.3m ≤ 24.0m` 仍在保，`CHK-01` 绿 / `CHK-02` 红） | `evaluateWarrantyAdjudication` (`whichever_comes_first = true`) | `fixed_assets` (`latest_meter_hours`), `fixed_asset_meters`, `warranty_claims` | **已落地** |
+| 30 | `INCREMENTAL` 超额累进算法对比与「达额缺台」`min_units` 硬门控（`$1.54M ≥ $1.50M` 但 `18 < 20 台` 锁定第 2 档） | `evaluateRebateTier` (`calculation_mode = INCREMENTAL`, `min_units`, `nextTierUnitsDelta`) | `rebate_programs`, `rebate_tiers` (`min_units`), `rebate_accruals` | **已落地** |
+| 31 | OPS 平台运维默认零业务数据权限基线与 30 分钟限时提权工单审计（`TICKET-2026-0412`） | 平台控制面限时会话 | **见 7.2 节 Phase-2 平台控制面增量建议** | **Phase-2 规划** |
 
 ## 7.2 走查发现的唯一数据模型增量建议（Phase-2 平台控制面）
 
-在全量 29 项 UX 反推核验中，**28/29 项业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，无任何租户业务表缺口。
+在全量 31 项 UX 反推核验中，**30/31 项业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，无任何租户业务表缺口。
 
 唯一识别出的增量项为 **OPS 平台运维 30 分钟限时提权审计记录**（对应 UI 中的 `TICKET-2026-0412` 开关）：
 
@@ -57,5 +59,5 @@
 
 - **TypeScript 静态检查**：`npm run typecheck` 通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**71 张真实无头浏览器交互截图**（桌面端 57 张含 1 张北美英文双语验证图 + 移动端 14 张，覆盖全部 15 类主体、12 大确定性异常/升级路径、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试与小时表 409 冲突裁决清零）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**75 张真实无头浏览器交互截图**（桌面端 60 张含 1 张北美英文双语验证图 + 移动端 15 张，覆盖全部 15 类主体、13 大确定性异常/升级路径、`INCREMENTAL` 与 `min_units` 双门控、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决与 OPS 默认零权限/提权双态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

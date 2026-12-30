@@ -194,3 +194,13 @@
 ### 第 13 轮最终交互分支收口与移动端搜索 UX 修复（R13：`97 → 100` 图满分里程碑）
 - [x] **R13-1 · 移动端设备池搜索内联清除按钮修复（`mobile-app/src/App.tsx`）**：走查发现移动端搜索框在有匹配结果时缺少内联一键清除按钮（原仅在 0 结果时显示），已补充输入非空即显的「清除」按钮并通过移动端 `tsc --noEmit` 与生产构建。
 - [x] **R13-2 · 补齐最后 3 个未截屏交互分支达成 100 张零重复实机图（`98`–`100`）**：补录 P2 协议 `PROVENANCE_VERIFIED` 溯源已核验解锁激活中间闸门态（`98`，达成 `DRAFT / PROVENANCE_VERIFIED / ACTIVE` 3/3 闭环）、P4 切换 `G100-T4F` 柴油发电机 3D BOM 与 4 条时态 `ProductAssoc` 边（`99`）以及移动端 P6 设备池 `LH-750K` 实时搜索过滤与内联清除按钮态（`100`）。
+
+### 第 14 轮薄弱角色深度补强与 Phase-2 双护栏实机闭环（R14：`100 → 108` 图 · `38/38` UX→DDL 闭环）
+- [x] **R14-1 · 六大薄弱角色工作台交互深度补强（`src/pages/RoleWorkspaces.tsx`）**：逐一审计全部 14 个角色工作台的 `useState` 交互密度，针对偏薄弱的 6 个角色页面补齐真实业务与异常路径模拟：
+  - **P7 (`DealerExecView`)**：新增「独家代理保级与 30 天整改风险 / P12 `$75K` 备件库存联动 / 未核销贷项与借项单净额」三栏高管风控联动条（动态绑定 `$1.80M` 年度配额与 `+12.3% BUFFER`）；
+  - **P9 (`ItAdminConsoleView`)**：新增「运行跨租户 RLS 隔离探针」交互自检面板，实时演示 `SET LOCAL app.current_tenant_id` 跨租户与跨经销商返回 `0 rows leaked` 及 `HTTP 412 Precondition Failed` 乐观锁拦截；
+  - **P10 (`WarrantyDirectorView`)**：新增 `chk_override_four_eyes` 自批硬拦截测试（`P1 == P1 → SQLSTATE 23514 / HTTP 409`）及 `APPEAL-2026-0042 (#WC-2026-0874)` 重大争议申诉仲裁卡片（改判特批 / 维持原驳回）；
+  - **P12 (`DealerFinancePartsView`)**：将静态标签升级为可交互的仓车调拨单（`XFER-2026-0912 · inventory_transfers · row_version v1→v2`）与周期盘点差异登记（`PI-2026-Q4-PH01 → inventory_item_variances` 盘亏 `-1` 触发 `CMP-CTRL-IG200 BELOW MIN (5 < 6)`）；
+  - **EU (`EndUserQrView`)**：新增三场景切换器（`在保常规设备` / `超保 + 逾期保养 → 付费报价 #SQ-2026-4108` / `大客户直采 HOUSE_ACCOUNT_CARVEOUT → 直派 OEM 总部 #WO-OEM-2026-308`），全场景严守 `NO PRICING`；
+  - **OPS (`PlatformOpsView`)**：新增 Phase-2 控制面双重数据库硬护栏演练——超 30m 提权拦截（`chk_elevation_max_30m · SQLSTATE 23514`）与只读会话越权写入拦截（`guard_platform_support_elevation_mutation() · HTTP 403`），并同步渲染底部 `platform_support_elevations` 只追加审计流水表。
+- [x] **R14-2 · 8 张零重复新状态实机截图（`101`–`108`）与 `38/38` UX→DDL 闭环**：全量嵌入第 03/05/06/07 章并通过逐图视觉验收、0 断链/0 孤立校验及离线单文件 HTML/PDF 重新编译。

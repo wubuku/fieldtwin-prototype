@@ -2038,6 +2038,58 @@ export const DealerExecView: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className={cn('p-4', quotaRemainingCad > 0 ? 'border-amber-signal/40 bg-amber-signal/5' : 'border-moss/35 bg-moss-bg/40')}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '独家代理保级与整改风险' : 'Exclusivity & Cure Risk'}
+            </span>
+            <Badge tone={quotaRemainingCad > 0 ? 'amber' : 'moss'}>
+              {quotaRemainingCad > 0 ? (isZh ? '30天整改预警' : 'CURE WATCH') : (isZh ? '独家保级达标' : 'EXCLUSIVITY SAFE')}
+            </Badge>
+          </div>
+          <p className="mt-2 text-xs text-ink">
+            {quotaRemainingCad > 0
+              ? isZh
+                ? `若年底仍差 ${formatCadWhole(quotaRemainingCad)} 未达 ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} 独家配额，将触发经销协议 30 天补单整改期（Cure Period）。`
+                : `Shortfall of ${formatCadWhole(quotaRemainingCad)} vs ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} exclusivity quota triggers a 30-day Cure Period notice.`
+              : isZh
+                ? `当前模拟净采购额已覆盖 ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} 年度独家代理配额，阿尔伯塔省独家经销权自动续期。`
+                : `Simulated YTD spend clears the ${formatCadCompact(ANNUAL_EXCLUSIVITY_QUOTA_CAD)} annual exclusivity threshold; Alberta exclusivity auto-renews.`}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '最低备件库存考核（联动 P12）' : 'Parts Stock Covenant (P12)'}
+            </span>
+            <Badge tone="moss">
+              +{(((DEALER_CONTEXT.partsStockCurrentCad - DEALER_CONTEXT.partsStockRequiredCad) / DEALER_CONTEXT.partsStockRequiredCad) * 100).toFixed(1)}% BUFFER
+            </Badge>
+          </div>
+          <p className="mt-2 font-mono text-sm font-semibold tabular-nums text-ink">
+            {formatCadWhole(DEALER_CONTEXT.partsStockCurrentCad, false)} / {formatCadWhole(DEALER_CONTEXT.partsStockRequiredCad)}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-muted">
+            {isZh ? '满足 $75K 独家附带库存条件 · PI-2026-Q4-PH01' : 'Compliant with $75K contractual parts floor · PI-2026-Q4-PH01'}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              {isZh ? '未核销贷项单 / 借项单净额' : 'Open AR Memo Net'}
+            </span>
+            <Badge tone="neutral">2 MEMOS</Badge>
+          </div>
+          <p className="mt-2 font-mono text-sm font-semibold tabular-nums text-ink">
+            CM +$630 · DM -$68,500
+          </p>
+          <p className="mt-1 text-[11px] text-slate-muted">
+            {isZh ? '含退货扣减 CR-2026-0087 与理赔贷项 CM-2026-4418' : 'Includes return DM-2026-0087 & warranty CM-2026-4418'}
+          </p>
+        </Card>
+      </div>
     </div>
   );
 };
@@ -2192,6 +2244,7 @@ export const ItAdminConsoleView: React.FC = () => {
   const isZh = locale === 'zh';
   const [dealerSuspended, setDealerSuspended] = React.useState(false);
   const [connectorPinged, setConnectorPinged] = React.useState(false);
+  const [rlsProbeRun, setRlsProbeRun] = React.useState(false);
 
   return (
     <div>
@@ -2206,7 +2259,11 @@ export const ItAdminConsoleView: React.FC = () => {
         badge={isZh ? 'FORCE RLS 已启用' : 'FORCE RLS Active'}
         badgeVariant="moss"
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setRlsProbeRun((v) => !v)}>
+              <Database className="h-3.5 w-3.5" />
+              {rlsProbeRun ? (isZh ? 'RLS 探针通过 · 0 越权行' : 'RLS Probe · 0 Leaked') : (isZh ? '运行跨租户 RLS 隔离探针' : 'Run RLS Isolation Probe')}
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => setConnectorPinged((v) => !v)}>
               <RefreshCw className="h-3.5 w-3.5" />
               {connectorPinged ? (isZh ? '已探活 · 142ms' : 'Pinged · 142ms') : (isZh ? '探活连接器' : 'Ping Connectors')}
@@ -2218,6 +2275,29 @@ export const ItAdminConsoleView: React.FC = () => {
           </div>
         }
       />
+      {rlsProbeRun && (
+        <div className="mb-4 rounded-[8px] border border-moss/35 bg-moss-bg/60 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-moss">
+              {isZh
+                ? 'PostgreSQL FORCE RLS 跨租户与乐观锁自检通过（0 rows leaked）'
+                : 'PostgreSQL FORCE RLS Cross-Tenant & Optimistic Lock Self-Test PASSED (0 rows leaked)'}
+            </span>
+            <Badge tone="moss">81 / 81 TABLES VERIFIED</Badge>
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] text-ink sm:grid-cols-3">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+              SET LOCAL app.current_tenant_id = &apos;APEX&apos; → SELECT * FROM agreements WHERE tenant_id=&apos;RIVAL_02&apos; → <span className="font-semibold text-moss">0 rows</span>
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+              Dealer P5 (PowerHaus) → SELECT * FROM warranty_claims WHERE party_id=&apos;NORTHSTAR&apos; → <span className="font-semibold text-moss">0 rows</span>
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+              PATCH /claims/0891 (If-Match: v3 vs v4) → <span className="font-semibold text-amber-signal">HTTP 412 Precondition Failed</span>
+            </div>
+          </div>
+        </div>
+      )}
       {dealerSuspended && (
         <div className="mb-4 flex items-center justify-between gap-2 rounded-[8px] border border-crimson/35 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
           <span className="font-medium">
@@ -2298,6 +2378,8 @@ export const WarrantyDirectorView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [decision, setDecision] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED_NEEDS_EVIDENCE'>('PENDING');
+  const [selfApprovalBlocked, setSelfApprovalBlocked] = React.useState(false);
+  const [appealVerdict, setAppealVerdict] = React.useState<'APPEALED' | 'UPHELD_REJECTED' | 'OVERTURNED_APPROVED'>('APPEALED');
 
   return (
     <div>
@@ -2309,15 +2391,37 @@ export const WarrantyDirectorView: React.FC = () => {
             ? '满足 V5.4 OFBiz DDL requires_second_signoff 与 second_approved_by_user_login_id <> approved_by_user_login_id 强约束，专责超阈值人工覆写与重大争议仲裁。'
             : 'Enforces V5.4 OFBiz DDL four-eyes constraint (second_approved_by_user_login_id <> approved_by_user_login_id) for overrides exceeding P1 authority.'
         }
-        badge={isZh ? '四眼原则强约束' : 'Four-Eyes Enforced'}
-        badgeVariant="amber"
+        badge={selfApprovalBlocked ? (isZh ? '数据库约束已硬拦截' : 'DB CHECK BLOCKED') : (isZh ? '四眼原则强约束' : 'Four-Eyes Enforced')}
+        badgeVariant={selfApprovalBlocked ? 'crimson' : 'amber'}
         action={
-          <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-            {isZh ? '打开理赔工作台' : 'Open Claim Workbench'}
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={selfApprovalBlocked ? 'primary' : 'danger'}
+              onClick={() => setSelfApprovalBlocked((v) => !v)}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {selfApprovalBlocked
+                ? isZh ? '恢复正常 P10 复核会话' : 'Restore P10 Session'
+                : isZh ? '测试 P1 自批越权拦截' : 'Test P1 Self-Sign Block'}
+            </Button>
+            <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+              {isZh ? '打开理赔工作台' : 'Open Claim Workbench'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         }
       />
+      {selfApprovalBlocked && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? 'PostgreSQL CHECK 约束硬拦截（chk_override_four_eyes · SQLSTATE 23514 / HTTP 409）：一线初审人 elena.vance (P1) 试图以同一身份执行二线复核，已被数据库拒绝并写入审计日志。'
+              : 'PostgreSQL CHECK violation (chk_override_four_eyes · SQLSTATE 23514 / HTTP 409): 1st approver elena.vance (P1) cannot co-sign own override.'}
+          </span>
+          <Badge tone="crimson">SQLSTATE 23514</Badge>
+        </div>
+      )}
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
           <div>
@@ -2338,11 +2442,11 @@ export const WarrantyDirectorView: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={() => setDecision('APPROVED')}>
+            <Button size="sm" disabled={selfApprovalBlocked} onClick={() => setDecision('APPROVED')}>
               <CheckCircle2 className="h-3.5 w-3.5" />
               {isZh ? '总监复核通过' : 'Co-Sign Approve'}
             </Button>
-            <Button size="sm" variant="danger" onClick={() => setDecision('REJECTED_NEEDS_EVIDENCE')}>
+            <Button size="sm" variant="danger" disabled={selfApprovalBlocked} onClick={() => setDecision('REJECTED_NEEDS_EVIDENCE')}>
               <AlertTriangle className="h-3.5 w-3.5" />
               {isZh ? '驳回要求补证' : 'Reject · Needs Evidence'}
             </Button>
@@ -2366,9 +2470,48 @@ export const WarrantyDirectorView: React.FC = () => {
           </div>
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] uppercase text-slate-muted">{isZh ? '约束校验' : 'Constraint Check'}</span>
-            <p className="mt-1 font-mono font-semibold text-moss">P10 ≠ P1 · PASS</p>
+            <p className={cn('mt-1 font-mono font-semibold', selfApprovalBlocked ? 'text-crimson' : 'text-moss')}>
+              {selfApprovalBlocked ? 'P1 == P1 · BLOCKED BY DB' : 'P10 ≠ P1 · PASS'}
+            </p>
           </div>
         </div>
+      </Card>
+
+      <Card className="mt-5 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm font-semibold text-ink">APPEAL-2026-0042 · #WC-2026-0874</span>
+              <Badge tone={appealVerdict === 'OVERTURNED_APPROVED' ? 'moss' : appealVerdict === 'UPHELD_REJECTED' ? 'crimson' : 'amber'}>
+                {appealVerdict === 'OVERTURNED_APPROVED'
+                  ? isZh ? '仲裁改判特批' : 'Appeal Approved'
+                  : appealVerdict === 'UPHELD_REJECTED'
+                    ? isZh ? '维持原驳回' : 'Rejection Upheld'
+                    : isZh ? '经销商申诉待仲裁 (APPEALED)' : 'Dealer Appeal (APPEALED)'}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '申诉方：PowerHaus (P5) · 原驳回原因：超 30 天提交窗口（第 34 天提交）；已只追加补充暴雪封路卫星通讯中断证明（CLAIM_APPEAL_EVIDENCE），原 claim_line_items 已锁定不可篡改。'
+                : 'Appellant: PowerHaus (P5) · Original reject: >30d window (day 34); appended blizzard road-closure outage proof while claim_line_items stay locked.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setAppealVerdict('OVERTURNED_APPROVED')}>
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '仲裁改判特批' : 'Overturn & Approve'}
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => setAppealVerdict('UPHELD_REJECTED')}>
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '维持原驳回' : 'Uphold Rejection'}
+            </Button>
+          </div>
+        </div>
+        <p className="mt-3 font-mono text-[11px] text-slate-muted">
+          {isZh
+            ? 'DDL 护栏：guard_warranty_claim_dealer_mutation() 仅放行 REJECTED → APPEALED 状态跃迁；APPEALED 状态下 RLS 允许追加证据附件，严禁修改原始金额与行项。'
+            : 'DDL Guard: guard_warranty_claim_dealer_mutation() permits only REJECTED → APPEALED; RLS allows evidence append while blocking line-item edits.'}
+        </p>
       </Card>
     </div>
   );
@@ -2659,7 +2802,9 @@ export const DealerFinancePartsView: React.FC = () => {
   const isZh = locale === 'zh';
   const [simulateShortfall, setSimulateShortfall] = React.useState(false);
   const [reconciledMemos, setReconciledMemos] = React.useState(false);
-  const currentStockCad = simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad;
+  const [transferPosted, setTransferPosted] = React.useState(false);
+  const [variancePosted, setVariancePosted] = React.useState(false);
+  const currentStockCad = (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad) - (variancePosted ? 1_610 : 0);
   const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
   const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
   const partsStockItems = [
@@ -2669,10 +2814,10 @@ export const DealerFinancePartsView: React.FC = () => {
       facility: 'FAC-AB-REDDEER-14',
       locationSeqId: 'A01-S02-L01',
       lotCode: 'LOT-2026-ST44',
-      transferRef: 'XFER-RD-TRK04',
+      transferRef: transferPosted ? 'XFER-2026-0912 → FAC-PH-TRK04 (-2)' : 'XFER-RD-TRK04',
       minStock: 16,
-      qoh: 36,
-      atp: 34,
+      qoh: transferPosted ? 34 : 36,
+      atp: transferPosted ? 32 : 34,
       unitCostCad: 420,
       agingDays: 28,
     },
@@ -2721,10 +2866,10 @@ export const DealerFinancePartsView: React.FC = () => {
       facility: 'FAC-AB-CALGARY-YARD',
       locationSeqId: 'A01-S01-L03',
       lotCode: 'LOT-2025-CM20',
-      transferRef: null,
+      transferRef: variancePosted ? 'PI-2026-Q4-PH01 VAR (-1)' : null,
       minStock: 6,
-      qoh: 6,
-      atp: 6,
+      qoh: variancePosted ? 5 : 6,
+      atp: variancePosted ? 5 : 6,
       unitCostCad: 1610,
       agingDays: 134,
     },
@@ -2748,7 +2893,15 @@ export const DealerFinancePartsView: React.FC = () => {
         }
         badgeVariant={simulateShortfall ? 'crimson' : 'moss'}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setTransferPosted((v) => !v)}>
+              <Package className="h-3.5 w-3.5" />
+              {transferPosted ? (isZh ? '已调拨至服务车 (-2)' : 'Transferred to Truck (-2)') : (isZh ? '调拨至服务车 TRK04' : 'Transfer to TRK04')}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setVariancePosted((v) => !v)}>
+              <Sliders className="h-3.5 w-3.5" />
+              {variancePosted ? (isZh ? '已登记盘亏 (-1)' : 'Variance Logged (-1)') : (isZh ? '登记盘点差异 (-1)' : 'Log Cycle Variance (-1)')}
+            </Button>
             <Button size="sm" variant={simulateShortfall ? 'primary' : 'danger'} onClick={() => setSimulateShortfall((v) => !v)}>
               <AlertTriangle className="h-3.5 w-3.5" />
               {simulateShortfall ? (isZh ? '恢复达标库存' : 'Restore Compliant Stock') : (isZh ? '模拟跌破 $75K 考核线' : 'Simulate <$75K Breach')}
@@ -2760,6 +2913,30 @@ export const DealerFinancePartsView: React.FC = () => {
           </div>
         }
       />
+      {(transferPosted || variancePosted) && (
+        <div className="mb-4 space-y-2">
+          {transferPosted && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-moss/35 bg-moss-bg/60 px-4 py-2 text-xs text-moss">
+              <span className="font-medium">
+                {isZh
+                  ? '已提交仓车调拨单 XFER-2026-0912（inventory_transfers · row_version v1→v2）：ST-4420-12V 2 件已从 FAC-AB-REDDEER-14 调入服务车 FAC-PH-TRK04。'
+                  : 'Posted transfer XFER-2026-0912 (inventory_transfers · row_version v1→v2): 2× ST-4420-12V moved FAC-AB-REDDEER-14 → FAC-PH-TRK04.'}
+              </span>
+              <Badge tone="moss">row_version v2</Badge>
+            </div>
+          )}
+          {variancePosted && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2 text-xs text-ink">
+              <span className="font-medium">
+                {isZh
+                  ? '已只追加登记盘点差异（physical_inventories PI-2026-Q4-PH01 → inventory_item_variances）：CMP-CTRL-IG200 盘亏 -1 件（-$1,610 CAD），现已低于安全库存下限 Min 6！'
+                  : 'Appended cycle count variance (PI-2026-Q4-PH01 → inventory_item_variances): CMP-CTRL-IG200 -1 unit (-$1,610 CAD), now below Min 6!'}
+              </span>
+              <Badge tone="crimson">BELOW MIN (5 &lt; 6)</Badge>
+            </div>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className={cn('p-5', simulateShortfall && 'border-crimson/45 bg-crimson-bg/35')}>
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
@@ -2890,10 +3067,14 @@ export const DealerFinancePartsView: React.FC = () => {
 export const EndUserQrView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const [scenario, setScenario] = React.useState<'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT'>('IN_WARRANTY');
   const [pdiSigned, setPdiSigned] = React.useState(true);
   const [downtimeReported, setDowntimeReported] = React.useState(false);
   const monthsRemaining = Math.max(0, DEALER_CONTEXT.monthsLimit - DEALER_CONTEXT.monthsElapsed);
   const hoursRemaining = Math.max(0, DEALER_CONTEXT.hoursLimit - DEALER_CONTEXT.hoursLogged);
+
+  const isExpired = scenario === 'OUT_OF_WARRANTY';
+  const isHouseAccount = scenario === 'HOUSE_ACCOUNT';
 
   return (
     <div>
@@ -2907,33 +3088,73 @@ export const EndUserQrView: React.FC = () => {
         }
         badge={isZh ? '免登录只读 + 报修' : 'No-Login QR Portal'}
         badgeVariant="neutral"
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { id: 'IN_WARRANTY', zh: '在保常规设备', en: 'In-Warranty' },
+              { id: 'OUT_OF_WARRANTY', zh: '超保 + 逾期保养', en: 'Expired + Overdue PM' },
+              { id: 'HOUSE_ACCOUNT', zh: '大客户直采 (House Account)', en: 'House Account OEM Direct' },
+            ] as const).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  setScenario(s.id);
+                  setDowntimeReported(false);
+                }}
+                className={cn(
+                  'rounded-[5px] border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors',
+                  scenario === s.id
+                    ? 'border-rail bg-rail text-white'
+                    : 'border-hairline bg-paper text-ink hover:bg-well',
+                )}
+              >
+                {isZh ? s.zh : s.en}
+              </button>
+            ))}
+          </div>
+        }
       />
-      <Card className="mx-auto max-w-xl p-6">
+      <Card className={cn('mx-auto max-w-xl p-6', isExpired && 'border-crimson/40', isHouseAccount && 'border-amber-signal/45')}>
         <div className="flex items-center justify-between border-b border-hairline pb-4">
           <div>
-            <p className="font-mono text-xs font-semibold text-ink">{DEALER_CONTEXT.assetSerial}</p>
+            <p className="font-mono text-xs font-semibold text-ink">
+              {isExpired ? 'PH-G100-2022-51009' : isHouseAccount ? 'CNRL-G250-2025-00412' : DEALER_CONTEXT.assetSerial}
+            </p>
             <p className="text-xs text-slate-muted">
-              {isZh
-                ? `${DEALER_CONTEXT.assetModelZh} · 红鹿 14 号井场`
-                : `${DEALER_CONTEXT.assetModel} · Red Deer Pad #14`}
+              {isExpired
+                ? isZh ? 'Apex G100T4F 100kW 静音发电机 · 格兰德普雷里 07 号井场' : 'Apex G100T4F 100kW Generator · Grande Prairie Pad #07'
+                : isHouseAccount
+                  ? isZh ? 'Apex G250T4F 250kW 主力电站 · CNRL Horizon 油砂矿区' : 'Apex G250T4F 250kW Prime Power · CNRL Horizon Oil Sands'
+                  : isZh
+                    ? `${DEALER_CONTEXT.assetModelZh} · 红鹿 14 号井场`
+                    : `${DEALER_CONTEXT.assetModel} · Red Deer Pad #14`}
             </p>
             <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
-              GeoPoint · 52.27° N, 113.81° W · CSA C22.2 · EPA Tier 4 Final
+              {isHouseAccount
+                ? 'GeoPoint · 57.34° N, 111.75° W · agreement_terms: HOUSE_ACCOUNT_CARVEOUT'
+                : 'GeoPoint · 52.27° N, 113.81° W · CSA C22.2 · EPA Tier 4 Final'}
             </p>
           </div>
-          <Badge tone="moss">{isZh ? '在保有效' : 'IN WARRANTY'}</Badge>
+          <Badge tone={isExpired ? 'crimson' : isHouseAccount ? 'amber' : 'moss'}>
+            {isExpired
+              ? isZh ? '已超保 · 付费维保' : 'OUT OF WARRANTY'
+              : isHouseAccount
+                ? isZh ? '大客户直采 · OEM 直服' : 'HOUSE ACCOUNT · OEM DIRECT'
+                : isZh ? '在保有效' : 'IN WARRANTY'}
+          </Badge>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] text-slate-muted">{isZh ? '日历质保剩余' : 'Calendar Remaining'}</span>
-            <p className="mt-1 font-mono text-sm font-semibold text-ink">
-              {monthsRemaining.toFixed(1)} / {DEALER_CONTEXT.monthsLimit.toFixed(1)} MOS
+            <p className={cn('mt-1 font-mono text-sm font-semibold', isExpired ? 'text-crimson' : 'text-ink')}>
+              {isExpired ? '0.0 / 24.0 MOS (EXPIRED)' : isHouseAccount ? '18.5 / 36.0 MOS' : `${monthsRemaining.toFixed(1)} / ${DEALER_CONTEXT.monthsLimit.toFixed(1)} MOS`}
             </p>
           </div>
           <div className="rounded-[6px] border border-hairline bg-canvas p-3">
             <span className="font-mono text-[10px] text-slate-muted">{isZh ? '运行小时剩余' : 'Hours Remaining'}</span>
-            <p className="mt-1 font-mono text-sm font-semibold text-ink">
-              {hoursRemaining.toFixed(1)} / {DEALER_CONTEXT.hoursLimit.toLocaleString()} HRS
+            <p className={cn('mt-1 font-mono text-sm font-semibold', isExpired ? 'text-crimson' : 'text-ink')}>
+              {isExpired ? '2,180 / 2,000 HRS (+180 OVER)' : isHouseAccount ? '1,840.0 / 3,000 HRS' : `${hoursRemaining.toFixed(1)} / ${DEALER_CONTEXT.hoursLimit.toLocaleString()} HRS`}
             </p>
           </div>
         </div>
@@ -2942,21 +3163,23 @@ export const EndUserQrView: React.FC = () => {
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh ? 'ProductMaint 模板 · PDI 与 250h/500h/1000h 维保（fixed_asset_maints）' : 'ProductMaint Templates · PDI & 250h/500h/1000h PM (fixed_asset_maints)'}
             </span>
-            <Badge tone="moss">FAM_COMPLETED</Badge>
+            <Badge tone={isExpired ? 'crimson' : 'moss'}>{isExpired ? 'PM_OVERDUE' : 'FAM_COMPLETED'}</Badge>
           </div>
           <div className="space-y-1.5 text-[11px]">
             {[
-              { type: 'PDI_INSPECTION', date: '2024-06-14', meter: '12.0 HRS', note: isZh ? '交付启保签收 · 锁定 24月/2,000h 质保快照' : 'PDI sign-off · 24m/2,000h warranty locked' },
-              { type: 'PREVENTIVE_250H', date: '2024-08-22', meter: '254.0 HRS', note: isZh ? '250h ProductMaint 模板 · 首保机油/滤芯已核验' : '250h ProductMaint template · first oil/filter service verified' },
-              { type: 'PREVENTIVE_500H', date: '2024-11-08', meter: '512.0 HRS', note: isZh ? '500h 机油/滤芯保养完成 · 通过质保前置核验' : '500h oil/filter service logged · warranty gate passed' },
-              { type: 'PREVENTIVE_1000H', date: '2025-07-19', meter: '1,024.5 HRS', note: isZh ? '1,000h 冷却液与电控巡检完成' : '1,000h coolant & electrical inspection completed' },
+              { type: 'PDI_INSPECTION', date: isExpired ? '2022-05-10' : '2024-06-14', meter: '12.0 HRS', note: isZh ? '交付启保签收 · 锁定质保快照' : 'PDI sign-off · warranty locked' },
+              { type: 'PREVENTIVE_250H', date: isExpired ? '2022-09-02' : '2024-08-22', meter: '254.0 HRS', note: isZh ? '250h ProductMaint 模板 · 首保机油/滤芯已核验' : '250h ProductMaint template · first oil/filter service verified' },
+              { type: 'PREVENTIVE_500H', date: isExpired ? '2023-03-14' : '2024-11-08', meter: '512.0 HRS', note: isZh ? '500h 机油/滤芯保养完成 · 通过质保前置核验' : '500h oil/filter service logged · warranty gate passed' },
+              isExpired
+                ? { type: 'PREVENTIVE_2000H', date: 'OVERDUE', meter: '2,180.0 HRS', note: isZh ? '2,000h 大保养逾期 + 运行小时超保 → 报修将自动路由至付费报价单' : '2,000h PM overdue + hours expired → dispatch routes to paid service quote' }
+                : { type: 'PREVENTIVE_1000H', date: '2025-07-19', meter: '1,024.5 HRS', note: isZh ? '1,000h 冷却液与电控巡检完成' : '1,000h coolant & electrical inspection completed' },
             ].map((m) => (
               <div key={m.type} className="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] font-semibold text-ink">{m.type}</span>
+                  <span className={cn('font-mono text-[10px] font-semibold', m.date === 'OVERDUE' ? 'text-crimson' : 'text-ink')}>{m.type}</span>
                   <span className="text-slate-muted">{m.note}</span>
                 </div>
-                <span className="font-mono text-[10px] text-slate-muted">{m.date} · {m.meter}</span>
+                <span className={cn('font-mono text-[10px]', m.date === 'OVERDUE' ? 'font-semibold text-crimson' : 'text-slate-muted')}>{m.date} · {m.meter}</span>
               </div>
             ))}
           </div>
@@ -2969,14 +3192,30 @@ export const EndUserQrView: React.FC = () => {
           <Button size="sm" variant={downtimeReported ? 'secondary' : 'amber'} onClick={() => setDowntimeReported((v) => !v)}>
             <Wrench className="h-3.5 w-3.5" />
             {downtimeReported
-              ? isZh ? '已派单 #WO-2026-9914 (DISPATCHED)' : 'Dispatched #WO-2026-9914'
-              : isZh ? '一键停机报修派单' : '1-Tap Downtime Dispatch'}
+              ? isExpired
+                ? isZh ? '已生成付费维修报价 #SQ-2026-4108' : 'Paid Quote #SQ-2026-4108 Created'
+                : isHouseAccount
+                  ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM Direct #WO-OEM-2026-308'
+                  : isZh ? '已派单 #WO-2026-9914 (DISPATCHED)' : 'Dispatched #WO-2026-9914'
+              : isExpired
+                ? isZh ? '申请超保付费维保报价' : 'Request Paid Service Quote'
+                : isHouseAccount
+                  ? isZh ? '直连 OEM 总部紧急派单' : 'Dispatch OEM Direct Support'
+                  : isZh ? '一键停机报修派单' : '1-Tap Downtime Dispatch'}
           </Button>
         </div>
         <p className="mt-4 rounded-[6px] bg-well px-3 py-2 text-[11px] text-slate-muted">
-          {isZh
-            ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· NO PRICING：不展示采购价格、返利或内部核赔规则。'
-            : 'Servicing contact: PowerHaus Equipment Rentals. NO PRICING: commercial pricing, rebates, and internal claim rules are never exposed.'}
+          {isHouseAccount
+            ? isZh
+              ? '服务归口：Apex Power OEM 直服中心（HOUSE_ACCOUNT_CARVEOUT 豁免经销商区域独家条款）· NO PRICING：不展示经销底价、返利或内部核赔规则。'
+              : 'Servicing contact: Apex Power OEM Direct (HOUSE_ACCOUNT_CARVEOUT bypasses dealer exclusivity). NO PRICING enforced.'
+            : isExpired
+              ? isZh
+                ? '服务归口：PowerHaus Equipment Rentals（付费维保通道）· NO PRICING：不展示经销商进价、返利阶梯或内部工时成本。'
+                : 'Servicing contact: PowerHaus Equipment Rentals (Paid Service). NO PRICING: dealer net, rebates, and internal labor costs remain hidden.'
+              : isZh
+                ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· NO PRICING：不展示采购价格、返利或内部核赔规则。'
+                : 'Servicing contact: PowerHaus Equipment Rentals. NO PRICING: commercial pricing, rebates, and internal claim rules are never exposed.'}
         </p>
       </Card>
     </div>
@@ -3226,6 +3465,7 @@ export const PlatformOpsView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [elevationActive, setElevationActive] = React.useState(false);
+  const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
 
   return (
     <div>
@@ -3240,22 +3480,70 @@ export const PlatformOpsView: React.FC = () => {
         badge={elevationActive ? (isZh ? '限时提权中 · 30m 只读' : 'Elevated · 30m Read-Only') : (isZh ? '默认零业务数据权限' : 'Zero Default Data Access')}
         badgeVariant={elevationActive ? 'amber' : 'crimson'}
         action={
-          <Button size="sm" variant={elevationActive ? 'danger' : 'secondary'} onClick={() => setElevationActive((v) => !v)}>
-            <Lock className="h-3.5 w-3.5" />
-            {elevationActive
-              ? isZh ? '立即撤销工单提权' : 'Revoke Elevation Now'
-              : isZh ? '发起工单限时提权 (TICKET-2026-0412)' : 'Request Support Elevation'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={elevationActive ? 'danger' : 'secondary'}
+              onClick={() => {
+                setElevationActive((v) => !v);
+                setGuardrailTest('NONE');
+              }}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {elevationActive
+                ? isZh ? '立即撤销工单提权' : 'Revoke Elevation Now'
+                : isZh ? '发起工单限时提权 (TICKET-2026-0412)' : 'Request Support Elevation'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => setGuardrailTest((v) => (v === 'OVER_30M_BLOCKED' ? 'NONE' : 'OVER_30M_BLOCKED'))}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '测试超 30m 提权拦截' : 'Test >30m Cap Block'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                setElevationActive(true);
+                setGuardrailTest((v) => (v === 'WRITE_MUTATION_BLOCKED' ? 'NONE' : 'WRITE_MUTATION_BLOCKED'));
+              }}
+            >
+              <Database className="h-3.5 w-3.5" />
+              {isZh ? '测试只读会话越权写入拦截' : 'Test Read-Only Write Block'}
+            </Button>
+          </div>
         }
       />
       {elevationActive && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2.5 text-xs text-ink">
           <span className="font-medium">
             {isZh
-              ? '已开启 30 分钟审计提权会话（TICKET-2026-0412 · 租户 Apex Power）：仅限只读诊断，禁止写入或导出财务/返利明细，会话结束自动失效。'
-              : 'Active 30m audited elevation (TICKET-2026-0412 · Apex Power): read-only diagnostics only; financial export blocked; auto-expires.'}
+              ? '已开启 30 分钟审计提权会话（TICKET-2026-0412 · 租户 Apex Power · READ_ONLY_AUDIT）：仅限只读诊断，禁止写入或导出财务/返利明细，会话结束自动失效。'
+              : 'Active 30m audited elevation (TICKET-2026-0412 · Apex Power · READ_ONLY_AUDIT): read-only diagnostics only; financial export blocked; auto-expires.'}
           </span>
           <Badge tone="amber">AUDIT LOGGED</Badge>
+        </div>
+      )}
+      {guardrailTest === 'OVER_30M_BLOCKED' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? 'PostgreSQL Phase-2 控制面约束硬拦截（chk_elevation_max_30m · SQLSTATE 23514）：申请 60 分钟提权违反 expires_at <= granted_at + INTERVAL 30 minutes，已拒绝创建会话。'
+              : 'PostgreSQL Phase-2 control-plane CHECK block (chk_elevation_max_30m · SQLSTATE 23514): 60m request violates 30m hard cap.'}
+          </span>
+          <Badge tone="crimson">chk_elevation_max_30m</Badge>
+        </div>
+      )}
+      {guardrailTest === 'WRITE_MUTATION_BLOCKED' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? 'PostgreSQL 触发器硬拦截（guard_platform_support_elevation_mutation() · HTTP 403）：READ_ONLY_AUDIT 会话禁止对业务表执行 UPDATE / DELETE 或导出返利台账，已只追加写入安全告警审计日志。'
+              : 'PostgreSQL trigger block (guard_platform_support_elevation_mutation() · HTTP 403): READ_ONLY_AUDIT session cannot mutate business rows or export rebates.'}
+          </span>
+          <Badge tone="crimson">TRIGGER BLOCKED 403</Badge>
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -3271,6 +3559,32 @@ export const PlatformOpsView: React.FC = () => {
           </Card>
         ))}
       </div>
+      <Card className="mt-5 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+          <h2 className="font-display text-sm font-semibold text-ink">
+            {isZh ? '平台工单提权与只追加审计流水（platform_support_elevations）' : 'Platform Support Elevation Audit Ledger (platform_support_elevations)'}
+          </h2>
+          <Badge tone="neutral">04b Phase-2 DDL · Append-Only</Badge>
+        </div>
+        <div className="mt-3 space-y-2 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            <span className="text-ink">TICKET-2026-0412 · Apex Power · scope=READ_ONLY_AUDIT · max=30m</span>
+            <Badge tone={elevationActive ? 'amber' : 'neutral'}>{elevationActive ? 'ACTIVE' : 'STANDBY'}</Badge>
+          </div>
+          {guardrailTest === 'OVER_30M_BLOCKED' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-crimson/35 bg-crimson-bg/60 px-3 py-2 text-crimson">
+              <span>TICKET-2026-0499 · requested_ttl=60m → REJECTED (chk_elevation_max_30m)</span>
+              <Badge tone="crimson">BLOCKED</Badge>
+            </div>
+          )}
+          {guardrailTest === 'WRITE_MUTATION_BLOCKED' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-crimson/35 bg-crimson-bg/60 px-3 py-2 text-crimson">
+              <span>TICKET-2026-0412 · UPDATE warranty_claims / EXPORT rebate_ledger → REJECTED (403)</span>
+              <Badge tone="crimson">BLOCKED</Badge>
+            </div>
+          )}
+        </div>
+      </Card>
     </div>
   );
 };

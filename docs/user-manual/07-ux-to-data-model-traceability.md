@@ -40,28 +40,31 @@
 | 32 | 全局 AI 代做助手 5/5 铁律闭环（含 `DRAFT_PREPARED`、越权直激、极寒超额 `+1.2h > +0.8h` `EXCEPTION_POLICY_DENIED`、二次申诉 `1/1` `APPEAL_POLICY_REJECTED`、`412 STALE_ROW_VERSION`）与桌面端 P6 移动离线桥接页（`/role/field-mobile`） | `fieldtwin_prepare_agreement_draft_diff` / `fieldtwin_adjudicate_warranty_claim` / `fieldtwin_prepare_claim_appeal_packet` + RBAC 17/17 全路由守卫 | `agent_runs`, `agreement_versions` (`status_id='DRAFT'`, `clause_provenance_json`), `rule_evaluation_logs` | **已落地** |
 | 33 | `/rebates` 独家代理治理卡片、`AgreementProductAppl` SKU 专属净价/返利资格与实时 Schema `v1.1.0` 可执行规则 JSON 审计面板 | `03-sample-agreement-rule.json`（Schema `v1.1.0` 与推演器实时同步） | `agreement_versions` (`rule_json`, `source_document_sha256`), `agreement_product_appls` | **已落地** |
 | 34 | P8 脱敏证据 ZIP 一键导出（`AWAITING_RECOVERY`）与 P9 外部连接器实时探活（`NetSuite ERP` / `Azure Entra SSO`） | Phase-1 脱敏导出契约 + 连接器健康探针 | `data_resources` (`visibility_scope != 'OEM_INTERNAL'`), `erp_sync_outbox` | **已落地** |
-| 35 | OPS 平台运维默认零业务数据权限基线与 30 分钟限时提权工单审计（`TICKET-2026-0412`） | 平台控制面限时会话 | `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`：`platform_support_elevations`（`chk_elevation_max_30m`、`READ_ONLY_AUDIT`、`guard_platform_support_elevation_mutation()` 只追加守卫） | **已落地（独立控制面 DDL）** |
+| 35 | OPS 平台运维默认零业务数据权限基线、30 分钟限时提权（`TICKET-2026-0412`）、超 30m 硬拦截（`chk_elevation_max_30m`）与只读越权写入拦截（`403`） | 平台控制面限时会话与双护栏演练 | `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`：`platform_support_elevations`（`chk_elevation_max_30m`、`READ_ONLY_AUDIT`、`guard_platform_support_elevation_mutation()` 只追加守卫） | **已落地（独立控制面 DDL）** |
+| 36 | P10 四眼原则自批硬拦截（`P1 == P1 → SQLSTATE 23514`）与 `APPEALED` 重大争议申诉仲裁（改判特批 / 维持原驳回） | 确定性四眼门禁与争议仲裁 | `warranty_claims`（`chk_override_four_eyes`、`guard_warranty_claim_dealer_mutation()`）、`cust_request_statuses` | **已落地** |
+| 37 | P12 仓车备件调拨（`XFER-2026-0912`、`row_version v1→v2`）与周期盘点差异只追加登记（`PI-2026-Q4-PH01` 盘亏跌破 `Min 6` 告警） | 乐观锁库存调拨与只追加盘点账本 | `inventory_transfers`（`row_version`）、`physical_inventories`、`inventory_item_variances`、`inventory_items` | **已落地** |
+| 38 | EU 免登录门户多场景路由（在保正常派单 / 超保+逾期保养转付费报价 `#SQ-2026-4108` / 大客户直采 `HOUSE_ACCOUNT_CARVEOUT` 直派 OEM 总部）与 P9 跨租户 `FORCE RLS` 隔离自检探针（`0 rows leaked` / `HTTP 412`） | 场景化路由与多租户安全自检 | `fixed_assets`、`fixed_asset_maints`、`agreement_terms`（`HOUSE_ACCOUNT_CARVEOUT`）、81/81 `FORCE RLS` 策略 | **已落地** |
 
 ## 7.2 走查发现的唯一数据模型增量建议（Phase-2 平台控制面）
 
-在全量 35 项 UX 反推核验中，**34/35 项租户业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，第 35 项平台控制面提权审计表也已以独立可执行 DDL（`docs/architecture/04b-platform-control-plane-ddl-phase2.sql`）落地，实现 **35/35 全链路可执行 DDL 闭环**。
+在全量 38 项 UX 反推核验中，**37/38 项租户业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，第 35 项平台控制面提权审计表与双护栏（`chk_elevation_max_30m` + `guard_platform_support_elevation_mutation()`）也已以独立可执行 DDL（`docs/architecture/04b-platform-control-plane-ddl-phase2.sql`）落地并在 OPS 工作台完成实机交互验证，实现 **38/38 全链路可执行 DDL 闭环**。
 
 唯一识别出的增量项为 **OPS 平台运维 30 分钟限时提权审计记录**（对应 UI 中的 `TICKET-2026-0412` 开关）：
 
 - **设计原则**：该表属于 **SaaS 平台控制面（Platform Plane）** 而非租户业务面，**不应混入 81 张租户 `FORCE RLS` 表集合**，从而严格保持既有 V5.4 `82 表 = 1 tenants + 81 租户 FORCE RLS 表 / 324 离散策略` 的安全契约不被破坏。
-- **Phase-2 建议建表草案（`platform_support_elevations`）**：
+- **Phase-2 建表落地要点（`platform_support_elevations`）**：
   - `elevation_id` (UUID PK)
   - `ops_user_login_id` (TEXT NOT NULL) — 执行提权的平台运维主体
   - `target_tenant_id` (UUID NOT NULL REFERENCES `tenants(tenant_id)`) — 被授权排障的目标租户
   - `support_ticket_code` (TEXT NOT NULL) — 关联审批工单号（如 `TICKET-2026-0412`）
   - `approved_by_tenant_admin_id` (TEXT NOT NULL) — 租户侧 P9 授权人
   - `access_mode` (TEXT NOT NULL CHECK (`access_mode IN ('READ_ONLY_AUDIT')`)) — 默认仅允许只读排障
-  - `granted_at` / `expires_at` / `revoked_at` (TIMESTAMPTZ) — 硬性 30 分钟到期自动失效
-  - 挂接 `prevent_ledger_mutation()` 风格的不可变审计策略（仅允许追加 `revoked_at` 回收事件或采用纯 Append-Only 事件流）。
+  - `granted_at` / `expires_at` / `revoked_at` (TIMESTAMPTZ) — 硬性 30 分钟到期自动失效（`chk_elevation_max_30m`）
+  - 挂接 `guard_platform_support_elevation_mutation()` 不可变审计守卫触发器（拦截任何业务写入与历史篡改）。
 
 ## 7.3 工程验证基线结论
 
 - **TypeScript 静态检查**：`npm run typecheck` 通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**100 张真实无头浏览器交互截图**（桌面端 79 张含 **17/17 全路由 100% 覆盖** 与北美英文双语验证图 + 移动端 21 张含 **移动端 EN 双语** 与 **新建离线草稿 `OF-2026-023` 入队闭环**，覆盖全部 15 类主体、13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活健康基线/外协熔断双态、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、`INCREMENTAL` 与 `min_units` 双门控、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决与 OPS 默认零权限/提权双态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**108 张真实无头浏览器交互截图**（桌面端 87 张含 **17/17 全路由 100% 覆盖**、全部 15 类主体全深度交互与北美英文双语验证图 + 移动端 21 张含 **移动端 EN 双语** 与 **新建离线草稿 `OF-2026-023` 入队闭环**，覆盖 13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P7 高管三栏风控联动、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活/跨租户 RLS 探针/外协熔断三态、P10 四眼自批 DB 硬拦截与 `APPEALED` 申诉仲裁、P12 仓车调拨 `row_version` 与周期盘点差异、EU 在保/超保付费/大客户直采三场景路由、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决，以及 OPS 零默认权限/限时提权/超 30m 拦截/只读越权写入拦截四态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

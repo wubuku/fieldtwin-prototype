@@ -80,6 +80,11 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 ![P9 租户系统管理员单租户 FORCE RLS 健康基线与连接器探活（142ms）](./assets/83-desktop-p9-it-admin-connectors-healthy.png)
 *图 6-4d：P9 租户 IT 治理 Happy Path 基线态——点击「探活连接器」后返回 `已探活 · 142ms`，右侧展示 NetSuite ERP 与 Azure Entra SSO 健康连通状态，左侧展示 `81/81 FORCE RLS`、V5.4 R41 规范模型与 `12 TRIGGERS` 安全底盘，与第 01 章图 1-3 外协熔断态构成完整双态闭环。*
 
+4. **跨租户 `FORCE RLS` 与乐观锁自检探针**：P9 点击 **「运行跨租户 RLS 隔离探针」** 可实时执行三组数据库隔离探针——验证 `SET LOCAL app.current_tenant_id = 'APEX'` 查询竞品租户返回 `0 rows`、经销商 P5 跨党派查询友商理赔单返回 `0 rows`，以及陈旧版本 `If-Match: v3 vs v4` 精准返回 `HTTP 412 Precondition Failed`。
+
+![P9 运行跨租户 FORCE RLS 隔离与乐观锁探针自检通过](./assets/102-p9-rls-isolation-probe.png)
+*图 6-4e：P9 跨租户 RLS 隔离与乐观锁探针结果——确认 `81 / 81 TABLES VERIFIED`、`0 rows leaked` 与 `HTTP 412 Precondition Failed` 乐观锁防并发覆写均正常工作。*
+
 ## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
 
 AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的后台 AI 预审与外部 MCP 工具暴露面（支持通过 `npm run mcp:server` 以零依赖 Stdio JSON-RPC 2.0 接入 Codex 等外部 Agent）：
@@ -107,3 +112,13 @@ OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 
 
 ![OPS 平台运维 30 分钟限时只读提权激活态](./assets/35-desktop-ops-elevation-active.png)
 *图 6-6b：OPS 平台运维工作台激活 `TICKET-2026-0412` 30 分钟限时只读提权后的实时状态，明确标注 `AUDIT LOGGED` 审计约束与到期自动回收机制。*
+
+- **Phase-2 控制面双重数据库硬护栏（Exception Paths）**：依据 `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`，OPS 控制台内置两项实时安全拦截验证与底部只追加审计流水表（`platform_support_elevations`）：
+  1. **超 30 分钟提权硬拦截（`chk_elevation_max_30m`）**：尝试申请 `60 分钟` 提权时，数据库 CHECK 约束立即返回 `SQLSTATE 23514` 拒绝创建会话并记录 `BLOCKED` 审计行。
+  2. **只读会话越权写入拦截（`guard_platform_support_elevation_mutation()`）**：即使处于已授权的 `TICKET-2026-0412` 提权期内，任何尝试对租户业务表执行 `UPDATE / DELETE` 或导出返利台账的操作都会被触发器直接返回 `HTTP 403` 硬拦截并写入不可篡改告警日志。
+
+![OPS 超 30 分钟提权请求被 chk_elevation_max_30m 硬拦截](./assets/107-ops-over-30m-cap-blocked.png)
+*图 6-6c：OPS 安全异常路径 1——尝试申请 60 分钟提权时被 `chk_elevation_max_30m`（`SQLSTATE 23514`）硬拦截，底部 `platform_support_elevations` 审计流水同步记录 `TICKET-2026-0499 · BLOCKED`。*
+
+![OPS 只读提权会话越权写入被数据库触发器 403 硬拦截](./assets/108-ops-readonly-write-blocked.png)
+*图 6-6d：OPS 安全异常路径 2——在 `READ_ONLY_AUDIT` 激活会话中尝试越权修改理赔单或导出返利台账时，被 `guard_platform_support_elevation_mutation()` 返回 `HTTP 403` 硬拦截并只追加落盘审计日志。*

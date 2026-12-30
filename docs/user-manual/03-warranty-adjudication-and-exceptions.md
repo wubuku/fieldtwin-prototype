@@ -155,3 +155,8 @@
 
 ![P10 质保总监四眼复核工作台（Exception Path：驳回要求补证）](./assets/11-desktop-p10-director-foureyes.png)
 *图 3-10b：P10 质保总监四眼复核 Exception Path——点击「驳回要求补证」后退回一线 P1，提示补交 `EMERGENCY_DISPATCH_LOG` 并落盘只追加审计流水。*
+
+- **四眼自批硬拦截与申诉仲裁（Exception Path）**：若一线初审人（如 `elena.vance`）试图以同一身份执行二线复核，PostgreSQL 强约束 `chk_override_four_eyes` 直接返回 `SQLSTATE 23514 / HTTP 409` 并锁定签批按钮；对于经销商在 15 天窗口内发起的 `APPEALED` 争议单（如 `APPEAL-2026-0042 · #WC-2026-0874`），P10 可基于只追加的补充证据执行「仲裁改判特批」或「维持原驳回」，原始 `claim_line_items` 严禁篡改。
+
+![P10 四眼原则自批硬拦截与 APPEALED 争议申诉仲裁](./assets/103-p10-four-eyes-self-sign-blocked.png)
+*图 3-10c：P10 质保总监双异常路径实机验证——顶部触发 `chk_override_four_eyes`（`SQLSTATE 23514`、`P1 == P1 · BLOCKED BY DB`）强制锁死签批按钮；下方针对 `APPEAL-2026-0042` 完成「仲裁改判特批」并保留只追加证据护栏。*

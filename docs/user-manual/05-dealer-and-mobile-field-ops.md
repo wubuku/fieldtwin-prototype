@@ -42,6 +42,11 @@ P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当�
 ![P7 经销商总经理点击 +2 台补单后解锁第 3 档 6.0% 返利](./assets/48-desktop-p7-dealer-exec-tier3-unlocked.png)
 *图 5-2b：P7 点击「+2 台」补单试算后，YTD 净额跨过 `$1.50M CAD` 门槛，悬崖差额归零且进度条转为绿色 `100.0%`。*
 
+- **高管合规与风控联动条**：页面下方同步汇总三大经营护栏——「独家代理保级与 30 天整改风险」（联动 `$1.80M CAD` 年度配额）、「最低备件库存考核（联动 P12 `$84,200 / $75,000 CAD`）」与「未核销贷项单 / 借项单净额（`CM +$630 · DM -$68,500`）」，帮助老板在一屏内权衡补单与保级决策。
+
+![P7 经销商总经理 +4 台补单与独家保级/备件库存/贷项单联动简报](./assets/101-p7-exec-covenant-summary.png)
+*图 5-2c：P7 补单 `+4 台` 后（YTD 净采购 `$1.59M CAD`）的高管三栏风控联动视图，明确提示距 `$1.80M CAD` 独家配额尚差 `$210,000 CAD`（30 天整改预警）、P12 备件库存 `+12.3% BUFFER` 合规及未核销凭证净额。*
+
 ### 5.1.3 P12 经销商财务与备件主管：合规对账与 `< $75K` 备件违约预警
 P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣回 Debit Memo 对账，同时监控经销协议中的 **最低常备备件库存条款（`minimum_parts_stock = $75,000 CAD`）**：
 - **Happy Path（达标基线 + 凭证核销）**：当前常备备件估值 `$84,200 / $75,000 CAD`（达标 `112.3%`，含 `PhysicalInventory` 与 `FacilityLocation` 库龄明细）；点击 **「标记财务核销」** 后，`CM-2026-4418` 与 `DM-2026-0087` 同步标记为 `RECONCILED`。
@@ -52,6 +57,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![P12 经销商财务与备件主管违约预警视图](./assets/13-desktop-p12-parts-covenant-breach.png)
 *图 5-3b：P12 经销商财务 Exception Path——模拟常备备件估值跌破 `$75K CAD` 考核线后的红色违约预警状态。*
+
+- **仓车备件调拨与周期盘点差异登记（`inventory_transfers` × `physical_inventories`）**：P12 可直接发起从中心库向现场服务车的备件调拨（`XFER-2026-0912`，`row_version v1 → v2` 乐观锁保护，扣减中心库 QOH/ATP），并针对周期盘点结果只追加登记盘亏差异（`inventory_item_variances`）；当 `CMP-CTRL-IG200` 盘亏 `-1` 件跌破安全库存下限（`5 < 6`）时，明细行自动亮起 `临界补货` 并实时重算总库存估值。
+
+![P12 仓车备件调拨与盘点差异登记实时联动视图](./assets/104-p12-transfer-and-variance-posted.png)
+*图 5-3c：P12 触发「调拨至服务车 TRK04」与「登记盘点差异 (-1)」后的实时库存台账——展示 `XFER-2026-0912 (row_version v2)` 与 `CMP-CTRL-IG200 BELOW MIN (5 < 6)` 告警，汇总库存估值同步扣减。*
 
 ---
 
@@ -143,6 +153,16 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![桌面端 EU 免登录查保与停机报修门户](./assets/34-desktop-eu-qr-desktop.png)
 *图 5-11b：桌面端 EU 完成 PDI 签收并点击停机报修后的确认回执态（`PDI 已签收 · 已派单 #WO-2026-9914 (DISPATCHED)`），附完整 `250h / 500h / 1000h` 维保履历。*
+
+- **异常与例外场景路由（超保付费维保 / 大客户直采 OEM 直服）**：
+  - **超保 + 逾期保养（Exception Path）**：若扫码设备已超小时表上限且逾期未做大保（如 `PH-G100-2022-51009 · 2,180 / 2,000 HRS (+180 OVER) · PM_OVERDUE`），门户自动标红「已超保 · 付费维保」，停机报修不再进入免费质保通道，而是自动路由生成付费维修报价单（`#SQ-2026-4108`），同时全程严守 `NO PRICING` 不泄露经销商进价。
+  - **大客户直采（House Account Carve-out）**：对于经销协议明确豁免的油砂矿区大客户直采设备（如 `CNRL-G250-2025-00412 · agreement_terms: HOUSE_ACCOUNT_CARVEOUT`），门户标注「大客户直采 · OEM 直服」，停机报修绕过区域经销商直派 **Apex Power OEM 总部直服中心**（`#WO-OEM-2026-308`）。
+
+![桌面端 EU 超保与逾期保养设备路由至付费维保报价](./assets/105-eu-out-of-warranty-overdue-pm.png)
+*图 5-11c：EU 扫码查保 Exception Path——超保且 2,000h 保养逾期设备自动标记 `已超保 · 付费维保` 与 `PM_OVERDUE`，点击报修生成付费维修报价 `#SQ-2026-4108` 且不暴露经销商底价。*
+
+![桌面端 EU 大客户直采设备绕过经销商直派 OEM 总部](./assets/106-eu-house-account-oem-direct.png)
+*图 5-11d：EU 大客户直采例外场景（`HOUSE_ACCOUNT_CARVEOUT`）——展示 `CNRL-G250-2025-00412` 在保状态并一键直派 OEM 总部紧急工单 `#WO-OEM-2026-308`。*
 
 ### 5.2.5 P11 移动仓库扫码质检：四态验真与即刻扣回触发
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。

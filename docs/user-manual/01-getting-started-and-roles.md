@@ -65,3 +65,11 @@ FieldTwin 在设计之初就确立了不可逾越的**四方职责边界**，既
 
 ![AI 代做助手第 5 项铁律：412 STALE_ROW_VERSION 乐观锁并发冲突拦截](./assets/44-desktop-agent-412-optimistic-lock.png)
 *图 1-5：点击「5. 并发乐观锁：陈旧版本提交」后，确定性接口校验 `expectedVersion=2 ≠ DB row_version=3`，立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 并要求刷新最新快照后重试。*
+
+## 1.5 北美双语国际化支持（ZH / EN i18n 即时切换）
+
+FieldTwin 面向加拿大阿尔伯塔油田及北美重型设备经销网络，桌面端与移动端均内置原生 **中/英双语即时切换**（侧边栏顶部 `EN / 中文` 切换器，持久化至 `fieldtwin_locale`），涵盖全部 15 类主体视角、确定性规则校验文案、异常模拟器标签与 3D 孪生控制条，同时保持 `AGR-CA-2026-PH01`、`ST-4420-12V`、状态枚举与金额货币单位（`CAD`）在全球协同中的严格一致性。
+
+![桌面端英文双语模式（EN）实机验证：质保理赔工作台](./assets/60-desktop-en-i18n-warranty.png)
+*图 1-6：在桌面端侧边栏点击 `EN` 切换至英文界面后的实机效果——导航栏、角色切换器（`Switch Principal (3-Tier / 15)`）、异常模拟器与规则引擎校验清单全量无缝切换为北美行业英文术语。*
+

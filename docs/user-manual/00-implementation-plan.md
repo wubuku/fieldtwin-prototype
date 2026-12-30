@@ -85,4 +85,22 @@
   - `50-desktop-agt-clause-human-overridden.png`：AGT 系统主体 HITL `HUMAN_OVERRIDDEN` 人工修订解锁态；
   - `51-mobile-p6-l0-direct-capture.png`：移动端 P6 切换 L0 无 BOM 设备（`LH-750K`）自由录入直报（`UNCATALOGED`）；
   - `52-mobile-p11-rma-non-oem-clawback.png`：移动端 P11 仓库扫码验真判定 `NON_OEM_PART` 触发 `DEBIT_MEMO` 扣回告警（严守 `NO PRICING`）。
-- [x] **R4-4（全量 52/52 零断链校验 + 重编单文件 HTML / A4 PDF 审阅版 + Commit & Push）**：同步更新手册各章与 `07-ux-to-data-model-traceability.md`，重新编译 52 图版 HTML/PDF 审阅包，`npm run typecheck && npm test`（28/28 PASS），提交并推送至 `origin/main`。
+- [x] **R4-4（全量 52/52 零断链校验 + 重编单文件 HTML / A4 PDF 审阅版 + Commit & Push）**：同步更新手册各章与 `07-ux-to-data-model-traceability.md`，重新编译 52 图版 HTML/PDF 审阅包，`npm run typecheck && npm test`（28/28 PASS），提交 `8dfe00f` 并推送至 `origin/main`。
+
+---
+
+## 7. Round 5 终极空杯收口（已完成 · 52 → 60 张实机截图 · 全角色/跨角色/移动端弱网/双语 i18n 100% 闭环）
+
+在 52 张截图基础上再次以空杯心态逐文件扫查桌面端与移动端全部剩余交互分支，补齐最后 8 个真实已实现但未留图的细粒度场景（总计 **60 张实机截图**）：
+- [x] **R5-1（桌面端 5 处精细闭环 `53`–`56`、`60`）**：
+  - `53-desktop-p5-new-claim-component-submitted.png`：P5 经销商服务经理新建标准部件索赔（`BOM_MATCHED`）预审通过（`PRE-SCREEN PASS · $607.50 CAD`）并提交草稿 `#WC-2026-0935`（Happy Path，与图 43 整机阻断形成完整双态）；
+  - `54-desktop-warranty-ocr-lightbox.png`：P1 质保工作台「大图核验 OCR」`EvidenceLightbox` 模态框（石英模拟小时表 `01842.4 HRS · OCR 99.4%` 原图放大核验）；
+  - `55-desktop-p11-warranty-readonly-nopricing.png`：跨角色权限隔离——P11 仓库/RMA 质检员只读联查 `/warranty`（琥珀色只读横幅 + `canSeePricing=false` 全面屏蔽配件净价与核定金额，锁死覆写与签发）；
+  - `56-desktop-p11-lab-verified-defective.png`：P11 实验室复检 Happy Path（`INSPECTION_ON_HOLD → VERIFIED_DEFECTIVE`，`return_statuses` 闭环 `RETURN_COMPLETED`，放行 Kubota `SUB-KB-9921` 追偿结案，异常旧件计数回落至 1 件）；
+  - `60-desktop-en-i18n-warranty.png`：北美油田原厂/经销商双语 i18n 实机验证（桌面端切换至英文 `EN` 界面，侧边栏、规则校验与角色切换器全链路无缝切换）。
+- [x] **R5-2（移动端 3 处降级与弱网/在线同步态 `57`–`59`）**：
+  - `57-mobile-p6-l2-bom-fallback.png`：移动端 P6 切换至 L2 无 3D 设备（`LT20-LED` 20kW LED 照明灯塔）自动降级为「2D BOM 清单选件」（与 L3 3D 图 36、L0 直报图 51 构成完整的 L0/L2/L3 移动端渐进成熟度矩阵）；
+  - `58-mobile-p6-lte-wifi-only-paused.png`：移动端 P6 在 LTE 蜂窝网络下开启「仅 Wi-Fi 上传」并点击「立即重试全部」，触发流控拦截提示暂停上传，保护井场高价流量；
+  - `59-mobile-p6-wifi-synced-submitted.png`：移动端 P6 切换至 Wi-Fi 并执行同步，非冲突草稿（`OF-2026-019`、`OF-2026-017`）状态从 `DRAFT` 跃迁为绿色 `SUBMITTED / 已同步`，仅保留读数冲突项（`OF-2026-018`）待人工裁决。
+- [x] **R5-3（全量 60/60 零断链校验 + 重编 60 图单文件 HTML / A4 PDF 审阅版 + Commit & Push）**：同步更新手册全部章节与索引，`npm run typecheck && npm test`（28/28 PASS），提交并推送至 `origin/main`。
+

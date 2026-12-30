@@ -13,10 +13,15 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 经销商服务经理工作台与 RMA 发运登记](./assets/09-desktop-p5-dealer-service.png)
 *图 5-1a：P5 经销商服务经理工作台，展示本经销商在管设备理赔状态、RMA 返厂倒计时与已登记发运状态。*
 
-- **新建索赔草稿与 R41 整机报修硬拦截（Exception Path）**：点击右上角 **「+ 新建索赔草稿（确定性预审）」**，P5 可在提交前实时预演零 LLM 确定性核定结果（支持切换标准部件索赔 `BOM_MATCHED` 与整机报修测试 `WHOLE_UNIT`）。当尝试以整机 SKU 直接报修时，引擎依据协议 `allow_whole_unit_claim = false` 立即触发 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 硬拦截（核定 `$0.00 CAD`）并禁用提交按钮，强制拆分为部件级 SKU。
+- **新建索赔草稿：标准部件正向提交（Happy Path）与 R41 整机报修硬拦截（Exception Path）**：点击右上角 **「+ 新建索赔草稿（确定性预审）」**，P5 可在提交前实时预演零 LLM 确定性核定结果：
+  - **标准部件索赔（`BOM_MATCHED` Happy Path）**：选用在保设备 `PH-G100-2024-88412` 下的 `ST-4420-12V` 配件行，引擎实时预审通过（`PRE-SCREEN PASS · verdict: AUTO_APPROVED`），展示精确预估核定额 **`$607.50 CAD`**（`$420 × 1.15` 加价 + `SRT 1.5h $187.50`），点击 **「提交至原厂预审」** 即生成 `#WC-2026-0935`；
+  - **整机报修测试（`WHOLE_UNIT` Exception Path）**：切换至整机报修模式后，引擎依据协议 `allow_whole_unit_claim = false` 立即触发 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 硬拦截（核定 `$0.00 CAD`）并禁用提交按钮，强制拆分为部件级 SKU。
+
+![P5 新建索赔草稿：标准部件 BOM_MATCHED 预审通过并提交 #WC-2026-0935](./assets/53-desktop-p5-new-claim-component-submitted.png)
+*图 5-1b：P5 标准部件索赔 Happy Path——确定性引擎返回 `PRE-SCREEN PASS`（`$607.50 CAD`），点击提交后生成草稿 `#WC-2026-0935` 进入原厂审理队列。*
 
 ![P5 新建索赔草稿：整机报修触发 allow_whole_unit_claim=false 硬拦截](./assets/43-desktop-p5-new-claim-wholeunit-blocked.png)
-*图 5-1b：P5 点击「+ 新建索赔草稿」并切换至「整机报修测试 (`WHOLE_UNIT`)」后，确定性引擎实时返回 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 并阻断提交。*
+*图 5-1c：P5 整机报修 Exception Path——切换至「整机报修测试 (`WHOLE_UNIT`)」后，确定性引擎实时返回 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 并阻断提交。*
 
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
 P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
@@ -58,10 +63,15 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P6 在管设备池台账与离线缓存列表](./assets/37-mobile-p6-assets-fleet.png)
 *图 5-6a：移动端 P6「设备池」标签页，展示经销商在管设备池（严禁译为车队）的铭牌序列号、双维时钟进度与 L0/L2/L3 离线包就绪态。*
 
+- **L2 无 3D 设备自动降级为 2D BOM 清单选件（Fallback Path）**：当技师切换至具备结构化 BOM 但尚未上传 3D 剖面的 `L2` 机型（如 `PH-LT20-2023-44109 · LT20-LED` 20kW LED 照明灯塔）并进入底部 **「BOM 选件」** 标签页时，系统无缝降级为 2D `ProductAssoc` 部件清单（附 SRT 工时与供应商料号），在保校验与工时核定不受任何影响。
+
+![移动端 P6 切换 L2 无 3D 设备自动降级为 2D BOM 清单选件](./assets/57-mobile-p6-l2-bom-fallback.png)
+*图 5-6b：移动端 P6 切换至 L2 成熟度设备 `LT20-LED` 后的 2D BOM 清单选件页，与 L3 实时 3D（图 5-5）及 L0 单品直报（图 5-6c）共同构成移动端 L0→L3 渐进降级闭环。*
+
 - **L0 无 BOM / 无 3D 冷启动设备现场直报（Fallback Path）**：当技师在设备池中选择 `L0` 成熟度设备（如 `PH-HT75-2025-11022 · LH-750K` 75 万 BTU 无焰加热器）后，离线采集页自动降级为 **`L0 · 无BOM直报 (UNCATALOGED)`** 面板，允许手填或拍发票 OCR 录入配件料号，离线暂存后回传云端走 `fallback_policy` 并反哺 P4 BOM 收件箱。
 
 ![移动端 P6 切换 L0 无 BOM 设备进行 UNCATALOGED 自由录入直报](./assets/51-mobile-p6-l0-direct-capture.png)
-*图 5-6b：移动端 P6 切换至 L0 冷启动设备 `PH-HT75-2025-11022 (LH-750K)` 后，在离线态自动呈现 `L0 · 无BOM直报` 与 `UNCATALOGED` 直报入口，不阻断油田现场作业。*
+*图 5-6c：移动端 P6 切换至 L0 冷启动设备 `PH-HT75-2025-11022 (LH-750K)` 后，在离线态自动呈现 `L0 · 无BOM直报` 与 `UNCATALOGED` 直报入口，不阻断油田现场作业。*
 
 ### 5.2.2 P6 外协技师：最小权限单机隔离（Security Exception Path）
 - 当经销商将某台设备临时派单给外部承包商技师时，系统为其账号标记 `is_subcontractor = true`，并在 PostgreSQL 中仅通过 `work_effort_party_assignments` 授权其访问**被派发的单台设备与单张工单**（例如 `PH-G100-2024-88412`）。
@@ -75,7 +85,16 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 - **冲突异常路径**：若离线期间云端或其他终端已写入更高的小时表读数（或 `row_version` 乐观锁发生并发变更，返回 `409 Conflict`），系统不会静默覆盖，而是弹出 **「处理冲突」** 裁决模态框，并列展示本地离线读数与云端当前读数，强制技师核对实拍小时表照片后明确选择保留/覆写并写入审计日志。
 
 ![移动端 P6 同步队列与本地离线参考包管理](./assets/38-mobile-p6-wifi-sync-submitted.png)
-*图 5-8：移动端 P6「同步队列」总览页，展示待同步队列体积、仅 Wi-Fi 上传开关、冲突待裁决入口以及本地预缓存离线参考包列表。*
+*图 5-8a：移动端 P6「同步队列」离线基线总览页，展示待同步队列体积（`3 待同步 · 10.4 MB`）、仅 Wi-Fi 上传开关与本地预缓存离线参考包列表。*
+
+- **弱网 LTE 下的「仅 Wi-Fi 上传」流控拦截（Exception Path）**：井场蜂窝信号微弱且高流耗，开启 **「仅 Wi-Fi 上传」** 后在 LTE 状态下点击 **「立即重试全部」**，系统弹出保护提示暂停上传，防止大体积现场照片拖垮弱网链路。
+- **Wi-Fi 在线同步完成态（Happy Path）**：回到营地连上 Wi-Fi 后点击 **「立即重试全部」**，无冲突的离线草稿（`OF-2026-019`、`OF-2026-017`）状态自动由 `DRAFT` 跃迁为绿色 **`SUBMITTED / 已同步`**，仅保留存在小时表冲突的 `OF-2026-018` 等待人工裁决。
+
+![移动端 P6 在 LTE 下开启仅 Wi-Fi 上传时的流控拦截提示](./assets/58-mobile-p6-lte-wifi-only-paused.png)
+*图 5-8b：LTE 蜂窝网络且开启「仅 Wi-Fi 上传」时点击重试，界面弹出流控拦截提示暂停同步并保全本地队列。*
+
+![移动端 P6 在 Wi-Fi 下同步完成，非冲突草稿跃迁为 SUBMITTED](./assets/59-mobile-p6-wifi-synced-submitted.png)
+*图 5-8c：切换至 Wi-Fi 并执行重试后，非冲突草稿跃迁为绿色 `SUBMITTED / 已同步`，仅剩 1 条冲突记录待裁决。*
 
 ![移动端同步队列与小时表冲突裁决弹窗](./assets/18-mobile-queue-conflict-modal.png)
 *图 5-9：点击「处理冲突」后弹出的小时表并发冲突裁决弹窗，要求技师人工比对实拍照片与乐观锁版本号后再提交，防止静默覆盖。*

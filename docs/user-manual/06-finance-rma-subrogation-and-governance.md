@@ -33,10 +33,15 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P11 仓库与 RMA 质检员双向退件验真工作台](./assets/12-desktop-p11-rma-clawback.png)
 *图 6-3：P11 双向 RMA 质检工作台基线态，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
 
-- **实验室复检流转（`INSPECTION_ON_HOLD → NO_FAULT_FOUND` 异常路径）**：针对挂起复检的 `RMA-2026-4392`（Kubota 燃油导轨 `VENDOR_RETURN`），质检员在页面上方的「实验室复检流转工单」查看台架 `160 MPa / 30 min · 0 泄漏` 实测数据后，点击 **「判定 `NO_FAULT_FOUND`（触发扣回）」**，系统强制写入 `inspected_by_user_login_id = P11_LAB_EDM` 与 `inspected_at`（满足 DDL 非空约束）、推进 `return_items.row_version = 2`、追加不可变 `return_statuses` 审计流水（受 `trg_return_statuses_append_only` 保护），并将顶部红色扣回横幅实时递增为 **「2 件异常旧件已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列」**。
+- **实验室复检流转（`INSPECTION_ON_HOLD` 双态闭环）**：针对挂起复检的 `RMA-2026-4392`（Kubota 燃油导轨 `VENDOR_RETURN`），质检员在页面上方的「实验室复检流转工单」核对台架 `160 MPa / 30 min` 实测数据后，可执行两条确定性路径：
+  - **Happy Path（确认原厂制造缺陷 `VERIFIED_DEFECTIVE`）**：解除挂起，`return_statuses` 闭环为 `RETURN_COMPLETED`，自动放行 Kubota 代位追偿（`SUB-KB-9921`）结案，顶部扣回横幅维持 1 件异常旧件；
+  - **Exception Path（判定无故障 `NO_FAULT_FOUND` 触发扣回）**：写入 `inspected_by_user_login_id = P11_LAB_EDM` 与 `inspected_at`（满足 DDL 非空约束）、推进 `return_items.row_version = 2`、追加不可变 `return_statuses` 审计流水（受 `trg_return_statuses_append_only` 保护），并将顶部红色扣回横幅实时递增为 **「2 件异常旧件已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列」**。
+
+![P11 实验室复检流转 VERIFIED_DEFECTIVE 解除挂起并放行 Kubota 追偿结案](./assets/56-desktop-p11-lab-verified-defective.png)
+*图 6-3a：P11 实验室复检 Happy Path——`RMA-2026-4392` 确认制造缺陷（`VERIFIED_DEFECTIVE`）并闭环为 `RETURN_COMPLETED`，放行 Kubota 追偿结案，不触发额外扣回。*
 
 ![P11 实验室复检流转 NO_FAULT_FOUND 并递增 DEBIT_MEMO 扣回队列](./assets/40-desktop-p11-lab-nofault-clawback.png)
-*图 6-3a：P11 实验室复检流转完成态——`RMA-2026-4392` 从 `INSPECTION_ON_HOLD` 跃迁为 `NO_FAULT_FOUND`，写入 `P11_LAB_EDM` 与 `row_version=2`，顶部自动更新为 2 件异常旧件排队生成 `DEBIT_MEMO` 扣回单。*
+*图 6-3b：P11 实验室复检 Exception Path——`RMA-2026-4392` 从 `INSPECTION_ON_HOLD` 跃迁为 `NO_FAULT_FOUND`，写入 `P11_LAB_EDM` 与 `row_version=2`，顶部自动更新为 2 件异常旧件排队生成 `DEBIT_MEMO` 扣回单。*
 
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 

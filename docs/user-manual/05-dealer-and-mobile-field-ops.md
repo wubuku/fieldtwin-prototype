@@ -193,7 +193,10 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
   - 设备突发停机时点击 **「一键停机报修派单」**，系统自动生成派工单号（如 `#WO-2026-9914`）并直推对应经销商服务台。
 
 ![移动端 EU 终端用户零登录扫码 H5 界面](./assets/19-mobile-eu-qr.png)
-*图 5-10：移动端 EU 零登录扫码 H5 视图，展示设备铭牌状态与点击「一键停机报修派单」后生成的工单反馈。*
+*图 5-10a：移动端 EU 零登录扫码 H5 视图，展示设备铭牌状态与点击「一键停机报修派单」后生成的工单反馈。*
+
+![移动端 EU 终端操作员现场扫码签署 PDI 交付启保回执](./assets/147-mobile-eu-pdi-signed-clock-started.png)
+*图 5-10b：移动端 EU 在井场点击「签署 PDI 交付启保 (`PDI_INSPECTION`)」后的签收确认态——状态切换为绿色 `PDI 已签收 · work_effort_statuses: WE_COMPLETED`，锁定 `pdi_date = 2026-12-30` 与 24m / 2,000h 质保时钟起算回执，全程严守 `NO PRICING` 隔离。*
 
 ![桌面端 EU 免登录门户交付前待签收 PDI 启保态](./assets/96-desktop-eu-qr-pdi-pending.png)
 *图 5-11a：桌面端 EU 免登录门户（`/role/end-user-qr`）交付前待签收态——高亮展示「签署 PDI 交付启保」与「一键停机报修派单」双动作入口，签收后正式锁定 24 月 / 2,000h 质保时钟。*

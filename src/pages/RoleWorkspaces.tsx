@@ -75,6 +75,7 @@ export const ChannelManagerView: React.FC = () => {
   const [cureOutcome, setCureOutcome] = React.useState<'PENDING' | 'BUY_UP' | 'REVOKE'>('PENDING');
   const [geoConflictBlocked, setGeoConflictBlocked] = React.useState(false);
   const [wcbComplianceHold, setWcbComplianceHold] = React.useState(false);
+  const [templateBindOpen, setTemplateBindOpen] = React.useState(false);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -170,6 +171,17 @@ export const ChannelManagerView: React.FC = () => {
                 ? isZh ? '解除 WCB/COR 合规冻结' : 'Release WCB/COR Hold'
                 : isZh ? '模拟 WCB/COR 资质过期冻结' : 'Simulate WCB/COR Expiry Hold'}
             </Button>
+            <Button
+              size="sm"
+              variant={templateBindOpen ? 'secondary' : 'primary'}
+              onClick={() => setTemplateBindOpen((v) => !v)}
+              data-testid="p2-template-bind-btn"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {templateBindOpen
+                ? isZh ? '收起政策模板绑定演示' : 'Hide Template Binding'
+                : isZh ? '套用质保政策模板并绑定 FY27 配额' : 'Apply Warranty Template & Bind FY27 Quota'}
+            </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -208,6 +220,33 @@ export const ChannelManagerView: React.FC = () => {
             <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">status = COMPLIANCE_HOLD</span>
             <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">dispatch_frozen = true</span>
             <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">q4_rebate_payout = HELD</span>
+          </div>
+        </div>
+      )}
+      {templateBindOpen && (
+        <div
+          className="mb-5 space-y-2 rounded-[8px] border border-moss/35 bg-moss-bg/45 px-4 py-3 text-xs text-ink"
+          data-testid="p2-template-bind-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-moss">
+              warranty_policy_templates × annual_quotas
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="moss">TPL-OILFIELD-ARCTIC-24M-2000H</Badge>
+              <Badge tone="moss">FY27 · ATOMIC_BIND</Badge>
+            </div>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '复用标准质保政策模板 TPL-OILFIELD-ARCTIC-24M-2000H（24m / 2,000h / -25°C 极寒 / 6m 库存宽限），并原子绑定 FY27 年度配额 annual_quotas（$1,800,000 CAD · 20 台整机 · agreement_product_appls 3 款主销 SKU）。'
+              : 'Reuses standard warranty policy template TPL-OILFIELD-ARCTIC-24M-2000H (24m / 2,000h / -25°C arctic / 6m stock grace) and atomically binds FY27 annual_quotas ($1,800,000 CAD · 20 units · agreement_product_appls 3 anchor SKUs).'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">duration_months = 24 · max_engine_hours = 2,000</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">arctic_cold = -25°C · stock_grace = 6m</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">FY27 quota = $1,800,000 CAD · 20 台整机</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">agreement_product_appls = 3 款主销 SKU</div>
           </div>
         </div>
       )}
@@ -2796,6 +2835,7 @@ export const ItAdminConsoleView: React.FC = () => {
   const [connectorPinged, setConnectorPinged] = React.useState(false);
   const [rlsProbeRun, setRlsProbeRun] = React.useState(false);
   const [iotRollbackDemo, setIotRollbackDemo] = React.useState(false);
+  const [topologyOpen, setTopologyOpen] = React.useState(false);
 
   return (
     <div>
@@ -2829,6 +2869,17 @@ export const ItAdminConsoleView: React.FC = () => {
               {iotRollbackDemo
                 ? isZh ? '重置 IoT 倒拨演示' : 'Reset IoT Rollback Demo'
                 : isZh ? '模拟 IoT CAN-Bus 遥测倒拨检测' : 'Simulate IoT CAN-Bus Rollback Detection'}
+            </Button>
+            <Button
+              size="sm"
+              variant={topologyOpen ? 'primary' : 'secondary'}
+              onClick={() => setTopologyOpen((v) => !v)}
+              data-testid="p9-topology-btn"
+            >
+              <Database className="h-3.5 w-3.5" />
+              {topologyOpen
+                ? isZh ? '收起租户仓网拓扑' : 'Hide Org & Facility Topology'
+                : isZh ? '查看租户组织与仓网拓扑' : 'View Org & Facility Topology'}
             </Button>
             <Button size="sm" variant={dealerSuspended ? 'primary' : 'danger'} onClick={() => setDealerSuspended((v) => !v)}>
               <Lock className="h-3.5 w-3.5" />
@@ -2886,6 +2937,46 @@ export const ItAdminConsoleView: React.FC = () => {
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P9 仅显示遥测读数与审计状态，不出现任何金额' : 'P9 shows telemetry readings & audit status only — zero monetary amounts'}
+          </p>
+        </div>
+      )}
+      {topologyOpen && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-hairline bg-well/50 px-4 py-3 text-xs"
+          data-testid="p9-topology-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              party_relationships × facility_assocs × facility_locations × user_logins × work_effort_party_assignments
+            </span>
+            <Badge tone="neutral">TENANT TOPOLOGY · NO PRICING</Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-4">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">Apex Power OEM (tenant_id=APEX)</div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">→ PowerHaus HQ</div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">→ Red Deer 中心库 (BIN-A3)</div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-moss">→ 服务车 TRK-04</div>
+          </div>
+          <div className="grid grid-cols-1 gap-2 text-[11px] md:grid-cols-2">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-2">
+              <div className="font-mono text-[10px] font-semibold uppercase text-slate-muted">active user_logins</div>
+              <div className="mt-1 space-y-1 font-mono text-[10px] text-ink">
+                <div>P2_MCHEN · OEM_CHANNEL_MANAGER · enabled=Y</div>
+                <div>P1_EVANCE · OEM_WARRANTY_ADJUDICATOR · enabled=Y</div>
+                <div>sub_tech_09 · FIELD_TECH_SUBCONTRACTOR · enabled=Y</div>
+              </div>
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-2">
+              <div className="font-mono text-[10px] font-semibold uppercase text-slate-muted">
+                work_effort_party_assignments (WE-2026-0891)
+              </div>
+              <div className="mt-1 font-mono text-[10px] text-ink">
+                sub_tech_09 → PH-G100-2024-88412 · single-unit scoped · PRTYASGN_ACCEPTED
+              </div>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P9 仅显示组织、仓网与授权映射，不出现任何金额' : 'P9 shows org, facility network & assignments only — zero monetary amounts'}
           </p>
         </div>
       )}
@@ -3198,6 +3289,7 @@ export const RmaInspectorView: React.FC = () => {
     'RMA-2026-4310': 'NON_OEM_PART',
   });
   const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
+  const [shipmentRouteOpen, setShipmentRouteOpen] = React.useState(false);
 
   const cores = [
     {
@@ -3276,6 +3368,17 @@ export const RmaInspectorView: React.FC = () => {
                 ? isZh ? '重置超期核验演示' : 'Reset Overdue Receipt'
                 : isZh ? '模拟 30 天超期未寄回 / 收货破损差异' : 'Simulate 30d Overdue / Damaged Receipt'}
             </Button>
+            <Button
+              size="sm"
+              variant={shipmentRouteOpen ? 'primary' : 'secondary'}
+              onClick={() => setShipmentRouteOpen((v) => !v)}
+              data-testid="p11-shipment-route-btn"
+            >
+              <Package className="h-3.5 w-3.5" />
+              {shipmentRouteOpen
+                ? isZh ? '收起多段物流追踪' : 'Hide Multi-Leg Route'
+                : isZh ? '查看多段 RMA 物流追踪 (shipment_route_segments)' : 'View Multi-Leg RMA Route (shipment_route_segments)'}
+            </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '查看关联工单' : 'Inspect Linked Claims'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -3334,6 +3437,39 @@ export const RmaInspectorView: React.FC = () => {
           </div>
           <p className="mt-2 font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P11 仅显示状态、件数与单据编号，不显示任何金额' : 'P11 shows status, quantities & document IDs only — zero monetary amounts'}
+          </p>
+        </Card>
+      )}
+      {shipmentRouteOpen && (
+        <Card
+          className="mb-4 border-hairline bg-well/45 p-4"
+          data-testid="p11-shipment-route-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              return_headers × shipment_items × shipment_route_segments × shipment_statuses
+            </span>
+            <Badge tone="neutral">SHP-2026-4392 · 1 pc · 18.4 kg</Badge>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 text-[11px] md:grid-cols-3">
+            <div className="rounded-[6px] border border-moss/35 bg-moss-bg/45 px-3 py-2">
+              <div className="font-mono text-[10px] font-semibold text-moss">Leg 1 · SHIPMENT_PICKED</div>
+              <div className="mt-1 font-medium text-ink">Grande Prairie Dealer → Edmonton Hub</div>
+              <div className="mt-0.5 font-mono text-[10px] text-slate-muted">TRK#1Z999AA101 · 1 pc · 18.4 kg</div>
+            </div>
+            <div className="rounded-[6px] border border-amber-signal/40 bg-amber-tint/50 px-3 py-2">
+              <div className="font-mono text-[10px] font-semibold text-amber-signal">Leg 2 · ARRIVED_AT_QA_LAB</div>
+              <div className="mt-1 font-medium text-ink">Edmonton Hub → Apex QA Lab</div>
+              <div className="mt-0.5 font-mono text-[10px] text-slate-muted">RCPT-2026-8795 · weight/qty verified</div>
+            </div>
+            <div className="rounded-[6px] border border-hairline bg-paper px-3 py-2">
+              <div className="font-mono text-[10px] font-semibold text-ink">Leg 3 · VENDOR_RETURN · READY</div>
+              <div className="mt-1 font-medium text-ink">Apex QA Lab → Kubota Ontario Co-OEM</div>
+              <div className="mt-0.5 font-mono text-[10px] text-slate-muted">SHP-2026-4392-LEG3 · 1 pc · 18.4 kg</div>
+            </div>
+          </div>
+          <p className="mt-2 font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P11 仅显示物理路由、状态、件数与运单号，不显示任何金额' : 'P11 shows physical routing, status, quantity & waybill IDs only — zero monetary amounts'}
           </p>
         </Card>
       )}

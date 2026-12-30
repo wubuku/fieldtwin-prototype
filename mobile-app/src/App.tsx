@@ -56,6 +56,7 @@ const App: React.FC = () => {
   const [mobileRole, setMobileRole] = React.useState<MobileRoleId>('p6_inhouse');
   const [euScenario, setEuScenario] = React.useState<'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT'>('IN_WARRANTY');
   const [euPdiSigned, setEuPdiSigned] = React.useState(true);
+  const [euPdiReceiptSigned, setEuPdiReceiptSigned] = React.useState(false);
   const [euDispatched, setEuDispatched] = React.useState(false);
   const [rmaVerdict, setRmaVerdict] = React.useState<MobileRmaVerdict>('VERIFIED_DEFECTIVE');
   const [tab, setTab] = React.useState<TabId>('capture');
@@ -483,6 +484,7 @@ const App: React.FC = () => {
                     onClick={() => {
                       setEuScenario(s.id);
                       setEuDispatched(false);
+                      setEuPdiReceiptSigned(false);
                     }}
                     className={`rounded-[7px] border py-1.5 font-mono text-[10px] font-semibold transition-colors ${
                       euScenario === s.id
@@ -603,6 +605,52 @@ const App: React.FC = () => {
                           : isZh ? '一键停机报修派单（免登录）' : '1-Tap Downtime Dispatch'}
                   </button>
                 </div>
+                {euScenario === 'IN_WARRANTY' && (
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="button"
+                      data-testid="mobile-eu-sign-pdi-btn"
+                      disabled={euPdiReceiptSigned}
+                      onClick={() => {
+                        setEuPdiReceiptSigned(true);
+                        showToast(isZh ? 'PDI 交付启保已签署 · WE_COMPLETED' : 'PDI signed · WE_COMPLETED');
+                      }}
+                      className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] border text-xs font-semibold ${
+                        euPdiReceiptSigned
+                          ? 'border-moss/40 bg-moss-bg text-moss'
+                          : 'border-rail bg-rail text-white'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      {euPdiReceiptSigned
+                        ? isZh ? 'PDI 已签收 · work_effort_statuses: WE_COMPLETED' : 'PDI Signed · work_effort_statuses: WE_COMPLETED'
+                        : isZh ? '签署 PDI 交付启保 (PDI_INSPECTION)' : 'Sign PDI Handover (PDI_INSPECTION)'}
+                    </button>
+                    {euPdiReceiptSigned && (
+                      <div
+                        className="space-y-1.5 rounded-[8px] border border-moss/40 bg-moss-bg/60 p-3 text-xs"
+                        data-testid="mobile-eu-pdi-receipt-card"
+                      >
+                        <div className="flex items-center gap-1.5 font-semibold text-moss">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>
+                            {isZh
+                              ? 'PDI 已签收 · work_effort_statuses: WE_COMPLETED'
+                              : 'PDI Signed · work_effort_statuses: WE_COMPLETED'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-1 rounded-[6px] border border-moss/25 bg-paper p-2 font-mono text-[10px] text-ink">
+                          <div>pdi_date = 2026-12-30</div>
+                          <div>warranty_clock_start = 24m / 2,000h</div>
+                          <div>work_effort_statuses → WE_COMPLETED · PDI_INSPECTION</div>
+                        </div>
+                        <p className="font-mono text-[10px] text-slate-muted">
+                          NO PRICING · {isZh ? '仅显示启保日期与质保时钟起算，不出现任何金额' : 'shows start date & clock only — zero monetary amounts'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p className="rounded-[6px] bg-well px-3 py-2 font-mono text-[10px] text-slate-muted">
                   {euScenario === 'HOUSE_ACCOUNT'
                     ? isZh

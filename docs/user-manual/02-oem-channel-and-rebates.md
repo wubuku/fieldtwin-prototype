@@ -26,6 +26,11 @@
 ![P2 经销商 WCB 安全资质过期触发合规冻结 COMPLIANCE_HOLD](./assets/127-desktop-p2-wcb-compliance-hold.png)
 *图 2-1c：P2 合规异常路径——`party_identifications` 检测到 `WCB-AB-884120` 过期（`thru_date < CURRENT_DATE`），自动冻结新派工并暂缓 Q4 返利放款。*
 
+- **标准化质保政策模板复用与 FY27 年度配额原子绑定（`warranty_policy_templates × annual_quotas`）**：续签新财年协议时，P2 可在顶部点击 **「演示质保政策模板 + FY27 配额绑定」**，一键复用标准油田极寒质保模板 `TPL-OILFIELD-ARCTIC-24M-2000H`（`24m / 2,000h / -25°C / 6m 库存宽限`），并原子绑定 `FY27 annual_quotas`（`$1,800,000 CAD · 20 台整机`）与 `agreement_product_appls`（3 款主销 SKU），杜绝人工重复录入条款漂移。
+
+![P2 复用标准质保政策模板并原子绑定 FY27 年度配额](./assets/144-desktop-p2-warranty-template-quota-bind.png)
+*图 2-1d：P2 政策模板复用态——展示 `warranty_policy_templates (TPL-OILFIELD-ARCTIC-24M-2000H)` 与 `FY27 annual_quotas ($1,800,000 CAD · 20 台整机)` 原子绑定面板。*
+
 ## 2.2 管辖大区配额看板与 30 天宽限期预警（Exception Path）
 
 P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的独家代理商数据（受 PostgreSQL `FORCE RLS` 区域隔离保护）：
@@ -96,4 +101,7 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 - **跨角色组织隔离视角（P7 经销商老板 / P12 财务 / P3 原厂财务访问 `/rebates`）**：当经销商老板（P7）或财务主管（P12）进入 `/rebates` 进行补单与退货推演时，页面顶部自动弹出琥珀色 **`DEALER RLS · READ-ONLY`** 隔离横幅，明确限定仅可见本组织（PowerHaus）签约条款与自有采购台账，允许自由试算但严禁修改协议规则或签发贷项单。
 
 ![P7 经销商老板在 /rebates 页面的本组织 RLS 只读沙盒视角](./assets/94-desktop-p7-rebates-dealer-sandbox.png)
-*图 2-6：经销商老板（P7）访问 `/rebates` 时的 `DEALER RLS · READ-ONLY` 本组织只读沙盒视图，与原厂渠道总监（P2）全局管理视图形成清晰的租户组织边界。*
+*图 2-6a：经销商老板（P7）访问 `/rebates` 时的 `DEALER RLS · READ-ONLY` 本组织只读沙盒视图，与原厂渠道总监（P2）全局管理视图形成清晰的租户组织边界。*
+
+![P3 财务结算与对账经理在 /rebates 页面的 FINANCE AUDIT 返利预提审计视角](./assets/143-desktop-p3-rebates-finance-audit.png)
+*图 2-6b：财务结算与对账经理（P3）访问 `/rebates` 时的 `FINANCE AUDIT` 审计视图，用于核对 FY26 返利计提基数、退货红字冲销 `DEBIT_MEMO` 与 ERP Outbox 入账口径。*

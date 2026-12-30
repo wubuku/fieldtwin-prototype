@@ -76,6 +76,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P11 30天超期未寄回与收货破损差异触发自动追缴且严格隐藏金额](./assets/123-desktop-p11-overdue-receipt-clawback.png)
 *图 6-3c：P11 超期与收货差异 Exception Path——展示 `RMA-2026-0842` 的 `shipment_receipts` 拒收差异（`quantity_rejected=1`）流转 `OVERDUE_CLAWBACK_QUEUED` 并递增 P3 扣回队列，全程严守 `NO PRICING`。*
 
+- **双向 RMA 多段物流路由追踪（`return_headers × shipment_items × shipment_route_segments × shipment_statuses`）**：针对需跨省中转并最终回寄一级配套原厂（Co-OEM）的高值核心件（如 `SHP-2026-4392 · 1 PC · 18.4 KG`），P11 点击 **「查看多段 RMA 物流路由」** 可完整追踪三段物理承运轨迹（`Leg 1: Grande Prairie Dealer → Edmonton Hub` / `Leg 2: Edmonton Hub → Apex QA Lab` / `Leg 3: Apex QA Lab → Kubota Ontario Co-OEM`），全程仅呈现物理路由、状态、件数与运单号，严守 `NO PRICING`。
+
+![P11 双向 RMA 多段物流路由追踪面板且严格隐藏金额](./assets/145-desktop-p11-rma-multi-leg-shipment-route.png)
+*图 6-3d：P11 多段 RMA 物理物流追踪——展示 `shipment_route_segments` 三段承运状态与 `shipment_items` 件数/毛重校验，严守 `NO PRICING` 隔离。*
+
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
 当故障件属于外购核心总成（如 Kubota 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
@@ -122,6 +127,11 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 
 ![P9 Phase-2 IoT CAN-Bus 遥测小时表与人工低读数倒拨拦截告警](./assets/131-desktop-p9-iot-canbus-rollback-alert.png)
 *图 6-4f：P9 Phase-2 IoT 遥测防舞弊校验——权威 CAN-Bus `1,842.4 HRS` 自动拦截人工低报 `1,210.0 HRS` 并返回 `METER_ROLLBACK_BLOCKED`，全程严守 `NO PRICING`。*
+
+6. **租户组织、仓网与最小权限映射拓扑（`party_relationships × facility_assocs × facility_locations × user_logins × work_effort_party_assignments`）**：P9 点击 **「查看租户仓网拓扑」** 可在单一 `tenant_id` 内直观核查「`Apex Power OEM → PowerHaus HQ → Red Deer 中心库 (BIN-A3) → 服务车 TRK-04`」组织与多级仓网隶属关系，以及 `ACTIVE USER_LOGINS` 与外协技师 `sub_tech_09` 的单机派工授权边界（`PRTYASGN_ACCEPTED`），严守 `NO PRICING`。
+
+![P9 单租户组织仓网拓扑与外协最小权限映射视图](./assets/146-desktop-p9-org-facility-topology.png)
+*图 6-4g：P9 租户组织与仓网拓扑治理——集中核查 `party_relationships`、`facility_assocs`、`facility_locations`、`user_logins` 与 `work_effort_party_assignments` 映射，全程零金额泄露。*
 
 ## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
 

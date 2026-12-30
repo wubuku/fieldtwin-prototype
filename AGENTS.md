@@ -13,6 +13,7 @@
 - [全量文档索引](docs/文档索引.md) — 本仓文档、PoC、GTL 2026 资产与跨仓设计稿
 - [Product Twin PoC 架构与验收](docs/drafts/product-twin-poc/README.md) — 独立前后端分离包驱动 3D PoC（`c8e2cc5`）
 - [草稿与资产区导航](docs/drafts/README.md) — `product-twin-poc/` 与 `gtl-2026/`
+- [未来正式产品工程化落地注意事项](docs/生产落地注意事项.md) — 原型→生产后端/RLS/规则引擎/3D合流/前端拆解与 E2E 交接清单（正式开发必读）
 - [缺口清单](docs/缺口清单.md) — 文档、工程与测试缺口
 - [文档管理技能](.agents/skills/project-docs/SKILL.md) — 本仓库文档规范与检查清单
 

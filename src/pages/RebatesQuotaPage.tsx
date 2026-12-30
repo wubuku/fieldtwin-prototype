@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Layers,
   CalendarRange,
+  Building2,
+  Handshake,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -77,6 +79,15 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     q2CumulativeActualCad,
     q2ExpectedTargetCad,
     q2PaceStatus,
+    hasSimulatedHouseAccount,
+    toggleSimulatedHouseAccount,
+    houseAccountAmountCad,
+    houseAccountAttainmentCreditPct,
+    houseAccountAttainmentCreditCad,
+    houseAccountCommissionPct,
+    houseAccountCommissionCad,
+    houseAccountExcludedFromRebate,
+    quotaPctBeforeHouseAccount,
   } = useRebateSimulator();
 
   return (
@@ -500,6 +511,145 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </div>
         </Card>
       </div>
+
+      {/* Round 6: Interactive House Account Carve-out Simulator (Suncor Direct $400k CAD) */}
+      <Card className="p-5" data-testid="house-account-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-amber-signal" />
+            <div>
+              <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? '大客户直采折算演练（House Account Carve-out）'
+                  : 'House Account Carve-out Simulator'}
+              </h2>
+              <p className="font-mono text-[10px] text-slate-muted">
+                Suncor Energy 直采 {formatCad(houseAccountAmountCad)} · exclusivity_quota × tier_programs[0]
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] text-slate-muted">
+              {hasSimulatedHouseAccount
+                ? isZh ? '演练已开启' : 'SIM ACTIVE'
+                : isZh ? '演练未开启' : 'SIM OFF'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hasSimulatedHouseAccount}
+              onClick={toggleSimulatedHouseAccount}
+              data-testid="toggle-house-account-btn"
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',
+                hasSimulatedHouseAccount ? 'bg-amber-signal' : 'bg-zinc-300 dark:bg-zinc-700',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-spring',
+                  hasSimulatedHouseAccount ? 'translate-x-5' : 'translate-x-0',
+                )}
+              />
+            </button>
+          </div>
+        </div>
+
+        {hasSimulatedHouseAccount ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div
+              className="space-y-1.5 rounded-[8px] border border-moss/35 bg-moss-bg/40 p-3.5"
+              data-testid="house-account-quota-credit"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {isZh ? '① 年度独家配额折算' : '① Exclusivity Quota Credit'}
+                </span>
+                <Badge tone="moss">
+                  +{houseAccountAttainmentCreditPct}% CREDIT
+                </Badge>
+              </div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-moss">
+                +{formatCad(houseAccountAttainmentCreditCad)}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-muted">
+                {isZh
+                  ? `house_account_attainment_credit_pct = ${houseAccountAttainmentCreditPct}% × ${formatCad(houseAccountAmountCad)}，仅折算计入年度独家配额达成率。`
+                  : `house_account_attainment_credit_pct = ${houseAccountAttainmentCreditPct}% × ${formatCad(houseAccountAmountCad)} credited solely to annual exclusivity quota attainment.`}
+              </p>
+              <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] text-ink dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                {isZh ? '达成率' : 'Attainment'}: {quotaPctBeforeHouseAccount.toFixed(1)}% →{' '}
+                <strong className="text-moss" data-testid="house-account-quota-after">
+                  {quotaPct.toFixed(1)}%
+                </strong>
+              </div>
+            </div>
+
+            <div
+              className="space-y-1.5 rounded-[8px] border border-crimson/30 bg-crimson-bg/25 p-3.5"
+              data-testid="house-account-rebate-exclusion"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {isZh ? '② 阶梯返利基数排除' : '② Rebate Base Exclusion'}
+                </span>
+                <Badge tone={houseAccountExcludedFromRebate ? 'crimson' : 'amber'}>
+                  {houseAccountExcludedFromRebate ? 'EXCLUDED' : 'CHECK RULE'}
+                </Badge>
+              </div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-ink dark:text-zinc-100">
+                {formatCad(netYtdCad)}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-muted">
+                {isZh
+                  ? 'exclude_house_accounts_from_rebate = true：直采金额严格排除出阶梯返利基数，不触发返利跳档。'
+                  : 'exclude_house_accounts_from_rebate = true: direct-sale volume is excluded from tier rebate base; no tier jump.'}
+              </p>
+              <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] text-ink dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                {isZh
+                  ? `档位保持 ${activeTier.nameZh} (${activeTier.badge}) · 返利仍为 ${formatCad(rebateEarnedCad)}`
+                  : `Tier stays ${activeTier.name} (${activeTier.badge}) · rebate stays ${formatCad(rebateEarnedCad)}`}
+              </div>
+              <p className="font-mono text-[10px] text-amber-signal">
+                {isZh
+                  ? `若误计入基数将虚增至 ${formatCadCompact(netYtdCad + houseAccountAmountCad)} 并误触发第 3 档 6.0%；协议排除后距下一档仍差 ${formatCadCompact(nextTierDeltaCad)}。`
+                  : `If mistakenly included → ${formatCadCompact(netYtdCad + houseAccountAmountCad)} and false Tier 3 (6.0%); exclusion keeps gap at ${formatCadCompact(nextTierDeltaCad)}.`}
+              </p>
+            </div>
+
+            <div
+              className="space-y-1.5 rounded-[8px] border border-amber-signal/35 bg-amber-tint/40 p-3.5"
+              data-testid="house-account-commission"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {isZh ? '③ 区域售后支持分佣' : '③ Regional Service Commission'}
+                </span>
+                <Badge tone="amber">AUTO-ACCRUED</Badge>
+              </div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-amber-signal">
+                +{formatCad(houseAccountCommissionCad)}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-muted">
+                {isZh
+                  ? `house_account_commission_pct = ${houseAccountCommissionPct.toFixed(1)}% × ${formatCad(houseAccountAmountCad)}，自动计提区域售后支持分佣。`
+                  : `house_account_commission_pct = ${houseAccountCommissionPct.toFixed(1)}% × ${formatCad(houseAccountAmountCad)} auto-accrued as regional aftersales support commission.`}
+              </p>
+              <div className="flex items-center gap-1.5 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] text-ink dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                <Handshake className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                <span>Suncor Energy · House Account Settlement</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs leading-relaxed text-slate-muted">
+            {isZh
+              ? `开启后模拟 Suncor Energy 直采 ${formatCad(houseAccountAmountCad)}，实时演示三大协议口径：${houseAccountAttainmentCreditPct}% 配额折算、返利基数严格排除、${houseAccountCommissionPct.toFixed(1)}% 区域售后分佣。`
+              : `Toggle on to simulate a ${formatCad(houseAccountAmountCad)} Suncor Energy direct purchase and inspect three contractual treatments: ${houseAccountAttainmentCreditPct}% quota credit, strict rebate-base exclusion, and ${houseAccountCommissionPct.toFixed(1)}% regional service commission.`}
+          </p>
+        )}
+      </Card>
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

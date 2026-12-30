@@ -29,17 +29,21 @@ function parseLeadingQty(qtyLabel: string, fallback = 1): number {
   return match ? Number.parseFloat(match[0]) : fallback;
 }
 
-function buildScenarioEngineLines(scenario: WarrantyScenario): WarrantyLineInput[] {
+function buildScenarioEngineLines(
+  scenario: WarrantyScenario,
+  options?: { readonly emergencyTravelKm?: number },
+): WarrantyLineInput[] {
   return scenario.lineItems.map((line) => {
     const qty = parseLeadingQty(line.claimedQty, 1);
 
     if (line.code.startsWith('TRV-')) {
+      const travelKm = options?.emergencyTravelKm ?? qty;
       return {
         line_code: line.code,
         line_type: 'TRAVEL',
-        claimed_qty: qty,
+        claimed_qty: travelKm,
         claimed_unit_rate: line.unitRate,
-        round_trip_km: qty,
+        round_trip_km: travelKm,
       };
     }
 
@@ -233,7 +237,16 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
   const copy = t.scenarios[scenario.id];
-  type SimMode = 'normal' | 'missing_weather' | 'stock_expired' | 'comeback' | 'late_submission' | 'appeal_limit';
+  type SimMode =
+    | 'normal'
+    | 'missing_weather'
+    | 'stock_expired'
+    | 'comeback'
+    | 'late_submission'
+    | 'appeal_limit'
+    | 'no_maintenance_log'
+    | 'low_ocr_confidence'
+    | 'emergency_four_eyes';
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
   const [simMode, setSimMode] = React.useState<SimMode>('normal');
   const simulateComeback = simMode === 'comeback';
@@ -262,24 +275,34 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
       evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
         claim_number: scenario.claimNumber,
         months_elapsed: scenario.monthsElapsed,
-        hours_logged: scenario.hoursLogged,
+        hours_logged: simMode === 'no_maintenance_log' ? 1842 : scenario.hoursLogged,
         stock_wait_months: effectiveStockWaitMonths,
         days_since_repair_completion: simMode === 'late_submission' ? 45 : 7,
-        ocr_min_confidence: 0.994,
+        has_maintenance_log: simMode === 'no_maintenance_log' ? false : undefined,
+        ocr_min_confidence: simMode === 'low_ocr_confidence' ? 0.78 : 0.994,
         attached_evidence_types: scenarioEvidenceTypes,
-        lines: buildScenarioEngineLines(scenario),
+        lines: buildScenarioEngineLines(
+          scenario,
+          simMode === 'emergency_four_eyes' ? { emergencyTravelKm: 480 } : undefined,
+        ),
         prior_same_part_claim: simulateComeback
           ? { claim_number: 'WC-2026-0712', days_since_prior_claim: 38, hours_since_prior_claim: 145 }
           : null,
         exception_request:
-          scenario.supportsColdWeatherOverride && coldWeatherOverride
+          simMode === 'emergency_four_eyes'
             ? {
-                reason_code: 'EX_COLD_WEATHER_EXTRACTION',
-                ambient_temp_celsius: -28,
-                requested_overage_hours: 0.6,
-                requested_delta_amount: scenario.overrideDelta,
+                reason_code: 'EX_EMERGENCY_NO_PREAUTH',
+                requested_overage_hours: 2.0,
+                requested_delta_amount: 600,
               }
-            : null,
+            : scenario.supportsColdWeatherOverride && coldWeatherOverride
+              ? {
+                  reason_code: 'EX_COLD_WEATHER_EXTRACTION',
+                  ambient_temp_celsius: -28,
+                  requested_overage_hours: 0.6,
+                  requested_delta_amount: scenario.overrideDelta,
+                }
+              : null,
       }),
     [scenario, effectiveStockWaitMonths, simMode, scenarioEvidenceTypes, simulateComeback, coldWeatherOverride],
   );
@@ -349,6 +372,14 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const coldPolicy = SAMPLE_AGREEMENT_RULE.warranty_policy.exception_policies.find(
     (p) => p.reason_code === 'EX_COLD_WEATHER_EXTRACTION',
   );
+  const minOcrConfidence =
+    SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.min_ocr_confidence;
+  const firstLineOverrideCap =
+    SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.first_line_override_cap_amount;
+  const travelPolicy = SAMPLE_AGREEMENT_RULE.warranty_policy.travel_reimbursement;
+  const emergencyTravelLine = engineEval.lines.find((l) => l.line_type === 'TRAVEL');
+  const fmtMoney = (value: number) =>
+    canSeePricing ? formatCad(value) : isZh ? '金额已屏蔽' : 'MASKED';
 
   const lifecycleEvents = [
     ...scenario.custRequestStatuses,
@@ -445,7 +476,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh ? '确定性规则引擎 · 异常路径实时模拟' : 'Deterministic Engine · Live Exception Simulator'}
             </span>
-            <Badge tone={simMode === 'normal' ? 'moss' : 'crimson'}>
+            <Badge tone={simMode === 'normal' ? 'moss' : simMode === 'emergency_four_eyes' ? 'amber' : 'crimson'}>
               {simMode === 'normal'
                 ? isZh ? '正常路径 (Happy Path)' : 'Happy Path'
                 : engineEval.verdict}
@@ -459,6 +490,9 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               { id: 'comeback' as const, label: isZh ? '60d/200h 返修命中' : 'Comeback Hit' },
               { id: 'late_submission' as const, label: isZh ? '迟报 45d > 30d 窗口' : 'Late 45d > 30d' },
               { id: 'appeal_limit' as const, label: isZh ? '二次申诉超限 (1/1)' : '2nd Appeal Blocked' },
+              { id: 'no_maintenance_log' as const, label: isZh ? '缺保养记录 >500h' : 'No PM Log >500h' },
+              { id: 'low_ocr_confidence' as const, label: isZh ? 'OCR 低置信 <0.92' : 'Low OCR <0.92' },
+              { id: 'emergency_four_eyes' as const, label: isZh ? '应急四眼 + 480km 封顶' : 'Emergency 4-Eyes + 480km' },
             ]).map((opt) => (
               <button
                 key={opt.id}
@@ -470,7 +504,9 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   simMode === opt.id
                     ? opt.id === 'normal'
                       ? 'border-rail bg-rail text-white'
-                      : 'border-crimson bg-crimson text-white'
+                      : opt.id === 'emergency_four_eyes'
+                        ? 'border-amber-signal bg-amber-signal text-white'
+                        : 'border-crimson bg-crimson text-white'
                     : 'border-hairline bg-paper text-ink hover:bg-well dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
                 )}
               >
@@ -480,7 +516,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           </div>
           {simMode !== 'normal' && (
             <div
-              className="rounded-[6px] border border-crimson/35 bg-crimson-bg/70 px-3 py-2 font-mono text-[11px] text-crimson"
+              className={cn(
+                'rounded-[6px] border px-3 py-2 font-mono text-[11px]',
+                simMode === 'emergency_four_eyes'
+                  ? 'border-amber-signal/45 bg-amber-tint/60 text-amber-signal'
+                  : 'border-crimson/35 bg-crimson-bg/70 text-crimson',
+              )}
               data-testid="exception-simulator-alert"
             >
               {simMode === 'missing_weather' && (
@@ -518,9 +559,114 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                     : `APPEAL BLOCKED: eligible=${String(appealLimitEval.eligible)} · ${appealLimitEval.reasons.join(' / ')}`}
                 </span>
               )}
+              {simMode === 'no_maintenance_log' && (
+                <span>
+                  {isZh
+                    ? `保养记录缺失门禁（Fail-Closed）：hours_logged 1,842h > 500h 且 has_maintenance_log=false → WARRANTY_PM_LOG_GATE=MISSING_PM_LOG → ${engineEval.verdict}；须补传 250h/500h/1000h 保养日志或转人工复核。`
+                    : `PM LOG GATE (Fail-Closed): hours_logged 1,842h > 500h with has_maintenance_log=false → WARRANTY_PM_LOG_GATE=MISSING_PM_LOG → ${engineEval.verdict}; attach 250h/500h/1000h PM log or route to human review.`}
+                </span>
+              )}
+              {simMode === 'low_ocr_confidence' && (
+                <span>
+                  {isZh
+                    ? `OCR 置信度拦截：ocr_min_confidence 0.78 < ${minOcrConfidence.toFixed(2)} 阈值 → ${engineEval.verdict}；阻断自动通过，须人工核验铭牌 / 小时表原图。`
+                    : `OCR GATE: ocr_min_confidence 0.78 < ${minOcrConfidence.toFixed(2)} → ${engineEval.verdict}; auto-approve blocked pending manual nameplate/hour-meter photo verification.`}
+                </span>
+              )}
+              {simMode === 'emergency_four_eyes' && (
+                <span>
+                  {isZh
+                    ? `双触发：EX_EMERGENCY_NO_PREAUTH 门禁通过 → 应急追加 ${fmtMoney(engineEval.override_delta_amount)} 超一线授权上限 ${fmtMoney(firstLineOverrideCap)}，命中 FOUR_EYES_P10 → ${engineEval.verdict}；差旅 480 km 超 ${travelPolicy.max_round_trip_km} km 封顶，截断至 ${emergencyTravelLine ? emergencyTravelLine.approved_qty.toFixed(0) : '200'} km 计费。`
+                    : `DUAL TRIGGER: EX_EMERGENCY_NO_PREAUTH passed → override ${fmtMoney(engineEval.override_delta_amount)} exceeds P1 cap ${fmtMoney(firstLineOverrideCap)} → FOUR_EYES_P10 → ${engineEval.verdict}; travel 480 km exceeds ${travelPolicy.max_round_trip_km} km cap, truncated to ${emergencyTravelLine ? emergencyTravelLine.approved_qty.toFixed(0) : '200'} billable km.`}
+                </span>
+              )}
             </div>
           )}
         </div>
+
+        {simMode === 'emergency_four_eyes' && engineEval.exception_evaluation && (
+          <div
+            className="space-y-2.5 rounded-[8px] border border-amber-signal/40 bg-amber-tint/40 p-3.5 dark:bg-amber-signal/10"
+            data-testid="emergency-four-eyes-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-signal" />
+                <span>exception_policies[1] · EX_EMERGENCY_NO_PREAUTH</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge tone="amber" data-testid="emergency-verdict-badge">{engineEval.verdict}</Badge>
+                <Badge tone="crimson">approval_tier_required: {engineEval.approval_tier_required}</Badge>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {engineEval.exception_evaluation.gates.map((gate) => {
+                const gateLabel =
+                  gate.gate_code === 'OVERAGE_HOURS'
+                    ? isZh ? '应急额外工时上限' : 'Emergency Overage Hours'
+                    : gate.gate_code === 'DELTA_AMOUNT'
+                      ? isZh ? '应急追加额度上限' : 'Emergency Delta Cap'
+                      : gate.gate_code === 'REQUIRED_EVIDENCE'
+                        ? isZh ? '必备现场佐证' : 'Required Evidence'
+                        : gate.gate_code;
+                const maskDelta = !canSeePricing && gate.gate_code === 'DELTA_AMOUNT';
+                return (
+                  <div
+                    key={gate.gate_code}
+                    className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950"
+                  >
+                    <span className="text-slate-muted">{gateLabel}</span>
+                    <span className={cn('font-mono font-semibold', gate.passed ? 'text-moss' : 'text-crimson')}>
+                      {maskDelta
+                        ? isZh ? '金额已屏蔽（P10 权限内）' : 'MASKED (within P10 cap)'
+                        : gate.gate_code === 'REQUIRED_EVIDENCE'
+                          ? `${gate.passed ? 'PASS' : 'FAIL'} · ${gate.threshold}`
+                          : `${gate.actual} ${gate.threshold.replace('<=', '≤')}`}
+                    </span>
+                  </div>
+                );
+              })}
+              <div className="flex items-center justify-between gap-2 rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+                <span className="text-slate-muted">{isZh ? '一线授权上限 → 四眼二审' : 'P1 Cap → Four-Eyes'}</span>
+                <span className="font-mono font-semibold text-amber-signal">
+                  {canSeePricing
+                    ? `${formatCad(engineEval.override_delta_amount)} > ${formatCad(firstLineOverrideCap)} → FOUR_EYES_P10`
+                    : isZh
+                      ? '超 P1 上限（金额已屏蔽） → FOUR_EYES_P10'
+                      : '> P1 CAP → FOUR_EYES_P10'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+                <span className="text-slate-muted">
+                  {isZh
+                    ? `差旅封顶（${travelPolicy.max_round_trip_km} km）`
+                    : `Travel Cap (${travelPolicy.max_round_trip_km} km)`}
+                </span>
+                <span className="font-mono font-semibold text-crimson">
+                  {emergencyTravelLine
+                    ? `480 km → ${emergencyTravelLine.approved_qty.toFixed(0)} km · ${emergencyTravelLine.status}`
+                    : '480 km → TRUNCATED'}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-hairline/70 pt-2 font-mono text-[10px] text-slate-muted dark:border-zinc-800">
+              <span>
+                {isZh ? '应急追加' : 'Override'}:{' '}
+                <strong className="text-amber-signal">{fmtMoney(engineEval.override_delta_amount)}</strong>
+              </span>
+              <span>
+                {isZh ? '差旅核定' : 'Travel Approved'}:{' '}
+                <strong className="text-ink dark:text-zinc-200">
+                  {fmtMoney(emergencyTravelLine?.approved_amount ?? 0)}
+                </strong>
+              </span>
+              <span>
+                {isZh ? '核定总额' : 'Total Approved'}:{' '}
+                <strong className="text-ink dark:text-zinc-200">{fmtMoney(engineEval.total_approved_amount)}</strong>
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -773,7 +919,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   const isTruncated = engineLine ? engineLine.status === 'TRUNCATED' : line.status === 'CAPPED';
                   const isRejected = engineLine ? engineLine.status === 'REJECTED' : line.status === 'REJECTED';
                   const isPassThrough = engineLine ? engineLine.status === 'PASS_THROUGH' : line.status === 'OEM_PASSTHROUGH';
-                  const rawNote = zhLine ? zhLine.ruleNote : line.ruleNote;
+                  const rawNote =
+                    simMode === 'emergency_four_eyes' && line.code.startsWith('TRV-')
+                      ? isZh
+                        ? '应急出车往返 480 km 超 400 km 封顶，按 200 km 可计费截断'
+                        : 'Emergency 480 km RT exceeds 400 km cap; truncated to 200 billable km'
+                      : zhLine ? zhLine.ruleNote : line.ruleNote;
                   const displayNote = canSeePricing
                     ? rawNote
                     : redactMonetaryText(rawNote, isZh);
@@ -796,7 +947,11 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-slate-muted">
                         <div>{canSeePricing ? formatCad(resolvedClaimed) : isZh ? '金额已屏蔽' : 'MASKED'}</div>
-                        <div className="text-[10px]">{line.claimedQty}</div>
+                        <div className="text-[10px]">
+                          {simMode === 'emergency_four_eyes' && line.code.startsWith('TRV-')
+                            ? '480 KM'
+                            : line.claimedQty}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-ink dark:text-zinc-100">
                         <div

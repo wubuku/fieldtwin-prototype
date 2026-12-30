@@ -73,6 +73,7 @@ const App: React.FC = () => {
   const [rotated, setRotated] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [conflictItem, setConflictItem] = React.useState<SyncQueueItem | null>(null);
+  const [conflictChoice, setConflictChoice] = React.useState<'adopt_new' | 'keep_history' | null>(null);
 
   const [queue, setQueue] = React.useState<SyncQueueItem[]>(() => {
     try {
@@ -120,7 +121,10 @@ const App: React.FC = () => {
   React.useEffect(() => {
     if (!conflictItem) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setConflictItem(null);
+      if (e.key === 'Escape') {
+        setConflictItem(null);
+        setConflictChoice(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -165,6 +169,7 @@ const App: React.FC = () => {
   };
   const pendingItems = queue.filter((q) => q.status !== 'synced');
   const pendingCount = pendingItems.length;
+  const conflictCount = queue.filter((q) => q.status === 'conflict').length;
   const pendingSizeMb = pendingItems.reduce((sum, item) => {
     const match = item.sizeLabel.match(/([\d.]+)/);
     return sum + (match ? Number.parseFloat(match[1]) : 0);
@@ -244,23 +249,45 @@ const App: React.FC = () => {
     );
   };
 
-  const handleResolveConflict = (choice: 'local' | 'server') => {
+  const handleResolveConflict = (choice: 'adopt_new' | 'keep_history') => {
     if (!conflictItem) return;
+    const adoptNew = choice === 'adopt_new';
+    const localH = (conflictItem.localHours ?? 2104).toLocaleString('en-US');
+    const serverH = (conflictItem.serverHours ?? 2118).toLocaleString('en-US');
     setQueue((prev) =>
       prev.map((item) =>
         item.id === conflictItem.id
           ? {
               ...item,
-              status: isOnline ? 'synced' : 'ready',
-              custRequestStatus: isOnline ? 'SUBMITTED' : 'DRAFT',
-              summaryEn: `Resolved (${choice === 'local' ? '2,104h' : '2,118h'} selected)`,
-              summaryZh: `已解决（选用${choice === 'local' ? '本地 2,104h' : '云端 2,118h'}）`,
+              status: 'synced',
+              custRequestStatus: 'SUBMITTED',
+              summaryEn: adoptNew
+                ? `Adjudicated & Synced · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
+                : `Adjudicated & Synced · System historical reading ${serverH}h retained`,
+              summaryZh: adoptNew
+                ? `已裁决同步 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
+                : `已裁决同步 · 保留系统历史读数 ${serverH}h`,
+              detailEn: adoptNew
+                ? `409 conflict resolved · HOUR_METER_PHOTO evidence attached`
+                : `409 conflict resolved · historical reading kept`,
+              detailZh: adoptNew
+                ? '409 冲突已裁决 · 已附 HOUR_METER_PHOTO 小时表照片凭证'
+                : '409 冲突已裁决 · 保留系统历史读数',
             }
           : item,
       ),
     );
     setConflictItem(null);
-    showToast(isZh ? '读数冲突已解决' : 'Hour meter conflict resolved');
+    setConflictChoice(null);
+    showToast(
+      adoptNew
+        ? isZh
+          ? '已裁决：采纳新读数并附小时表照片凭证 · SUBMITTED'
+          : 'Adjudicated: new reading adopted with photo evidence · SUBMITTED'
+        : isZh
+          ? '已裁决：保留系统历史读数 · SUBMITTED'
+          : 'Adjudicated: system historical reading retained · SUBMITTED',
+    );
   };
 
   const filteredAssets = visibleAssets.filter((a) => {
@@ -1263,10 +1290,22 @@ const App: React.FC = () => {
 
               {/* Queue List */}
               <section className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-slate-muted">
-                    {isZh ? '待上传离线草稿队列' : 'Pending Upload Queue'}
-                  </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-semibold text-slate-muted">
+                      {isZh ? '待上传离线草稿队列' : 'Pending Upload Queue'}
+                    </h2>
+                    <span
+                      data-testid="conflict-count-badge"
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        conflictCount > 0
+                          ? 'bg-crimson-bg text-crimson'
+                          : 'bg-moss-bg text-moss'
+                      }`}
+                    >
+                      {isZh ? `冲突 ${conflictCount}` : `Conflicts ${conflictCount}`}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={handleSyncAll}
@@ -1294,7 +1333,13 @@ const App: React.FC = () => {
                       <span className="font-mono text-[11px] font-semibold text-ink">
                         {item.id} · {item.assetSerial}
                       </span>
-                      <span className="rounded bg-well px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-muted">
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                          item.status === 'synced' && item.custRequestStatus === 'SUBMITTED'
+                            ? 'bg-moss-bg text-moss'
+                            : 'bg-well text-slate-muted'
+                        }`}
+                      >
                         {item.custRequestStatus}
                       </span>
                     </div>
@@ -1308,14 +1353,23 @@ const App: React.FC = () => {
                       {item.status === 'conflict' ? (
                         <button
                           type="button"
-                          onClick={() => setConflictItem(item)}
+                          data-testid={`queue-resolve-${item.id}`}
+                          onClick={() => {
+                            setConflictChoice(null);
+                            setConflictItem(item);
+                          }}
                           className="shrink-0 rounded-[6px] border border-crimson bg-crimson-bg px-2.5 py-1 text-[11px] font-semibold text-crimson"
                         >
-                          {isZh ? '处理冲突' : 'Resolve'}
+                          {isZh ? '裁决小时表冲突' : 'Resolve Conflict'}
                         </button>
                       ) : item.status === 'synced' ? (
-                        <span className="shrink-0 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
-                          {isZh ? '已同步' : 'SYNCED'}
+                        <span
+                          data-testid={`queue-status-${item.id}`}
+                          className="shrink-0 rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss"
+                        >
+                          {item.summaryZh.includes('已裁决') || item.summaryEn.includes('Adjudicated')
+                            ? isZh ? '已裁决同步' : 'ADJUDICATED · SYNCED'
+                            : isZh ? '已同步' : 'SYNCED'}
                         </span>
                       ) : item.status === 'waiting' ? (
                         <span className="shrink-0 rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
@@ -1478,9 +1532,12 @@ const App: React.FC = () => {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={isZh ? '解决小时表读数冲突' : 'Resolve Hour Meter Conflict'}
+            aria-label={isZh ? '裁决小时表读数冲突' : 'Adjudicate Hour Meter Conflict'}
             className="absolute inset-0 z-50 flex items-end bg-rail/70 p-3 sm:items-center"
-            onClick={() => setConflictItem(null)}
+            onClick={() => {
+              setConflictItem(null);
+              setConflictChoice(null);
+            }}
           >
             <div
               className="w-full rounded-[14px] border border-hairline bg-paper p-4 shadow-xl"
@@ -1489,42 +1546,88 @@ const App: React.FC = () => {
               <div className="flex items-center gap-2 text-crimson">
                 <TriangleAlert className="h-5 w-5" />
                 <h3 className="font-display text-base font-semibold">
-                  {isZh ? '解决小时表读数冲突' : 'Resolve Hour Meter Conflict'}
+                  {isZh ? '裁决小时表读数冲突 · 409 Conflict' : 'Adjudicate Hour Meter Conflict · 409'}
                 </h3>
               </div>
-              <p className="mt-1.5 text-xs text-slate-muted">
-                {conflictItem.assetSerial} ({conflictItem.id})
+              <p className="mt-1.5 font-mono text-[11px] text-slate-muted">
+                {conflictItem.assetSerial} ({conflictItem.id}) · HTTP 409 CONFLICT
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-muted">
+                {isZh
+                  ? '离线同步检测到小时表读数冲突：本地 OCR 2,104h vs 云端系统历史 2,118h。请选择裁决口径并确认同步。'
+                  : 'Offline sync detected an hour meter delta: local OCR 2,104h vs cloud historical 2,118h. Choose a resolution and confirm.'}
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => handleResolveConflict('local')}
-                  className="rounded-[8px] border border-hairline bg-canvas p-3 text-left hover:border-amber-signal"
+                  data-testid="conflict-choice-new"
+                  aria-pressed={conflictChoice === 'adopt_new'}
+                  onClick={() => setConflictChoice('adopt_new')}
+                  className={`rounded-[8px] border p-3 text-left transition-colors ${
+                    conflictChoice === 'adopt_new'
+                      ? 'border-amber-signal bg-amber-tint/60'
+                      : 'border-hairline bg-canvas hover:border-amber-signal'
+                  }`}
                 >
-                  <div className="font-mono text-[10px] text-slate-muted">
-                    {isZh ? '保留本地 OCR' : 'Keep Local OCR'}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold text-ink">
+                      {isZh ? '采纳新读数并附小时表照片凭证' : 'Adopt New Reading + Hour Meter Photo'}
+                    </span>
+                    <span className="font-mono text-lg font-bold text-ink">
+                      {(conflictItem.localHours ?? 2104).toLocaleString('en-US')} HRS
+                    </span>
                   </div>
-                  <div className="mt-1 font-mono text-lg font-bold text-ink">
-                    2,104 HRS
+                  <div className="mt-1 font-mono text-[10px] text-slate-muted">
+                    {isZh
+                      ? '本地 OCR 新读数 · 自动附 HOUR_METER_PHOTO 凭证并提交复核'
+                      : 'Local OCR reading · attach HOUR_METER_PHOTO evidence for review'}
                   </div>
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleResolveConflict('server')}
-                  className="rounded-[8px] border border-hairline bg-canvas p-3 text-left hover:border-amber-signal"
+                  data-testid="conflict-choice-history"
+                  aria-pressed={conflictChoice === 'keep_history'}
+                  onClick={() => setConflictChoice('keep_history')}
+                  className={`rounded-[8px] border p-3 text-left transition-colors ${
+                    conflictChoice === 'keep_history'
+                      ? 'border-amber-signal bg-amber-tint/60'
+                      : 'border-hairline bg-canvas hover:border-amber-signal'
+                  }`}
                 >
-                  <div className="font-mono text-[10px] text-slate-muted">
-                    {isZh ? '采纳云端最新' : 'Use Server Value'}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold text-ink">
+                      {isZh ? '保留系统历史读数' : 'Keep System Historical Reading'}
+                    </span>
+                    <span className="font-mono text-lg font-bold text-ink">
+                      {(conflictItem.serverHours ?? 2118).toLocaleString('en-US')} HRS
+                    </span>
                   </div>
-                  <div className="mt-1 font-mono text-lg font-bold text-ink">
-                    2,118 HRS
+                  <div className="mt-1 font-mono text-[10px] text-slate-muted">
+                    {isZh
+                      ? '云端资产历史小时表读数 · 不覆盖既有计时基线'
+                      : 'Cloud asset historical hour meter · keep existing baseline'}
                   </div>
                 </button>
               </div>
               <button
                 type="button"
-                onClick={() => setConflictItem(null)}
-                className="mt-3 w-full rounded-[8px] border border-hairline py-2 text-xs font-medium text-slate-muted"
+                data-testid="conflict-confirm-btn"
+                disabled={!conflictChoice}
+                onClick={() => {
+                  if (conflictChoice) handleResolveConflict(conflictChoice);
+                }}
+                className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                {isZh ? '确认裁决并同步（SUBMITTED）' : 'Confirm & Sync (SUBMITTED)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConflictItem(null);
+                  setConflictChoice(null);
+                }}
+                className="mt-2 w-full rounded-[8px] border border-hairline py-2 text-xs font-medium text-slate-muted"
               >
                 {isZh ? '稍后处理' : 'Cancel'}
               </button>

@@ -23,6 +23,11 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 新建索赔草稿：整机报修触发 allow_whole_unit_claim=false 硬拦截](./assets/43-desktop-p5-new-claim-wholeunit-blocked.png)
 *图 5-1c：P5 整机报修 Exception Path——切换至「整机报修测试 (`WHOLE_UNIT`)」后，确定性引擎实时返回 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 并阻断提交。*
 
+- **在库设备转入自持租赁池（`IN_DEALER_STOCK → IN_RENTAL_FLEET`）立即锁死质保时钟**：当经销商决定将在库样机（如 `SN-2026-BF-0921`）转入自持租赁设备池对外出租时，点击 **「转入自持租赁池并锁死质保时钟」**，依据协议 `rental_fleet_auto_start = true`，设备状态立即跃迁为 `IN_RENTAL_FLEET`，锁定起保日 `2026-12-30`、冻结 6.0 个月库存宽限期并写入 `party_fixed_asset_assignments`（`role_type_id = 'RENTAL_HOUSE'`）审计流水，防止压库套利推迟启保。
+
+![P5 在库设备转入自持租赁池 IN_RENTAL_FLEET 锁死质保时钟](./assets/66-desktop-p5-rental-fleet-clock-locked.png)
+*图 5-1d：P5 在库设备转入自持租赁池——点击转入后状态切换为绿色 `IN_RENTAL_FLEET`，自动锁定起保日 `2026-12-30` 并写入 `party_fixed_asset_assignments` 审计记录。*
+
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
 P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
 - **基线态**：显示距第 3 档（`6.0%`）追溯悬崖仅差 `$80,000 CAD`（当前 YTD 净采购额 `$1.42M CAD`，进度 `94.7%`）。
@@ -97,7 +102,10 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 *图 5-8c：切换至 Wi-Fi 并执行重试后，非冲突草稿跃迁为绿色 `SUBMITTED / 已同步`，仅剩 1 条冲突记录待裁决。*
 
 ![移动端同步队列与小时表冲突裁决弹窗](./assets/18-mobile-queue-conflict-modal.png)
-*图 5-9：点击「处理冲突」后弹出的小时表并发冲突裁决弹窗，要求技师人工比对实拍照片与乐观锁版本号后再提交，防止静默覆盖。*
+*图 5-9a：点击「裁决小时表冲突」后弹出的小时表并发冲突裁决弹窗（`409 Conflict`），要求技师人工比对实拍照片后在「采纳新读数（附照片凭证）」与「保留系统历史读数」间显式抉择。*
+
+![移动端 P6 小时表 409 冲突裁决完成并转为绿色 SUBMITTED 终态](./assets/68-mobile-p6-conflict-resolved-submitted.png)
+*图 5-9b：确认裁决后，`OF-2026-018` 状态跃迁为绿色 `SUBMITTED / 已裁决同步`，顶部冲突计数归零（`0`），全程严守 `NO PRICING` 物理隔离。*
 
 ### 5.2.4 EU 终端工地操作员：零登录扫码 H5 与桌面免登录查保门户
 - 工地操作员或设备租赁方管理员无需注册账号，用手机扫描机身铭牌二维码即可打开 **「EU 扫码」** H5，也可在办公室通过桌面端免登录链接（`/role/end-user`）查看完整保养履历：

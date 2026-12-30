@@ -61,9 +61,9 @@
 ![极寒例外覆写开启与签发贷项单 SETTLED 不可变锁定态](./assets/27-desktop-warranty-cold-override-settled.png)
 *图 3-5：在气象日志齐全前提下开启极寒 `-28°C` 覆写并完成签发后，单据进入 `SETTLED` 终审锁定态并生成财务贷项单号。*
 
-## 3.3 确定性异常路径模拟器与六大边界拦截（Exception Paths）
+## 3.3 确定性异常路径模拟器与九大边界拦截（Exception Paths）
 
-在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 6 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
+在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 9 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
 
 | 模式 | 触发条件 | 确定性引擎裁决结果 | 人工/系统后续动作 |
 |------|----------|----------------------|-------------------|
@@ -73,6 +73,9 @@
 | **60d/200h 返修命中** | 同一 `FixedAsset` + 同一 `Product` 60 天 / 200 小时内重复索赔 | 触发 `FLAG_FOR_HUMAN_REVIEW` / `PENDING_HUMAN_REVIEW` 风险标记 | 强制升级人工复核，禁止一线自动核准 |
 | **申诉达 1/1 上限** | 单据已使用 1 次申诉额度后再次提交申诉 | 触发 `MAX_APPEAL_COUNT_EXCEEDED` 硬拦截 | 拒绝再次进入 `APPEALED` 状态，维持终审结论 |
 | **R41 迟报拦截 (`45d > 30d`)** | `days_since_repair_completion (45) > claim_submission_window_days (30)` | Fail-Closed 触发 `PENDING_HUMAN_REVIEW`，禁止自动核准 | 阻断自动放款，强制转交人工复核是否具备不可抗力迟报理由 |
+| **缺保养记录 (`>500h`)** | `hours_logged (1,842h) > require_maintenance_log_above_hours (500h)` 且 `has_maintenance_log = false` | 触发 `WARRANTY_PM_LOG_GATE = MISSING_PM_LOG`，转 `PENDING_HUMAN_REVIEW` | 阻断自动放款，要求经销商补传 500h 定期保养日志（`fixed_asset_maints`） |
+| **OCR 低置信 (`<0.92`)** | 现场铭牌/小时表受泥浆冰霜遮挡，`ocr_min_confidence = 0.78 < 0.92` | 阻断自动免审，强制转 `PENDING_HUMAN_REVIEW` | 弹出人工肉眼核验提示，核对原图后方可继续流转 |
+| **应急四眼 + `480km` 差旅封顶** | 命中第 2 条例外策略 `EX_EMERGENCY_NO_PREAUTH`（追加 `$600 > $250`）且往返 `480 km > 400 km` | 同步触发 `PENDING_SECOND_APPROVAL`（`FOUR_EYES_P10`）与差旅里程 `480km → 200km` 计费封顶（核定 `$170`） | 锁死一线签批，自动推送 P10 总监四眼复核并截断超额差旅里程 |
 
 ![P1 质保理赔异常路径：极寒例外缺少气象日志被拦截](./assets/02-desktop-p1-warranty-exception-blocked.png)
 *图 3-6：切换至「缺气象日志」异常场景后，确定性规则引擎立即标红缺少 `WEATHER_LOG` 必需证据，将极寒额外工时覆写额锁定为 `$0`，防止无据特批。*
@@ -85,6 +88,15 @@
 
 ![P1 质保理赔异常路径：在库超 12 个月扣减宽限期导致双时钟过保拒赔](./assets/45-desktop-warranty-stock-wait-12m-rejected.png)
 *图 3-7b：切换至「超库龄 12m（双时钟过保）」异常场景后，因设备在库停放 `12.0m` 超出 `6.0m` 宽限期，超出的 `6.0m` 倒扣入有效日历时钟（`18.3m + 6.0m = 24.3m > 24.0m`），引擎立即裁决 `AUTO_REJECTED`（核定额 `$0.00`）。*
+
+![P1 质保理赔异常路径：运行超 500h 缺失定期保养记录被规则拦截](./assets/61-desktop-warranty-no-maintenance-log.png)
+*图 3-7c：切换至「缺保养记录 >500h」后，引擎校验 `hours_logged (1,842h) > 500h` 且 `has_maintenance_log = false`，立即触发 `MISSING_PM_LOG` 拦截并转入 `PENDING_HUMAN_REVIEW`。*
+
+![P1 质保理赔异常路径：小时表 OCR 置信度 0.78 低于 0.92 阈值转人工复核](./assets/62-desktop-warranty-low-ocr-confidence.png)
+*图 3-7d：切换至「OCR 低置信 <0.92」后，因 `ocr_min_confidence = 0.78 < 0.92`，确定性引擎阻断自动免审并强制转交 P1 人工肉眼核验原图。*
+
+![P1 质保理赔升级路径：EX_EMERGENCY_NO_PREAUTH 触发 P10 四眼复核并叠加 480km 差旅里程封顶截断](./assets/63-desktop-warranty-emergency-foureyes-480km.png)
+*图 3-7e：切换至「应急四眼 + 480km 封顶」后，引擎同时命中第 2 条显式例外策略 `EX_EMERGENCY_NO_PREAUTH`（`$600 > $250` 升级 `PENDING_SECOND_APPROVAL · FOUR_EYES_P10`）与往返 `480 km > 400 km` 差旅里程封顶截断（核定 `$170`）。*
 
 ## 3.4 15 天申诉窗口与 `APPEALED` 单次申诉机制
 

@@ -17,7 +17,12 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 *图 6-1：P3 财务结算与对账工作台基线态，展示 Append-Only 结算分录、Excel 暂存对账异常行（3 条待修复）与 ERP Outbox 待推队列。*
 
 ![P3 修复暂存异常并完成 ERP Outbox 对账闭环](./assets/31-desktop-p3-finance-reconciled.png)
-*图 6-2：交互闭环态——点击修复 3 条暂存异常行并触发 ERP 同步后，批次状态跃迁为 `500/500 VALID · COMMITTED`，Outbox 凭证进入 `RECONCILED` 已对账态。*
+*图 6-2a：暂存修复与对账闭环态——点击修复 3 条暂存异常行并触发 ERP 同步后，批次状态跃迁为 `500/500 VALID · COMMITTED`，Outbox 凭证进入 `RECONCILED` 已对账态。*
+
+- **NetSuite 同步失败凭证幂等重试（`FAILED → SENT` Exception Recovery）**：若上游 NetSuite 临时返回 `HTTP 503 TIMEOUT` 导致某笔凭证（如 `CM-2026-8839`）滞留在 `erp_sync_outbox` 失败队列，P3 点击 **「幂等重试推送」** 后，后端按 `UNIQUE (tenant_id, settlement_doc_id, erp_target)` 与 `idempotency_key` 校验防重单并重推，状态安全跃迁为绿色 **`SENT (NS-CM-491820)`**。
+
+![P3 财务结算 erp_sync_outbox NetSuite 失败凭证幂等重试成功](./assets/67-desktop-p3-erp-outbox-retry-sent.png)
+*图 6-2b：NetSuite 发件箱幂等重试——`CM-2026-8839` 经 `idempotency_key` 防重校验后由 `FAILED · HTTP 503 TIMEOUT` 跃迁为绿色 `SENT (NS-CM-491820)`。*
 
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 

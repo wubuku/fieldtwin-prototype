@@ -23,10 +23,15 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 
 - **健康超额**：如 *Northern Ridge Fleet Services*（YTD 净采购额 `$1,910,000 CAD` / 年度配额 `$1,600,000 CAD`，进度 `119.4%`），已锁死第 3 档返利。
 - **临近返利悬崖**：如 *PowerHaus Equipment Rentals*（YTD 净额 `$1,420,000 CAD`，距第 3 档 `$1,500,000 CAD` 悬崖仅差 `$80,000 CAD`），系统高亮橙色提醒，支持一键跳转至「返利推演器」开展 Q4 催单。
-- **低于配额节奏（异常路径）**：如 *PrairieLine Field Power*（YTD 净额 `$640,000 CAD` / 年度配额 `$1,200,000 CAD`，仅 `53.3%`），触发独家经销权违约风险。P2 可在看板中点击 **「发起 30 天宽限期」**，系统自动签发 `已发 30 天宽限函`（对应 DDL `agreements.cure_period` 规则），并依据职责分离（SoD）提示：销售催单发起与法务/商务取消独家权审批必须分离。
+- **低于配额节奏（异常路径）**：如 *PrairieLine Field Power*（YTD 净额 `$640,000 CAD` / 年度配额 `$1,200,000 CAD`，仅 `53.3%`），触发独家经销权违约风险。P2 可在看板中点击 **「发起 30 天宽限期」**，系统自动签发 `已发 30 天宽限函`（对应 DDL `agreements.cure_period` 规则），并在宽限期决策面板中提供两条确定性处置路径：
+  - **`Buy-up` 差额保底（维持 `EXCLUSIVE`）**：经销商在 30 天内补单或支付差额保底，保留区域独家代理权；
+  - **逾期未履约降级（`REVOKE_EXCLUSIVITY → NON_EXCLUSIVE` + `FORFEIT_ANNUAL_REBATE`）**：依据协议 `non_compliance_actions` 条款，自动将协议 `exclusivity_type` 降级为 `NON_EXCLUSIVE` 并取消年度追溯返利资格，同时遵循职责分离（SoD）提示法务/商务独立复核。
 
 ![P2 渠道销售总监经销协议版本与年度配额预警看板](./assets/05-desktop-p2-channel-quota.png)
 *图 2-1：P2 渠道销售总监工作台，展示 `AGR-CA-2026-PH01 v2.2` 已完成 `PROVENANCE_VERIFIED` 待人工签批激活，以及下方 PrairieLine Field Power 已触发 `已发 30 天宽限函` 状态。*
+
+![P2 宽限期逾期未履约降级：REVOKE_EXCLUSIVITY 降级为 NON_EXCLUSIVE 并取消年度返利](./assets/65-desktop-p2-cure-period-revoked.png)
+*图 2-1b：P2 宽限期逾期处置 Exception Path——点击「逾期未履约降级」后，系统明确展示 `NON_EXCLUSIVE` 降级横幅与 `REVOKE_EXCLUSIVITY` / `FORFEIT_ANNUAL_REBATE` 合同影响摘要。*
 
 ## 2.3 Q4 阶梯返利悬崖推演（`CLIFF_RETROACTIVE`）与季节性配额
 
@@ -49,3 +54,12 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 
 ![模拟 Q4 退货冲销降档与线性均摊 25% Q2 误报对比](./assets/30-desktop-rebate-return-clawback-linear.png)
 *图 2-4：Exception Path 演示——同时触发 `-$450,000 CAD` 退货冲销降档（顶部红色 `DEBIT_MEMO CLAWBACK` 警示）与线性均摊 25% 模式下的 Q2 误报标红对比。*
+
+3. **大客户直采例外条款（House Account Carve-out）折算演练**：
+   - 北美跨国油气巨头（如 Suncor）常绕过区域经销商直接向原厂采购设备。在推演台开启 **「大客户直采折算演练（`$400,000 CAD`）」** 开关后，确定性引擎同步执行三条硬口径：
+     - **配额折算（`50%`）**：按 `house_account_attainment_credit_pct = 50%` 折算 `+$200,000 CAD` 计入 PowerHaus 年度独家配额（达成率由 `78.9%` 跃升至 `90.0%`）；
+     - **排除返利基数（`EXCLUDED`）**：依据 `exclude_house_accounts_from_rebate = true`，直采订单严格不计入经销商阶梯返利基数（返利基数维持 `$1,420,000 CAD`、档位保持第 2 档 `4.0%`，防止误触发返利跳档）；
+     - **区域售后支持分佣（`3.0%`）**：按 `house_account_commission_pct = 3.0%` 自动计提 `$12,000 CAD` 区域服务分佣（对应财务 `settlement_documents` 的 `HOUSE_ACCOUNT_COMMISSION` 凭证类型）。
+
+![阶梯返利与配额推演器：大客户直采 Carve-out 50% 配额折算、排除返利基数与 3.0% 服务分佣](./assets/64-desktop-rebate-house-account-carveout.png)
+*图 2-5：House Account Carve-out 演练——开启 Suncor `$400,000 CAD` 直采开关后，年度配额折算 `+$200,000`（`78.9% → 90.0%`），返利基数严格排除保持第 2 档，并自动计提 `3.0%`（`$12,000 CAD`）区域服务分佣。*

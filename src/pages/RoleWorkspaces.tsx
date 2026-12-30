@@ -71,6 +71,16 @@ export const ChannelManagerView: React.FC = () => {
   const isZh = locale === 'zh';
   const [agreementState, setAgreementState] = React.useState<'DRAFT' | 'PROVENANCE_VERIFIED' | 'ACTIVE'>('DRAFT');
   const [cureStarted, setCureStarted] = React.useState(false);
+  const [cureOutcome, setCureOutcome] = React.useState<'PENDING' | 'BUY_UP' | 'REVOKE'>('PENDING');
+  const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
+  const curePeriodDays = quotaSpec.cure_period_days;
+  const allowBuyUp = quotaSpec.allow_buy_up !== false;
+  const buyUpPenaltyPct = quotaSpec.buy_up_penalty_pct ?? 100;
+  const nonComplianceActions = quotaSpec.non_compliance_actions;
+  const prairieYtdCad = 640_000;
+  const prairieQuotaCad = 1_200_000;
+  const prairieShortfallCad = prairieQuotaCad - prairieYtdCad;
+  const buyUpAmountCad = (prairieShortfallCad * buyUpPenaltyPct) / 100;
   const powerHausNetCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
   const powerHausQuotaPct = Number(((powerHausNetCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100).toFixed(1));
   const nextTier = REBATE_TIERS.find((tier) => tier.minCad > powerHausNetCad);
@@ -247,6 +257,165 @@ export const ChannelManagerView: React.FC = () => {
         </Card>
       )}
 
+      {/* Round 6: 30-Day Cure Period & Year-End Non-Compliance Dual Disposition */}
+      <Card className="mb-5 p-4" data-testid="p2-cure-panel">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                {isZh
+                  ? '30 天宽限期（Cure Period）· PrairieLine Field Power'
+                  : '30-Day Cure Period · PrairieLine Field Power'}
+              </span>
+              <Badge tone={cureStarted ? 'crimson' : 'amber'} data-testid="p2-cure-notice-badge">
+                {cureStarted ? 'CURE_NOTICE_SENT · 30d' : 'CURE_WATCH'}
+              </Badge>
+              <Badge tone="neutral">
+                exclusivity_quota.cure_period_days = {curePeriodDays}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? `PrairieLine FY26 净采购 ${formatCad(prairieYtdCad)} / 年度配额 ${formatCad(prairieQuotaCad)}（53.3%），缺口 ${formatCad(prairieShortfallCad)}；宽限期届满前须选择 Buy-up 补差保底或逾期降级。`
+                : `PrairieLine FY26 net ${formatCad(prairieYtdCad)} / quota ${formatCad(prairieQuotaCad)} (53.3%), shortfall ${formatCad(prairieShortfallCad)}. Choose Buy-up or non-compliance downgrade before cure expiry.`}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant={cureStarted ? 'secondary' : 'danger'}
+            onClick={() => setCureStarted((v) => !v)}
+            data-testid="p2-cure-start-btn"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            {cureStarted
+              ? isZh ? '已发 30 天宽限函' : '30d Cure Sent'
+              : isZh ? '发起 30 天宽限期' : 'Start 30d Cure'}
+          </Button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setCureOutcome('BUY_UP')}
+            data-testid="p2-cure-buyup-btn"
+            className={cn(
+              'rounded-[8px] border p-3 text-left transition-colors',
+              cureOutcome === 'BUY_UP'
+                ? 'border-moss bg-moss-bg/60'
+                : 'border-hairline bg-canvas hover:border-moss/50 dark:border-zinc-800 dark:bg-zinc-900',
+            )}
+          >
+            <div className="font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? 'Buy-up 差额保底（维持 EXCLUSIVE）'
+                : 'Buy-Up Shortfall (Keep EXCLUSIVE)'}
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-muted">
+              {isZh
+                ? `allow_buy_up = ${String(allowBuyUp)} · buy_up_penalty_pct = ${buyUpPenaltyPct}%：补足差额 ${formatCad(buyUpAmountCad)}，维持 EXCLUSIVE 与年度返利资格。`
+                : `allow_buy_up = ${String(allowBuyUp)} · buy_up_penalty_pct = ${buyUpPenaltyPct}%: pay ${formatCad(buyUpAmountCad)} shortfall to keep EXCLUSIVE and annual rebate eligibility.`}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCureOutcome('REVOKE')}
+            data-testid="p2-cure-revoke-btn"
+            className={cn(
+              'rounded-[8px] border p-3 text-left transition-colors',
+              cureOutcome === 'REVOKE'
+                ? 'border-crimson bg-crimson-bg/50'
+                : 'border-hairline bg-canvas hover:border-crimson/50 dark:border-zinc-800 dark:bg-zinc-900',
+            )}
+          >
+            <div className="font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? '逾期未履约降级（REVOKE_EXCLUSIVITY → NON_EXCLUSIVE + FORFEIT_ANNUAL_REBATE）'
+                : 'Expiry Downgrade (REVOKE_EXCLUSIVITY → NON_EXCLUSIVE + FORFEIT_ANNUAL_REBATE)'}
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-muted">
+              {isZh
+                ? `non_compliance_actions: ${nonComplianceActions.join(' + ')}：届满未补足则撤销区域排他并没收年度返利。`
+                : `non_compliance_actions: ${nonComplianceActions.join(' + ')}: revoke territory exclusivity and forfeit annual rebate.`}
+            </p>
+          </button>
+        </div>
+
+        {cureOutcome !== 'PENDING' && (
+          <div
+            className={cn(
+              'mt-3 space-y-2 rounded-[8px] border p-3.5',
+              cureOutcome === 'BUY_UP'
+                ? 'border-moss/40 bg-moss-bg/45'
+                : 'border-crimson/40 bg-crimson-bg/40',
+            )}
+            data-testid="p2-cure-outcome-banner"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                {cureOutcome === 'BUY_UP' ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
+                ) : (
+                  <AlertTriangle className="h-3.5 w-3.5 text-crimson" />
+                )}
+                <span>
+                  {cureOutcome === 'BUY_UP'
+                    ? isZh
+                      ? 'BUY-UP COMMITTED · 协议维持 EXCLUSIVE'
+                      : 'BUY-UP COMMITTED · EXCLUSIVE MAINTAINED'
+                    : isZh
+                      ? 'REVOKED · 降级为 NON_EXCLUSIVE'
+                      : 'REVOKED · DOWNGRADED TO NON_EXCLUSIVE'}
+                </span>
+              </div>
+              <Badge tone={cureOutcome === 'BUY_UP' ? 'moss' : 'crimson'}>
+                {cureOutcome === 'BUY_UP' ? 'EXCLUSIVE' : 'NON_EXCLUSIVE'}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-1 gap-2 text-[11px] md:grid-cols-2">
+              {cureOutcome === 'BUY_UP' ? (
+                <>
+                  <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
+                    <span className="font-mono text-slate-muted">exclusivity_type: </span>
+                    <span className="font-mono font-semibold text-moss">EXCLUSIVE</span>
+                    <span className="text-slate-muted">
+                      {isZh ? '（维持区域排他，协议 v2.2 继续生效）' : ' (territory exclusivity retained)'}
+                    </span>
+                  </div>
+                  <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
+                    <span className="font-mono text-slate-muted">allow_buy_up=true · buy_up_penalty_pct={buyUpPenaltyPct}% · </span>
+                    <span className="font-mono font-semibold text-ink dark:text-zinc-100">
+                      {formatCad(buyUpAmountCad)}
+                    </span>
+                    <span className="text-slate-muted">
+                      {isZh ? ' 差额补足；年度返利资格保留' : ' shortfall paid; annual rebate retained'}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
+                    <span className="font-mono text-slate-muted">exclusivity_type: </span>
+                    <span className="font-mono font-semibold text-crimson">NON_EXCLUSIVE</span>
+                    <span className="text-slate-muted">
+                      {isZh ? '（由 EXCLUSIVE 降级，区域排他终止）' : ' (downgraded from EXCLUSIVE)'}
+                    </span>
+                  </div>
+                  <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
+                    <span className="font-mono text-slate-muted">non_compliance_actions: </span>
+                    <span className="font-mono font-semibold text-crimson">
+                      REVOKE_EXCLUSIVITY + FORFEIT_ANNUAL_REBATE
+                    </span>
+                    <span className="text-slate-muted">
+                      {isZh ? '（年度返利资格作废）' : ' (annual rebate forfeited)'}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
           <h2 className="font-display text-sm font-semibold text-ink">
@@ -341,6 +510,7 @@ export const FinanceLedgerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [outboxStage, setOutboxStage] = React.useState<'PENDING' | 'EXPORTED_CSV' | 'RECONCILED'>('PENDING');
+  const [failedOutboxStatus, setFailedOutboxStatus] = React.useState<'FAILED' | 'SENT'>('FAILED');
   const [stagingFixed, setStagingFixed] = React.useState(false);
   const synced = outboxStage !== 'PENDING';
 
@@ -585,6 +755,64 @@ export const FinanceLedgerView: React.FC = () => {
                 </Badge>
               </div>
             ))}
+            <div
+              className={cn(
+                'my-2 rounded-[6px] border p-3',
+                failedOutboxStatus === 'FAILED'
+                  ? 'border-crimson/35 bg-crimson-bg/30'
+                  : 'border-moss/35 bg-moss-bg/35',
+              )}
+              data-testid="outbox-failed-8839"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                    OUTBOX-8839 <span className="text-slate-muted">→ CM-2026-8839</span>
+                  </div>
+                  <div className="text-[11px] text-slate-muted">
+                    NetSuite REST ·{' '}
+                    {failedOutboxStatus === 'FAILED'
+                      ? isZh
+                        ? 'HTTP 503 TIMEOUT · 可安全幂等重试'
+                        : 'HTTP 503 TIMEOUT · safe to retry idempotently'
+                      : isZh
+                        ? 'HTTP 200 · NS-CM-491820 · idempotency_key 校验通过（无重复生单）'
+                        : 'HTTP 200 · NS-CM-491820 · idempotency_key verified (no duplicate doc)'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                    idempotency_key = IDEM-CM-2026-8839-A4F1 · UNIQUE (tenant_id, doc_id)
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    tone={failedOutboxStatus === 'FAILED' ? 'crimson' : 'moss'}
+                    data-testid="outbox-8839-status"
+                  >
+                    {failedOutboxStatus === 'FAILED'
+                      ? 'FAILED · HTTP 503 TIMEOUT'
+                      : 'SENT (NS-CM-491820)'}
+                  </Badge>
+                  {failedOutboxStatus === 'FAILED' ? (
+                    <Button
+                      size="sm"
+                      variant="amber"
+                      onClick={() => setFailedOutboxStatus('SENT')}
+                      data-testid="retry-outbox-btn"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      {isZh ? '幂等重试推送（Retry Outbox）' : 'Retry Outbox (Idempotent)'}
+                    </Button>
+                  ) : (
+                    <span
+                      className="font-mono text-[10px] font-semibold text-moss"
+                      data-testid="outbox-8839-audit"
+                    >
+                      retry #1 · HTTP 200 · idempotency_key OK · no duplicate doc
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
             <div className="flex items-center justify-between pt-3">
               <span className="font-mono text-[10px] text-slate-muted">
                 PENDING → EXPORTED_CSV → RECONCILED
@@ -1105,6 +1333,12 @@ export const DealerServiceView: React.FC = () => {
   const [showNewClaim, setShowNewClaim] = React.useState(false);
   const [claimScope, setClaimScope] = React.useState<'COMPONENT' | 'WHOLE_UNIT'>('COMPONENT');
   const [draftSubmitted, setDraftSubmitted] = React.useState(false);
+  const [rentalFleetTransferred, setRentalFleetTransferred] = React.useState(false);
+  const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
+  const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
+  const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
+  const warrantyDurationMonths = coverageClockSpec.duration_months;
+  const warrantyMaxHours = coverageClockSpec.max_engine_hours;
 
   const preScreenResult = React.useMemo(() => {
     const strictWholeUnitRule =
@@ -1326,6 +1560,104 @@ export const DealerServiceView: React.FC = () => {
           </div>
         </Card>
       )}
+
+      {/* Round 6: In-Stock Unit → Self-Owned Rental Fleet (IN_RENTAL_FLEET) clock lock */}
+      <Card className="mb-5 p-5" data-testid="p5-rental-fleet-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2">
+            <Package className="mt-0.5 h-4 w-4 text-amber-signal" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                  {isZh
+                    ? '在库设备转入自持租赁池（IN_STOCK → IN_RENTAL_FLEET）'
+                    : 'In-Stock Unit → Self-Owned Rental Fleet (IN_STOCK → IN_RENTAL_FLEET)'}
+                </h2>
+                <Badge
+                  tone={rentalFleetTransferred ? 'moss' : 'amber'}
+                  data-testid="p5-rental-status-badge"
+                >
+                  {rentalFleetTransferred ? 'IN_RENTAL_FLEET' : 'IN_STOCK'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-muted">
+                {isZh
+                  ? `SN-2026-BF-0921 · BlueForce 4LTHB7+ 在库样机 · 在库 5.2m ≤ ${stockGraceLimitMonths}m 库存宽限期`
+                  : `SN-2026-BF-0921 · BlueForce 4LTHB7+ in-stock demo unit · 5.2m stock ≤ ${stockGraceLimitMonths}m grace`}
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant={rentalFleetTransferred ? 'secondary' : 'amber'}
+            onClick={() => setRentalFleetTransferred((v) => !v)}
+            data-testid="p5-transfer-rental-btn"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {rentalFleetTransferred
+              ? isZh ? '已转入自持租赁池 · 重置' : 'Transferred · Reset'
+              : isZh ? '转入自持租赁池并锁死质保时钟' : 'Transfer to Rental Fleet & Lock Clock'}
+          </Button>
+        </div>
+
+        {rentalFleetTransferred ? (
+          <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="font-mono text-[10px] uppercase text-slate-muted">
+                  {isZh ? '设备状态' : 'Asset Status'}
+                </div>
+                <div className="mt-1 font-mono text-[11px] font-semibold text-moss">
+                  IN_STOCK → IN_RENTAL_FLEET
+                </div>
+              </div>
+              <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="font-mono text-[10px] uppercase text-slate-muted">
+                  {isZh ? '自动起保策略' : 'Auto-Start Policy'}
+                </div>
+                <div className="mt-1 font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                  rental_fleet_auto_start = {String(rentalFleetAutoStart)}
+                </div>
+              </div>
+              <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="font-mono text-[10px] uppercase text-slate-muted">
+                  {isZh ? '起保日锁定' : 'Warranty Start Locked'}
+                </div>
+                <div className="mt-1 font-mono text-[11px] font-semibold text-amber-signal">
+                  2026-12-30 (IN_SERVICE_DATE)
+                </div>
+              </div>
+              <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="font-mono text-[10px] uppercase text-slate-muted">
+                  {isZh ? '库存宽限期冻结' : 'Stock Grace Frozen'}
+                </div>
+                <div className="mt-1 font-mono text-[11px] font-semibold text-ink dark:text-zinc-100">
+                  {stockGraceLimitMonths}.0m FROZEN
+                </div>
+              </div>
+            </div>
+            <div
+              className="rounded-[6px] border border-amber-signal/35 bg-amber-tint/35 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-amber-signal"
+              data-testid="p5-rental-audit-entry"
+            >
+              <div className="font-semibold">
+                {isZh
+                  ? '审计条目 · 写入 party_fixed_asset_assignments（只追加）'
+                  : 'Audit Entry · INSERT into party_fixed_asset_assignments (append-only)'}
+              </div>
+              <div className="mt-1 text-ink dark:text-zinc-200">
+                PRTY_FXD_ASGN · SN-2026-BF-0921 · fixed_asset=FA-BF0921 · assignment_type=SELF_RENTAL_FLEET · effective_from=2026-12-30 · rental_fleet_auto_start=true · stock_grace_frozen=true · warranty_clock={warrantyDurationMonths}m/{warrantyMaxHours}h · row_version=1 · actor=P5_POWERHAUS
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs leading-relaxed text-slate-muted">
+            {isZh
+              ? `点击按钮触发 rental_fleet_auto_start = ${String(rentalFleetAutoStart)}：状态由 IN_STOCK 变为 IN_RENTAL_FLEET，锁定起保日 2026-12-30、冻结 ${stockGraceLimitMonths} 个月库存宽限期，并向 party_fixed_asset_assignments 写入审计条目。`
+              : `Click to trigger rental_fleet_auto_start = ${String(rentalFleetAutoStart)}: IN_STOCK → IN_RENTAL_FLEET, lock start date 2026-12-30, freeze ${stockGraceLimitMonths}-month stock grace, and append an audit row to party_fixed_asset_assignments.`}
+          </p>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[

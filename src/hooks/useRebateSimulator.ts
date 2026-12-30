@@ -53,6 +53,12 @@ export const PARTS_OFF_INVOICE_TIERS: readonly PartsTier[] = (
 
 export const PARTS_BASE_YTD_CAD = 142_500;
 export const PARTS_SIM_RESTOCK_CAD = 120_000;
+export const HOUSE_ACCOUNT_SIM_AMOUNT_CAD = 400_000;
+
+const QUOTA_SPEC = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
+const WHOLEGOODS_PROGRAM_SPEC = SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs.find(
+  (p) => p.program_code === 'WHOLEGOODS_FY26',
+);
 
 export interface SeasonalQuarter {
   readonly quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
@@ -100,6 +106,15 @@ export interface UseRebateSimulatorResult {
   readonly q2CumulativeActualCad: number;
   readonly q2ExpectedTargetCad: number;
   readonly q2PaceStatus: 'ON_TRACK' | 'WATCH' | 'AT_RISK';
+  readonly hasSimulatedHouseAccount: boolean;
+  readonly toggleSimulatedHouseAccount: () => void;
+  readonly houseAccountAmountCad: number;
+  readonly houseAccountAttainmentCreditPct: number;
+  readonly houseAccountAttainmentCreditCad: number;
+  readonly houseAccountCommissionPct: number;
+  readonly houseAccountCommissionCad: number;
+  readonly houseAccountExcludedFromRebate: boolean;
+  readonly quotaPctBeforeHouseAccount: number;
 }
 
 export function useRebateSimulator(): UseRebateSimulatorResult {
@@ -107,6 +122,7 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
   const [hasSimulatedInvoice, setHasSimulatedInvoice] = useState<boolean>(false);
   const [hasSimulatedReturnClawback, setHasSimulatedReturnClawback] = useState<boolean>(false);
   const [hasSimulatedPartsRestock, setHasSimulatedPartsRestock] = useState<boolean>(false);
+  const [hasSimulatedHouseAccount, setHasSimulatedHouseAccount] = useState<boolean>(false);
   const [quotaPacingMode, setQuotaPacingMode] = useState<QuotaPacingMode>('SPRING_BREAKUP');
 
   const ledgerEntries = useMemo<readonly LedgerEntry[]>(() => {
@@ -194,8 +210,26 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     PARTS_OFF_INVOICE_TIERS.find((pt) => pt.id === partsEval.active_tier.tier_code) ??
     PARTS_OFF_INVOICE_TIERS[0];
 
-  const quotaPct = Math.min(100, (netYtdCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100);
-  const quotaRemainingCad = Math.max(0, ANNUAL_EXCLUSIVITY_QUOTA_CAD - netYtdCad);
+  const houseAccountAmountCad = HOUSE_ACCOUNT_SIM_AMOUNT_CAD;
+  const houseAccountAttainmentCreditPct = QUOTA_SPEC.house_account_attainment_credit_pct ?? 0;
+  const houseAccountAttainmentCreditCad = Math.round(
+    ((houseAccountAmountCad * houseAccountAttainmentCreditPct) / 100 + Number.EPSILON) * 100,
+  ) / 100;
+  const houseAccountCommissionPct = QUOTA_SPEC.house_account_commission_pct ?? 0;
+  const houseAccountCommissionCad = Math.round(
+    ((houseAccountAmountCad * houseAccountCommissionPct) / 100 + Number.EPSILON) * 100,
+  ) / 100;
+  const houseAccountExcludedFromRebate =
+    WHOLEGOODS_PROGRAM_SPEC?.exclude_house_accounts_from_rebate === true;
+
+  const quotaPctBeforeHouseAccount = Math.min(
+    100,
+    (netYtdCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100,
+  );
+  const quotaAttainmentBaseCad =
+    netYtdCad + (hasSimulatedHouseAccount ? houseAccountAttainmentCreditCad : 0);
+  const quotaPct = Math.min(100, (quotaAttainmentBaseCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100);
+  const quotaRemainingCad = Math.max(0, ANNUAL_EXCLUSIVITY_QUOTA_CAD - quotaAttainmentBaseCad);
 
   return {
     calcMode,
@@ -225,5 +259,14 @@ export function useRebateSimulator(): UseRebateSimulatorResult {
     q2CumulativeActualCad: seasonalEval.cumulative_actual,
     q2ExpectedTargetCad: seasonalEval.cumulative_expected_target,
     q2PaceStatus: seasonalEval.verdict,
+    hasSimulatedHouseAccount,
+    toggleSimulatedHouseAccount: () => setHasSimulatedHouseAccount((prev) => !prev),
+    houseAccountAmountCad,
+    houseAccountAttainmentCreditPct,
+    houseAccountAttainmentCreditCad,
+    houseAccountCommissionPct,
+    houseAccountCommissionCad,
+    houseAccountExcludedFromRebate,
+    quotaPctBeforeHouseAccount,
   };
 }

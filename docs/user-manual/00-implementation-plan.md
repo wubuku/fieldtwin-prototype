@@ -104,3 +104,26 @@
   - `59-mobile-p6-wifi-synced-submitted.png`：移动端 P6 切换至 Wi-Fi 并执行同步，非冲突草稿（`OF-2026-019`、`OF-2026-017`）状态从 `DRAFT` 跃迁为绿色 `SUBMITTED / 已同步`，仅保留读数冲突项（`OF-2026-018`）待人工裁决。
 - [x] **R5-3（全量 60/60 零断链校验 + 重编 60 图单文件 HTML / A4 PDF 审阅版 + Commit & Push）**：同步更新手册全部章节与索引，`npm run typecheck && npm test`（28/28 PASS），提交并推送至 `origin/main`。
 
+---
+
+## 8. Round 6 空杯深水区全覆盖（已完成 · 60 → 68 张实机截图 · 补齐 7 项规则/业务深水区路径）
+
+以空杯心态对照 `03-sample-agreement-rule.json`（Schema `v1.1.0`）与 `docs/业务背景.md` 逐项审计后，识别出 7 项已在规则引擎或业务规范中明确定义、但尚未在双端 UI 交互闭环或用户手册实机截图中落位的深水区路径，本轮一次性收口：
+
+- [x] **R6-0（正式产品开发注意事项落档与全仓索引）**：新增 `docs/生产落地注意事项.md`，并链接至 `AGENTS.md`、`docs/README.md`、`docs/文档索引.md`。
+- [x] **R6-1（P1 质保理赔工作台 · 补齐 3 个规则引擎已实现但 UI 未暴露的异常/升级分支，`AdjudicationVerdictPanel.tsx`）**：
+  - `no_maintenance_log`：运行 `1,842h > 500h` 却缺失定期保养记录（`has_maintenance_log = false`），触发确定性规则拦截并要求补交 500h 保养日志（截图 `61`）；
+  - `low_ocr_confidence`：小时表/铭牌受泥浆冰霜遮挡导致 OCR 置信度 `0.78 < 0.92` 阈值（`min_ocr_confidence = 0.92`），触发自动免审阻断并强制转 `PENDING_HUMAN_REVIEW`（截图 `62`）；
+  - `emergency_four_eyes`：触发第 2 条显式例外策略 `EX_EMERGENCY_NO_PREAUTH`（应急停井无预授权抢修超 `$250` 一线授权上限，命中 `FOUR_EYES_P10` 进入 `PENDING_SECOND_APPROVAL`）并叠加往返 `480 km > 400 km` 差旅里程封顶截断（截图 `63`）。
+- [x] **R6-2（P2/P7 返利与排他配额 · 大客户直采 Carve-out 与年终未达标宽限期双态，`RebatesQuotaPage.tsx` & `ChannelManagerView`）**：
+  - `/rebates` 新增可交互「大客户直采折算演练（House Account Carve-out）」开关：实时展示 50% 折算计入经销商年度配额（`+$200K`）、严格排除返利档位基数（`exclude_house_accounts_from_rebate = true`）、并计提 `3.0%` 区域售后支持分佣（`$12,000 CAD`）（截图 `64`）；
+  - `P2 ChannelManagerView` 宽限期（Cure Period）面板补齐 `Buy-up` 差额保底（维持 `EXCLUSIVE`）vs. 逾期降级（`REVOKE_EXCLUSIVITY` 降级 `NON_EXCLUSIVE` + `FORFEIT_ANNUAL_REBATE`）双态交互（截图 `65`）。
+- [x] **R6-3（P5 经销商服务台 · 单台设备转入自持租赁池 `IN_RENTAL_FLEET` 锁死质保时钟，`DealerServiceView`）**：
+  - 新增在库设备（`SN-2026-BF-0921`）一键「转入自持租赁设备池（`IN_DEALER_STOCK → IN_RENTAL_FLEET`）」交互卡片，触发 `rental_fleet_auto_start = true` 立即锁定起保日、冻结库存宽限期并写入 `party_fixed_asset_assignments` 审计条目（截图 `66`）。
+- [x] **R6-4（P3 财务结算 · `erp_sync_outbox` NetSuite 同步失败 `FAILED → SENT` 幂等重试，`FinanceLedgerView`）**：
+  - 新增 NetSuite 发件箱失败凭证（`CM-2026-8839 · HTTP 503`）的一键幂等重试交互，展示 `idempotency_key` 防重单与 `FAILED → SENT (NS-CM-491820)` 状态闭环（截图 `67`）。
+- [x] **R6-5（移动端 P6 · `OF-2026-018` 小时表 `409 Conflict` 裁决清零终态，`mobile-app/src/App.tsx`）**：
+  - 完善移动端小时表读数冲突（`409 Conflict`）人工裁决闭环（选择「采纳新读数并附小时表照片」或「保留系统历史读数」），裁决后冲突队列清零并转为 `SUBMITTED`（截图 `68`）。
+- [x] **R6-6（UX → DDL 26 项全量反推核验 + 8 张新实机截图目视验收 + 重编 68 图单文件 HTML/PDF 审阅版 + Commit & Push）**：更新用户手册 `02/03/05/06/07/README.md` 与全仓索引，确保 `npm run typecheck && npm test`（全绿）、双端 `build` 通过、`68/68` 零断链，最终干净提交并推送至 `origin/main`。
+
+

@@ -34,3 +34,6 @@ FieldTwin 坚持 **PostgreSQL-First（零外部 S3 / OSS 对象存储依赖）**
 
 ![P4 批准理赔反哺候选后 LH-750K 从 L0 实时晋级为 L2](./assets/32-desktop-p4-bom-l0-promoted-l2.png)
 *图 4-2：交互态验证——P4 点击「批准并沉淀为 L2 BOM」后，候选条目标记为已入库，`LH-750K` 成熟度标签立即由 `L0` 跃迁为 `L2`，后续同类理赔自动启用结构化 SRT 校核。*
+
+![P4 售后工程 3D 爆炸孪生全屏检视模态框](./assets/47-desktop-p4-3d-fullscreen-modal.png)
+*图 4-3：点击 3D 视口右上角「全屏检视」后弹出的全屏 Three.js 爆炸图检视模态框，支持工程师在无遮挡画布下核验 12 组 `mesh_binding_json` 网格绑定与爆炸分离间距（按 `Esc` 退出）。*

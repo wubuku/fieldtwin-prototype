@@ -59,4 +59,9 @@ FieldTwin 在设计之初就确立了不可逾越的**四方职责边界**，既
 4. **传统 GUI 负责「人审与兜底」**：与 Agent 共享同一套确定性后端 API 与规则校验，作为人机审校面以及 Agent 失效、低置信度或异常时的兜底操作界面。
 
 ![AI 审核前代做助手抽屉与铁律拦截演示](./assets/04-desktop-agent-assist-drawer.png)
-*图 1-2：点击右下角「AI 代做助手 · MCP」展开交互抽屉；当测试「尝试直接激活 ACTIVE」时，确定性引擎立即返回 `FORBIDDEN_DIRECT_ACTIVATION` 红色拦截，强制状态留在 `DRAFT` 并要求 P2/P10 人工签批。*
+*图 1-4：点击右下角「AI 代做助手 · MCP」展开交互抽屉；当测试「尝试直接激活 ACTIVE」时，确定性引擎立即返回 `FORBIDDEN_DIRECT_ACTIVATION` 红色拦截，强制状态留在 `DRAFT` 并要求 P2/P10 人工签批。*
+
+- **并发乐观锁契约（`412 PRECONDITION_FAILED / STALE_ROW_VERSION`）**：除越权状态跃迁外，全局 AI 助手抽屉还提供第 5 项并发乐观锁测试，模拟携带陈旧 `expectedVersion=2` 对已推进至 `row_version=3` 的记录发起提交；系统立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 拒绝盲写覆盖（与业务状态冲突 `409 CONFLICT` 严格区分），确保 12 张可变核心聚合表在多审理员或 Agent 并发协作下零静默覆盖。
+
+![AI 代做助手第 5 项铁律：412 STALE_ROW_VERSION 乐观锁并发冲突拦截](./assets/44-desktop-agent-412-optimistic-lock.png)
+*图 1-5：点击「5. 并发乐观锁：陈旧版本提交」后，确定性接口校验 `expectedVersion=2 ≠ DB row_version=3`，立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 并要求刷新最新快照后重试。*

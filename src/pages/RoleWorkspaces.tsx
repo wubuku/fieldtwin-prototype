@@ -34,9 +34,9 @@ import {
   REBATE_TIERS,
 } from '@/data/mockData';
 import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
-import { FORBIDDEN_AGENT_FINAL_STATUSES, MCP_TOOL_MANIFEST } from '@/domain/mcp/tools';
+import { FORBIDDEN_AGENT_FINAL_STATUSES, MCP_TOOL_MANIFEST, fieldtwin_adjudicate_warranty_claim } from '@/domain/mcp/tools';
 import { useLocale } from '@/i18n/LocaleContext';
-import { cn, formatCadCompact, formatCadWhole } from '@/lib/utils';
+import { cn, formatCad, formatCadCompact, formatCadWhole } from '@/lib/utils';
 
 const PageHeader: React.FC<{
   readonly eyebrow: string;
@@ -1102,6 +1102,68 @@ export const DealerServiceView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [rmaShipped, setRmaShipped] = React.useState(false);
+  const [showNewClaim, setShowNewClaim] = React.useState(false);
+  const [claimScope, setClaimScope] = React.useState<'COMPONENT' | 'WHOLE_UNIT'>('COMPONENT');
+  const [draftSubmitted, setDraftSubmitted] = React.useState(false);
+
+  const preScreenResult = React.useMemo(() => {
+    const strictWholeUnitRule =
+      claimScope === 'WHOLE_UNIT'
+        ? {
+            ...SAMPLE_AGREEMENT_RULE,
+            warranty_policy: {
+              ...SAMPLE_AGREEMENT_RULE.warranty_policy,
+              fallback_policy: {
+                ...SAMPLE_AGREEMENT_RULE.warranty_policy.fallback_policy,
+                allow_whole_unit_claim: false,
+              },
+            },
+          }
+        : SAMPLE_AGREEMENT_RULE;
+
+    return fieldtwin_adjudicate_warranty_claim(
+      {
+        claim_number: 'WC-2026-0935-DRAFT',
+        months_elapsed: 14.2,
+        hours_logged: 1120,
+        stock_wait_months: 2.5,
+        days_since_repair_completion: 5,
+        has_maintenance_log: true,
+        ocr_min_confidence: 0.98,
+        attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'FAILED_PART_PHOTO', 'MAINTENANCE_LOG'],
+        lines:
+          claimScope === 'WHOLE_UNIT'
+            ? [
+                {
+                  line_code: 'G100-T4F',
+                  line_type: 'PART',
+                  catalog_match_status: 'WHOLE_UNIT',
+                  claimed_qty: 1,
+                  claimed_unit_rate: 42500,
+                },
+              ]
+            : [
+                {
+                  line_code: 'ST-4420-12V',
+                  line_type: 'PART',
+                  catalog_match_status: 'BOM_MATCHED',
+                  claimed_qty: 1,
+                  claimed_unit_rate: 420,
+                },
+                {
+                  line_code: 'LBR-SRT-442',
+                  line_type: 'LABOR',
+                  claimed_qty: 1.5,
+                  claimed_unit_rate: 125,
+                  srt_standard_hours: 1.5,
+                },
+              ],
+      },
+      strictWholeUnitRule,
+    );
+  }, [claimScope]);
+
+  const isWholeUnitBlocked = preScreenResult.adjudication.verdict === 'AUTO_REJECTED';
 
   return (
     <div>
@@ -1116,12 +1178,154 @@ export const DealerServiceView: React.FC = () => {
         badge={isZh ? '仅 PowerHaus 可见' : 'RLS: PowerHaus Only'}
         badgeVariant="moss"
         action={
-          <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={showNewClaim ? 'secondary' : 'amber'}
+              data-testid="p5-new-claim-toggle"
+              onClick={() => {
+                setShowNewClaim((v) => !v);
+                setDraftSubmitted(false);
+              }}
+            >
               <Wrench className="h-3.5 w-3.5" />
+              {showNewClaim
+                ? isZh ? '收起新建草稿' : 'Close Claim Draft'
+                : isZh ? '+ 新建索赔草稿（确定性预审）' : '+ New Claim Draft (Pre-Screen)'}
+            </Button>
+            <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
               {isZh ? '查看工单 #WC-2026-0891 详情' : 'Inspect #WC-2026-0891'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
+          </div>
         }
       />
+
+      {showNewClaim && (
+        <Card
+          className={cn(
+            'mb-5 p-5',
+            isWholeUnitBlocked
+              ? 'border-crimson/45 bg-crimson-bg/35'
+              : 'border-amber-signal/40 bg-amber-tint/30',
+          )}
+          data-testid="p5-new-claim-panel"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-ink">
+                  {isZh ? '新建索赔草稿 · 确定性预审（#WC-2026-0935-DRAFT）' : 'New Claim Draft · Deterministic Pre-Screen (#WC-2026-0935-DRAFT)'}
+                </span>
+                <Badge tone={isWholeUnitBlocked ? 'crimson' : 'moss'}>
+                  {isWholeUnitBlocked ? 'AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN' : 'PRE-SCREEN PASS'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-muted">
+                {isZh
+                  ? '资产 PH-G100-2024-88412（14.2m / 1,120h 在保 · 完工 5 天 ≤ 30d 窗口）· 实时调用零 LLM 规则引擎预演核定与拦截规则。'
+                  : 'Asset PH-G100-2024-88412 (14.2m / 1,120h in warranty · 5d ≤ 30d window) · live zero-LLM deterministic pre-screen.'}
+              </p>
+            </div>
+            <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[11px]">
+              <button
+                type="button"
+                data-testid="p5-claim-mode-component"
+                onClick={() => {
+                  setClaimScope('COMPONENT');
+                  setDraftSubmitted(false);
+                }}
+                className={cn(
+                  'rounded-[4px] px-2.5 py-1 font-medium transition-colors',
+                  claimScope === 'COMPONENT' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
+                )}
+              >
+                {isZh ? '标准部件索赔 (BOM_MATCHED)' : 'Component Claim (BOM_MATCHED)'}
+              </button>
+              <button
+                type="button"
+                data-testid="p5-claim-mode-wholeunit"
+                onClick={() => {
+                  setClaimScope('WHOLE_UNIT');
+                  setDraftSubmitted(false);
+                }}
+                className={cn(
+                  'rounded-[4px] px-2.5 py-1 font-medium transition-colors',
+                  claimScope === 'WHOLE_UNIT' ? 'bg-crimson text-white' : 'text-slate-muted hover:text-ink',
+                )}
+              >
+                {isZh ? '整机报修测试 (WHOLE_UNIT)' : 'Whole-Unit Test (WHOLE_UNIT)'}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3 text-xs">
+            <div className="rounded-[8px] border border-hairline bg-paper p-3.5">
+              <span className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '报修对象与配件行' : 'Claimed Scope & Lines'}
+              </span>
+              {claimScope === 'WHOLE_UNIT' ? (
+                <div className="mt-1.5 space-y-1">
+                  <p className="font-mono font-semibold text-crimson">G100-T4F · 整机索赔 ($42,500 CAD)</p>
+                  <p className="text-slate-muted">
+                    {isZh ? 'catalog_match_status = WHOLE_UNIT · 违反协议条款 allow_whole_unit_claim = false' : 'catalog_match_status = WHOLE_UNIT · violates allow_whole_unit_claim = false'}
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-1.5 space-y-1">
+                  <p className="font-mono font-semibold text-ink">ST-4420-12V ($420 × 1.15 加价) + SRT 1.5h ($187.50)</p>
+                  <p className="text-slate-muted">
+                    {isZh ? '符合 BOM 匹配、配件加价率 +15% 与 1.5h 标准工时上限' : 'Matches BOM, +15% parts markup, and 1.5h SRT cap'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-[8px] border border-hairline bg-paper p-3.5">
+              <span className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '确定性引擎预估核定额' : 'Deterministic Est. Payout'}
+              </span>
+              <p className={cn('mt-1.5 font-display text-2xl font-semibold tabular-nums', isWholeUnitBlocked ? 'text-crimson' : 'text-moss')}>
+                {formatCad(preScreenResult.adjudication.base_approved_amount)}
+              </p>
+              <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                verdict: {preScreenResult.adjudication.verdict}
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-[8px] border border-hairline bg-paper p-3.5">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-muted">
+                  {isZh ? '规则引擎裁决依据' : 'Rule Engine Trace'}
+                </span>
+                <p className={cn('mt-1.5 leading-relaxed', isWholeUnitBlocked ? 'font-medium text-crimson' : 'text-ink')}>
+                  {isWholeUnitBlocked
+                    ? isZh
+                      ? '硬拦截（WHOLE_UNIT_CLAIM_FORBIDDEN）：协议规定 allow_whole_unit_claim = false，严禁整机级质保报修，请拆分为具体故障部件 SKU 重提。'
+                      : 'Hard Block (WHOLE_UNIT_CLAIM_FORBIDDEN): allow_whole_unit_claim = false. Split into component-level SKUs.'
+                    : isZh
+                      ? '双时钟在保、500h 保养达标、30d 窗口内提交，可提交进入原厂审理（严守 NO OEM_INTERNAL）。'
+                      : 'Dual clocks, 500h PM, and 30d window passed. Ready for OEM submission.'}
+                </p>
+              </div>
+              <div className="mt-3 flex items-center justify-end">
+                <Button
+                  size="sm"
+                  disabled={isWholeUnitBlocked}
+                  data-testid="p5-submit-claim-draft-btn"
+                  onClick={() => setDraftSubmitted(true)}
+                >
+                  {isWholeUnitBlocked
+                    ? isZh ? '已拦截 · 禁止提交' : 'Blocked · Cannot Submit'
+                    : draftSubmitted
+                      ? isZh ? '已提交草稿 #WC-2026-0935' : 'Submitted #WC-2026-0935'
+                      : isZh ? '提交至原厂预审' : 'Submit for OEM Pre-Screen'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[

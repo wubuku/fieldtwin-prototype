@@ -73,6 +73,9 @@
 ![P1 质保理赔异常路径：60 天 / 200 小时内重复返修命中触发升级复核](./assets/42-desktop-warranty-comeback-escalated.png)
 *图 3-7a：切换至「60d/200h 返修命中」异常场景后，引擎检索到距上次同部件理赔 `WC-2026-0712` 仅 `38 天 / 145h`（`≤ 60 天 / 200h`），立即触发 `FLAG_FOR_HUMAN_REVIEW` 拦截并转入 `PENDING_HUMAN_REVIEW`，强制升级复核以防重复换件或安装质量隐患。*
 
+![P1 质保理赔异常路径：在库超 12 个月扣减宽限期导致双时钟过保拒赔](./assets/45-desktop-warranty-stock-wait-12m-rejected.png)
+*图 3-7b：切换至「超库龄 12m（双时钟过保）」异常场景后，因设备在库停放 `12.0m` 超出 `6.0m` 宽限期，超出的 `6.0m` 倒扣入有效日历时钟（`18.3m + 6.0m = 24.3m > 24.0m`），引擎立即裁决 `AUTO_REJECTED`（核定额 `$0.00`）。*
+
 ## 3.4 15 天申诉窗口与 `APPEALED` 单次申诉机制
 
 当理赔单因易损件排除（如 `WC-2026-0899` 空气滤芯）、缺保养记录或超期被系统判定为 `AUTO_REJECTED` 后，协议允许经销商在 **15 个自然日内** 发起 **最多 1 次** 申诉（`max_appeal_count = 1`）：
@@ -94,5 +97,8 @@
 - **四眼硬约束**：数据库与引擎双重校验 `second_approved_by_user_login_id ≠ reviewed_by_user_login_id`，同一人绝不可既做初审又做复核。
 - **三态审核操作**：P10 可对升级单据执行 **`待复核 (PENDING)` → `核准特批 (APPROVED)`** 或 **`驳回要求补证 (REJECTED_NEEDS_EVIDENCE)`**；驳回后单据自动回退并记录不可变的驳回原因与证据缺口清单。
 
-![P10 质保总监四眼复核工作台](./assets/11-desktop-p10-director-foureyes.png)
-*图 3-10：P10 质保总监工作台，展示超额特批单据的四眼复核队列及执行「驳回要求补证」后的实时状态反馈。*
+![P10 质保总监四眼复核工作台（Happy Path：二线核准通过）](./assets/46-desktop-p10-director-approved.png)
+*图 3-10a：P10 质保总监四眼复核 Happy Path——校验 `P10 ≠ P1 · PASS` 后点击「总监复核通过」，单据跃迁为 `二线已核准`，正式放行超 `$250 CAD` 例外覆写。*
+
+![P10 质保总监四眼复核工作台（Exception Path：驳回要求补证）](./assets/11-desktop-p10-director-foureyes.png)
+*图 3-10b：P10 质保总监四眼复核 Exception Path——点击「驳回要求补证」后退回一线 P1，提示补交 `EMERGENCY_DISPATCH_LOG` 并落盘只追加审计流水。*

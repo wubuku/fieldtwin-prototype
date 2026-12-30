@@ -67,4 +67,22 @@
 - [x] **R3-4（单文件带图 HTML & PDF 审阅版编译）**：将 `docs/user-manual/` 全部章节（`README.md` + `00`–`07`）与 42 张实机截图编译为：
   - `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html`（离线单文件带侧边目录、打印样式与内联图，7.58 MB）；
   - `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`（A4 分页高清审阅版 PDF，54 页，7.92 MB）。
-- [x] **R3-5（UX→DDL 全量核验、42/42 断链检查、Commit & Push）**：同步更新 `02/03/06/07/README.md/docs/README.md/docs/文档索引.md`，运行 `typecheck + test (28/28)`，校验 `42/42` 零断链，提交并推送至 `origin/main`。
+- [x] **R3-5（UX→DDL 全量核验、42/42 断链检查、Commit & Push）**：同步更新 `02/03/06/07/README.md/docs/README.md/docs/文档索引.md`，运行 `typecheck + test (28/28)`，校验 `42/42` 零断链，提交 `e13dd15` 并推送至 `origin/main`。
+
+---
+
+## 6. Round 4 空杯全角色/路径分支补盲（已完成 · 42 → 52 张实机截图）
+
+逐角色（15 主体 × Desktop & Mobile）复盘后，发现仍有 10 个真实 UI 功能/状态分支尚未完成交互补齐或实机截图覆盖，本轮逐一收口：
+- [x] **R4-1（P5 新建索赔草稿 + R41 整机报修硬拦截）**：在 `DealerServiceView` 补齐「+ 新建质保索赔草稿（确定性预审）」交互面板，直连零 LLM 确定性规则引擎支持 **标准部件索赔** 实时核定预览与 **整机报修（`catalog_match_status = 'WHOLE_UNIT'`）** 触发 `allow_whole_unit_claim = false` 硬拦截（`WHOLE_UNIT_CLAIM_FORBIDDEN`）——截图 `43`。
+- [x] **R4-2（全局 `AgentAssistDrawer` 第 5 项铁律：`412 STALE_ROW_VERSION` 乐观锁并发冲突）**：新增陈旧版本 `expectedVersion=2 ≠ DB row_version=3` 拦截演示，直观验证 12 张可变核心聚合表 `row_version` 乐观锁契约（与 `409 CONFLICT` 严格区分）——截图 `44`。
+- [x] **R4-3（补齐剩余 8 个已实现但未留图的 Happy/Exception 状态分支）**：
+  - `45-desktop-warranty-stock-wait-12m-rejected.png`：P1 质保第 6 种仿真分支 `超库龄 12m（双时钟过保）`；
+  - `46-desktop-p10-director-approved.png`：P10 售后总监四眼复核 Happy Path（`APPROVED · P10 ≠ P1 PASS`）；
+  - `47-desktop-p4-3d-fullscreen-modal.png`：P4 售后工程 3D 全屏爆炸图检视模态框；
+  - `48-desktop-p7-dealer-exec-tier3-unlocked.png`：P7 经销商老板 Q4 快速补单 `+2 台` 解锁第 3 档 `6.0%`（绿色 100%）；
+  - `49-desktop-p12-finance-compliant-reconciled.png`：P12 经销商财务达标基线（`$84.2K / $75K`）+ 贷/借项单 `RECONCILED`；
+  - `50-desktop-agt-clause-human-overridden.png`：AGT 系统主体 HITL `HUMAN_OVERRIDDEN` 人工修订解锁态；
+  - `51-mobile-p6-l0-direct-capture.png`：移动端 P6 切换 L0 无 BOM 设备（`LH-750K`）自由录入直报（`UNCATALOGED`）；
+  - `52-mobile-p11-rma-non-oem-clawback.png`：移动端 P11 仓库扫码验真判定 `NON_OEM_PART` 触发 `DEBIT_MEMO` 扣回告警（严守 `NO PRICING`）。
+- [x] **R4-4（全量 52/52 零断链校验 + 重编单文件 HTML / A4 PDF 审阅版 + Commit & Push）**：同步更新手册各章与 `07-ux-to-data-model-traceability.md`，重新编译 52 图版 HTML/PDF 审阅包，`npm run typecheck && npm test`（28/28 PASS），提交并推送至 `origin/main`。

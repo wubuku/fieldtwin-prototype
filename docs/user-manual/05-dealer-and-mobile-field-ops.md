@@ -11,21 +11,34 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 - **Exception Path（防越权保护）**：数据库触发器 `guard_warranty_claim_dealer_mutation()` 硬性禁止经销商直接篡改 `approved_amount` 或跳过审校流转状态；仅允许在 `AUTO_REJECTED` 后 15 天内发起一次 `APPEALED` 并追加证据。
 
 ![P5 经销商服务经理工作台与 RMA 发运登记](./assets/09-desktop-p5-dealer-service.png)
-*图 5-1：P5 经销商服务经理工作台，展示本经销商在管设备理赔状态、RMA 返厂倒计时与已登记发运状态。*
+*图 5-1a：P5 经销商服务经理工作台，展示本经销商在管设备理赔状态、RMA 返厂倒计时与已登记发运状态。*
+
+- **新建索赔草稿与 R41 整机报修硬拦截（Exception Path）**：点击右上角 **「+ 新建索赔草稿（确定性预审）」**，P5 可在提交前实时预演零 LLM 确定性核定结果（支持切换标准部件索赔 `BOM_MATCHED` 与整机报修测试 `WHOLE_UNIT`）。当尝试以整机 SKU 直接报修时，引擎依据协议 `allow_whole_unit_claim = false` 立即触发 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 硬拦截（核定 `$0.00 CAD`）并禁用提交按钮，强制拆分为部件级 SKU。
+
+![P5 新建索赔草稿：整机报修触发 allow_whole_unit_claim=false 硬拦截](./assets/43-desktop-p5-new-claim-wholeunit-blocked.png)
+*图 5-1b：P5 点击「+ 新建索赔草稿」并切换至「整机报修测试 (`WHOLE_UNIT`)」后，确定性引擎实时返回 `AUTO_REJECTED · WHOLE_UNIT_FORBIDDEN` 并阻断提交。*
 
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
-P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「+0 台 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
-- 点击 **「+2 台」** 后，系统实时调用确定性引擎重算 YTD 净采购额，立即显示跨过 `$1,500,000 CAD` 第 3 档门槛后的全额追溯返利增量（`CLIFF_RETROACTIVE`），帮助总经理在年底结账前果断锁定返利杠杆。
+P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
+- **基线态**：显示距第 3 档（`6.0%`）追溯悬崖仅差 `$80,000 CAD`（当前 YTD 净采购额 `$1.42M CAD`，进度 `94.7%`）。
+- **补单解锁态（Happy Path）**：点击 **「+2 台」** 后，YTD 净采购额实时跃升至 `$1.505M CAD`，悬崖差额归零（`$0 CAD`），进度条由琥珀色转为绿色 `100.0%`，即时锁定第 3 档全额追溯返利杠杆。
 
-![P7 经销商总经理返利悬崖与一键补货测算工作台](./assets/10-desktop-p7-dealer-exec.png)
-*图 5-2：P7 经销商总经理工作台，点击「+2 台」补货后实时解锁第 3 档全额追溯返利并展示净收益对比。*
+![P7 经销商总经理返利悬崖基线态](./assets/10-desktop-p7-dealer-exec.png)
+*图 5-2a：P7 经销商总经理工作台基线态，清晰提示距第 3 档追溯悬崖差额 `$80,000 CAD`。*
 
-### 5.1.3 P12 经销商财务与备件主管：对账与 `< $75K` 备件违约预警（Exception Path）
+![P7 经销商总经理点击 +2 台补单后解锁第 3 档 6.0% 返利](./assets/48-desktop-p7-dealer-exec-tier3-unlocked.png)
+*图 5-2b：P7 点击「+2 台」补单试算后，YTD 净额跨过 `$1.50M CAD` 门槛，悬崖差额归零且进度条转为绿色 `100.0%`。*
+
+### 5.1.3 P12 经销商财务与备件主管：合规对账与 `< $75K` 备件违约预警
 P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣回 Debit Memo 对账，同时监控经销协议中的 **最低常备备件库存条款（`minimum_parts_stock = $75,000 CAD`）**：
-- **Exception Path**：点击 **「模拟跌破 $75K 考核线」**，界面立即亮起红色违约告警，提示当前常备备件估值已低于协议红线，将触发 30 天补库宽限期（`cure_period`）并影响季度考核资格。
+- **Happy Path（达标基线 + 凭证核销）**：当前常备备件估值 `$84,200 / $75,000 CAD`（达标 `112.3%`，含 `PhysicalInventory` 与 `FacilityLocation` 库龄明细）；点击 **「标记财务核销」** 后，`CM-2026-4418` 与 `DM-2026-0087` 同步标记为 `RECONCILED`。
+- **Exception Path（跌破红线预警）**：点击 **「模拟跌破 $75K 考核线」**，界面立即亮起红色违约告警，提示将触发 30 天补库宽限期（`cure_period`）并影响季度考核资格。
+
+![P12 经销商财务达标基线与贷/借项单核销完成态](./assets/49-desktop-p12-finance-compliant-reconciled.png)
+*图 5-3a：P12 经销商财务 Happy Path——常备备件 `$84,200 / $75,000 CAD` 达标，且点击「标记财务核销」后贷/借项单进入 `RECONCILED` 状态。*
 
 ![P12 经销商财务与备件主管违约预警视图](./assets/13-desktop-p12-parts-covenant-breach.png)
-*图 5-3：P12 经销商财务与备件主管工作台，展示模拟常备备件估值跌破 `$75K CAD` 考核线后的红色违约预警状态。*
+*图 5-3b：P12 经销商财务 Exception Path——模拟常备备件估值跌破 `$75K CAD` 考核线后的红色违约预警状态。*
 
 ---
 
@@ -43,7 +56,12 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 *图 5-5：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*
 
 ![移动端 P6 在管设备池台账与离线缓存列表](./assets/37-mobile-p6-assets-fleet.png)
-*图 5-6：移动端 P6「设备池」标签页，展示经销商在管设备池（严禁译为车队）的铭牌序列号、双维时钟进度与 L0/L2/L3 离线包就绪态。*
+*图 5-6a：移动端 P6「设备池」标签页，展示经销商在管设备池（严禁译为车队）的铭牌序列号、双维时钟进度与 L0/L2/L3 离线包就绪态。*
+
+- **L0 无 BOM / 无 3D 冷启动设备现场直报（Fallback Path）**：当技师在设备池中选择 `L0` 成熟度设备（如 `PH-HT75-2025-11022 · LH-750K` 75 万 BTU 无焰加热器）后，离线采集页自动降级为 **`L0 · 无BOM直报 (UNCATALOGED)`** 面板，允许手填或拍发票 OCR 录入配件料号，离线暂存后回传云端走 `fallback_policy` 并反哺 P4 BOM 收件箱。
+
+![移动端 P6 切换 L0 无 BOM 设备进行 UNCATALOGED 自由录入直报](./assets/51-mobile-p6-l0-direct-capture.png)
+*图 5-6b：移动端 P6 切换至 L0 冷启动设备 `PH-HT75-2025-11022 (LH-750K)` 后，在离线态自动呈现 `L0 · 无BOM直报` 与 `UNCATALOGED` 直报入口，不阻断油田现场作业。*
 
 ### 5.2.2 P6 外协技师：最小权限单机隔离（Security Exception Path）
 - 当经销商将某台设备临时派单给外部承包商技师时，系统为其账号标记 `is_subcontractor = true`，并在 PostgreSQL 中仅通过 `work_effort_party_assignments` 授权其访问**被派发的单台设备与单张工单**（例如 `PH-G100-2024-88412`）。
@@ -78,5 +96,8 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。
 - 选中 **`NON_OEM_PART`**（非原厂副厂件）后，系统立即记录验真结果并自动向财务（P3）队列推送 `DEBIT_MEMO` 扣回指令，全程同样保持 `NO PRICING` 隔离。
 
-![移动端 P11 仓库扫码质检与 NON_OEM_PART 扣回触发](./assets/20-mobile-p11-rma.png)
-*图 5-12：移动端 P11 仓库扫码质检视图，展示点选 `NON_OEM_PART` 后的异常旧件标记与自动推送财务扣回提示。*
+![移动端 P11 仓库扫码质检基线态（VERIFIED_DEFECTIVE）](./assets/20-mobile-p11-rma.png)
+*图 5-12a：移动端 P11 仓库扫码质检基线态（`VERIFIED_DEFECTIVE`），展示返厂旧件与运单核对信息，严守 `NO PRICING` 隔离。*
+
+![移动端 P11 仓库扫码质检判定 NON_OEM_PART 触发 DEBIT_MEMO 扣回告警](./assets/52-mobile-p11-rma-non-oem-clawback.png)
+*图 5-12b：移动端 P11 点击 `NON_OEM_PART` 后的异常扣回态——立即弹出红色告警确认已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列，同时在手持端严格隐藏扣回金额。*

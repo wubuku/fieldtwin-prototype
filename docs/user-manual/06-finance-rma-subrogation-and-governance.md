@@ -67,7 +67,10 @@ AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的
 - **条款溯源比对闸门（`clause_provenance_json`）**：左侧展示原件 PDF 页码与逐字摘录（如 `PAGE 7 §4.2(B)` 极寒 `-25°C` 额外工时条款），右侧展示编译后的确定性 Schema `v1.1.0` JSON，状态严格锁定为 `DRAFT (LOCKED)`，必须经人类点击 **「核验通过 (VERIFIED)」** 或 **「人工修订 (HUMAN_OVERRIDDEN)」** 后才允许进入激活流。
 
 ![AGT 系统主体流水线与条款溯源比对闸门](./assets/15-desktop-agt-mcp-pipeline.png)
-*图 6-5：AGT 系统主体工作台，展示四步预审流水线与 `clause_provenance_json` 原文 PDF 摘录 vs. Schema `v1.1.0` JSON 的双栏人工核验闸门。*
+*图 6-5a：AGT 系统主体工作台锁定态（`PENDING_REVIEW / DRAFT (LOCKED)`），展示四步预审流水线与 `clause_provenance_json` 原文 PDF 摘录 vs. Schema `v1.1.0` JSON 的双栏人工核验闸门。*
+
+![AGT 系统主体条款溯源人工修订解锁（HUMAN_OVERRIDDEN）](./assets/50-desktop-agt-clause-human-overridden.png)
+*图 6-5b：点击「人工修订 (`HUMAN_OVERRIDDEN`)」后的解锁态——徽章切换为绿色 `HUMAN_OVERRIDDEN · READY → ACTIVE`，`agent_runs` 审计表同步写入 `reviewed_by_user_login_id = P2_MCHEN (OVERRIDDEN)`。*
 
 ## 6.6 OPS SaaS 平台运维：零默认权限与限时提权审计
 

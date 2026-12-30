@@ -25,7 +25,8 @@ type DemoActionId =
   | 'draft_ok'
   | 'block_active'
   | 'block_overage'
-  | 'block_second_appeal';
+  | 'block_second_appeal'
+  | 'block_stale_version';
 
 interface ActionOutcome {
   readonly id: DemoActionId;
@@ -164,6 +165,24 @@ export const AgentAssistDrawer: React.FC = () => {
       return;
     }
 
+    if (id === 'block_stale_version') {
+      setOutcome({
+        id,
+        ok: false,
+        toolName: 'fieldtwin_prepare_agreement_draft_diff',
+        code: '412 PRECONDITION_FAILED (STALE_ROW_VERSION)',
+        titleZh: '乐观锁并发冲突：陈旧版本 expectedVersion=2 ≠ DB row_version=3',
+        titleEn: 'Optimistic Lock Conflict: expectedVersion=2 ≠ DB row_version=3',
+        detailZh:
+          '12 张可变核心聚合表强制 If-Match / row_version 校验：当前单据已被另一审理员更新至 row_version=3，已拒绝盲写覆盖（与业务状态冲突 409 CONFLICT 严格区分），请刷新最新快照后重试。',
+        detailEn:
+          '12 mutable aggregates enforce If-Match / row_version: record advanced to row_version=3 by another reviewer. Blind overwrite rejected (412 vs 409); reload before retrying.',
+        nextStatus: 'HTTP 412 · RELOAD REQUIRED',
+        humanRequired: true,
+      });
+      return;
+    }
+
     const res = fieldtwin_prepare_claim_appeal_packet({
       claim_number: 'WC-2026-0895',
       appeal_request: {
@@ -282,6 +301,18 @@ export const AgentAssistDrawer: React.FC = () => {
                 <Scale className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
                 <span>
                   {isZh ? '4. 申诉拦截：对已申诉单据发起二次申诉（1/1）' : '4. Appeal Gate: Second Appeal Attempt (1/1)'}
+                </span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="justify-start text-left text-[11px]"
+                onClick={() => runAction('block_stale_version')}
+                data-testid="agent-action-stale-version"
+              >
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-crimson" />
+                <span>
+                  {isZh ? '5. 并发乐观锁：陈旧版本提交（412 STALE_ROW_VERSION）' : '5. Optimistic Lock: Stale Version (412 STALE_ROW_VERSION)'}
                 </span>
               </Button>
             </div>

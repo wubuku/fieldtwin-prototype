@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（91 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（96 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -97,6 +97,11 @@
 | 89 | P11 `/role/rma-inspector` 桌面端收货码头序列号不符拦截（`SN_MISMATCH_BLOCKED`）与危废/油污隔离仓 `BIN-HAZ-04`（`HAZMAT_QUARANTINE · QR-2026-0118`），严守 `NO PRICING` | 收货码头防调包拦截与危废物理隔离库位流转 | `return_items`、`return_statuses`、`shipment_receipts`、`facility_locations` | **已落地** |
 | 90 | P12 `/role/dealer-finance` 再制造旧件押金退款台账（`$1,200 CAD · RMA-2026-0318 · CORE_REFUND_PENDING_RMA`）与井场停工 AOG 紧急跨仓调拨（`WH-CALGARY → WH-FT-MCMURRAY · TRF-2026-0814`） | 再制造旧件押金追踪与 AOG 跨仓应急调拨 | `inventory_transfers`、`return_headers`、`settlement_documents`、`facilities` | **已落地** |
 | 91 | 移动端 EU QR 报修工单 `#WO-2026-9914` 三段进度时间线（`DISPATCHED → EN_ROUTE → ON_SITE`）与无信号井场离线暂存兜底（`QUEUED_OFFLINE → SYNCED_DISPATCHED`），严守 `NO PRICING` | 免登录报修工单状态追踪与弱网离线队列兜底 | `work_efforts`、`work_effort_statuses`、`fixed_assets` | **已落地** |
+| 92 | OPS `/role/platform-ops` 工单限时提权 30m TTL 演进（`ACTIVE → EXPIRING → EXPIRED`）与一次性撤销记录 `revoked_at` / `revoked_by_user_login_id` 及二次重复撤销 `HTTP 409` 硬拦截 | 平台控制面限时提权到期与一次性撤销守卫 | `platform_support_elevations`（`expires_at`、`revoked_at`、`revoked_by_user_login_id`、`guard_platform_support_elevation_mutation()`） | **已落地（独立控制面 DDL）** |
+| 93 | Desktop EU `/role/end-user-qr` 井场托管权移交（`Pad-14B → Pad-22N` · `CUSTODIAN / OPERATOR`）与 PDI 调试档案（扭矩/冷启动/铭牌 `PG BYTEA`）归档 `DOSSIER_ARCHIVED`，严守 `NO PRICING` | 跨井场托管双签与调试档案 `PG BYTEA` 归档 | `party_fixed_asset_assignments`（`from_date`, `thru_date`）、`fixed_asset_maints`（`PDI_COMMISSIONING`、`evidence_data_resource_id`） | **已落地** |
+| 94 | Desktop P8 `/role/oem-subrogation` 僵局绑定仲裁升级（`ARB-2026-0419`）与 3 笔关联理赔 60/40 终局分摊结算锁定（`ARBITRATION_FINAL_LOCKED`），保留 `SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界 | 追偿僵局绑定仲裁与多理赔只追加结算锁定 | `communication_events`、`settlement_documents`（`append_only=true`）、`supplier_products` | **已落地** |
+| 95 | Mobile P6 自有技师队列 `HTTP 412 STALE_ROW_VERSION` 乐观锁冲突（`expectedVersion v3 ≠ server v4`）拉取服务端基线重基合并并按 `If-Match: v4` 重试成功 `REBASED_SYNCED (v5)`，严守 `NO PRICING` | 移动端离线工单乐观锁冲突重基同步 | `work_efforts`、`fixed_asset_maints`（`row_version` 乐观锁列） | **已落地** |
+| 96 | Mobile P11 RMA 手持端收货码头序列号比对（`DOCK-SCAN-2026-0419` · `quantity_accepted=0 / quantity_rejected=1`）与危废隔离仓 `BIN-HAZ-04`（`HAZMAT_QUARANTINE · QR-2026-0118`），严守 `NO PRICING` | 移动端收货码头防调包与危废隔离同构闭环 | `shipment_receipts`（`quantity_accepted`, `quantity_rejected`, `rejection_id`）、`return_items`、`return_statuses`、`facility_locations` | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -118,5 +123,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **32 / 32 PASS**（零 LLM 依赖，新增大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**172 张真实无头浏览器交互截图**（桌面端 136 张 + 移动端 36 张，含 Round 27 新增的 P7 召回通告 `FSB-2026-014` 签收与在管设备池整改排期、P10 舞弊稽查与合规冻结 `AUDIT-2026-0419`、P11 桌面端收货码头序列号不符拦截与危废隔离仓 `BIN-HAZ-04`、P12 再制造旧件押金退款与 AOG 跨仓紧急调拨 `TRF-2026-0814`，以及移动端 EU 报修工单 `#WO-2026-9914` 进度时间线与无信号井场离线同步兜底）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，16/16 PASS，0 控制台/页面报错，0px 溢出）。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**177 张真实无头浏览器交互截图**（桌面端 139 张 + 移动端 38 张，含 Round 28 新增的 OPS 工单提权 30m TTL 演进与一次性撤销 `HTTP 409` 护栏、Desktop EU 井场托管权双签交接与 PDI 调试档案 `PG BYTEA` 归档、Desktop P8 僵局绑定仲裁 `ARB-2026-0419` 与 60/40 多理赔终局锁定、Mobile P6 离线同步 `HTTP 412 STALE_ROW_VERSION` 乐观锁冲突重基同步 `v5`，以及 Mobile P11 手持端收货码头 SN 不符与危废隔离仓 `BIN-HAZ-04` 同构闭环）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，16/16 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

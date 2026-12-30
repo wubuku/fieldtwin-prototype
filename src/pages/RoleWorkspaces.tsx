@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  Clock,
   CloudOff,
   Cpu,
   Database,
@@ -3399,6 +3400,7 @@ export const EngineOemSubrogationView: React.FC = () => {
   const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE' | 'PARTIAL_RECOVERY'>('AWAITING_RECOVERY');
   const [counterOfferOpen, setCounterOfferOpen] = React.useState(false);
   const [counterOfferStatus, setCounterOfferStatus] = React.useState<'NONE' | 'COUNTER_OFFER_50_50_PROPOSED' | 'INDEPENDENT_LAB_RETEST_REQUESTED'>('NONE');
+  const [arbStatus, setArbStatus] = React.useState<'DEADLOCK_PENDING' | 'IN_ARBITRATION' | 'ARBITRATION_FINAL_LOCKED'>('DEADLOCK_PENDING');
 
   return (
     <div>
@@ -3710,6 +3712,81 @@ export const EngineOemSubrogationView: React.FC = () => {
             </div>
           </div>
         )}
+      </Card>
+
+      {/* Round 28: Binding Arbitration Escalation & Multi-Claim Recovery Settlement */}
+      <Card className="mt-5 p-5" data-testid="p8-arbitration-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                ARB-2026-0419 · {isZh ? '绑定仲裁升级与多理赔追偿结算' : 'Binding Arbitration Escalation & Multi-Claim Recovery Settlement'}
+              </span>
+              <Badge
+                tone={arbStatus === 'ARBITRATION_FINAL_LOCKED' ? 'moss' : arbStatus === 'IN_ARBITRATION' ? 'amber' : 'crimson'}
+                data-testid="p8-arb-status"
+              >
+                {arbStatus}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '僵局升级：3 笔关联 Kubota 启动马达理赔，追偿分摊基准合计 $3,840.00 CAD；绑定仲裁裁决 60% Co-OEM（$2,304.00 CAD）/ 40% OEM（$1,536.00 CAD），终局锁定只追加 settlement_documents 批次。'
+                : 'Impasse escalation: 3 linked Kubota starter claims totaling $3,840.00 CAD subrogation split basis; binding arbitration awards 60% Co-OEM ($2,304.00 CAD) / 40% OEM ($1,536.00 CAD), locking an append-only settlement_documents batch.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={arbStatus === 'IN_ARBITRATION' ? 'secondary' : 'amber'}
+              disabled={arbStatus !== 'DEADLOCK_PENDING'}
+              onClick={() => setArbStatus('IN_ARBITRATION')}
+              data-testid="p8-escalate-arb-btn"
+            >
+              {isZh ? '升级至绑定仲裁' : 'Escalate to Binding Arbitration'}
+            </Button>
+            <Button
+              size="sm"
+              variant={arbStatus === 'ARBITRATION_FINAL_LOCKED' ? 'secondary' : 'primary'}
+              disabled={arbStatus !== 'IN_ARBITRATION'}
+              onClick={() => setArbStatus('ARBITRATION_FINAL_LOCKED')}
+              data-testid="p8-finalize-arb-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '记录 60/40 终局裁决' : 'Record 60/40 Final Award'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={arbStatus === 'DEADLOCK_PENDING'}
+              onClick={() => setArbStatus('DEADLOCK_PENDING')}
+              data-testid="p8-arb-reset-btn"
+            >
+              {isZh ? '重置仲裁' : 'Reset Arbitration'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">linked_claims = 3 · split_basis_total = $3,840.00 CAD</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-amber-signal">award = 60% Co-OEM ($2,304.00 CAD) / 40% OEM ($1,536.00 CAD)</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">settlement_documents = SUB-ARB-2026-0419-A/B · append_only=true</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-moss">
+            {arbStatus === 'ARBITRATION_FINAL_LOCKED' ? 'FINAL_AWARD_LOCKED · batch 3 claims settled' : arbStatus === 'IN_ARBITRATION' ? 'ARBITRATION_PANEL_REVIEW · binding' : 'DEADLOCK_PENDING · await escalation'}
+          </div>
+        </div>
+        {arbStatus === 'ARBITRATION_FINAL_LOCKED' && (
+          <div
+            className="mt-3 rounded-[6px] border border-moss/35 bg-moss-bg/50 px-3 py-2 font-mono text-[10px] text-moss"
+            data-testid="p8-arb-result"
+          >
+            ARBITRATION_FINAL_LOCKED · ARB-2026-0419 · Co-OEM +$2,304.00 CAD · OEM $1,536.00 CAD · settlement_documents batch locked (append-only) · Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only
+          </div>
+        )}
+        <p className="mt-3 font-mono text-[10px] text-slate-muted">
+          {isZh
+            ? '脱敏边界：Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only；仅展示仲裁分摊基准，不暴露经销商批发/零售定价。'
+            : 'Redaction boundary: Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only; arbitration split basis only, no dealer wholesale/retail pricing.'}
+        </p>
       </Card>
     </div>
   );
@@ -5329,6 +5406,7 @@ export const EndUserQrView: React.FC = () => {
   const [scenario, setScenario] = React.useState<'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT'>('IN_WARRANTY');
   const [pdiSigned, setPdiSigned] = React.useState(true);
   const [downtimeReported, setDowntimeReported] = React.useState(false);
+  const [custodyStatus, setCustodyStatus] = React.useState<'PENDING_HANDOVER' | 'CUSTODY_TRANSFERRED' | 'DOSSIER_ARCHIVED'>('PENDING_HANDOVER');
   const monthsRemaining = Math.max(0, DEALER_CONTEXT.monthsLimit - DEALER_CONTEXT.monthsElapsed);
   const hoursRemaining = Math.max(0, DEALER_CONTEXT.hoursLimit - DEALER_CONTEXT.hoursLogged);
 
@@ -5475,6 +5553,98 @@ export const EndUserQrView: React.FC = () => {
               : isZh
                 ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· NO PRICING：不展示采购价格、返利或内部核赔规则。'
                 : 'Servicing contact: PowerHaus Equipment Rentals. NO PRICING: commercial pricing, rebates, and internal claim rules are never exposed.'}
+        </p>
+      </Card>
+      {/* Round 28: Wellpad Custody Transfer & PDI Commissioning Dossier */}
+      <Card className="mx-auto mt-5 max-w-xl p-5" data-testid="eu-custody-dossier-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                PH-G100-2024-88412 · {isZh ? '井场托管交接与 PDI 调试档案' : 'Wellpad Custody Transfer & PDI Commissioning Dossier'}
+              </span>
+              <Badge
+                tone={custodyStatus === 'DOSSIER_ARCHIVED' ? 'moss' : custodyStatus === 'CUSTODY_TRANSFERRED' ? 'amber' : 'neutral'}
+                data-testid="eu-custody-status"
+              >
+                {custodyStatus}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '井场托管转移：Pad-14B (Clearwater Operating) → Pad-22N (Northern Ridge Operating)；双签交接并归档 PDI 调试证据（PG BYTEA）。'
+                : 'Wellpad custody transfer: Pad-14B (Clearwater Operating) → Pad-22N (Northern Ridge Operating); dual sign-off and archive PDI commissioning evidence (PG BYTEA).'}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            party_fixed_asset_assignments · role_type=CUSTODIAN/OPERATOR · from_date=2026-12-30 · thru_date=NULL
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            fixed_asset_maints · product_maint_type_id=PDI_COMMISSIONING · evidence_data_resource_id=DR-PDI-2026-0419
+          </div>
+        </div>
+        <div className="mt-3 rounded-[8px] border border-hairline bg-well/45 p-3 text-[11px]">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+            PDI commissioning dossier · {isZh ? '调试档案清单' : 'Checklist'}
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
+            {[
+              { zh: '扭矩复核记录', en: 'Torque log', id: 'DR-PDI-TORQUE' },
+              { zh: '极寒冷启动校准', en: 'Cold-start calibration', id: 'DR-PDI-COLD' },
+              { zh: '铭牌照片（PG BYTEA）', en: 'Nameplate photo (PG BYTEA)', id: 'DR-PDI-PLATE' },
+            ].map((item) => (
+              <div key={item.id} className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+                <div className="font-medium text-ink">{isZh ? item.zh : item.en}</div>
+                <div className="mt-0.5 font-mono text-[9px] text-slate-muted">
+                  {item.id} · {custodyStatus === 'DOSSIER_ARCHIVED' ? 'ARCHIVED_SHA256_VERIFIED' : 'PG_BYTEA_READY'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={custodyStatus === 'CUSTODY_TRANSFERRED' ? 'secondary' : 'primary'}
+            disabled={custodyStatus !== 'PENDING_HANDOVER'}
+            onClick={() => setCustodyStatus('CUSTODY_TRANSFERRED')}
+            data-testid="eu-custody-transfer-btn"
+          >
+            {isZh ? '执行托管交接与双签' : 'Execute Custody Handover & Dual Sign-Off'}
+          </Button>
+          <Button
+            size="sm"
+            variant={custodyStatus === 'DOSSIER_ARCHIVED' ? 'secondary' : 'amber'}
+            disabled={custodyStatus === 'DOSSIER_ARCHIVED'}
+            onClick={() => setCustodyStatus('DOSSIER_ARCHIVED')}
+            data-testid="eu-dossier-archive-btn"
+          >
+            {isZh ? '归档 PDI 调试档案' : 'Archive Commissioning Dossier'}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={custodyStatus === 'PENDING_HANDOVER'}
+            onClick={() => setCustodyStatus('PENDING_HANDOVER')}
+            data-testid="eu-custody-reset-btn"
+          >
+            {isZh ? '重置交接状态' : 'Reset Custody State'}
+          </Button>
+        </div>
+        {custodyStatus === 'CUSTODY_TRANSFERRED' && (
+          <div className="mt-3 rounded-[6px] border border-amber-signal/40 bg-amber-tint/45 px-3 py-2 font-mono text-[10px] text-ink">
+            CUSTODY_TRANSFERRED · dual_signoff=Clearwater Operating + Northern Ridge Operating · party_fixed_asset_assignments append-only · work_effort=WE-PDI-2026-0419
+          </div>
+        )}
+        {custodyStatus === 'DOSSIER_ARCHIVED' && (
+          <div className="mt-3 rounded-[6px] border border-moss/35 bg-moss-bg/50 px-3 py-2 font-mono text-[10px] text-moss">
+            DOSSIER_ARCHIVED · fixed_asset_maints=PDI_COMMISSIONING · evidence_data_resource_id=DR-PDI-2026-0419 · PG_BYTEA sha256 verified · append-only
+          </div>
+        )}
+        <p className="mt-3 font-mono text-[10px] text-slate-muted">
+          NO PRICING · {isZh ? '仅显示托管、调试档案与签收状态，不出现任何金额。' : 'custody, commissioning dossier & sign-off state only — zero monetary amounts.'}
         </p>
       </Card>
     </div>
@@ -5783,6 +5953,8 @@ export const PlatformOpsView: React.FC = () => {
   const isZh = locale === 'zh';
   const [elevationActive, setElevationActive] = React.useState(false);
   const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
+  const [ttlState, setTtlState] = React.useState<'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'REVOKED'>('ACTIVE');
+  const [revokeRejected, setRevokeRejected] = React.useState(false);
 
   return (
     <div>
@@ -5833,6 +6005,92 @@ export const PlatformOpsView: React.FC = () => {
           </div>
         }
       />
+      {/* Round 28: Break-Glass Elevation TTL Expiry & One-Time Revocation Guard */}
+      <Card className="mb-4 p-4" data-testid="ops-elevation-ttl-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                TICKET-2026-0412 · {isZh ? '工单限时提权 TTL 与一次性撤销护栏' : 'Support Elevation TTL & One-Time Revocation Guard'}
+              </span>
+              <Badge
+                tone={ttlState === 'REVOKED' ? 'crimson' : ttlState === 'EXPIRED' ? 'neutral' : ttlState === 'EXPIRING' ? 'amber' : 'moss'}
+                data-testid="ops-ttl-status"
+              >
+                {ttlState}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? 'platform_support_elevations 只追加审计：READ_ONLY_AUDIT 最大 30m；到期自动关闭，撤销仅允许一次并记录 revoked_at / revoked_by_user_login_id。'
+                : 'platform_support_elevations append-only audit: READ_ONLY_AUDIT max 30m; auto-closes at expiry; revocation is allowed only once with revoked_at / revoked_by_user_login_id recorded.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={ttlState === 'EXPIRED' || ttlState === 'REVOKED'}
+              onClick={() => setTtlState((s) => (s === 'ACTIVE' ? 'EXPIRING' : s === 'EXPIRING' ? 'EXPIRED' : s))}
+              data-testid="ops-ttl-advance-btn"
+            >
+              <Clock className="h-3.5 w-3.5" />
+              {isZh ? '推进 TTL 时钟' : 'Advance TTL Clock'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                if (ttlState === 'REVOKED') {
+                  setRevokeRejected(true);
+                  return;
+                }
+                setRevokeRejected(false);
+                setTtlState('REVOKED');
+                setElevationActive(false);
+              }}
+              data-testid="ops-revoke-btn"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {isZh ? '一次性撤销提权' : 'Revoke Elevation Once'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setTtlState('ACTIVE');
+                setRevokeRejected(false);
+              }}
+              data-testid="ops-ttl-reset-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {isZh ? '重置 TTL' : 'Reset TTL'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">
+            scope = READ_ONLY_AUDIT · max_duration = 30m
+          </div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-amber-signal">
+            ttl = {ttlState === 'ACTIVE' ? 'ACTIVE (29m left)' : ttlState === 'EXPIRING' ? 'EXPIRING (02m left)' : ttlState === 'EXPIRED' ? 'EXPIRED (00m · Auto-Closed)' : 'REVOKED (revoked_at recorded)'}
+          </div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">
+            expires_at = {ttlState === 'EXPIRED' ? '2026-12-30T14:30:00Z (EXPIRED)' : '2026-12-30T15:00:00Z'}
+          </div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-crimson">
+            revoked_at = {ttlState === 'REVOKED' ? '2026-12-30T14:32:00Z' : 'NULL'} · revoked_by_user_login_id = {ttlState === 'REVOKED' ? 'OPS_JMORGAN' : 'NULL'}
+          </div>
+        </div>
+        {revokeRejected && (
+          <div
+            className="mt-3 rounded-[6px] border border-crimson/40 bg-crimson-bg px-3 py-2 font-mono text-[10px] font-semibold text-crimson"
+            data-testid="ops-revoke-rejection"
+          >
+            guard_platform_support_elevation_mutation(): Only one-time revocation allowed — HTTP 409
+          </div>
+        )}
+      </Card>
       {elevationActive && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2.5 text-xs text-ink">
           <span className="font-medium">

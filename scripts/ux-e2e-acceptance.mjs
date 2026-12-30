@@ -525,6 +525,23 @@ async function main() {
           await dPage.getByTestId('p8-counter-offer-panel').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p8-counter-5050-btn').click();
           await dPage.getByTestId('p8-counter-offer-result').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p8-arbitration-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p8-escalate-arb-btn').click();
+          if (!(await dPage.getByTestId('p8-arb-status').innerText()).includes('IN_ARBITRATION')) {
+            throw new Error('P8 arbitration status not IN_ARBITRATION');
+          }
+          await dPage.getByTestId('p8-finalize-arb-btn').click();
+          if (!(await dPage.getByTestId('p8-arb-status').innerText()).includes('ARBITRATION_FINAL_LOCKED')) {
+            throw new Error('P8 arbitration status not ARBITRATION_FINAL_LOCKED');
+          }
+          const p8Text = await dPage.evaluate(() => document.body.innerText);
+          if (!p8Text.includes('Dealer Wholesale & Retail Pricing Redacted')) {
+            throw new Error('P8 arbitration missing redaction statement');
+          }
+          await dPage.getByTestId('p8-arb-reset-btn').click();
+          if (!(await dPage.getByTestId('p8-arb-status').innerText()).includes('DEADLOCK_PENDING')) {
+            throw new Error('P8 arbitration reset not DEADLOCK_PENDING');
+          }
         }
         if (code === 'P9') {
           await dPage.locator('button', { hasText: /运行跨租户 RLS 隔离探针|Run RLS Isolation Probe/ }).click();
@@ -655,6 +672,23 @@ async function main() {
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('#WO-OEM-2026-308')) {
             throw new Error('Desktop EU house account OEM direct missing #WO-OEM-2026-308');
           }
+          await dPage.getByTestId('eu-custody-dossier-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('eu-custody-transfer-btn').click();
+          if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('CUSTODY_TRANSFERRED')) {
+            throw new Error('EU custody status not CUSTODY_TRANSFERRED');
+          }
+          await dPage.getByTestId('eu-dossier-archive-btn').click();
+          if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('DOSSIER_ARCHIVED')) {
+            throw new Error('EU custody status not DOSSIER_ARCHIVED');
+          }
+          const euBody = await dPage.evaluate(() => document.body.innerText);
+          if (euBody.includes('$')) {
+            throw new Error('Desktop EU contains forbidden $ symbol');
+          }
+          await dPage.getByTestId('eu-custody-reset-btn').click();
+          if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('PENDING_HANDOVER')) {
+            throw new Error('EU custody reset not PENDING_HANDOVER');
+          }
         }
         if (code === 'AGT') {
           await dPage.getByTestId('agt-guardrail-block-btn').click();
@@ -674,6 +708,30 @@ async function main() {
           if (!opsBody.includes('TRIGGER BLOCKED 403')) {
             throw new Error('OPS read-only write guard missing TRIGGER BLOCKED 403');
           }
+          await dPage.getByTestId('ops-elevation-ttl-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('ops-ttl-advance-btn').click();
+          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('EXPIRING')) {
+            throw new Error('OPS TTL advance expected EXPIRING');
+          }
+          await dPage.getByTestId('ops-ttl-advance-btn').click();
+          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('EXPIRED')) {
+            throw new Error('OPS TTL advance expected EXPIRED');
+          }
+          await dPage.getByTestId('ops-ttl-reset-btn').click();
+          await dPage.getByTestId('ops-revoke-btn').click();
+          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('REVOKED')) {
+            throw new Error('OPS revoke expected REVOKED');
+          }
+          await dPage.getByTestId('ops-revoke-btn').click();
+          await dPage.getByTestId('ops-revoke-rejection').waitFor({ state: 'visible', timeout: 3000 });
+          const revokeReject = await dPage.getByTestId('ops-revoke-rejection').innerText();
+          if (!revokeReject.includes('HTTP 409') || !revokeReject.includes('Only one-time revocation allowed')) {
+            throw new Error(`OPS duplicate revoke rejection mismatch: ${revokeReject}`);
+          }
+          await dPage.getByTestId('ops-ttl-reset-btn').click();
+          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('ACTIVE')) {
+            throw new Error('OPS TTL reset expected ACTIVE');
+          }
         }
         if (noPriceRoles.has(code)) {
           await checkNoPricing(dPage, `Desktop ${code}`);
@@ -682,7 +740,7 @@ async function main() {
         visited.push(code);
       }
       return {
-        details: `All 8 remaining personas (${visited.join(', ')}) traversed via UI + P9 RLS/IoT/topology + P10 compliance/four-eyes/recall/goodwill + P11 dock/hazmat/lab + P12 core/AOG/dispute + EU 3 scenarios + AGT/OPS guards + strict NO PRICING`,
+        details: `All 8 remaining personas (${visited.join(', ')}) traversed via UI + P8 arbitration + P9 RLS/IoT/topology + P10 compliance/four-eyes/recall/goodwill + P11 dock/hazmat/lab + P12 core/AOG/dispute + EU 3 scenarios/custody dossier + AGT/OPS guards/TTL revoke + strict NO PRICING`,
       };
     });
 
@@ -712,21 +770,21 @@ async function main() {
       await dPage.setViewportSize({ width: 1440, height: 900 });
       await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'EN' }).click();
       await dPage.waitForTimeout(250);
-      for (const code of ['P7', 'P10', 'P11', 'P12']) {
+      for (const code of ['P7', 'P10', 'P11', 'P12', 'OPS', 'EU', 'P8']) {
         await switchDesktopPersona(dPage, code);
         const enText = await dPage.evaluate(() => document.body.innerText);
         const hits = enText.match(/[\u4e00-\u9fff]+/g) || [];
         if (hits.length > 0) {
           throw new Error(`Desktop EN i18n leak on ${code}: ${hits.slice(0, 5).join(', ')}`);
         }
-        if (code === 'P11' && enText.includes('$')) {
-          throw new Error('Desktop P11 EN contains forbidden $ symbol');
+        if ((code === 'P11' || code === 'EU') && enText.includes('$')) {
+          throw new Error(`Desktop ${code} EN contains forbidden $ symbol`);
         }
       }
       await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
       await switchDesktopPersona(dPage, 'P1');
       return {
-        details: 'EN mid-flow i18n with 0 CJK leak, browser Back/Forward, 1024x768 narrow layout 0 overflow, P7/P10/P11/P12 EN 0 CJK + P11 0 $',
+        details: 'EN mid-flow i18n with 0 CJK leak, browser Back/Forward, 1024x768 narrow layout 0 overflow, P7/P10/P11/P12/OPS/EU/P8 EN 0 CJK + P11/EU 0 $',
         shot,
         overflowPx,
       };
@@ -905,9 +963,27 @@ async function main() {
       };
     });
 
-    await runCheck('M03', 'Mobile Real-Offline 409 Conflict -> Online Wi-Fi Sync Zero Pending', async () => {
+    await runCheck('M03', 'Mobile Real-Offline 409 Conflict -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending', async () => {
       await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
       await mPage.waitForTimeout(300);
+      await mPage.getByTestId('mobile-p6-stale-version-card').waitFor({ state: 'visible', timeout: 3000 });
+      if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
+        throw new Error('Mobile P6 stale-version card did not start at STALE_CONFLICT_412');
+      }
+      await mPage.getByTestId('mobile-p6-rebase-btn').tap();
+      await mPage.waitForTimeout(120);
+      if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('REBASED_SYNCED')) {
+        throw new Error('Mobile P6 stale-version rebase did not reach REBASED_SYNCED');
+      }
+      const staleBody = await mPage.evaluate(() => document.body.innerText);
+      if (staleBody.includes('$')) {
+        throw new Error('Mobile P6 stale-version card contains forbidden $ symbol');
+      }
+      await mPage.getByTestId('mobile-p6-stale-reset-btn').tap();
+      await mPage.waitForTimeout(100);
+      if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
+        throw new Error('Mobile P6 stale-version reset did not return to STALE_CONFLICT_412');
+      }
       await mPage.getByTestId('queue-resolve-OF-2026-018').tap();
       await mPage.getByTestId('conflict-choice-new').tap();
       await mPage.getByTestId('conflict-confirm-btn').tap();
@@ -929,7 +1005,7 @@ async function main() {
       const overflowPx = await checkNoOverflow(mPage);
       const shot = await saveShot(mPage, '08-mobile-online-zero-pending-synced.png');
       return {
-        details: 'Offline 409 conflict stayed DRAFT -> real online Wi-Fi sync cleared to 0 pending',
+        details: 'Offline 412 stale-version rebase/reset + 409 conflict stayed DRAFT -> real online Wi-Fi sync cleared to 0 pending',
         shot,
         overflowPx,
       };
@@ -1053,6 +1129,24 @@ async function main() {
 
       await mPage.getByTestId('mobile-role-p11_rma').tap();
       await mPage.getByTestId('mobile-p11-rma-view').waitFor({ state: 'visible', timeout: 3000 });
+      await mPage.getByTestId('mobile-p11-dock-parity-card').scrollIntoViewIfNeeded();
+      await mPage.getByTestId('mobile-p11-dock-parity-card').waitFor({ state: 'visible', timeout: 3000 });
+      await mPage.getByTestId('mobile-p11-sn-mismatch-btn').tap();
+      if (!(await mPage.getByTestId('mobile-p11-dock-status').innerText()).includes('SN_MISMATCH_BLOCKED')) {
+        throw new Error('Mobile P11 dock status missing SN_MISMATCH_BLOCKED');
+      }
+      await mPage.getByTestId('mobile-p11-hazmat-btn').tap();
+      if (!(await mPage.getByTestId('mobile-p11-dock-status').innerText()).includes('HAZMAT_QUARANTINE')) {
+        throw new Error('Mobile P11 dock status missing HAZMAT_QUARANTINE');
+      }
+      const p11DockZhBody = await mPage.evaluate(() => document.body.innerText);
+      if (p11DockZhBody.includes('$')) {
+        throw new Error('Mobile P11 dock parity contains forbidden $ symbol');
+      }
+      await mPage.getByTestId('mobile-p11-dock-reset-btn').tap();
+      if (!(await mPage.getByTestId('mobile-p11-dock-status').innerText()).includes('DOCK_SCAN_PENDING')) {
+        throw new Error('Mobile P11 dock reset not DOCK_SCAN_PENDING');
+      }
       const enBtn = mPage.locator('button', { hasText: /^EN$/ }).first();
       if ((await enBtn.count()) > 0) {
         await enBtn.tap();
@@ -1101,7 +1195,7 @@ async function main() {
       await checkNoOverflow(mPage);
 
       return {
-        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308) + ticket offline sync, P11 + EU EN 0 CJK + role h1 + strict NO PRICING (0 $)',
+        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308) + ticket offline sync, Mobile P11 dock SN/hazmat parity + P11/EU EN 0 CJK + role h1 + strict NO PRICING (0 $)',
         shot,
         overflowPx,
       };

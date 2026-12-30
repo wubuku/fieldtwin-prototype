@@ -122,6 +122,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P8 一级配套原厂脱敏证据 ZIP 一键导出态](./assets/85-desktop-p8-kubota-export-sanitized-zip.png)
 *图 6-4d：P8 脱敏证据 ZIP 导出态——点击导出后按钮切换为绿色 `已导出证据 ZIP`，在 `AWAITING_RECOVERY` 状态下完成离线脱敏取证包下载，全程坚守 `NO PRICING` 与 `OEM_INTERNAL` 隔离边界。*
 
+- **僵局绑定仲裁升级与多理赔终局追偿结算（`ARB-2026-0419 · ARBITRATION_FINAL_LOCKED`）**：当双边 70/30 折让与 50/50 反报价协商陷入僵局时，P8 可将 3 笔关联 Kubota 启动马达理赔（追偿分摊基准合计 `$3,840.00 CAD`）一键升级至绑定仲裁（`IN_ARBITRATION`），并在仲裁员下达终局比例（`60% Co-OEM $2,304.00 CAD / 40% OEM $1,536.00 CAD`）后锁定不可变只追加 `settlement_documents` 结算批次（`SUB-ARB-2026-0419-A/B · ARBITRATION_FINAL_LOCKED`），全程严守 **`Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only`** 脱敏红线。
+
+![P8 一级配套原厂僵局绑定仲裁升级与多理赔终局追偿结算锁定视图](./assets/175-desktop-p8-binding-arbitration-locked.png)
+*图 6-4e：P8 终局仲裁与批量追偿结算态——完成 `ARB-2026-0419` 60/40 绑定裁决并锁定 3 笔关联理赔的只追加 `settlement_documents` 批次（`ARBITRATION_FINAL_LOCKED`），严守经销商底价脱敏边界。*
+
 ## 6.4 P9 租户 IT 治理：`FORCE RLS`、连接器探活与外协账号即时熔断
 
 P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_id` 内，与 SaaS 平台运维（OPS）完全物理隔离：
@@ -195,3 +200,8 @@ OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 
 
 ![OPS 只读提权会话越权写入被数据库触发器 403 硬拦截](./assets/108-ops-readonly-write-blocked.png)
 *图 6-6d：OPS 安全异常路径 2——在 `READ_ONLY_AUDIT` 激活会话中尝试越权修改理赔单或导出返利台账时，被 `guard_platform_support_elevation_mutation()` 返回 `HTTP 403` 硬拦截并只追加落盘审计日志。*
+
+- **工单限时提权 TTL 自动到期与一次性撤销触发器护栏（`platform_support_elevations`）**：OPS 运维台支持交互演练 `TICKET-2026-0412` 的 30 分钟 TTL 生命周期（`ACTIVE 29m → EXPIRING 02m → EXPIRED 00m Auto-Closed`）以及主动提前撤销（写入 `revoked_at` 与 `revoked_by_user_login_id = OPS_JMORGAN` 置为 `REVOKED`）；若对已撤销工单再次发起重复撤销，数据库触发器 `guard_platform_support_elevation_mutation()` 立即返回 **`Only one-time revocation allowed — HTTP 409`** 硬拦截，确保审计记录严格一次性不可篡改。
+
+![OPS 工单提权 TTL 倒计时到期与一次性撤销重复触发 HTTP 409 拦截视图](./assets/173-desktop-ops-elevation-ttl-revocation.png)
+*图 6-6e：OPS 提权 TTL 与一次性撤销护栏——展示 `TICKET-2026-0412` 撤销留痕（`REVOKED`）及二次重复撤销触发 `guard_platform_support_elevation_mutation(): Only one-time revocation allowed — HTTP 409` 硬拦截。*

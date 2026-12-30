@@ -241,6 +241,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P6 离线态下完成小时表 409 冲突裁决并暂存为 DRAFT 就绪待传](./assets/74-mobile-p6-offline-conflict-queued-draft.png)
 *图 5-9c：在油田无网（`离线`）状态下完成裁决后，顶部冲突计数同样归零（`冲突 0`），但单据严格保持 `DRAFT / 就绪待传`（`已裁决·待联网上传`），绝不伪造已同步状态，待返回营地连上 Wi-Fi 后自动上行。*
 
+- **离线同步 `HTTP 412 STALE_ROW_VERSION` 乐观锁变基裁决（`work_efforts · row_version` Exception Path）**：当技师在无网井场缓存的工单版本（`WE-2026-0891 · expectedVersion: v3`）落后于云端最新记录（`server row_version: v4`）时，系统返回 **`HTTP 412 STALE_ROW_VERSION`** 硬拦截（与 `409` 读数冲突严格区分），阻断盲目覆盖；点击 **「拉取 v4 并变基重传 (`REBASE_AND_RESUBMIT`)」** 后，系统无损保留离线照片与工时记录并平滑升版为 **`REBASED_SYNCED (v5)`**，全程严守移动端 **`NO PRICING`** 物理隔离。
+
+![移动端 P6 离线同步 HTTP 412 STALE_ROW_VERSION 乐观锁变基裁决并同步为 v5](./assets/176-mobile-p6-stale-row-version-412.png)
+*图 5-9d：移动端 P6 乐观锁异常路径——展示 `WE-2026-0891 (expectedVersion: v3 ≠ server row_version: v4)` 拦截与变基升版 `REBASED_SYNCED (v5)` 闭环，全程零金额泄露。*
+
 ### 5.2.4 EU 终端工地操作员：零登录扫码 H5 与桌面免登录查保门户
 - 工地操作员或设备租赁方管理员无需注册账号，用手机扫描机身铭牌二维码即可打开 **「EU 扫码」** H5，也可在办公室通过桌面端免登录链接（`/role/end-user-qr`）查看完整保养履历：
   - 查看设备当前在保状态与 `250h / 500h / 1000h` 关键保养节点达标记录；
@@ -280,6 +285,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 EU 免登录扫码 H5 停机报修工单进度时间线与离线井场同步兜底](./assets/172-mobile-eu-ticket-timeline-offline-sync.png)
 *图 5-11g：移动端 EU 工单进度与离线兜底态——展示 `#WO-2026-9914` 三段进度时间线与弱网暂存→恢复联网同步完成态（`SYNCED_DISPATCHED`），严守 `NO PRICING`。*
 
+- **跨井场保管交接与 PDI 调试档案归档（`party_fixed_asset_assignments` × `fixed_asset_maints · PDI_COMMISSIONING`）**：在桌面端 EU 免登录门户（`/role/end-user-qr`）中，工地管理员可直接将设备由 `Pad-14B Clearwater Operating` 交接至 `Pad-22N Northern Ridge Operating`（写入只追加保管交接流水 `CUSTODY_TRANSFERRED`），并一键归档包含扭矩核验、冷启动曲线与铭牌实拍（`PG BYTEA · SHA256` 校验）的 PDI 调试档案（`DOSSIER_ARCHIVED`），全程严格遵循 **`NO PRICING`**（零金额泄露）。
+
+![桌面端 EU 免登录门户跨井场保管交接与 PDI 调试档案归档](./assets/174-desktop-eu-custody-transfer-dossier.png)
+*图 5-11h：桌面端 EU 保管交接与 PDI 档案态——完成 `Pad-14B → Pad-22N` 跨井场保管交接（`party_fixed_asset_assignments`）与 `PDI_COMMISSIONING` 调试档案 SHA256 归档（`DOSSIER_ARCHIVED`），全程严守 `NO PRICING`。*
+
 ### 5.2.5 P11 移动仓库扫码质检：四态验真与即刻扣回触发
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。
 - 现场难以肉眼判定时选择 **`INSPECTION_ON_HOLD`** 挂起送实验室台架复检（暂不扣回）；一旦确认 **`NON_OEM_PART`**（非原厂副厂件），系统立即记录验真结果并自动向财务（P3）队列推送 `DEBIT_MEMO` 扣回指令，全程同样保持 `NO PRICING` 隔离。
@@ -305,3 +315,8 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P11 英文模式角色专属页头 Mobile RMA Inspection 与零中文残留验证](./assets/162-mobile-p11-en-fixed-header.png)
 *图 5-12f：移动端 P11 英文实机验证——页头正确渲染 `Mobile RMA Inspection`，配件副标题（`ST-4420-12V · Starter Motor Assembly · PowerHaus`）与 5 态质检按钮实现全屏零中文残留且严守 `NO PRICING`。*
+
+- **移动收货码头序列号不符拦截与危废/油污隔离仓齐平（`DOCK-SCAN-2026-0419` · `shipment_receipts` × `BIN-HAZ-04`）**：移动端 P11 现已与桌面端收货码头防调包与危废隔离能力完全齐平：当实扫条码（`PH-G100-2023-77105`）与运单清单（`PH-G100-2024-88412`）不符时触发 `SN_MISMATCH_BLOCKED`（`quantity_accepted = 0 / quantity_rejected = 1`），遇油污泄漏或破损旧件时一键标记 `TRANSIT_DAMAGED` 并路由危废隔离仓 `BIN-HAZ-04`（`QR-2026-0118 · HAZMAT_QUARANTINE`），全程严守移动端 **`NO PRICING`** 物理隔离。
+
+![移动端 P11 收货码头序列号不符拦截与危废隔离仓 BIN-HAZ-04 齐平态](./assets/177-mobile-p11-dock-sn-hazmat-parity.png)
+*图 5-12g：移动端 P11 收货码头危废隔离齐平态——展示 `DOCK-SCAN-2026-0419` 的 `quantity_accepted=0 / quantity_rejected=1` 拒收记账与 `BIN-HAZ-04 (QR-2026-0118 · HAZMAT_QUARANTINE)` 隔离处置，全程零金额泄露。*

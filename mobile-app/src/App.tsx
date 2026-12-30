@@ -79,6 +79,8 @@ const App: React.FC = () => {
   const [truckStockBlocked, setTruckStockBlocked] = React.useState(false);
   const [transferRequested, setTransferRequested] = React.useState(false);
   const [subJobStatus, setSubJobStatus] = React.useState<'PRTYASGN_ACCEPTED' | 'ON_SITE' | 'SUBCONTRACTOR_HANDOVER_READY'>('PRTYASGN_ACCEPTED');
+  const [staleVersionStatus, setStaleVersionStatus] = React.useState<'STALE_CONFLICT_412' | 'REBASED_SYNCED'>('STALE_CONFLICT_412');
+  const [mobileDockStatus, setMobileDockStatus] = React.useState<'DOCK_SCAN_PENDING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('DOCK_SCAN_PENDING');
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -868,6 +870,96 @@ const App: React.FC = () => {
                     </p>
                   </div>
                 )}
+              </section>
+              <section
+                className="space-y-2.5 rounded-[12px] border border-hairline bg-paper p-4"
+                data-testid="mobile-p11-dock-parity-card"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                      DOCK-SCAN-2026-0419 · {isZh ? '收货码头 SN 比对与危废隔离' : 'Dock SN-Mismatch & Hazmat Containment'}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11px] font-bold text-ink">
+                      shipment_receipts · quantity_accepted=0 / quantity_rejected=1
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                      mobileDockStatus === 'HAZMAT_QUARANTINE'
+                        ? 'bg-amber-tint text-amber-signal'
+                        : mobileDockStatus === 'SN_MISMATCH_BLOCKED'
+                          ? 'bg-crimson-bg text-crimson'
+                          : 'bg-well text-ink'
+                    }`}
+                    data-testid="mobile-p11-dock-status"
+                  >
+                    {mobileDockStatus}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px] sm:grid-cols-2">
+                  <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-ink">
+                    manifest = PH-G100-2024-88412
+                  </div>
+                  <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-crimson">
+                    scanned = PH-G100-2023-77105
+                  </div>
+                  <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-amber-signal">
+                    TRANSIT_DAMAGED · BIN-HAZ-04
+                  </div>
+                  <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-moss">
+                    quarantine_record = QR-2026-0118
+                  </div>
+                </div>
+                {mobileDockStatus !== 'DOCK_SCAN_PENDING' && (
+                  <div
+                    className={`rounded-[6px] border px-2.5 py-2 font-mono text-[10px] ${
+                      mobileDockStatus === 'HAZMAT_QUARANTINE'
+                        ? 'border-amber-signal/40 bg-amber-tint/45 text-amber-signal'
+                        : 'border-crimson/35 bg-crimson-bg/45 text-crimson'
+                    }`}
+                  >
+                    {mobileDockStatus === 'HAZMAT_QUARANTINE'
+                      ? isZh
+                        ? 'oil_contaminated=true · HAZMAT_QUARANTINE · bin=BIN-HAZ-04 · record=QR-2026-0118'
+                        : 'oil_contaminated=true · HAZMAT_QUARANTINE · bin=BIN-HAZ-04 · record=QR-2026-0118'
+                      : isZh
+                        ? 'serial_match=false · SN_MISMATCH_BLOCKED · dock_receipt=REJECTED'
+                        : 'serial_match=false · SN_MISMATCH_BLOCKED · dock_receipt=REJECTED'}
+                  </div>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    data-testid="mobile-p11-sn-mismatch-btn"
+                    disabled={mobileDockStatus === 'SN_MISMATCH_BLOCKED'}
+                    onClick={() => setMobileDockStatus('SN_MISMATCH_BLOCKED')}
+                    className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-1.5 font-mono text-[9px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isZh ? '拦截 SN 不符' : 'Block SN Mismatch'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mobile-p11-hazmat-btn"
+                    disabled={mobileDockStatus === 'HAZMAT_QUARANTINE'}
+                    onClick={() => setMobileDockStatus('HAZMAT_QUARANTINE')}
+                    className="min-h-[40px] rounded-[7px] border border-amber-signal bg-amber-signal px-1.5 font-mono text-[9px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isZh ? '危废隔离' : 'Quarantine Hazmat'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mobile-p11-dock-reset-btn"
+                    disabled={mobileDockStatus === 'DOCK_SCAN_PENDING'}
+                    onClick={() => setMobileDockStatus('DOCK_SCAN_PENDING')}
+                    className="min-h-[40px] rounded-[7px] border border-hairline bg-canvas px-1.5 font-mono text-[9px] font-semibold text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isZh ? '重置扫码' : 'Reset Dock Scan'}
+                  </button>
+                </div>
+                <p className="font-mono text-[9.5px] text-slate-muted">
+                  NO PRICING · {isZh ? '仅显示序列号、件数、隔离仓与单据编号，不出现任何金额。' : 'serials, quantities, containment bin & document IDs only — zero monetary amounts.'}
+                </p>
               </section>
             </div>
           ) : (
@@ -2072,6 +2164,81 @@ const App: React.FC = () => {
                   </article>
                 ))}
               </section>
+
+              {/* Round 28: Offline Sync 412 STALE_ROW_VERSION Optimistic-Lock Conflict */}
+              {mobileRole === 'p6_inhouse' && (
+                <section
+                  className="space-y-2.5 rounded-[12px] border border-amber-signal/45 bg-paper p-4"
+                  data-testid="mobile-p6-stale-version-card"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                        {isZh ? '离线同步冲突 · 乐观锁' : 'Offline Sync Conflict · Optimistic Lock'}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] font-bold text-ink">
+                        WE-2026-0891 · work_efforts · HTTP 412 STALE_ROW_VERSION
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                        staleVersionStatus === 'REBASED_SYNCED'
+                          ? 'bg-moss-bg text-moss'
+                          : 'bg-crimson-bg text-crimson'
+                      }`}
+                      data-testid="mobile-p6-stale-status"
+                    >
+                      {staleVersionStatus === 'REBASED_SYNCED' ? 'REBASED_SYNCED (v5)' : staleVersionStatus}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px] sm:grid-cols-2">
+                    <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-crimson">
+                      expectedVersion: v3 (If-Match) ≠ server row_version: v4
+                    </div>
+                    <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-ink">
+                      local_change = field_notes + parts_used · conflict_type = STALE_ROW_VERSION
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-[6px] border px-2.5 py-2 font-mono text-[10px] ${
+                      staleVersionStatus === 'REBASED_SYNCED'
+                        ? 'border-moss/35 bg-moss-bg/50 text-moss'
+                        : 'border-crimson/35 bg-crimson-bg/45 text-crimson'
+                    }`}
+                  >
+                    {staleVersionStatus === 'REBASED_SYNCED'
+                      ? isZh
+                        ? 'REBASED_SYNCED (v5) · 已拉取服务端基线 v4，合并本地现场备注，并按 If-Match: v4 重试成功；已追加同步审计。'
+                        : 'REBASED_SYNCED (v5) · pulled server baseline v4, merged local field notes, retried with If-Match: v4; append-only sync audit recorded.'
+                      : isZh
+                        ? 'HTTP 412 STALE_ROW_VERSION：本地草稿基于 v3，服务端 row_version 已升至 v4；同步被阻断，需拉取基线并重基重试。'
+                        : 'HTTP 412 STALE_ROW_VERSION: local draft based on v3 while server row_version advanced to v4; sync blocked until baseline rebase.'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="mobile-p6-rebase-btn"
+                      disabled={staleVersionStatus === 'REBASED_SYNCED'}
+                      onClick={() => setStaleVersionStatus('REBASED_SYNCED')}
+                      className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {isZh ? '拉取 v4 并重基重试' : 'Rebase & Retry (If-Match: v4)'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="mobile-p6-stale-reset-btn"
+                      disabled={staleVersionStatus === 'STALE_CONFLICT_412'}
+                      onClick={() => setStaleVersionStatus('STALE_CONFLICT_412')}
+                      className="min-h-[40px] rounded-[7px] border border-hairline bg-canvas px-2 font-mono text-[9.5px] font-semibold text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {isZh ? '重置 412 冲突' : 'Reset 412 Conflict'}
+                    </button>
+                  </div>
+                  <p className="font-mono text-[9.5px] text-slate-muted">
+                    NO PRICING · {isZh ? '仅显示工单版本号、字段合并与同步状态，不出现任何金额。' : 'work-order versions, field merge & sync state only — zero monetary amounts.'}
+                  </p>
+                </section>
+              )}
 
               {/* Offline Packs */}
               <section className="space-y-2.5">

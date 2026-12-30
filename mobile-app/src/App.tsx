@@ -249,6 +249,8 @@ const App: React.FC = () => {
     );
   };
 
+  const canSyncNow = networkMode === 'wifi' || (networkMode === 'lte' && !wifiOnly);
+
   const handleResolveConflict = (choice: 'adopt_new' | 'keep_history') => {
     if (!conflictItem) return;
     const adoptNew = choice === 'adopt_new';
@@ -259,14 +261,22 @@ const App: React.FC = () => {
         item.id === conflictItem.id
           ? {
               ...item,
-              status: 'synced',
-              custRequestStatus: 'SUBMITTED',
+              status: canSyncNow ? 'synced' : 'ready',
+              custRequestStatus: canSyncNow ? 'SUBMITTED' : 'DRAFT',
               summaryEn: adoptNew
-                ? `Adjudicated & Synced · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
-                : `Adjudicated & Synced · System historical reading ${serverH}h retained`,
+                ? canSyncNow
+                  ? `Adjudicated & Synced · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
+                  : `Adjudicated · Queued for Upload · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
+                : canSyncNow
+                  ? `Adjudicated & Synced · System historical reading ${serverH}h retained`
+                  : `Adjudicated · Queued for Upload · System historical reading ${serverH}h retained`,
               summaryZh: adoptNew
-                ? `已裁决同步 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
-                : `已裁决同步 · 保留系统历史读数 ${serverH}h`,
+                ? canSyncNow
+                  ? `已裁决同步 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
+                  : `已裁决·待联网上传 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
+                : canSyncNow
+                  ? `已裁决同步 · 保留系统历史读数 ${serverH}h`
+                  : `已裁决·待联网上传 · 保留系统历史读数 ${serverH}h`,
               detailEn: adoptNew
                 ? `409 conflict resolved · HOUR_METER_PHOTO evidence attached`
                 : `409 conflict resolved · historical reading kept`,
@@ -280,13 +290,21 @@ const App: React.FC = () => {
     setConflictItem(null);
     setConflictChoice(null);
     showToast(
-      adoptNew
-        ? isZh
-          ? '已裁决：采纳新读数并附小时表照片凭证 · SUBMITTED'
-          : 'Adjudicated: new reading adopted with photo evidence · SUBMITTED'
-        : isZh
-          ? '已裁决：保留系统历史读数 · SUBMITTED'
-          : 'Adjudicated: system historical reading retained · SUBMITTED',
+      canSyncNow
+        ? adoptNew
+          ? isZh
+            ? '已裁决并同步：采纳新读数并附小时表照片凭证 · SUBMITTED'
+            : 'Adjudicated & synced: new reading adopted with photo evidence · SUBMITTED'
+          : isZh
+            ? '已裁决并同步：保留系统历史读数 · SUBMITTED'
+            : 'Adjudicated & synced: system historical reading retained · SUBMITTED'
+        : adoptNew
+          ? isZh
+            ? '已裁决并暂存本地（DRAFT）：采纳新读数，联网后自动上传'
+            : 'Adjudicated & queued locally (DRAFT): new reading will upload when online'
+          : isZh
+            ? '已裁决并暂存本地（DRAFT）：保留历史读数，联网后自动上传'
+            : 'Adjudicated & queued locally (DRAFT): historical reading will upload when online',
     );
   };
 
@@ -1619,7 +1637,9 @@ const App: React.FC = () => {
                 className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-300" />
-                {isZh ? '确认裁决并同步（SUBMITTED）' : 'Confirm & Sync (SUBMITTED)'}
+                {canSyncNow
+                  ? isZh ? '确认裁决并同步（SUBMITTED）' : 'Confirm & Sync (SUBMITTED)'
+                  : isZh ? '确认裁决并暂存待传（DRAFT）' : 'Confirm & Queue Locally (DRAFT)'}
               </button>
               <button
                 type="button"

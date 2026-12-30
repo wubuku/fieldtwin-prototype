@@ -31,7 +31,11 @@ function parseLeadingQty(qtyLabel: string, fallback = 1): number {
 
 function buildScenarioEngineLines(
   scenario: WarrantyScenario,
-  options?: { readonly emergencyTravelKm?: number },
+  options?: {
+    readonly emergencyTravelKm?: number;
+    readonly highValuePartRate?: number;
+    readonly manualSplitAlternator?: boolean;
+  },
 ): WarrantyLineInput[] {
   return scenario.lineItems.map((line) => {
     const qty = parseLeadingQty(line.claimedQty, 1);
@@ -66,6 +70,18 @@ function buildScenarioEngineLines(
       };
     }
 
+    if (options?.manualSplitAlternator) {
+      return {
+        line_code: line.code,
+        line_type: 'PART',
+        claimed_qty: qty,
+        claimed_unit_rate: 1280,
+        catalog_match_status: 'CATALOG_MATCHED',
+        component_group: 'ALTERNATOR',
+        pass_through_oem_name: 'Stamford',
+      };
+    }
+
     const componentGroup =
       line.code === 'KB-V3800-FR09'
         ? 'DIESEL_ENGINE'
@@ -84,7 +100,7 @@ function buildScenarioEngineLines(
       line_code: line.code,
       line_type: 'PART',
       claimed_qty: qty,
-      claimed_unit_rate: line.unitRate,
+      claimed_unit_rate: options?.highValuePartRate ?? line.unitRate,
       catalog_match_status: scenario.catalogMatchStatus,
       component_group: componentGroup,
       pass_through_oem_name: passThroughOemName,
@@ -244,9 +260,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
     | 'comeback'
     | 'late_submission'
     | 'appeal_limit'
+    | 'appeal_window_expired'
     | 'no_maintenance_log'
     | 'low_ocr_confidence'
-    | 'emergency_four_eyes';
+    | 'emergency_four_eyes'
+    | 'high_value_cap'
+    | 'manual_split_alternator';
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
   const [simMode, setSimMode] = React.useState<SimMode>('normal');
   const simulateComeback = simMode === 'comeback';
@@ -281,10 +300,11 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
         has_maintenance_log: simMode === 'no_maintenance_log' ? false : undefined,
         ocr_min_confidence: simMode === 'low_ocr_confidence' ? 0.78 : 0.994,
         attached_evidence_types: scenarioEvidenceTypes,
-        lines: buildScenarioEngineLines(
-          scenario,
-          simMode === 'emergency_four_eyes' ? { emergencyTravelKm: 480 } : undefined,
-        ),
+        lines: buildScenarioEngineLines(scenario, {
+          emergencyTravelKm: simMode === 'emergency_four_eyes' ? 480 : undefined,
+          highValuePartRate: simMode === 'high_value_cap' ? 1680 : undefined,
+          manualSplitAlternator: simMode === 'manual_split_alternator',
+        }),
         prior_same_part_claim: simulateComeback
           ? { claim_number: 'WC-2026-0712', days_since_prior_claim: 38, hours_since_prior_claim: 145 }
           : null,
@@ -316,7 +336,14 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             current_appeal_count: 1,
             supplemental_evidence_types: ['MAINTENANCE_LOG'],
           })
-        : null,
+        : simMode === 'appeal_window_expired'
+          ? evaluateAppealEligibility(SAMPLE_AGREEMENT_RULE, {
+              current_status: 'AUTO_REJECTED',
+              days_since_rejection: 21,
+              current_appeal_count: 0,
+              supplemental_evidence_types: ['MAINTENANCE_LOG'],
+            })
+          : null,
     [simMode],
   );
 
@@ -374,10 +401,15 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   );
   const minOcrConfidence =
     SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.min_ocr_confidence;
+  const autoApproveMaxAmount =
+    SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.auto_approve_max_amount;
+  const rmaThresholdAmount =
+    SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.rma_required_above_part_cost;
   const firstLineOverrideCap =
     SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.first_line_override_cap_amount;
   const travelPolicy = SAMPLE_AGREEMENT_RULE.warranty_policy.travel_reimbursement;
   const emergencyTravelLine = engineEval.lines.find((l) => l.line_type === 'TRAVEL');
+  const firstPartEngineLine = engineEval.lines.find((l) => l.line_type === 'PART');
   const fmtMoney = (value: number) =>
     canSeePricing ? formatCad(value) : isZh ? '金额已屏蔽' : 'MASKED';
 
@@ -476,7 +508,17 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
               {isZh ? '确定性规则引擎 · 异常路径实时模拟' : 'Deterministic Engine · Live Exception Simulator'}
             </span>
-            <Badge tone={simMode === 'normal' ? 'moss' : simMode === 'emergency_four_eyes' ? 'amber' : 'crimson'}>
+            <Badge
+              tone={
+                simMode === 'normal'
+                  ? 'moss'
+                  : simMode === 'emergency_four_eyes' ||
+                      simMode === 'high_value_cap' ||
+                      simMode === 'manual_split_alternator'
+                    ? 'amber'
+                    : 'crimson'
+              }
+            >
               {simMode === 'normal'
                 ? isZh ? '正常路径 (Happy Path)' : 'Happy Path'
                 : engineEval.verdict}
@@ -490,9 +532,12 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               { id: 'comeback' as const, label: isZh ? '60d/200h 返修命中' : 'Comeback Hit' },
               { id: 'late_submission' as const, label: isZh ? '迟报 45d > 30d 窗口' : 'Late 45d > 30d' },
               { id: 'appeal_limit' as const, label: isZh ? '二次申诉超限 (1/1)' : '2nd Appeal Blocked' },
+              { id: 'appeal_window_expired' as const, label: isZh ? '申诉超期 21d > 15d' : 'Appeal > 15d' },
               { id: 'no_maintenance_log' as const, label: isZh ? '缺保养记录 >500h' : 'No PM Log >500h' },
               { id: 'low_ocr_confidence' as const, label: isZh ? 'OCR 低置信 <0.92' : 'Low OCR <0.92' },
               { id: 'emergency_four_eyes' as const, label: isZh ? '应急四眼 + 480km 封顶' : 'Emergency 4-Eyes + 480km' },
+              { id: 'high_value_cap' as const, label: isZh ? '大额超限 >$1,500 + RMA' : 'High-Value >$1,500' },
+              { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 Stamford' : 'Stamford Manual Split' },
             ]).map((opt) => (
               <button
                 key={opt.id}
@@ -504,7 +549,9 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   simMode === opt.id
                     ? opt.id === 'normal'
                       ? 'border-rail bg-rail text-white'
-                      : opt.id === 'emergency_four_eyes'
+                      : opt.id === 'emergency_four_eyes' ||
+                          opt.id === 'high_value_cap' ||
+                          opt.id === 'manual_split_alternator'
                         ? 'border-amber-signal bg-amber-signal text-white'
                         : 'border-crimson bg-crimson text-white'
                     : 'border-hairline bg-paper text-ink hover:bg-well dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
@@ -518,7 +565,9 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             <div
               className={cn(
                 'rounded-[6px] border px-3 py-2 font-mono text-[11px]',
-                simMode === 'emergency_four_eyes'
+                simMode === 'emergency_four_eyes' ||
+                  simMode === 'high_value_cap' ||
+                  simMode === 'manual_split_alternator'
                   ? 'border-amber-signal/45 bg-amber-tint/60 text-amber-signal'
                   : 'border-crimson/35 bg-crimson-bg/70 text-crimson',
               )}
@@ -559,6 +608,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                     : `APPEAL BLOCKED: eligible=${String(appealLimitEval.eligible)} · ${appealLimitEval.reasons.join(' / ')}`}
                 </span>
               )}
+              {simMode === 'appeal_window_expired' && appealLimitEval && (
+                <span>
+                  {isZh
+                    ? `申诉超期拦截：首次申诉（appeal_count=0）但距拒赔已过 21 天 > appeal_window_days (15d) → eligible=${String(appealLimitEval.eligible)} · ${appealLimitEval.reasons.join(' / ')}。`
+                    : `APPEAL WINDOW EXPIRED: First appeal (0/1) filed 21d post-rejection > 15d → eligible=${String(appealLimitEval.eligible)} · ${appealLimitEval.reasons.join(' / ')}.`}
+                </span>
+              )}
               {simMode === 'no_maintenance_log' && (
                 <span>
                   {isZh
@@ -578,6 +634,20 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   {isZh
                     ? `双触发：EX_EMERGENCY_NO_PREAUTH 门禁通过 → 应急追加 ${fmtMoney(engineEval.override_delta_amount)} 超一线授权上限 ${fmtMoney(firstLineOverrideCap)}，命中 FOUR_EYES_P10 → ${engineEval.verdict}；差旅 480 km 超 ${travelPolicy.max_round_trip_km} km 封顶，截断至 ${emergencyTravelLine ? emergencyTravelLine.approved_qty.toFixed(0) : '200'} km 计费。`
                     : `DUAL TRIGGER: EX_EMERGENCY_NO_PREAUTH passed → override ${fmtMoney(engineEval.override_delta_amount)} exceeds P1 cap ${fmtMoney(firstLineOverrideCap)} → FOUR_EYES_P10 → ${engineEval.verdict}; travel 480 km exceeds ${travelPolicy.max_round_trip_km} km cap, truncated to ${emergencyTravelLine ? emergencyTravelLine.approved_qty.toFixed(0) : '200'} billable km.`}
+                </span>
+              )}
+              {simMode === 'high_value_cap' && (
+                <span>
+                  {isZh
+                    ? `大额直批阈值拦截：所有双时钟/OCR/保养核验均通过，但核定总额 ${fmtMoney(engineEval.total_approved_amount)} > auto_approve_max_amount (${fmtMoney(autoApproveMaxAmount)}) → 阻断自动通过，转 ${engineEval.verdict}（${engineEval.approval_tier_required}）；同时备件单价超 ${fmtMoney(rmaThresholdAmount)} 触发 rma_required=${String(Boolean(firstPartEngineLine?.rma_required))}。`
+                    : `AUTO-APPROVE CAP EXCEEDED: Clocks/OCR/PM passed, but total ${fmtMoney(engineEval.total_approved_amount)} > auto_approve_max_amount (${fmtMoney(autoApproveMaxAmount)}) → routed to ${engineEval.verdict} (${engineEval.approval_tier_required}); part cost > ${fmtMoney(rmaThresholdAmount)} triggers rma_required=${String(Boolean(firstPartEngineLine?.rma_required))}.`}
+                </span>
+              )}
+              {simMode === 'manual_split_alternator' && (
+                <span>
+                  {isZh
+                    ? `R41 人工拆单路由（MANUAL_SPLIT_CLAIM）：命中 pass_through_oems[ALTERNATOR · Stamford]（24 月 / 2,000h）→ 发电机本体行标记 PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]（主机厂承担 $0.00，须 P1/P8 线下拆单追偿），主机厂仅核定拆装工时 ${fmtMoney(engineEval.total_approved_amount)}。`
+                    : `R41 MANUAL SPLIT CLAIM: Matched pass_through_oems[ALTERNATOR · Stamford] (24m/2,000h) → alternator line marked PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM] ($0.00 OEM liability; manual split required), OEM approves labor only (${fmtMoney(engineEval.total_approved_amount)}).`}
                 </span>
               )}
             </div>
@@ -684,11 +754,28 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           <div className="divide-y divide-hairline rounded-[8px] border border-hairline bg-canvas/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70">
             {scenario.checklist.map((item) => {
               const zhItem = isZh ? CHECKLIST_ZH[`${scenario.id}:${item.ruleId}`] : undefined;
-              const rawDetail = zhItem ? zhItem.detail : item.detail;
+              let itemPassed = item.passed;
+              let rawDetail = zhItem ? zhItem.detail : item.detail;
+              if (simMode === 'stock_expired' && item.ruleId === 'CHK-01') {
+                itemPassed = false;
+                rawDetail = isZh
+                  ? '在库 12.0 月超出 6.0 月宽限期 → 有效日历时钟 24.3 个月 > 24.0 个月（过保拒赔）'
+                  : '12.0m stock wait exceeds 6.0m grace → effective clock 24.3m > 24.0m (EXPIRED)';
+              } else if (simMode === 'low_ocr_confidence' && item.ruleId === 'CHK-02') {
+                itemPassed = false;
+                rawDetail = isZh
+                  ? '石英小时表 OCR 置信度 78.0% < 92.0% 阈值 → 阻断自动通过，须人工核验原图'
+                  : 'Hour-meter OCR confidence 78.0% < 92.0% threshold → auto-approve blocked; manual photo review required';
+              } else if (simMode === 'no_maintenance_log' && item.ruleId === 'CHK-04') {
+                itemPassed = false;
+                rawDetail = isZh
+                  ? '运行小时 1,842h > 500h 且 has_maintenance_log=false → 缺失 250h/500h/1000h 保养日志（Fail-Closed）'
+                  : '1,842h > 500h with has_maintenance_log=false → missing 250h/500h/1000h PM log (Fail-Closed)';
+              }
               const displayDetail = canSeePricing ? rawDetail : redactMonetaryText(rawDetail, isZh);
               return (
-                <div key={item.ruleId} className="flex items-start gap-3 px-3.5 py-2.5">
-                  {item.passed ? (
+                <div key={item.ruleId} className="flex items-start gap-3 px-3.5 py-2.5" data-testid={`checklist-${item.ruleId}`}>
+                  {itemPassed ? (
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
                   ) : (
                     <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-crimson" />
@@ -702,7 +789,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                         {zhItem ? zhItem.label : item.label}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-slate-muted dark:text-zinc-400">
+                    <p className={cn('mt-0.5', itemPassed ? 'text-slate-muted dark:text-zinc-400' : 'font-medium text-crimson')}>
                       {displayDetail}
                     </p>
                   </div>
@@ -924,7 +1011,15 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                       ? isZh
                         ? '应急出车往返 480 km 超 400 km 封顶，按 200 km 可计费截断'
                         : 'Emergency 480 km RT exceeds 400 km cap; truncated to 200 billable km'
-                      : zhLine ? zhLine.ruleNote : line.ruleNote;
+                      : simMode === 'manual_split_alternator' && engineLine?.line_type === 'PART'
+                        ? isZh
+                          ? '命中 ALTERNATOR · Stamford（24月/2000h）· 人工拆单追偿（MANUAL_SPLIT_CLAIM）'
+                          : 'Matched ALTERNATOR · Stamford (24m/2000h) · MANUAL_SPLIT_CLAIM'
+                        : simMode === 'high_value_cap' && engineLine?.line_type === 'PART'
+                          ? isZh
+                            ? '高价值总成超 $1,500 自动直批上限 · 必退 RMA（>$250）'
+                            : 'High-value assembly > $1,500 auto-approve cap · RMA required (>$250)'
+                          : zhLine ? zhLine.ruleNote : line.ruleNote;
                   const displayNote = canSeePricing
                     ? rawNote
                     : redactMonetaryText(rawNote, isZh);

@@ -7,14 +7,14 @@
 
 | 章节 | 覆盖角色 | 核心业务与异常路径 | 嵌入截图 |
 |------|----------|----------------------|----------|
-| [00 · 实施规划](00-implementation-plan.md) | 产品 / 架构 | 手册驱动走查规划、5 轮迭代全量交付清单与验收标准 | — |
+| [00 · 实施规划](00-implementation-plan.md) | 产品 / 架构 | 手册驱动走查规划、7 轮迭代全量交付清单与验收标准 | — |
 | [01 · 产品入门、三层主体与 AI 铁律](01-getting-started-and-roles.md) | 全部 15 角色 | 3 层 15 主体权限边界、首页总览、越权拦截、`NO PRICING` 红线、四方协作铁律、`412 STALE_ROW_VERSION` 乐观锁冲突与北美中英双语 i18n | 图 04, 14, 21, 22, 44, 60 |
 | [02 · OEM 渠道协议、配额考核与返利推演](02-oem-channel-and-rebates.md) | P2, P7 | 协议版本 `DRAFT → PROVENANCE_VERIFIED → ACTIVE` 与前版 `SUPERSEDED` 只读历史快照、`CLIFF_RETROACTIVE` 第 3 档跳变、Q4 退货冲销降档 `DEBIT_MEMO`、Spring Breakup 对比、大客户直采 Carve-out 与宽限期降级 `NON_EXCLUSIVE` | 图 05, 06, 29, 30, 39, 64, 65 |
-| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, P11, AGT | 双维时钟、OCR 原图放大灯箱、P11 跨角色只读无价格联查、Three.js 3D 爆炸图拆单、Kubota OEM 穿透、L0 兜底反哺、极寒覆写 `SETTLED`、9 种异常/升级路径（含缺 500h 保养、OCR `<0.92`、`EX_EMERGENCY_NO_PREAUTH` 四眼 + `480km` 差旅封顶、超库龄 12m、迟报 `45d`、返修升级）、`APPEALED` 1/1 封顶与四眼双态 | 图 01, 02, 03, 11, 23–28, 42, 45, 46, 54, 55, 61–63 |
+| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, P11, AGT | 双维时钟、OCR 原图放大灯箱、P11 跨角色只读无价格联查、Three.js 3D 爆炸图拆单、Kubota OEM 穿透、L0 兜底反哺、极寒覆写 `SETTLED`、12 种异常/升级路径（含缺 500h 保养、OCR `<0.92`、`EX_EMERGENCY_NO_PREAUTH` 四眼 + `480km` 差旅封顶、大额超限 `>$1,500` + RMA、Stamford `MANUAL_SPLIT_CLAIM`、申诉超 15d 窗口、超库龄 12m、迟报 `45d`、返修升级）、`APPEALED` 1/1 封顶与四眼双态 | 图 01, 02, 03, 11, 23–28, 42, 45, 46, 54, 55, 61–63, 69–71 |
 | [04 · 工程 BOM、L0→L3 演进与 3D 数字孪生](04-engineering-bom-and-3d-twin.md) | P4, P1 | 统一 `Product × ProductAssoc` L0→L3 渐进冷启动、理赔反哺 BOM 候选一键批准升级 `L0 → L2`、PostgreSQL `BYTEA` 零 S3 原生 Three.js 3D 爆炸图与全屏检视模态框 | 图 08, 32, 47 |
 | [05 · 经销商门户、离线移动外勤与扫码报修](05-dealer-and-mobile-field-ops.md) | P5, P6, P7, P12, EU | P5 理赔追踪、新建索赔双态与在库设备转入自持租赁池 `IN_RENTAL_FLEET` 锁时钟、P7 补货测算与 `+2 台` 解锁、P12 合规核销与 `<$75K` 违约双态、EU 桌面/移动免登录扫码；移动端 P6 自有/外协隔离、L3/L2/L0 降级矩阵、LTE 仅 Wi-Fi 拦截、Wi-Fi 同步与小时表 `409` 冲突裁决清零、移动 P11 验真与扣回 | 图 09, 10, 13, 16–20, 34, 36–38, 43, 48, 49, 51–53, 57–59, 66, 68 |
 | [06 · 财务账本、RMA 扣回、追偿与安全治理](06-finance-rma-subrogation-and-governance.md) | P3, P8, P9, P11, AGT, OPS | Append-Only 结算账本修复暂存与 ERP Outbox 失败凭证幂等重试（`FAILED → SENT`）、双向 RMA 四态验真与实验室复检双态闭环、P8 Kubota 脱敏追偿双态闭环、P9 `FORCE RLS` 与外协熔断、AGT MCP 锁定与 `HUMAN_OVERRIDDEN` 解锁双态、OPS 30 分钟限时只读提权 | 图 07, 12, 14, 15, 31, 33, 35, 40, 41, 50, 56, 67 |
-| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI（68 张真实交互截图）反推校验 82 张表 PostgreSQL DDL（26 项追踪矩阵：25/26 已落库 + 1 项 Phase-2 平台控制面建议） | — |
+| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI（71 张真实交互截图）反推校验 82 张表 PostgreSQL DDL（29 项追踪矩阵：28/29 已落库 + 1 项 Phase-2 平台控制面建议） | — |
 
 ## 2. 按身份快速上手路径
 
@@ -24,7 +24,7 @@
 
 ## 2.1 离线单文件审阅版（HTML & PDF）与可重复构建
 
-面向管理层、业务评审与离线传阅，全册 9 篇文档与 68 张实机交互截图可通过仓库内置脚本一键编译为独立单文件审阅版（输出至 `.gitignore` 忽略的本地 `dist/` 目录，不入 Git 仓库）：
+面向管理层、业务评审与离线传阅，全册 9 篇文档与 71 张实机交互截图可通过仓库内置脚本一键编译为独立单文件审阅版（输出至 `.gitignore` 忽略的本地 `dist/` 目录，不入 Git 仓库）：
 - **交互式离线单文件 HTML（带侧边目录与打印样式）**：[`dist/FieldTwin-用户手册-审阅版.html`](dist/FieldTwin-用户手册-审阅版.html)
 - **A4 高清分页审阅版 PDF**：[`dist/FieldTwin-用户手册-审阅版.pdf`](dist/FieldTwin-用户手册-审阅版.pdf)
 

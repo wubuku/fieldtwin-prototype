@@ -126,4 +126,18 @@
   - 完善移动端小时表读数冲突（`409 Conflict`）人工裁决闭环（选择「采纳新读数并附小时表照片」或「保留系统历史读数」），裁决后冲突队列清零并转为 `SUBMITTED`（截图 `68`）。
 - [x] **R6-6（UX → DDL 26 项全量反推核验 + 8 张新实机截图目视验收 + 重编 68 图单文件 HTML/PDF 审阅版 + Commit & Push）**：更新用户手册 `02/03/05/06/07/README.md` 与全仓索引，确保 `npm run typecheck && npm test`（全绿）、双端 `build` 通过、`68/68` 零断链，最终干净提交并推送至 `origin/main`。
 
+---
 
+## 9. Round 7 缺陷彻底清零与空杯再走查（已完成 · 68 → 71 张实机截图 · 29 项 UX→DDL 闭环）
+
+在复盘 Round 6 提交（`c7cd2a2`）并遵循 `490e210` 可复现构建规范（`docs/user-manual/dist/` 保持 `.gitignore` 本地生成、通过 `npm run manual:check` / `npm run manual:build` 一键验证与编译）的基础上，分两阶段彻底修补与补盲：
+
+- [x] **R7-A（彻底修补 Round 6 遗留的 3 项真实 UI 与状态机缺陷，并重拍目视验收图 `61`/`62`/`67`/`68`）**：
+  1. **`AdjudicationVerdictPanel.tsx` 顶部 `CHK-01/02/04` 假绿勾修复**：移除硬编码绿勾，改为依据当前确定性引擎 `simMode` 实时联动标红（`stock_expired → CHK-01`、`low_ocr_confidence → CHK-02`、`no_maintenance_log → CHK-04`），重拍并目视验收图 `61`、`62`；
+  2. **`AppLayout.tsx` 悬浮 `AI 代做助手 · MCP` 遮挡修复**：为桌面主滚动容器增加 `pb-24` 底部留白，消除右下角悬浮按钮遮挡 `erp_sync_outbox` 最末行及操作按钮的问题，重拍并目视验收图 `67`；
+  3. **`mobile-app/src/App.tsx` 离线冲突裁决状态机一致性修复**：`handleResolveConflict` 改为校验 `canSyncNow`（`Wi-Fi` 或未开 `仅 Wi-Fi` 的 `LTE`），断网或 `LTE + 仅 Wi-Fi` 下裁决后写入 `status: 'ready'` / `custRequestStatus: 'DRAFT'` 等待联网同步，在线态下即时同步为 `SUBMITTED`；重拍并目视验收 `Wi-Fi` 在线态图 `68`。
+- [x] **R7-B（空杯再审计 Schema `v1.1.0` & 确定性引擎，补齐 3 个已实现但 UI 未暴露的规则路径，总计 71 张实机截图）**：
+  1. **`high_value_cap`（图 `69`）**：演示 `approval_thresholds.auto_approve_max_amount = $1,500.00 CAD` 阻断自动核准（`$1,867.50 → PENDING_HUMAN_REVIEW / FIRST_LINE_P1`）并同步触发 `rma_required_above_part_cost = $250.00` 强制旧件返厂（`rma_required = true`）；
+  2. **`manual_split_alternator`（图 `70`）**：演示 R41 `pass_through_oems[ALTERNATOR · Stamford]` 的 `MANUAL_SPLIT_CLAIM` 人工拆单路由——外购发电机配件行标为 `PASS_THROUGH`（原厂赔付 `$0`），同时独立核定保留人工费 `$187.50 CAD`；
+  3. **`appeal_window_expired`（图 `71`）**：演示 `coverage_clock.appeal_window_days = 15` 逾期拦截——即使首次申诉额度未消耗（`appeal_count = 0`），超过 15 天（`21d > 15d`）仍返回 `eligible = false · APPEAL_WINDOW_EXPIRED`。
+- [x] **R7-C（全量验证、71/71 零断链检查、重编本地审阅版 HTML/PDF 与推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（71/71 零断链零孤儿）全部通过，本地重编 71 图离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，干净提交并推送至 `origin/main`。

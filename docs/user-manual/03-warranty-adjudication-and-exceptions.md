@@ -61,9 +61,9 @@
 ![极寒例外覆写开启与签发贷项单 SETTLED 不可变锁定态](./assets/27-desktop-warranty-cold-override-settled.png)
 *图 3-5：在气象日志齐全前提下开启极寒 `-28°C` 覆写并完成签发后，单据进入 `SETTLED` 终审锁定态并生成财务贷项单号。*
 
-## 3.3 确定性异常路径模拟器与九大边界拦截（Exception Paths）
+## 3.3 确定性异常路径模拟器与十二大边界拦截（Exception Paths）
 
-在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 9 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
+在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 12 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
 
 | 模式 | 触发条件 | 确定性引擎裁决结果 | 人工/系统后续动作 |
 |------|----------|----------------------|-------------------|
@@ -76,6 +76,9 @@
 | **缺保养记录 (`>500h`)** | `hours_logged (1,842h) > require_maintenance_log_above_hours (500h)` 且 `has_maintenance_log = false` | 触发 `WARRANTY_PM_LOG_GATE = MISSING_PM_LOG`，转 `PENDING_HUMAN_REVIEW` | 阻断自动放款，要求经销商补传 500h 定期保养日志（`fixed_asset_maints`） |
 | **OCR 低置信 (`<0.92`)** | 现场铭牌/小时表受泥浆冰霜遮挡，`ocr_min_confidence = 0.78 < 0.92` | 阻断自动免审，强制转 `PENDING_HUMAN_REVIEW` | 弹出人工肉眼核验提示，核对原图后方可继续流转 |
 | **应急四眼 + `480km` 差旅封顶** | 命中第 2 条例外策略 `EX_EMERGENCY_NO_PREAUTH`（追加 `$600 > $250`）且往返 `480 km > 400 km` | 同步触发 `PENDING_SECOND_APPROVAL`（`FOUR_EYES_P10`）与差旅里程 `480km → 200km` 计费封顶（核定 `$170`） | 锁死一线签批，自动推送 P10 总监四眼复核并截断超额差旅里程 |
+| **高额人工复核 + RMA (`>$1,500` / `>$250`)** | 配件净价 `$1,680 CAD` 超过 `rma_required_above_part_cost ($250)`，且总额 `$1,867.50` 超过 `auto_approve_max_amount ($1,500)` | 阻断自动核准，转 `PENDING_HUMAN_REVIEW`（`FIRST_LINE_P1`），并签发 `rma_required = true` | 要求 P1 人工审核放行，同时联动 P11 强制追回故障旧件验真 |
+| **外购件人工拆单 (`Stamford`)** | 故障部件为 `ALTERNATOR · Stamford`（R41 `pass_through_oems`），路由策略为 `MANUAL_SPLIT_CLAIM` | 配件行标记 `PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]`（原厂赔付 `$0`），同步保留并核定整机厂人工 `$187.50 CAD` | 由 P1 核定人工费并拆分电机旧件交由经销商向 Stamford 单独索赔 |
+| **15 天申诉窗逾期 (`21d > 15d`)** | 首次申诉（`appeal_count = 0 < 1`）但距拒赔已过去 `21 天 > appeal_window_days (15)` | 确定性引擎返回 `eligible = false · APPEAL_WINDOW_EXPIRED` 硬拦截 | 即使尚余 `1/1` 申诉次数也禁止流转至 `APPEALED`，维持终审拒赔 |
 
 ![P1 质保理赔异常路径：极寒例外缺少气象日志被拦截](./assets/02-desktop-p1-warranty-exception-blocked.png)
 *图 3-6：切换至「缺气象日志」异常场景后，确定性规则引擎立即标红缺少 `WEATHER_LOG` 必需证据，将极寒额外工时覆写额锁定为 `$0`，防止无据特批。*
@@ -90,13 +93,19 @@
 *图 3-7b：切换至「超库龄 12m（双时钟过保）」异常场景后，因设备在库停放 `12.0m` 超出 `6.0m` 宽限期，超出的 `6.0m` 倒扣入有效日历时钟（`18.3m + 6.0m = 24.3m > 24.0m`），引擎立即裁决 `AUTO_REJECTED`（核定额 `$0.00`）。*
 
 ![P1 质保理赔异常路径：运行超 500h 缺失定期保养记录被规则拦截](./assets/61-desktop-warranty-no-maintenance-log.png)
-*图 3-7c：切换至「缺保养记录 >500h」后，引擎校验 `hours_logged (1,842h) > 500h` 且 `has_maintenance_log = false`，立即触发 `MISSING_PM_LOG` 拦截并转入 `PENDING_HUMAN_REVIEW`。*
+*图 3-7c：切换至「缺保养记录 >500h」后，引擎校验 `hours_logged (1,842h) > 500h` 且 `has_maintenance_log = false`，顶部 `CHK-04` 实时标红并触发 `MISSING_PM_LOG` 拦截，转入 `PENDING_HUMAN_REVIEW`。*
 
 ![P1 质保理赔异常路径：小时表 OCR 置信度 0.78 低于 0.92 阈值转人工复核](./assets/62-desktop-warranty-low-ocr-confidence.png)
-*图 3-7d：切换至「OCR 低置信 <0.92」后，因 `ocr_min_confidence = 0.78 < 0.92`，确定性引擎阻断自动免审并强制转交 P1 人工肉眼核验原图。*
+*图 3-7d：切换至「OCR 低置信 <0.92」后，顶部 `CHK-02` 实时标红，因 `ocr_min_confidence = 0.78 < 0.92`，确定性引擎阻断自动免审并强制转交 P1 人工肉眼核验原图。*
 
 ![P1 质保理赔升级路径：EX_EMERGENCY_NO_PREAUTH 触发 P10 四眼复核并叠加 480km 差旅里程封顶截断](./assets/63-desktop-warranty-emergency-foureyes-480km.png)
 *图 3-7e：切换至「应急四眼 + 480km 封顶」后，引擎同时命中第 2 条显式例外策略 `EX_EMERGENCY_NO_PREAUTH`（`$600 > $250` 升级 `PENDING_SECOND_APPROVAL · FOUR_EYES_P10`）与往返 `480 km > 400 km` 差旅里程封顶截断（核定 `$170`）。*
+
+![P1 质保理赔升级路径：高额索赔超出 $1,500 自动核准上限并触发 $250 旧件 RMA 强制返厂](./assets/69-desktop-p1-high-value-cap-rma.png)
+*图 3-7f：切换至「高额人工复核 + RMA」后，因总核定额 `$1,867.50 > $1,500.00`（`auto_approve_max_amount`）且配件净价 `$1,680.00 > $250.00`（`rma_required_above_part_cost`），引擎同步阻断自动核准（转 `PENDING_HUMAN_REVIEW`）并签发 `rma_required = true` 强制旧件返厂标记。*
+
+![P1 质保理赔分账路径：Stamford 外购发电机 MANUAL_SPLIT_CLAIM 人工拆单](./assets/70-desktop-p1-stamford-manual-split.png)
+*图 3-7g：切换至「Stamford 人工拆单」后，引擎命中 R41 `pass_through_oems[ALTERNATOR · Stamford]`（`MANUAL_SPLIT_CLAIM`），将外购发电机配件行标为穿透 `$0`（不计入整机厂赔付），同时独立核定保留人工费 `$187.50 CAD`。*
 
 ## 3.4 15 天申诉窗口与 `APPEALED` 单次申诉机制
 
@@ -104,13 +113,18 @@
 
 1. **首次申诉受理（Happy Path）**：经销商在 15 天窗口内补充保养记录或异常工况证据并点击「发起申诉」，单据状态正式切换为 **`APPEALED`**（`1 / 1`），系统开放审核员二次复审视角。
 2. **数据库层防篡改保护**：当状态跃迁为 `APPEALED` 时，PostgreSQL 触发器 `guard_warranty_claim_dealer_mutation()` 与离散 RLS 策略**仅放行向 `data_resources` 追加补充证据**（如补交 `MAINTENANCE_LOG` 保养记录），严格禁止经销商修改 `claim_line_items` 的申报金额、数量或故障代码。
-3. **超次拦截（Exception Path）**：若同一单据已消耗 `1 / 1` 申诉次数，再次点击申诉或由外部 MCP Agent 调用 `fieldtwin_prepare_claim_appeal_packet` 均会被确定性引擎直接驳回。
+3. **超次与超窗双维度硬拦截（Exception Paths）**：
+   - 若同一单据已消耗 `1 / 1` 申诉次数，再次点击申诉或由外部 MCP Agent 调用 `fieldtwin_prepare_claim_appeal_packet` 均会触发 `MAX_APPEAL_COUNT_EXCEEDED` 硬拦截；
+   - 若虽为首次申诉（`0 / 1`），但距拒赔已超过 `15` 个自然日（例如 `21d > 15d`），引擎同样返回 `APPEAL_WINDOW_EXPIRED` 硬拦截，禁止重新开启理赔流程。
 
 ![空气滤芯易损件拒赔后首次申诉进入 APPEALED 重审态](./assets/25-desktop-warranty-filter-appeal-filed.png)
 *图 3-8：空气滤芯易损件拒赔单（`WC-2026-0899`）在 15 天窗口内发起首次申诉，实时进入 `APPEALED` 重审状态并锁定补充证据边界。*
 
 ![P1 质保理赔异常路径：二次申诉达到 1/1 上限被拦截](./assets/03-desktop-p1-warranty-appeal.png)
 *图 3-9：当对已申诉单据尝试发起二次申诉时，确定性引擎返回 `MAX_APPEAL_COUNT_EXCEEDED` 拦截提示，锁死申诉入口。*
+
+![P1 质保理赔异常路径：首次申诉超出 15 天窗口被 APPEAL_WINDOW_EXPIRED 硬拦截](./assets/71-desktop-p1-appeal-window-expired.png)
+*图 3-9a：即使尚未消耗首次申诉额度（`appeal_count = 0`），只要距拒赔通知超过 `15` 个自然日（演示 `21d > 15d`），引擎即返回 `eligible = false · APPEAL_WINDOW_EXPIRED` 硬拦截。*
 
 ## 3.5 超 `$250 CAD` 四眼复核（P10 质保总监工作台）
 

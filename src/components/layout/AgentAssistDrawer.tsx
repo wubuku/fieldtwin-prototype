@@ -48,6 +48,22 @@ export const AgentAssistDrawer: React.FC = () => {
   const [open, setOpen] = React.useState(false);
   const [outcome, setOutcome] = React.useState<ActionOutcome | null>(null);
 
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  React.useEffect(() => {
+    setOpen(false);
+    setOutcome(null);
+  }, [persona.code]);
+
   const runAction = (id: DemoActionId) => {
     if (id === 'draft_ok') {
       const res = fieldtwin_prepare_agreement_draft_diff({

@@ -11,7 +11,8 @@
     "test": "node --test src/domain/__tests__/*.test.ts",
     "mcp:server": "node src/domain/mcp/server.ts",
     "manual:check": "python3 scripts/build-user-manual.py --check-only",
-    "manual:build": "python3 scripts/build-user-manual.py"
+    "manual:build": "python3 scripts/build-user-manual.py",
+    "test:ux-e2e": "node scripts/ux-e2e-acceptance.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

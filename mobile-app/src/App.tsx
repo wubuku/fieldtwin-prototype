@@ -1861,11 +1861,17 @@ const App: React.FC = () => {
                             : isZh ? '已同步' : 'SYNCED'}
                         </span>
                       ) : item.status === 'waiting' ? (
-                        <span className="shrink-0 rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
+                        <span
+                          data-testid={`queue-status-${item.id}`}
+                          className="shrink-0 rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal"
+                        >
                           {isZh ? '等待信号' : 'WAITING'}
                         </span>
                       ) : (
-                        <span className="shrink-0 rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-muted">
+                        <span
+                          data-testid={`queue-status-${item.id}`}
+                          className="shrink-0 rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-muted"
+                        >
                           {isZh ? '就绪待传' : 'READY'}
                         </span>
                       )}

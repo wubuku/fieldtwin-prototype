@@ -552,7 +552,16 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               { id: 'no_maintenance_log' as const, label: isZh ? '缺保养记录 >500h' : 'No PM Log >500h' },
               { id: 'low_ocr_confidence' as const, label: isZh ? 'OCR 低置信 <0.92' : 'Low OCR <0.92' },
               { id: 'emergency_four_eyes' as const, label: isZh ? '应急四眼 + 480km 封顶' : 'Emergency 4-Eyes + 480km' },
-              { id: 'high_value_cap' as const, label: isZh ? '大额超限 >$1,500 + RMA' : 'High-Value >$1,500' },
+              {
+                id: 'high_value_cap' as const,
+                label: canSeePricing
+                  ? isZh
+                    ? '大额超限 >$1,500 + RMA'
+                    : 'High-Value >$1,500'
+                  : isZh
+                    ? '大额超限 + RMA'
+                    : 'High-Value + RMA',
+              },
               { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 Stamford' : 'Stamford Manual Split' },
               { id: 'missing_srt' as const, label: isZh ? '缺失 SRT 兜底' : 'Missing SRT Fallback' },
             ]).map((opt) => (
@@ -602,15 +611,15 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               {simMode === 'stock_expired' && (
                 <span>
                   {isZh
-                    ? `拦截：在库 12.0m 超出 6.0m 宽限期，有效日历时钟 24.3m > 24.0m → ${engineEval.verdict}（核定额 $0.00）。`
-                    : `BLOCKED: 12.0m stock wait exceeds 6.0m grace → effective clock 24.3m > 24.0m → ${engineEval.verdict} ($0.00).`}
+                    ? `拦截：在库 12.0m 超出 6.0m 宽限期，有效日历时钟 24.3m > 24.0m → ${engineEval.verdict}（核定额 ${fmtMoney(0)}）。`
+                    : `BLOCKED: 12.0m stock wait exceeds 6.0m grace → effective clock 24.3m > 24.0m → ${engineEval.verdict} (${fmtMoney(0)}).`}
                 </span>
               )}
               {simMode === 'hours_expired' && (
                 <span>
                   {isZh
-                    ? `小时表时钟先到过保：日历 18.3m ≤ 24.0m 仍在保，但运行小时 2,140.0h > 2,000h（whichever_comes_first=true）→ ${engineEval.verdict}（核定额 $0.00）。`
-                    : `HOUR CLOCK EXPIRED FIRST: Calendar 18.3m ≤ 24.0m PASS, but 2,140.0h > 2,000h (whichever_comes_first=true) → ${engineEval.verdict} ($0.00).`}
+                    ? `小时表时钟先到过保：日历 18.3m ≤ 24.0m 仍在保，但运行小时 2,140.0h > 2,000h（whichever_comes_first=true）→ ${engineEval.verdict}（核定额 ${fmtMoney(0)}）。`
+                    : `HOUR CLOCK EXPIRED FIRST: Calendar 18.3m ≤ 24.0m PASS, but 2,140.0h > 2,000h (whichever_comes_first=true) → ${engineEval.verdict} (${fmtMoney(0)}).`}
                 </span>
               )}
               {simMode === 'comeback' && (
@@ -672,8 +681,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               {simMode === 'manual_split_alternator' && (
                 <span>
                   {isZh
-                    ? `R41 人工拆单路由（MANUAL_SPLIT_CLAIM）：命中 pass_through_oems[ALTERNATOR · Stamford]（24 月 / 2,000h）→ 发电机本体行标记 PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]（主机厂承担 $0.00，须 P1/P8 线下拆单追偿），主机厂仅核定拆装工时 ${fmtMoney(engineEval.total_approved_amount)}。`
-                    : `R41 MANUAL SPLIT CLAIM: Matched pass_through_oems[ALTERNATOR · Stamford] (24m/2,000h) → alternator line marked PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM] ($0.00 OEM liability; manual split required), OEM approves labor only (${fmtMoney(engineEval.total_approved_amount)}).`}
+                    ? `R41 人工拆单路由（MANUAL_SPLIT_CLAIM）：命中 pass_through_oems[ALTERNATOR · Stamford]（24 月 / 2,000h）→ 发电机本体行标记 PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]（主机厂承担 ${fmtMoney(0)}，须 P1/P8 线下拆单追偿），主机厂仅核定拆装工时 ${fmtMoney(engineEval.total_approved_amount)}。`
+                    : `R41 MANUAL SPLIT CLAIM: Matched pass_through_oems[ALTERNATOR · Stamford] (24m/2,000h) → alternator line marked PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM] (${fmtMoney(0)} OEM liability; manual split required), OEM approves labor only (${fmtMoney(engineEval.total_approved_amount)}).`}
                 </span>
               )}
               {simMode === 'missing_srt' && (

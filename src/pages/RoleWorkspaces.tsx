@@ -60,7 +60,7 @@ const PageHeader: React.FC<{
       </h1>
       <p className="mt-1 text-sm text-slate-muted">{desc}</p>
     </div>
-    {action && <div className="shrink-0">{action}</div>}
+    {action && <div className="min-w-0 max-w-full">{action}</div>}
   </div>
 );
 
@@ -1093,6 +1093,7 @@ export const EngineeringBomView: React.FC = () => {
   const [ecnCutover, setEcnCutover] = React.useState(false);
   const [recallPublished, setRecallPublished] = React.useState(false);
   const [crossRefPmOpen, setCrossRefPmOpen] = React.useState(false);
+  const [featuresMatrixOpen, setFeaturesMatrixOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!fullscreen3D) return;
@@ -1245,6 +1246,17 @@ export const EngineeringBomView: React.FC = () => {
                 ? isZh ? '收起交叉料号与保养模板' : 'Hide CrossRef & PM Template'
                 : isZh ? '查看供应商交叉料号 & 500h 保养模板' : 'View Supplier CrossRef & 500h PM Template'}
             </Button>
+            <Button
+              size="sm"
+              variant={featuresMatrixOpen ? 'secondary' : 'primary'}
+              onClick={() => setFeaturesMatrixOpen((v) => !v)}
+              data-testid="p4-features-btn"
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              {featuresMatrixOpen
+                ? isZh ? '收起油田选装特征矩阵' : 'Hide Product Features Matrix'
+                : isZh ? '查看油田选装特征矩阵' : 'View Oilfield Product Features Matrix'}
+            </Button>
           </div>
         }
       />
@@ -1356,6 +1368,51 @@ export const EngineeringBomView: React.FC = () => {
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P4 仅展示交叉料号、保养模板与合规门禁，不出现任何金额/单价' : 'P4 shows cross-refs, PM template & compliance gate only — zero prices or amounts'}
+          </p>
+        </div>
+      )}
+      {featuresMatrixOpen && (
+        <div
+          className="mb-5 space-y-3 rounded-[8px] border border-hairline bg-well/45 px-4 py-3 text-xs"
+          data-testid="p4-features-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              product_features × product_feature_appls × product_category_members
+            </span>
+            <Badge tone="moss">G100-T4F · 3 FEATURES</Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div className="rounded-[6px] border border-hairline bg-paper p-3">
+              <div className="font-mono text-[11px] font-semibold text-ink">FEAT-ARCTIC-40C</div>
+              <div className="mt-1 font-medium text-ink">
+                {isZh ? '极寒 -40°C 缸体预热包' : 'Arctic -40°C Block Heater Package'}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-muted">
+                {isZh ? '关联极寒质保覆写资格（Cold-Weather Override）' : 'Linked to Cold-Weather Override eligibility'}
+              </div>
+            </div>
+            <div className="rounded-[6px] border border-hairline bg-paper p-3">
+              <div className="font-mono text-[11px] font-semibold text-ink">FEAT-PAS-VALVE</div>
+              <div className="mt-1 font-medium text-ink">
+                {isZh ? '油田正压空气切断防爆阀' : 'Oilfield Positive Air Shutoff Valve'}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-muted">
+                {isZh ? '井场安全合规（H2S / 正压切断）' : 'Wellsite safety compliance (H2S / air shutoff)'}
+              </div>
+            </div>
+            <div className="rounded-[6px] border border-hairline bg-paper p-3">
+              <div className="font-mono text-[11px] font-semibold text-ink">FEAT-DUAL-VOLT</div>
+              <div className="mt-1 font-medium text-ink">
+                {isZh ? '480V/208V 双压切换开关' : '480V/208V Dual-Voltage Switch'}
+              </div>
+              <div className="mt-1 text-[11px] text-slate-muted">
+                {isZh ? '双压现场快速适配' : 'Dual-voltage field adaptability'}
+              </div>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P4 仅展示选装特征与适用产品类别，不出现任何金额' : 'P4 shows option features & product category membership only — zero monetary amounts'}
           </p>
         </div>
       )}
@@ -1730,6 +1787,7 @@ export const DealerServiceView: React.FC = () => {
   const [p5AppealGuard, setP5AppealGuard] = React.useState<'NONE' | 'APPEALED' | 'TAMPER_BLOCKED'>('NONE');
   const [resaleTransferred, setResaleTransferred] = React.useState(false);
   const [blobCapBlocked, setBlobCapBlocked] = React.useState(false);
+  const [dupClaimBlocked, setDupClaimBlocked] = React.useState(false);
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -1863,6 +1921,17 @@ export const DealerServiceView: React.FC = () => {
                 ? isZh ? '撤销 50 MiB 拦截演示' : 'Reset 50 MiB Cap Demo'
                 : isZh ? '测试 50 MiB 附件上限拦截 (PG BYTEA)' : 'Test 50 MiB Blob Cap (PG BYTEA)'}
             </Button>
+            <Button
+              size="sm"
+              variant={dupClaimBlocked ? 'primary' : 'danger'}
+              onClick={() => setDupClaimBlocked((v) => !v)}
+              data-testid="p5-dup-claim-btn"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {dupClaimBlocked
+                ? isZh ? '撤销幂等防重演示' : 'Reset Duplicate Guard'
+                : isZh ? '测试重复索赔幂等防重' : 'Test Duplicate Claim Idempotency Guard'}
+            </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
               {isZh ? '查看工单 #WC-2026-0891 详情' : 'Inspect #WC-2026-0891'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1939,6 +2008,39 @@ export const DealerServiceView: React.FC = () => {
             <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
               mitigation = KEYFRAME_EXTRACT + SHA256_DEDUP · data_resource_blobs (PG_BYTEA · ZERO S3)
             </div>
+          </div>
+        </div>
+      )}
+      {dupClaimBlocked && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson"
+          data-testid="p5-dup-claim-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              {isZh ? '重复索赔幂等防重拦截' : 'Duplicate Claim Idempotency Block'}
+            </span>
+            <Badge tone="crimson">HTTP 409 IDEMPOTENT_DUPLICATE_BLOCKED</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? 'UNIQUE (tenant_id, client_submission_id) 拦截重复提交 SUB-PH-2026-0891-DUP，并复用既有 #WC-2026-0891（0 duplicate claims created）。'
+              : 'UNIQUE (tenant_id, client_submission_id) blocked duplicate submission SUB-PH-2026-0891-DUP and reused existing #WC-2026-0891 (0 duplicate claims created).'}
+          </p>
+          <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 font-mono text-[10px] text-ink">
+            client_submission_id = SUB-PH-2026-0891-DUP · existing_claim = #WC-2026-0891 · 0 duplicate claims created
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+            <span className="uppercase text-slate-muted">cust_request_parties:</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">SUBMITTER: P5_DCHEN</span>
+            <span>→</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">FIELD_TECH: P6_MJONES</span>
+            <span>→</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">ADJUDICATOR: P1_EVANCE</span>
+            <span>→</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">FOUR_EYES: P10_RDIRECTOR</span>
+            <span>→</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">CO_OEM: P8_KUBOTA</span>
           </div>
         </div>
       )}
@@ -3664,6 +3766,7 @@ export const DealerFinancePartsView: React.FC = () => {
   const [transferPosted, setTransferPosted] = React.useState(false);
   const [variancePosted, setVariancePosted] = React.useState(false);
   const [replenishmentPoCreated, setReplenishmentPoCreated] = React.useState(false);
+  const [iidLedgerOpen, setIidLedgerOpen] = React.useState(false);
   const currentStockCad = (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad) - (variancePosted ? 1_610 : 0);
   const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
   const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
@@ -3777,6 +3880,17 @@ export const DealerFinancePartsView: React.FC = () => {
                 ? isZh ? '已生成补货采购单' : 'Replenishment PO Created'
                 : isZh ? '生成 Min-Max 安全库存补货单' : 'Generate Min-Max Replenishment PO'}
             </Button>
+            <Button
+              size="sm"
+              variant={iidLedgerOpen ? 'secondary' : 'secondary'}
+              onClick={() => setIidLedgerOpen((v) => !v)}
+              data-testid="p12-iid-ledger-btn"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {iidLedgerOpen
+                ? isZh ? '收起库存变动审计账' : 'Hide Inventory Audit Ledger'
+                : isZh ? '查看库存变动审计账 (inventory_item_details)' : 'View Inventory Item Details Ledger'}
+            </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -3827,6 +3941,37 @@ export const DealerFinancePartsView: React.FC = () => {
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">ST-4420-12V × 2</div>
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">+$11,400.00 CAD</div>
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">&gt;= $75,000 CAD COVENANT</div>
+          </div>
+        </div>
+      )}
+      {iidLedgerOpen && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-hairline bg-well/50 px-4 py-3 text-xs"
+          data-testid="p12-iid-ledger-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              inventory_item_details · QOH / ATP {isZh ? '变动审计明细账' : 'Movement Audit Ledger'}
+            </span>
+            <Badge tone="neutral">prevent_ledger_mutation() · APPEND-ONLY</Badge>
+          </div>
+          <div className="space-y-1.5 font-mono text-[11px]">
+            <div className="flex items-center justify-between gap-2 rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5">
+              <span className="text-ink">IID-9041 (+4 · PO-REPL-2026-0412 {isZh ? '补货入库' : 'Replenishment Receipt'})</span>
+              <span className="text-moss">QOH +4 · ATP +4</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+              <span className="text-ink">IID-9040 (-1 · XFER-2026-0912 {isZh ? '调拨至 TRK-04' : 'Transfer to TRK-04'})</span>
+              <span className="text-amber-signal">QOH -1 · ATP -1</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+              <span className="text-ink">IID-9039 (-1 · PI-2026-Q4-PH01 {isZh ? '盘亏核减' : 'Cycle Count Variance'})</span>
+              <span className="text-crimson">QOH -1 · ATP -1</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+              <span className="text-ink">IID-9038 (-1 · ISS-2026-0891 {isZh ? '现场工单领料' : 'Field Work-Order Issuance'})</span>
+              <span className="text-crimson">QOH -1 · ATP -1</span>
+            </div>
           </div>
         </div>
       )}

@@ -49,6 +49,11 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 经销商门户上传 68.4 MiB 视频触发 PostgreSQL data_resource_blobs 50 MiB 上限 413 拦截](./assets/134-desktop-p5-blob-50mb-cap-blocked.png)
 *图 5-1g：P5 存储边界异常态——展示 `68.4 MiB > PG BYTEA single-object limit 50 MiB` 触发 `HTTP 413 PAYLOAD_TOO_LARGE` 硬拦截与 `KEYFRAME_EXTRACT + SHA256_DEDUP` 降载指引（严守零 S3 架构）。*
 
+- **重复索赔幂等防重拦截与工单干系人链路（`UNIQUE (tenant_id, client_submission_id)` × `cust_request_parties`）**：当弱网重试或人工双击导致同一客户端幂等键（`SUB-PH-2026-0891-DUP`）重复提交时，系统直接返回 **`HTTP 409 IDEMPOTENT_DUPLICATE_BLOCKED`** 并复用既有理赔单 `#WC-2026-0891`（`0 duplicate claims created`），同时在卡片下方清晰呈现 `cust_request_parties` 五方完整干系人链（`SUBMITTER: P5_DCHEN → FIELD_TECH: P6_MJONES → ADJUDICATOR: P1_EVANCE → FOUR_EYES: P10_RDIRECTOR → CO_OEM: P8_KUBOTA`）。
+
+![P5 重复索赔幂等防重 HTTP 409 拦截与 cust_request_parties 干系人链路](./assets/151-desktop-p5-duplicate-claim-guard-parties.png)
+*图 5-1h：P5 幂等防重异常态——展示 `UNIQUE (tenant_id, client_submission_id)` 拦截重复提交并复用 `#WC-2026-0891`，附 `cust_request_parties` 五方干系人协作链。*
+
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
 P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
 - **基线态**：显示距第 3 档（`6.0%`）追溯悬崖仅差 `$80,000 CAD`（当前 YTD 净采购额 `$1.42M CAD`，进度 `94.7%`）。
@@ -86,6 +91,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![P12 一键生成 Min-Max 安全库存自动补货采购单 PO-REPL-2026-0412](./assets/132-desktop-p12-minmax-replenishment-po.png)
 *图 5-3d：P12 安全库存自动补货态——展示 `PO-REPL-2026-0412 (REPLENISHMENT PO CREATED)` 联动 `product_facilities` 与 `work_effort_good_standards` 自动补库 `+$11,400.00 CAD`。*
 
+- **只追加库存变动审计明细账（`inventory_item_details` · `prevent_ledger_mutation()`）**：P12 点击 **「查看库存变动审计账 (`inventory_item_details`)」**，可按时间倒序核查每一笔引起 QOH/ATP 变动的不可变流水（`IID-9041` 补货入库 `+4`、`IID-9040` 调拨至服务车 `TRK-04 -1`、`IID-9039` 盘亏核减 `-1`、`IID-9038` 现场工单领料 `-1`），严守 Append-Only 审计防篡改约束。
+
+![P12 库存变动只追加审计明细账 inventory_item_details 视图](./assets/150-desktop-p12-inventory-item-details-ledger.png)
+*图 5-3e：P12 `inventory_item_details` 只追加审计账本视图——完整追溯补货、调拨、盘亏与工单领料引起的 QOH/ATP 变动流水（`prevent_ledger_mutation() · APPEND-ONLY`）。*
+
 ---
 
 ## 5.2 移动端离线外勤 App（`NO PRICING` 全角色隔离）
@@ -120,6 +130,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P6 离线记录 500h 定期保养 fixed_asset_maints 打卡卡片](./assets/141-mobile-p6-pm-500h-maintenance-log.png)
 *图 5-4f：移动端 P6 定期保养打卡态——记录 `PREVENTIVE_500H`（`1,502.0 HRS · LOT-FLT-2026-09`）自动满足 `CHK-04 (PM_500H_COMPLIANT)`，全程仅展示保养读数与批次、零金额泄露。*
+
+- **现场更换损坏小时表累计延续校准（`fixed_asset_meters · event_type = 'METER_REPLACED'`）**：当设备原石英小时表损坏更换新表时，技师在移动端开启 **「记录更换小时表校准 (`METER_REPLACED`)」**，系统强制要求上传旧表终值实拍图（`old_gauge_photo = REQUIRED`），将旧表终值 `1,420.0 HRS` 与新表当前读数 `380.0 HRS` 自动累计为真实运行小时 **`1,800.0 HRS`**，并标记 `NO_ROLLBACK_FALSE_POSITIVE` 避免被误判为倒拨舞弊，全程严守移动端 `NO PRICING`。
+
+![移动端 P6 更换小时表累计延续校准 METER_REPLACED 防误判卡片](./assets/152-mobile-p6-meter-replaced-carryover.png)
+*图 5-4g：移动端 P6 换表校准态（`event_type = METER_REPLACED`）——自动累计 `1,420.0 + 380.0 = 1,800.0 HRS` 并要求旧表终值实拍（`NO_ROLLBACK_FALSE_POSITIVE`），全程严守 `NO PRICING`。*
 
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*

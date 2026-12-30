@@ -29,6 +29,11 @@
 ![P4 供应商交叉料号对照表与 500h 强制保养模板维护视图（NO PRICING）](./assets/139-desktop-p4-supplier-crossref-pm-template.png)
 *图 4-1a3：P4 交叉料号与保养模板视图——联动 `supplier_products`、`good_identifications` 与 `product_maints`（`PREVENTIVE_500H` 驱动 `CHK-04`），全程严格执行 `NO PRICING · ZERO AMOUNTS`。*
 
+- **油田选装特征矩阵与产品类别归属（`product_features × product_feature_appls × product_category_members`）**：P4 点击 **「查看油田选装特征矩阵」**，可在严格 `NO PRICING` 前提下检视 `G100-T4F` 的三大油田选装特征——极寒 `-40°C` 缸体预热包（`FEAT-ARCTIC-40C`，直接关联极寒质保覆写资格）、油田正压空气切断防爆阀（`FEAT-PAS-VALVE`，井场 H2S 安全合规）及 `480V/208V` 双压切换开关（`FEAT-DUAL-VOLT`），使工程特征配置与质保/合规规则打通。
+
+![P4 油田选装特征矩阵与产品类别归属维护视图（NO PRICING）](./assets/149-desktop-p4-product-features-matrix.png)
+*图 4-1a4：P4 油田选装特征矩阵视图——展示 `product_features × product_feature_appls × product_category_members` 3 项核心油田配置（`FEAT-ARCTIC-40C` / `FEAT-PAS-VALVE` / `FEAT-DUAL-VOLT`），全程严格执行 `NO PRICING`。*
+
 ## 4.2 理赔反哺 BOM 候选收件箱（L0 → L2 自动化沉淀）
 
 当 L0 冷启动机型（例如 `LH-750K`）在理赔工作台产生首笔已核准索赔（如 `WC-2026-0912` 申报 `IGN-MOD-750` 燃烧器点火控制模块，实测标准工时 `2.0h`）后，系统自动向 P4 工作台顶部的 **「理赔反哺 BOM 候选收件箱」** 推送一条待审核沉淀建议：

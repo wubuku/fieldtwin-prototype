@@ -35,6 +35,7 @@ function buildScenarioEngineLines(
     readonly emergencyTravelKm?: number;
     readonly highValuePartRate?: number;
     readonly manualSplitAlternator?: boolean;
+    readonly missingSrtLabor?: boolean;
   },
 ): WarrantyLineInput[] {
   return scenario.lineItems.map((line) => {
@@ -52,8 +53,9 @@ function buildScenarioEngineLines(
     }
 
     if (line.code.startsWith('LBR-')) {
-      const srtStandardHours =
-        line.code === 'LBR-FBK-200'
+      const srtStandardHours = options?.missingSrtLabor
+        ? null
+        : line.code === 'LBR-FBK-200'
           ? null
           : line.code === 'LBR-SRT-442' || line.code === 'LBR-SRT-BF07'
             ? 1.5
@@ -266,7 +268,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
     | 'low_ocr_confidence'
     | 'emergency_four_eyes'
     | 'high_value_cap'
-    | 'manual_split_alternator';
+    | 'manual_split_alternator'
+    | 'missing_srt';
   const [enrichBomOptIn, setEnrichBomOptIn] = React.useState(true);
   const [mixedPartialApproved, setMixedPartialApproved] = React.useState(false);
   const [simMode, setSimMode] = React.useState<SimMode>('normal');
@@ -311,6 +314,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           emergencyTravelKm: simMode === 'emergency_four_eyes' ? 480 : undefined,
           highValuePartRate: simMode === 'high_value_cap' ? 1680 : undefined,
           manualSplitAlternator: simMode === 'manual_split_alternator',
+          missingSrtLabor: simMode === 'missing_srt',
         }),
         prior_same_part_claim: simulateComeback
           ? { claim_number: 'WC-2026-0712', days_since_prior_claim: 38, hours_since_prior_claim: 145 }
@@ -415,6 +419,9 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   const firstLineOverrideCap =
     SAMPLE_AGREEMENT_RULE.warranty_policy.approval_thresholds.first_line_override_cap_amount;
   const travelPolicy = SAMPLE_AGREEMENT_RULE.warranty_policy.travel_reimbursement;
+  const defaultLaborCapHours =
+    SAMPLE_AGREEMENT_RULE.warranty_policy.fallback_policy.default_labor_cap_hours;
+  const firstLaborEngineLine = engineEval.lines.find((l) => l.line_type === 'LABOR');
   const emergencyTravelLine = engineEval.lines.find((l) => l.line_type === 'TRAVEL');
   const firstPartEngineLine = engineEval.lines.find((l) => l.line_type === 'PART');
   const fmtMoney = (value: number) =>
@@ -521,7 +528,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   ? 'moss'
                   : simMode === 'emergency_four_eyes' ||
                       simMode === 'high_value_cap' ||
-                      simMode === 'manual_split_alternator'
+                      simMode === 'manual_split_alternator' ||
+                      simMode === 'missing_srt'
                     ? 'amber'
                     : 'crimson'
               }
@@ -546,6 +554,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               { id: 'emergency_four_eyes' as const, label: isZh ? '应急四眼 + 480km 封顶' : 'Emergency 4-Eyes + 480km' },
               { id: 'high_value_cap' as const, label: isZh ? '大额超限 >$1,500 + RMA' : 'High-Value >$1,500' },
               { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 Stamford' : 'Stamford Manual Split' },
+              { id: 'missing_srt' as const, label: isZh ? '缺失 SRT 兜底' : 'Missing SRT Fallback' },
             ]).map((opt) => (
               <button
                 key={opt.id}
@@ -559,7 +568,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                       ? 'border-rail bg-rail text-white'
                       : opt.id === 'emergency_four_eyes' ||
                           opt.id === 'high_value_cap' ||
-                          opt.id === 'manual_split_alternator'
+                          opt.id === 'manual_split_alternator' ||
+                          opt.id === 'missing_srt'
                         ? 'border-amber-signal bg-amber-signal text-white'
                         : 'border-crimson bg-crimson text-white'
                     : 'border-hairline bg-paper text-ink hover:bg-well dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200',
@@ -575,7 +585,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                 'rounded-[6px] border px-3 py-2 font-mono text-[11px]',
                 simMode === 'emergency_four_eyes' ||
                   simMode === 'high_value_cap' ||
-                  simMode === 'manual_split_alternator'
+                  simMode === 'manual_split_alternator' ||
+                  simMode === 'missing_srt'
                   ? 'border-amber-signal/45 bg-amber-tint/60 text-amber-signal'
                   : 'border-crimson/35 bg-crimson-bg/70 text-crimson',
               )}
@@ -663,6 +674,13 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                   {isZh
                     ? `R41 人工拆单路由（MANUAL_SPLIT_CLAIM）：命中 pass_through_oems[ALTERNATOR · Stamford]（24 月 / 2,000h）→ 发电机本体行标记 PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]（主机厂承担 $0.00，须 P1/P8 线下拆单追偿），主机厂仅核定拆装工时 ${fmtMoney(engineEval.total_approved_amount)}。`
                     : `R41 MANUAL SPLIT CLAIM: Matched pass_through_oems[ALTERNATOR · Stamford] (24m/2,000h) → alternator line marked PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM] ($0.00 OEM liability; manual split required), OEM approves labor only (${fmtMoney(engineEval.total_approved_amount)}).`}
+                </span>
+              )}
+              {simMode === 'missing_srt' && (
+                <span>
+                  {isZh
+                    ? `缺失 SRT 兜底：行项无 published standard_repair_times 基线 → fallback_policy.missing_srt_action = APPLY_DEFAULT_CAP_THEN_REVIEW（FALLBACK_MISSING_SRT_REVIEW / FALLBACK_DEFAULT_LABOR_CAP），应用默认工时封顶 ${defaultLaborCapHours.toFixed(1)}h 截断至 ${firstLaborEngineLine ? firstLaborEngineLine.approved_qty.toFixed(1) : '2.0'}h，并强制路由 ${engineEval.verdict} 人工复核。`
+                    : `MISSING SRT FALLBACK: line has no published standard_repair_times baseline → fallback_policy.missing_srt_action = APPLY_DEFAULT_CAP_THEN_REVIEW (FALLBACK_MISSING_SRT_REVIEW / FALLBACK_DEFAULT_LABOR_CAP), default labor cap ${defaultLaborCapHours.toFixed(1)}h truncates to ${firstLaborEngineLine ? firstLaborEngineLine.approved_qty.toFixed(1) : '2.0'}h and forces ${engineEval.verdict} human review.`}
                 </span>
               )}
             </div>

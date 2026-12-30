@@ -71,9 +71,9 @@
 ![极寒例外覆写开启与签发贷项单 SETTLED 不可变锁定态](./assets/27-desktop-warranty-cold-override-settled.png)
 *图 3-5：在气象日志齐全前提下开启极寒 `-28°C` 覆写并完成签发后，单据进入 `SETTLED` 终审锁定态并生成财务贷项单号。*
 
-## 3.3 确定性异常路径模拟器与十三大边界拦截（Exception Paths）
+## 3.3 确定性异常路径模拟器与十四大边界拦截（Exception Paths）
 
-在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 13 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
+在右侧核定面板顶部的 **「确定性规则异常模拟」** 工具条中，P1 审核员或系统评估人员可一键切换 14 种真实业务状态，实时观察零 LLM 确定性引擎的严格拦截行为：
 
 | 模式 | 触发条件 | 确定性引擎裁决结果 | 人工/系统后续动作 |
 |------|----------|----------------------|-------------------|
@@ -90,6 +90,7 @@
 | **高额人工复核 + RMA (`>$1,500` / `>$250`)** | 配件净价 `$1,680 CAD` 超过 `rma_required_above_part_cost ($250)`，且总额 `$1,867.50` 超过 `auto_approve_max_amount ($1,500)` | 阻断自动核准，转 `PENDING_HUMAN_REVIEW`（`FIRST_LINE_P1`），并签发 `rma_required = true` | 要求 P1 人工审核放行，同时联动 P11 强制追回故障旧件验真 |
 | **外购件人工拆单 (`Stamford`)** | 故障部件为 `ALTERNATOR · Stamford`（R41 `pass_through_oems`），路由策略为 `MANUAL_SPLIT_CLAIM` | 配件行标记 `PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]`（原厂赔付 `$0`），同步保留并核定整机厂人工 `$187.50 CAD` | 由 P1 核定人工费并拆分电机旧件交由经销商向 Stamford 单独索赔 |
 | **15 天申诉窗逾期 (`21d > 15d`)** | 首次申诉（`appeal_count = 0 < 1`）但距拒赔已过去 `21 天 > appeal_window_days (15)` | 确定性引擎返回 `eligible = false · APPEAL_WINDOW_EXPIRED` 硬拦截 | 即使尚余 `1/1` 申诉次数也禁止流转至 `APPEALED`，维持终审拒赔 |
+| **缺失 SRT 兜底复核 (`missing_srt`)** | 故障工时行缺少 `standard_repair_times` 基线（`srt_standard_hours = undefined`），申报 `3.0h` 超出兜底上限 `2.0h` | 确定性引擎命中 `FALLBACK_MISSING_SRT_REVIEW` / `APPLY_DEFAULT_CAP_THEN_REVIEW`，自动截断至 `2.0h`（核定 `$550.00 CAD`）并转 `PENDING_HUMAN_REVIEW` | 阻断自动核准并强制人工复核，同时驱动 P4 补建标准工时基线 |
 
 ![P1 质保理赔异常路径：极寒例外缺少气象日志被拦截](./assets/02-desktop-p1-warranty-exception-blocked.png)
 *图 3-6：切换至「缺气象日志」异常场景后，确定性规则引擎立即标红缺少 `WEATHER_LOG` 必需证据，将极寒额外工时覆写额锁定为 `$0`，防止无据特批。*
@@ -122,6 +123,11 @@
 
 ![P1 质保理赔混合行项部分核准 PARTIALLY_APPROVED 分行裁决视图](./assets/130-desktop-p1-partially-approved-mixed-lines.png)
 *图 3-7g2：P1 混合行项部分核准态（`verdict = PARTIALLY_APPROVED`）——展示 `ST-4420-12V` 放行与 `FLT-G100-PM500` 命中 `WEAR_AND_TEAR_EXCLUDED` 独立拒赔的同单分行裁决。*
+
+- **缺失 SRT 标准工时兜底复核（`FALLBACK_MISSING_SRT_REVIEW`）**：当报修工时行未命中 `standard_repair_times`（例如新部件或未建模子件申报 `3.0h`），确定性引擎执行 `APPLY_DEFAULT_CAP_THEN_REVIEW` 策略，按协议兜底上限 `2.0h` 截断计算（`$550.00 CAD`）并强制转入 `PENDING_HUMAN_REVIEW`，确保确定性规则引擎 14/14 全部边界分支在工作台实时可见。
+
+![P1 质保理赔异常路径：缺失 SRT 标准工时触发 FALLBACK_MISSING_SRT_REVIEW 兜底上限复核](./assets/148-desktop-warranty-missing-srt-fallback.png)
+*图 3-7g3：切换至「缺失 SRT 兜底」模式后，确定性引擎实时命中 `FALLBACK_MISSING_SRT_REVIEW`，按 `2.0h` 兜底封顶核定 `$550.00 CAD` 并转交 `PENDING_HUMAN_REVIEW` 人工复核。*
 
 ![P1 质保理赔异常路径：小时表运行 2,140h 超出 2,000h 上限按先到为准过保拒赔](./assets/72-desktop-p1-hours-clock-expired.png)
 *图 3-7h：切换至「超工时 2,140h (小时过保)」后，日历时钟（`18.3m ≤ 24.0m`）保持 `CHK-01` 绿勾，而运行小时 `2,140.0h > 2,000h` 触发 `whichever_comes_first = true`，`CHK-02` 实时标红并裁决 `AUTO_REJECTED`（核定额 `$0.00`），与图 3-7b 日历超库龄过保构成双维时钟的完整双态闭环。*

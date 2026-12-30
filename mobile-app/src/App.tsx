@@ -73,6 +73,7 @@ const App: React.FC = () => {
   const [geofenceMismatch, setGeofenceMismatch] = React.useState(false);
   const [timeEntriesLogged, setTimeEntriesLogged] = React.useState(false);
   const [pm500hLogged, setPm500hLogged] = React.useState(false);
+  const [meterReplacedOpen, setMeterReplacedOpen] = React.useState(false);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -1024,6 +1025,63 @@ const App: React.FC = () => {
                   </div>
                   <p className="font-mono text-[10px] text-slate-muted">
                     NO PRICING · {isZh ? '移动端仅显示保养读数与批次，不出现任何金额' : 'mobile shows PM reading & lot only — zero monetary amounts'}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                data-testid="mobile-p6-meter-replaced-btn"
+                onClick={() => setMeterReplacedOpen((v) => !v)}
+                className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
+                  meterReplacedOpen ? 'border-sky-400/50 bg-sky-50' : 'border-hairline bg-paper'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    {isZh ? '记录小时表更换结转 (METER_REPLACED)' : 'Log Meter Replacement Carry-Over (METER_REPLACED)'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                    {meterReplacedOpen
+                      ? '1,420.0 + 380.0 = 1,800.0 HRS'
+                      : "fixed_asset_meters · event_type='METER_REPLACED'"}
+                  </div>
+                </div>
+                <span
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    meterReplacedOpen ? 'justify-end bg-sky-600' : 'justify-start bg-zinc-400'
+                  }`}
+                >
+                  <span className="h-5 w-5 rounded-full bg-white" />
+                </span>
+              </button>
+              {meterReplacedOpen && (
+                <div
+                  className="space-y-2 rounded-[10px] border border-sky-400/45 bg-sky-50 p-3 text-xs text-ink"
+                  data-testid="mobile-p6-meter-replaced-card"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700">
+                      fixed_asset_meters (event_type=&apos;METER_REPLACED&apos;)
+                    </span>
+                    <span className="rounded bg-moss-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                      NO_ROLLBACK_FALSE_POSITIVE
+                    </span>
+                  </div>
+                  <div className="rounded-[6px] border border-sky-400/30 bg-paper px-2.5 py-2 font-mono text-[11px] font-semibold text-ink">
+                    旧表终值 1,420.0 HRS + 新表读数 380.0 HRS = 真实累计 1,800.0 HRS
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px]">
+                    <div className="rounded-[5px] border border-amber-signal/35 bg-amber-tint/50 px-2.5 py-1.5 text-amber-signal">
+                      old_gauge_photo = REQUIRED
+                    </div>
+                    <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">
+                      NO_ROLLBACK_FALSE_POSITIVE · {isZh ? '避免误触 METER_ROLLBACK_BLOCKED' : 'avoids false METER_ROLLBACK_BLOCKED'}
+                    </div>
+                  </div>
+                  <p className="font-mono text-[10px] text-slate-muted">
+                    NO PRICING · {isZh ? '移动端仅显示表计读数与结转计算，不出现任何金额' : 'mobile shows meter readings & carry-over math only — zero monetary amounts'}
                   </p>
                 </div>
               )}

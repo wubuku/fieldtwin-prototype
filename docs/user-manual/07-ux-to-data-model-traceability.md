@@ -6,13 +6,13 @@
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
-| 1 | 协议 `DRAFT → PROVENANCE_VERIFIED → ACTIVE` 人工激活 | `fieldtwin_prepare_agreement_draft_diff`（禁止直激 `ACTIVE`） | `agreements` / `agreement_versions` (`clause_provenance_json`, `reviewed_by_user_login_id`, `status`) | **已落地** |
+| 1 | 协议 `DRAFT → PROVENANCE_VERIFIED → ACTIVE` 人工激活与前版 `SUPERSEDED` 只读历史快照 | `fieldtwin_prepare_agreement_draft_diff`（禁止直激 `ACTIVE`） | `agreements` / `agreement_versions` (`status_id IN ('DRAFT','ACTIVE','SUPERSEDED')`, `EXCLUDE USING gist`, `clause_provenance_json`, `activated_by_user_login_id`, `row_version`) | **已落地** |
 | 2 | 协议 30 天宽限期预警（P2 催单 / P12 备件违约） | `agreement_rules.cure_period` | `agreements` / `agreement_terms` (`cure_period` 规则与条款记录) | **已落地** |
 | 3 | Q4 `CLIFF_RETROACTIVE` 悬崖返利、`+$400K/+$120K` 双轨冲刺与 `-$450K` 退货冲销降档 `DEBIT_MEMO CLAWBACK` | `evaluateRebateTier` (`next_tier_units_delta`, `CREDIT_RETURN` 净额扣减) | `rebate_programs`, `rebate_tiers`, `rebate_accruals`, `rebate_credit_memos` (`DEBIT_MEMO`) | **已落地** |
 | 4 | 双维在保时钟（24 月 / 2,000h）、在库 6 月宽限与 R41 迟报 `45d > 30d` Fail-Closed 拦截 | `evaluateWarrantyAdjudication` (`stock_wait_months`, `claim_submission_window_days`) | `fixed_assets` (`pdi_date`, `manufacture_date`, `latest_meter_hours`), `warranty_claims` | **已落地** |
 | 5 | 极寒 `-25°C` 等显式例外边界（缺失 `WEATHER_LOG` / 超 `+0.8h` 拦截）与 `SETTLED` 不可变锁定 | `evaluateExceptionPolicy` (`.eligible`, `.missing_evidence_types`) | `rule_evaluation_logs`（不可变快照）, `data_resources`（证据类型枚举） | **已落地** |
 | 6 | SRT 标准工时截断、配件加价率、整机索赔禁用、400 km 差旅封顶 | `evaluateWarrantyAdjudication` (`parts_markup_pct`, `allow_whole_unit_claim`) | `claim_line_items`, `product_assocs` (SRT 基线) | **已落地** |
-| 7 | 30 天同机同件返修（Comeback）升级 | `evaluateWarrantyAdjudication` (`COMEBACK_REPEAT_FAILURE`) | `warranty_claims` (`fixed_asset_id`, `failed_product_id`, `status`) | **已落地** |
+| 7 | 60 天 / 200 小时同机同件返修（Comeback）命中升级复核 | `evaluateWarrantyAdjudication` (`FLAG_FOR_HUMAN_REVIEW` / `PENDING_HUMAN_REVIEW`) | `warranty_claims` (`fixed_asset_id`, `failed_product_id`, `status`) | **已落地** |
 | 8 | 15 天单次申诉（`APPEALED` 1/1 首次受理与二次申诉拦截） | `evaluateAppealEligibility` + `fieldtwin_prepare_claim_appeal_packet` | `warranty_claims` (`appeal_count`, `status='APPEALED'`) + `APPEALED` 离散 RLS 策略 | **已落地** |
 | 9 | 经销商禁止越权修改理赔金额与状态 + 前端 `RouteGuard` 越权路由拦截 | 确定性引擎权限校验 + RBAC 路由守卫 | `guard_warranty_claim_dealer_mutation()` 数据库触发器 | **已落地** |
 | 10 | 超 `$250 CAD` 四眼复核（`P10 ≠ P1`）与三态驳回补证 | `approval_tier` 分级门禁 | `warranty_claims` (`reviewed_by_user_login_id`, `second_approved_by_user_login_id`) | **已落地** |
@@ -22,7 +22,7 @@
 | 14 | 外协技师单机最小权限隔离（Mobile P6 Subcontractor） | RBAC + 单机作用域过滤 | `user_logins` / `party_roles` (`is_subcontractor`), `work_effort_party_assignments`, `party_fixed_asset_assignments` | **已落地** |
 | 15 | 离线同步幂等与小时表并发冲突裁决（`409 Conflict`） | 乐观锁版本校验 | 12 张核心可变表 `row_version` + `client_submission_id` 幂等键 | **已落地** |
 | 16 | EU 零登录扫码 H5 与桌面查保门户：PDI 签收与一键停机报修派单 | 公开二维码令牌校验 | `work_efforts` (`work_effort_type_id='PDI_INSPECTION'`, `REPAIR_DISPATCH`) | **已落地** |
-| 17 | 双向 RMA 四态验真与 `DEBIT_MEMO` 自动扣回（P11） | `return_items.inspection_status` 联动 | `return_headers` (`CUSTOMER_RETURN`/`VENDOR_RETURN`), `return_items` (`INSPECTION_ON_HOLD`), `shipments`, `shipment_receipts` | **已落地** |
+| 17 | 双向 RMA 四态验真、`INSPECTION_ON_HOLD → NO_FAULT_FOUND` 实验室复检流转与 `DEBIT_MEMO` 自动扣回（P11） | `return_items.inspection_status` 联动 | `return_headers` (`CUSTOMER_RETURN`/`VENDOR_RETURN`), `return_items` (`inspected_by_user_login_id`, `inspected_at`, `row_version`), `return_statuses` (`trg_return_statuses_append_only`), `shipments`, `shipment_receipts` | **已落地** |
 | 18 | 一级配套原厂（P8）外购件穿透路由、脱敏追偿与争议退回旧件（`DISPUTED_REQUEST_CORE`） | `pass_through_routing_action` | `warranty_claims` → `return_headers` (`VENDOR_RETURN`) + `OEM_INTERNAL` 过滤 | **已落地** |
 | 19 | Append-Only 财务账本、暂存异常修复与 ERP Outbox 同步（P3） | 不可变分录 + 幂等发件箱 | 11 张账本表挂接 `prevent_ledger_mutation()` + `integration_import_batches` + `erp_sync_outbox` | **已落地** |
 | 20 | P9 外协账号一键熔断与单租户 `FORCE RLS` | `enabled='N'` 即时失效 | `user_logins.enabled` + 81/81 `FORCE RLS`（324 离散策略，`0 FOR ALL`） | **已落地** |
@@ -49,4 +49,5 @@
 
 - **TypeScript 静态检查**：`npm run typecheck` 通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**38 张真实无头浏览器中文交互截图**（桌面端 30 张 + 移动端 8 张，覆盖全部 15 类主体与 Happy/Exception 双路径）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**42 张真实无头浏览器中文交互截图**（桌面端 34 张 + 移动端 8 张，覆盖全部 15 类主体与 Happy/Exception 双路径）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

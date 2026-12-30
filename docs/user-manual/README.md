@@ -9,18 +9,24 @@
 |------|----------|----------------------|----------|
 | [00 · 实施规划](00-implementation-plan.md) | 产品 / 架构 | 手册驱动走查规划、6 批次交付清单与验收标准 | — |
 | [01 · 产品入门、三层主体与 AI 铁律](01-getting-started-and-roles.md) | 全部 15 角色 | 3 层 15 主体权限边界、首页总览、越权拦截、`NO PRICING` 红线、四方协作铁律 | 图 04, 14, 21, 22 |
-| [02 · OEM 渠道协议、配额考核与返利推演](02-oem-channel-and-rebates.md) | P2, P7 | 协议版本 `DRAFT → PROVENANCE_VERIFIED → ACTIVE`、`CLIFF_RETROACTIVE` 第 3 档跳变、Q4 退货冲销降档 `DEBIT_MEMO`、Spring Breakup 与线性均摊对比 | 图 05, 06, 29, 30 |
-| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, AGT | 双维时钟、Three.js 3D 爆炸图拆单、Kubota OEM 穿透、L0 兜底反哺、极寒覆写 `SETTLED`、6 种异常路径（含 R41 迟报 `45d > 30d`）、`APPEALED` 首次申诉与 1/1 封顶、四眼复核 `P10 ≠ P1` | 图 01, 02, 03, 11, 23–28 |
+| [02 · OEM 渠道协议、配额考核与返利推演](02-oem-channel-and-rebates.md) | P2, P7 | 协议版本 `DRAFT → PROVENANCE_VERIFIED → ACTIVE` 与前版 `SUPERSEDED` 只读历史快照、`CLIFF_RETROACTIVE` 第 3 档跳变、Q4 退货冲销降档 `DEBIT_MEMO`、Spring Breakup 与线性均摊对比 | 图 05, 06, 29, 30, 39 |
+| [03 · 质保理赔核定、异常边界与四眼复核](03-warranty-adjudication-and-exceptions.md) | P1, P10, AGT | 双维时钟、Three.js 3D 爆炸图拆单、Kubota OEM 穿透、L0 兜底反哺、极寒覆写 `SETTLED`、6 种异常路径（含 R41 迟报 `45d > 30d` 与 `60d/200h` 返修升级）、`APPEALED` 首次申诉与 1/1 封顶、四眼复核 `P10 ≠ P1` | 图 01, 02, 03, 11, 23–28, 42 |
 | [04 · 工程 BOM、L0→L3 演进与 3D 数字孪生](04-engineering-bom-and-3d-twin.md) | P4, P1 | 统一 `Product × ProductAssoc` L0→L3 渐进冷启动、理赔反哺 BOM 候选一键批准升级 `L0 → L2`、PostgreSQL `BYTEA` 零 S3 原生 Three.js 3D 爆炸图 | 图 08, 32 |
 | [05 · 经销商门户、离线移动外勤与扫码报修](05-dealer-and-mobile-field-ops.md) | P5, P6, P7, P12, EU | 经销商理赔与 RMA 发运、P7 补货测算、P12 `<$75K` 备件违约预警、EU 桌面/移动双端免登录扫码；移动端 P6 自有/外协隔离、3D 选件、设备池、离线同步队列与小时表冲突裁决、移动 P11 RMA | 图 09, 10, 13, 16–20, 34, 36–38 |
-| [06 · 财务账本、RMA 扣回、追偿与安全治理](06-finance-rma-subrogation-and-governance.md) | P3, P8, P9, P11, AGT, OPS | Append-Only 结算账本修复暂存与 ERP Outbox 对账、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、P8 Kubota 脱敏追偿三态流转、P9 `FORCE RLS` 与外协熔断、AGT MCP、OPS 30 分钟限时只读提权 | 图 07, 12, 14, 15, 31, 33, 35 |
-| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI（38 张真实交互截图）反推校验 82 张表 PostgreSQL DDL、R41 迟报/退货冲销/P8 退件追溯与 Phase-2 增量建议 | — |
+| [06 · 财务账本、RMA 扣回、追偿与安全治理](06-finance-rma-subrogation-and-governance.md) | P3, P8, P9, P11, AGT, OPS | Append-Only 结算账本修复暂存与 ERP Outbox 对账、双向 RMA 四态验真与 `NO_FAULT_FOUND` 实验室复检扣回、P8 Kubota 脱敏追偿双态闭环（确认赔付/争议退件）、P9 `FORCE RLS` 与外协熔断、AGT MCP、OPS 30 分钟限时只读提权 | 图 07, 12, 14, 15, 31, 33, 35, 40, 41 |
+| [07 · UX → 规则引擎 → 数据模型双向校验矩阵](07-ux-to-data-model-traceability.md) | 架构 / 全栈 | 从手册与双端 UI（42 张真实交互截图）反推校验 82 张表 PostgreSQL DDL、`SUPERSEDED` GiST 约束、实验室复检扣回与 Phase-2 增量建议 | — |
 
 ## 2. 按身份快速上手路径
 
 - **我是设备原厂（OEM）业务人员**：先读 [第 01 章](01-getting-started-and-roles.md) 了解权限与 AI 铁律 → 理赔团队读 [第 03 章](03-warranty-adjudication-and-exceptions.md)，渠道团队读 [第 02 章](02-oem-channel-and-rebates.md)，工程团队读 [第 04 章](04-engineering-bom-and-3d-twin.md)，财务与 RMA 团队读 [第 06 章](06-finance-rma-subrogation-and-governance.md)。
 - **我是授权经销商（Dealer）或一线技师**：读 [第 05 章](05-dealer-and-mobile-field-ops.md)（含桌面端 P5/P7/P12 与移动端 P6/EU 全套操作与离线异常处理）。
 - **我是租户 IT、系统架构师或 AI Agent 开发者**：先读 [第 01 章](01-getting-started-and-roles.md) 与 [第 06 章](06-finance-rma-subrogation-and-governance.md) 的 P9 / AGT / OPS 安全边界，再查阅 [第 07 章](07-ux-to-data-model-traceability.md) 的 UX→DDL 全链路追踪表。
+
+## 2.1 离线单文件审阅版（HTML & PDF）
+
+面向管理层、业务评审与离线传阅，全册 8 篇章节与 42 张实机中文截图已编译打包为独立单文件审阅版：
+- **交互式离线单文件 HTML（带侧边目录与打印样式）**：[`dist/FieldTwin-用户手册-审阅版.html`](dist/FieldTwin-用户手册-审阅版.html)
+- **A4 高清分页审阅版 PDF**：[`dist/FieldTwin-用户手册-审阅版.pdf`](dist/FieldTwin-用户手册-审阅版.pdf)
 
 ## 3. 核心术语红线速查
 

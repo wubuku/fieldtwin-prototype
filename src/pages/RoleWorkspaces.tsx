@@ -82,7 +82,7 @@ export const ChannelManagerView: React.FC = () => {
       name: DEALER_CONTEXT.dealerName,
       region: 'AB / NE BC',
       geoCode: 'CA-AB-NEBC → CA-AB + CA-BC-NE',
-      version: `${DEALER_CONTEXT.agreementId} v2.1`,
+      version: agreementState === 'ACTIVE' ? `${DEALER_CONTEXT.agreementId} v2.2 (ACTIVE)` : `${DEALER_CONTEXT.agreementId} v2.1`,
       ytdNet: formatCadWhole(powerHausNetCad, false),
       quota: formatCadWhole(ANNUAL_EXCLUSIVITY_QUOTA_CAD, false),
       pct: powerHausQuotaPct,
@@ -187,12 +187,12 @@ export const ChannelManagerView: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             {agreementState === 'DRAFT' && (
-              <Button size="sm" variant="secondary" onClick={() => setAgreementState('PROVENANCE_VERIFIED')}>
+              <Button size="sm" variant="secondary" data-testid="p2-verify-provenance-btn" onClick={() => setAgreementState('PROVENANCE_VERIFIED')}>
                 {isZh ? '1. 核验条款溯源' : '1. Verify Provenance'}
               </Button>
             )}
             {agreementState === 'PROVENANCE_VERIFIED' && (
-              <Button size="sm" onClick={() => setAgreementState('ACTIVE')}>
+              <Button size="sm" data-testid="p2-activate-btn" onClick={() => setAgreementState('ACTIVE')}>
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {isZh ? '2. 人工签批激活 (ACTIVE)' : '2. Sign Off & Activate'}
               </Button>
@@ -206,6 +206,46 @@ export const ChannelManagerView: React.FC = () => {
           </div>
         </div>
       </Card>
+
+      {agreementState === 'ACTIVE' && (
+        <Card className="mb-5 border-hairline bg-well/55 p-4" data-testid="p2-superseded-snapshot-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Lock className="h-3.5 w-3.5 text-slate-muted" />
+              <span className="font-mono text-xs font-semibold text-ink">AGR-CA-2026-PH01 v2.1</span>
+              <Badge tone="neutral">SUPERSEDED</Badge>
+              <Badge tone="neutral">{isZh ? '只读历史快照 · READ-ONLY' : 'READ-ONLY SNAPSHOT'}</Badge>
+            </div>
+            <span className="font-mono text-[10px] text-slate-muted">
+              EXCLUDE USING gist · row_version=3 (LOCKED) · activated_by=P2_MCHEN
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
+            <div className="rounded-[6px] border border-hairline bg-canvas p-3">
+              <div className="flex items-center justify-between font-mono text-[10px] text-slate-muted">
+                <span>{isZh ? '已归档切片（v2.1 · SUPERSEDED）' : 'Archived Slice (v2.1 · SUPERSEDED)'}</span>
+                <span>2026-01-01 → 2026-12-28</span>
+              </div>
+              <p className="mt-1.5 text-slate-muted">
+                {isZh
+                  ? '原极寒覆写上限 +0.6h / $142.50 CAD 已冻结只读。所有 2026-12-28 前产生的历史工单（含 #WC-2026-0891）永久绑定 v2.1 快照，禁止跨版本覆写或删除。'
+                  : 'Prior cold-weather cap (+0.6h / $142.50 CAD) frozen read-only. Pre-cutoff claims (#WC-2026-0891) remain pinned to v2.1 permanently.'}
+              </p>
+            </div>
+            <div className="rounded-[6px] border border-moss/35 bg-moss-bg/40 p-3">
+              <div className="flex items-center justify-between font-mono text-[10px] text-moss">
+                <span>{isZh ? '当前生效切片（v2.2 · ACTIVE）' : 'Active Slice (v2.2 · ACTIVE)'}</span>
+                <span>2026-12-29 → 2027-12-31</span>
+              </div>
+              <p className="mt-1.5 text-ink">
+                {isZh
+                  ? '新极寒覆写上限 +0.8h / $250.00 CAD（P1 签批 · clause_provenance_json VERIFIED）。PostgreSQL GiST 排他约束保证同一协议时间窗零重叠。'
+                  : 'New cold-weather cap (+0.8h / $250.00 CAD, P1 sign-off, provenance VERIFIED). PostgreSQL GiST exclusion prevents overlapping active windows.'}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
@@ -1882,7 +1922,10 @@ export const RmaInspectorView: React.FC = () => {
         }
       />
       {clawbackCount > 0 && (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-crimson/30 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+        <div
+          className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-crimson/30 bg-crimson-bg px-4 py-2.5 text-xs text-crimson"
+          data-testid="p11-clawback-banner"
+        >
           <span className="flex items-center gap-2 font-medium">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             {isZh
@@ -1892,6 +1935,93 @@ export const RmaInspectorView: React.FC = () => {
           <span className="font-mono text-[10px] uppercase">return_items.inspection_status</span>
         </div>
       )}
+
+      {/* Interactive Lab Teardown & Re-Inspection Workflow (RMA-2026-4392) */}
+      <Card
+        className={cn(
+          'mb-4 p-4',
+          verdicts['RMA-2026-4392'] === 'NO_FAULT_FOUND'
+            ? 'border-amber-signal/50 bg-amber-tint/40'
+            : verdicts['RMA-2026-4392'] === 'VERIFIED_DEFECTIVE'
+              ? 'border-moss/40 bg-moss-bg/35'
+              : 'border-hairline bg-well/50',
+        )}
+        data-testid="p11-lab-reinspection-card"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-signal">
+                {isZh ? '实验室复检流转工单 · RMA-2026-4392 (KB-V3800-FR09)' : 'Lab Re-Inspection Bench · RMA-2026-4392 (KB-V3800-FR09)'}
+              </span>
+              <Badge
+                tone={
+                  verdicts['RMA-2026-4392'] === 'VERIFIED_DEFECTIVE'
+                    ? 'moss'
+                    : verdicts['RMA-2026-4392'] === 'NO_FAULT_FOUND'
+                      ? 'amber'
+                      : 'neutral'
+                }
+              >
+                {verdicts['RMA-2026-4392']}
+              </Badge>
+            </div>
+            <p className="text-xs text-ink">
+              {verdicts['RMA-2026-4392'] === 'INSPECTION_ON_HOLD'
+                ? isZh
+                  ? '台架保压实测：160 MPa 持续 30 min · 0 泄漏 · 轨压传感器阻值正常。待质检员下达最终拆解结论（INSPECTION_ON_HOLD → NO_FAULT_FOUND / VERIFIED_DEFECTIVE）。'
+                  : 'Bench test: 160 MPa hold 30 min · 0 leaks · rail sensor nominal. Ready for final lab disposition.'
+                : verdicts['RMA-2026-4392'] === 'NO_FAULT_FOUND'
+                  ? isZh
+                    ? '实验室复检判定无故障（NO_FAULT_FOUND）：已写入 inspected_by_user_login_id=P11_LAB_EDM、追加 return_statuses 审计流，并自动向财务（P3）排队生成 $1,450.00 CAD DEBIT_MEMO 扣回单。'
+                    : 'Lab teardown ruled NO_FAULT_FOUND: logged inspected_by_user_login_id=P11_LAB_EDM, appended return_statuses, and queued $1,450.00 CAD DEBIT_MEMO clawback to P3.'
+                  : isZh
+                    ? '实验室复检确认制造缺陷（VERIFIED_DEFECTIVE）：解除挂起，return_statuses 闭环为 RETURN_COMPLETED，放行 Kubota 代位追偿（SUB-KB-9921）结案。'
+                    : 'Lab teardown confirmed VERIFIED_DEFECTIVE: hold cleared, return_statuses closed as RETURN_COMPLETED, releasing SUB-KB-9921 recovery.'}
+            </p>
+            <p className="font-mono text-[10px] text-slate-muted">
+              {verdicts['RMA-2026-4392'] === 'INSPECTION_ON_HOLD'
+                ? 'return_items.row_version=1 · inspected_by_user_login_id=PENDING · trg_return_statuses_append_only'
+                : 'return_items.row_version=2 · inspected_by_user_login_id=P11_LAB_EDM · inspected_at=2026-12-29T19:45Z · trg_return_statuses_append_only'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {verdicts['RMA-2026-4392'] !== 'NO_FAULT_FOUND' && (
+              <Button
+                size="sm"
+                variant="amber"
+                data-testid="p11-lab-nff-btn"
+                onClick={() => setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'NO_FAULT_FOUND' }))}
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                {isZh ? '判定 NO_FAULT_FOUND（触发扣回）' : 'Rule NO_FAULT_FOUND (Clawback)'}
+              </Button>
+            )}
+            {verdicts['RMA-2026-4392'] !== 'VERIFIED_DEFECTIVE' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                data-testid="p11-lab-defective-btn"
+                onClick={() => setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'VERIFIED_DEFECTIVE' }))}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {isZh ? '判定 VERIFIED_DEFECTIVE' : 'Rule VERIFIED_DEFECTIVE'}
+              </Button>
+            )}
+            {verdicts['RMA-2026-4392'] !== 'INSPECTION_ON_HOLD' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'INSPECTION_ON_HOLD' }))}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {isZh ? '重置挂起' : 'Reset Hold'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+
       <Card className="overflow-hidden">
         <div className="divide-y divide-hairline">
           {cores.map((c) => {

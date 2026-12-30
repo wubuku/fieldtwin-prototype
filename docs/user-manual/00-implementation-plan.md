@@ -41,4 +41,30 @@
 - [x] **Batch 3**：UX 反推数据模型走查与必要补齐（核验 82 表 DDL、Schema v1.1.0、规则引擎字段与约束：20/21 已落地 + 登记 Phase-2 `platform_support_elevations` 平台控制面建议）。
 - [x] **Batch 4**：构建双端静态产物并在 Chromium 中运行真实交互截图脚本，捕获全部 20 张 Happy Path & Exception Path 中文截图至 `docs/user-manual/assets/` 并目视验收。
 - [x] **Batch 5**：编写完整用户手册（`README.md` + `01`–`07` 共 8 篇文档），逐节嵌入实机截图并更新 `docs/README.md`、`docs/文档索引.md`。
-- [x] **Batch 6**：全量验收（`typecheck / test` 28/28 PASS + 20/20 图片路径零断链检查）并提交干净的 Git Commit。
+- [x] **Batch 6**：全量验收（`typecheck / test` 28/28 PASS + 20/20 图片路径零断链检查）并提交干净的 Git Commit（`6e0536e`）。
+
+---
+
+## 4. Round 2 深度场景扩容（`cd18223` · 20 → 38 张实机截图）
+
+针对 Round 1 20 张截图覆盖广度仍不足的复盘，Round 2 完成了全量状态机深度补齐：
+- [x] **R2-1**：补齐第 6 种质保仿真模式 `late_submission`（R41 `30 天` 提交窗口超期 `45d > 30d` 拦截）、Q4 退货返利扣回仿真（`-$450K CREDIT_RETURN → DEBIT_MEMO CLAWBACK`）、P8 Kubota 三态代位追偿交互（`AWAITING_RECOVERY` / `RECOVERY_APPROVED` / `DISPUTED_REQUEST_CORE`）。
+- [x] **R2-2**：新增 18 张实机中文截图（`21`–`38`，总计 **38 张**），覆盖 3D 全屏爆炸图与 BOM 联动、P1/P2/P3/P5/P7/P8/P9/P10/P11/P12/EU/AGT/OPS 全部异常态与移动端 4 角色全流程。
+- [x] **R2-3**：全量文档同步嵌入并完成 `38/38` 零断链校验，提交 `cd18223` 推送至 `origin/main`。
+
+---
+
+## 5. Round 3 空杯深挖与审阅版打包（已完成 · 38 → 42 张实机截图 + 单文件 HTML/PDF）
+
+以空杯心态继续深挖协议切片只读归档、实验室复检扣回闭环与离线审阅分发体验：
+- [x] **R3-1（P2 激活 `ACTIVE` 后的历史快照只读态）**：当 P2 完成 `AGR-CA-2026-PH01 v2.2` 条款溯源核验并签批激活为 `ACTIVE` 后，看板中 PowerHaus 生效版本自动切换至 `v2.2 (ACTIVE)`，同时在界面内冻结展示 `v2.1` 的 `SUPERSEDED` 只读历史快照卡片（严格对应 V5.4 DDL `agreement_versions.status_id IN ('DRAFT','ACTIVE','SUPERSEDED')`、`EXCLUDE USING gist` 防时间窗重叠、`activated_by_user_login_id` 与 `row_version` 乐观锁）。
+- [x] **R3-2（P11 `NO_FAULT_FOUND` 实验室复检流转）**：在 `RmaInspectorView` 中为挂起复检的 `RMA-2026-4392`（Kubota 燃油导轨 `VENDOR_RETURN`）补齐交互式**实验室台架复检面板**（160 MPa 保压测试数据 + 一键流转 `INSPECTION_ON_HOLD → NO_FAULT_FOUND` 或 `VERIFIED_DEFECTIVE`），实时写入 `inspected_by_user_login_id`、`row_version`、`return_statuses` 只追加流水并驱动 P3 `DEBIT_MEMO` 扣回队列计数（`1 → 2 件`）。
+- [x] **R3-3（新增 4 张深度场景实机截图 `39`–`42`，总计 42 张）**：
+  - `39-desktop-p2-active-snapshot-readonly.png`：P2 激活 `v2.2 ACTIVE` 后的 `v2.1 SUPERSEDED` 只读归档快照态；
+  - `40-desktop-p11-lab-nofault-clawback.png`：P11 实验室复检流转 `NO_FAULT_FOUND` 并触发 2 件 `DEBIT_MEMO` 扣回；
+  - `41-desktop-p8-kubota-approved.png`：P8 Kubota 确认代位追偿赔付（`RECOVERY_APPROVED` 绿色闭环态，与图 33 争议态构成完整双态闭环）；
+  - `42-desktop-warranty-comeback-escalated.png`：P1 60 天 / 200 小时内重复返修命中（`FLAG_FOR_HUMAN_REVIEW` / `PENDING_HUMAN_REVIEW`）升级复核态。
+- [x] **R3-4（单文件带图 HTML & PDF 审阅版编译）**：将 `docs/user-manual/` 全部章节（`README.md` + `00`–`07`）与 42 张实机截图编译为：
+  - `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html`（离线单文件带侧边目录、打印样式与内联图，7.58 MB）；
+  - `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`（A4 分页高清审阅版 PDF，54 页，7.92 MB）。
+- [x] **R3-5（UX→DDL 全量核验、42/42 断链检查、Commit & Push）**：同步更新 `02/03/06/07/README.md/docs/README.md/docs/文档索引.md`，运行 `typecheck + test (28/28)`，校验 `42/42` 零断链，提交并推送至 `origin/main`。

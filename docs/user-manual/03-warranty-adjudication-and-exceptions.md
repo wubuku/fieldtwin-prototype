@@ -60,7 +60,7 @@
 | **正常基线** | 双维在保、证据齐全、SRT 封顶 | `AUTO_APPROVED` / 一线可签批 | 生成结算单并推送 P3 账本 |
 | **极寒缺气象日志** | 申请 `EX_COLD_WEATHER_EXTRACTION` 额外工时，但缺少 `WEATHER_LOG` | 例外门禁 `3/4` 未通过，`eligible=false`，拒绝覆写（`override_delta = $0`） | 保持基础 SRT 核定额，提示经销商补传气象局温度证明 |
 | **在库超 6 月宽限** | `stock_wait_months > 6.0` | 触发出厂日起算倒扣，校验日历时钟是否超期 | 超期则转入 `AUTO_REJECTED` 并附精确超期天数 |
-| **30 天返修复发** | 同一 `FixedAsset` + 同一 `Product` 30 天内重复索赔 | 触发 `COMEBACK_REPEAT_FAILURE` 风险标记 | 强制升级至 **P10 质保总监** 人工复核，禁止一线直批 |
+| **60d/200h 返修命中** | 同一 `FixedAsset` + 同一 `Product` 60 天 / 200 小时内重复索赔 | 触发 `FLAG_FOR_HUMAN_REVIEW` / `PENDING_HUMAN_REVIEW` 风险标记 | 强制升级人工复核，禁止一线自动核准 |
 | **申诉达 1/1 上限** | 单据已使用 1 次申诉额度后再次提交申诉 | 触发 `MAX_APPEAL_COUNT_EXCEEDED` 硬拦截 | 拒绝再次进入 `APPEALED` 状态，维持终审结论 |
 | **R41 迟报拦截 (`45d > 30d`)** | `days_since_repair_completion (45) > claim_submission_window_days (30)` | Fail-Closed 触发 `PENDING_HUMAN_REVIEW`，禁止自动核准 | 阻断自动放款，强制转交人工复核是否具备不可抗力迟报理由 |
 
@@ -69,6 +69,9 @@
 
 ![P1 质保理赔异常路径：R41 迟报 45 天超出 30 天窗口被 Fail-Closed 拦截](./assets/28-desktop-warranty-late-submission-blocked.png)
 *图 3-7：切换至「迟报 45d > 30d」异常场景后，引擎依据 `claim_submission_window_days = 30` 执行 Fail-Closed 拦截，强制转入 `PENDING_HUMAN_REVIEW` 人工复核。*
+
+![P1 质保理赔异常路径：60 天 / 200 小时内重复返修命中触发升级复核](./assets/42-desktop-warranty-comeback-escalated.png)
+*图 3-7a：切换至「60d/200h 返修命中」异常场景后，引擎检索到距上次同部件理赔 `WC-2026-0712` 仅 `38 天 / 145h`（`≤ 60 天 / 200h`），立即触发 `FLAG_FOR_HUMAN_REVIEW` 拦截并转入 `PENDING_HUMAN_REVIEW`，强制升级复核以防重复换件或安装质量隐患。*
 
 ## 3.4 15 天申诉窗口与 `APPEALED` 单次申诉机制
 

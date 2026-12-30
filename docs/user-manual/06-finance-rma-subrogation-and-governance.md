@@ -31,7 +31,12 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 - **职责分离（SoD）**：P11 严守 `NO PRICING` 隔离，仅提交物理质检结论，无权直接修改财务赔付金额。
 
 ![P11 仓库与 RMA 质检员双向退件验真工作台](./assets/12-desktop-p11-rma-clawback.png)
-*图 6-3：P11 双向 RMA 质检工作台，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
+*图 6-3：P11 双向 RMA 质检工作台基线态，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
+
+- **实验室复检流转（`INSPECTION_ON_HOLD → NO_FAULT_FOUND` 异常路径）**：针对挂起复检的 `RMA-2026-4392`（Kubota 燃油导轨 `VENDOR_RETURN`），质检员在页面上方的「实验室复检流转工单」查看台架 `160 MPa / 30 min · 0 泄漏` 实测数据后，点击 **「判定 `NO_FAULT_FOUND`（触发扣回）」**，系统强制写入 `inspected_by_user_login_id = P11_LAB_EDM` 与 `inspected_at`（满足 DDL 非空约束）、推进 `return_items.row_version = 2`、追加不可变 `return_statuses` 审计流水（受 `trg_return_statuses_append_only` 保护），并将顶部红色扣回横幅实时递增为 **「2 件异常旧件已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列」**。
+
+![P11 实验室复检流转 NO_FAULT_FOUND 并递增 DEBIT_MEMO 扣回队列](./assets/40-desktop-p11-lab-nofault-clawback.png)
+*图 6-3a：P11 实验室复检流转完成态——`RMA-2026-4392` 从 `INSPECTION_ON_HOLD` 跃迁为 `NO_FAULT_FOUND`，写入 `P11_LAB_EDM` 与 `row_version=2`，顶部自动更新为 2 件异常旧件排队生成 `DEBIT_MEMO` 扣回单。*
 
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
@@ -40,8 +45,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 - **脱敏边界（`NO PRICING` + `OEM_INTERNAL` 隔离）**：向 P8 导出的追偿包（含 3D 定位、小时表照片、序列号与 `VENDOR_RETURN` RMA 运单）自动剥离终端租赁客户身份、经销商商业折扣以及标注为 `OEM_INTERNAL` 的原厂内部审校批注，保障商业机密不外泄。
 - **三态追偿交互流转**：Kubota 追偿审核员可在门户内对每笔追偿单执行 **`待追偿 (AWAITING_RECOVERY)` → `核准追偿赔付 (RECOVERY_APPROVED)`** 或 **异常路径：`提出争议 · 要求寄回旧件 (DISPUTED_REQUEST_CORE)`**，触发 `VENDOR_RETURN`（如 `RMA-2026-4392`）强制回寄核心旧件至 Kubota 实验室。
 
-![P8 一级配套原厂脱敏追偿门户与三态操作栏](./assets/33-desktop-p8-kubota-subrogation.png)
-*图 6-4：P8 一级配套原厂（Kubota）脱敏追偿门户，展示严格的 `NO PRICING` / 终端客户屏蔽边界，以及「核准追偿赔付 / 提出争议要求寄回旧件」交互操作栏。*
+![P8 一级配套原厂脱敏追偿门户：确认代位追偿赔付（Happy Path）](./assets/41-desktop-p8-kubota-approved.png)
+*图 6-4a：P8 一级配套原厂（Kubota）Happy Path——点击「确认追偿赔付」后进入 `RECOVERY_APPROVED` 绿色闭环态，自动通知主机厂财务（P3）核销应收追偿单，全程保持 `NO PRICING` 与终端客户屏蔽边界。*
+
+![P8 一级配套原厂脱敏追偿门户：争议并要求寄回旧件（Exception Path）](./assets/33-desktop-p8-kubota-subrogation.png)
+*图 6-4b：P8 一级配套原厂（Kubota）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态，自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
 
 ## 6.4 P9 租户 IT 治理：`FORCE RLS` 与外协账号即时熔断
 

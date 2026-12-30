@@ -9,7 +9,10 @@
 
 1. **`DRAFT`（AI 代做草案）**：由 AGT 系统主体或外部 MCP Agent 解析合同 PDF 生成结构化规则 JSON（Schema `v1.1.0`），每条变更必须附带 `clause_provenance_json`（PDF 页码、条款编号、原文逐字引文与 OCR 置信度）。此阶段禁止参与任何返利或理赔计算。
 2. **`PROVENANCE_VERIFIED`（条款溯源已核验）**：P2 渠道经理在「渠道配额预警」工作台点击 **「1. 核验条款溯源」**，人工比对 PDF 原文与编译后的 JSON 阈值，系统写入 `reviewed_by_user_login_id` 审计印记。
-3. **`ACTIVE`（人工签批生效）**：溯源核验通过后，点击 **「2. 人工签批激活 (ACTIVE)」**，协议正式切换为生效切片，同时前序版本自动归档为只读历史快照。
+3. **`ACTIVE`（人工签批生效）与 `SUPERSEDED` 只读历史快照归档**：溯源核验通过后，点击 **「2. 人工签批激活 (ACTIVE)」**，协议正式切换为 `v2.2 (ACTIVE)` 生效切片（`row_version = 4`），PowerHaus 看板生效版本实时刷新为 `AGR-CA-2026-PH01 v2.2 (ACTIVE)`；同时前序版本 `v2.1` 自动归档为 **`SUPERSEDED` 只读历史快照卡片**（`row_version = 3 (LOCKED)`，受 PostgreSQL `EXCLUDE USING gist` 排他约束保证同一协议时间窗 `2026-01-01 → 2026-12-28` 与 `2026-12-29 → 2027-12-31` 零重叠），确保 2026-12-28 前产生的历史工单（含 `#WC-2026-0891`）永久锁定 `v2.1` 切片而不受新版本回溯篡改。
+
+![P2 激活 v2.2 ACTIVE 后的 v2.1 SUPERSEDED 只读历史快照](./assets/39-desktop-p2-active-snapshot-readonly.png)
+*图 2-1a：P2 完成条款溯源核验并人工签批激活 `AGR-CA-2026-PH01 v2.2` 后，系统自动冻结展示 `v2.1 SUPERSEDED · 只读历史快照`（标注 `EXCLUDE USING gist`、`row_version=3 (LOCKED)` 与新旧极寒覆写上限差异），并将看板中 PowerHaus 当前生效版本切换为 `v2.2 (ACTIVE)`。*
 
 ### 异常路径：AI 尝试绕过人工直接激活协议
 - 若内置或外部 Agent 调用 `fieldtwin_prepare_agreement_draft_diff` 时传入 `requested_status: "ACTIVE"`，确定性引擎直接抛出 `FORBIDDEN_DIRECT_ACTIVATION`，拒绝落库并记录审计日志（见第 01 章图 1-2）。

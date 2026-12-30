@@ -3094,6 +3094,7 @@ export const DealerExecView: React.FC = () => {
   const [extraUnits, setExtraUnits] = React.useState<0 | 2 | 4>(0);
   const [renewalReviewOpen, setRenewalReviewOpen] = React.useState(false);
   const [renewalStatus, setRenewalStatus] = React.useState<'PENDING_DEALER_REVIEW' | 'DEALER_COUNTERSIGNED' | 'AMENDMENT_REQUESTED'>('PENDING_DEALER_REVIEW');
+  const [fsbAckStatus, setFsbAckStatus] = React.useState<'PENDING_ACK' | 'ACKNOWLEDGED_SCHEDULED'>('PENDING_ACK');
   const baseNetYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
   const netYtdCad = baseNetYtdCad + extraUnits * 42_500;
   const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
@@ -3191,6 +3192,65 @@ export const DealerExecView: React.FC = () => {
           </p>
         </div>
       )}
+
+      {/* Round 27: Dealer FSB/Recall Campaign Acknowledgment & In-Custody Equipment Pool Remediation */}
+      <Card className="mb-5 p-4" data-testid="p7-fsb-campaign-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                FSB-2026-014 · LOT-KB-2026-Q3-088 · {isZh ? '经销商召回活动确认与在管设备池整改跟踪' : 'Dealer FSB Campaign Acknowledgment & In-Custody Equipment Pool Remediation'}
+              </span>
+              <Badge tone={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED' ? 'moss' : 'amber'} data-testid="p7-fsb-status">
+                {fsbAckStatus}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '收到 OEM 批次召回通告：PowerHaus 在管设备池中共有 14 台受影响机组（Kubota 燃油导轨批次缺陷），其中 3 台已超保机组仍按 recall_bypass_warranty_expiry=true 纳入免费整改。'
+                : 'OEM recall bulletin received: 14 affected units in PowerHaus in-custody equipment pool (Kubota fuel rail lot defect), including 3 out-of-warranty units still covered via recall_bypass_warranty_expiry=true.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED' ? 'secondary' : 'primary'}
+              disabled={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED'}
+              onClick={() => setFsbAckStatus('ACKNOWLEDGED_SCHEDULED')}
+              data-testid="p7-fsb-ack-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED'
+                ? isZh ? '已确认并排期 · ACKNOWLEDGED_SCHEDULED' : 'Acknowledged & Scheduled'
+                : isZh ? '确认通告并排期现场整改' : 'Acknowledge & Schedule Campaign'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={fsbAckStatus === 'PENDING_ACK'}
+              onClick={() => setFsbAckStatus('PENDING_ACK')}
+              data-testid="p7-fsb-reset-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {isZh ? '重置演示' : 'Reset'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">bulletin = FSB-2026-014 · lot = LOT-KB-2026-Q3-088</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">affected_units = 14 · in_custody_units = 14</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-amber-signal">out_of_warranty_units = 3 · recall_bypass_warranty_expiry=true</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-moss">dealer_ack_required = true · scope = POWERHAUS_EQUIPMENT_POOL</div>
+        </div>
+        {fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED' && (
+          <div
+            className="mt-3 rounded-[6px] border border-moss/35 bg-moss-bg/50 px-3 py-2 font-mono text-[10px] text-moss"
+            data-testid="p7-fsb-ack-result"
+          >
+            dealer_acknowledged_by=P7_POWERHAUS · field_campaign_scheduled=2027-01-05 · completion_tracker=PENDING_FIELD_ACK · append_only=true
+          </div>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="flex flex-col justify-between border-amber-signal/40 bg-amber-signal/5 p-6 lg:col-span-7">
@@ -3959,6 +4019,7 @@ export const WarrantyDirectorView: React.FC = () => {
   const [appealVerdict, setAppealVerdict] = React.useState<'APPEALED' | 'UPHELD_REJECTED' | 'OVERTURNED_APPROVED'>('APPEALED');
   const [recallEscalatedToP4, setRecallEscalatedToP4] = React.useState(false);
   const [goodwillSplitOpen, setGoodwillSplitOpen] = React.useState(false);
+  const [complianceHoldStatus, setComplianceHoldStatus] = React.useState<'MONITORING' | 'COMPLIANCE_HOLD' | 'CLEARED'>('MONITORING');
 
   return (
     <div>
@@ -4013,6 +4074,72 @@ export const WarrantyDirectorView: React.FC = () => {
           </div>
         }
       />
+      <Card
+        className={cn(
+          'mb-4 p-4',
+          complianceHoldStatus === 'COMPLIANCE_HOLD'
+            ? 'border-crimson/40 bg-crimson-bg/25'
+            : complianceHoldStatus === 'CLEARED'
+              ? 'border-moss/35 bg-moss-bg/35'
+              : 'border-amber-signal/35 bg-amber-tint/30',
+        )}
+        data-testid="p10-compliance-hold-card"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                AUDIT-2026-0419 · {isZh ? '经销商合规冻结与舞弊审计调查' : 'Dealer Compliance Hold & Fraud Audit Investigation'}
+              </span>
+              <Badge
+                tone={complianceHoldStatus === 'COMPLIANCE_HOLD' ? 'crimson' : complianceHoldStatus === 'CLEARED' ? 'moss' : 'amber'}
+                data-testid="p10-compliance-status"
+              >
+                {complianceHoldStatus}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '由重复 SN_MISMATCH / NON_OEM_PART 异常触发（2 次序列号调包 + 1 次非原厂件）：冻结贷项单自动放款并强制转入四眼合规审计。'
+                : 'Triggered by repeated SN_MISMATCH / NON_OEM_PART anomalies (2 serial swaps + 1 non-OEM part): pauses auto-disbursement of credit memos and forces four-eyes audit.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={complianceHoldStatus === 'COMPLIANCE_HOLD' ? 'secondary' : 'danger'}
+              disabled={complianceHoldStatus === 'COMPLIANCE_HOLD'}
+              onClick={() => setComplianceHoldStatus('COMPLIANCE_HOLD')}
+              data-testid="p10-compliance-hold-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {complianceHoldStatus === 'COMPLIANCE_HOLD'
+                ? isZh ? '合规冻结生效中' : 'Compliance Hold Active'
+                : isZh ? '下达合规冻结' : 'Place Compliance Hold'}
+            </Button>
+            <Button
+              size="sm"
+              variant={complianceHoldStatus === 'CLEARED' ? 'secondary' : 'primary'}
+              disabled={complianceHoldStatus === 'CLEARED' || complianceHoldStatus === 'MONITORING'}
+              onClick={() => setComplianceHoldStatus('CLEARED')}
+              data-testid="p10-compliance-clear-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '解除冻结（审计通过）' : 'Clear Hold (Audit Passed)'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">case_id = AUDIT-2026-0419 · anomalies = SN_MISMATCH×2 + NON_OEM_PART×1</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-crimson">
+            credit_memo_auto_disbursement = {complianceHoldStatus === 'COMPLIANCE_HOLD' ? 'PAUSED' : complianceHoldStatus === 'CLEARED' ? 'RESUMED' : 'MONITORING'}
+          </div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">requires_four_eyes_audit = {complianceHoldStatus === 'COMPLIANCE_HOLD' ? 'true' : 'false'}</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-moss">
+            {complianceHoldStatus === 'CLEARED' ? 'audit_reviewed_by=P10_CBENNETT · append_only=true' : 'audit_queue = P10_COMPLIANCE'}
+          </div>
+        </div>
+      </Card>
       {selfApprovalBlocked && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
           <span className="font-medium">
@@ -4185,6 +4312,7 @@ export const RmaInspectorView: React.FC = () => {
   });
   const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
   const [shipmentRouteOpen, setShipmentRouteOpen] = React.useState(false);
+  const [dockStatus, setDockStatus] = React.useState<'RECEIVING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('RECEIVING');
 
   const cores = [
     {
@@ -4281,6 +4409,84 @@ export const RmaInspectorView: React.FC = () => {
           </div>
         }
       />
+      <Card
+        className={cn(
+          'mb-4 p-4',
+          dockStatus === 'SN_MISMATCH_BLOCKED'
+            ? 'border-crimson/40 bg-crimson-bg/25'
+            : dockStatus === 'HAZMAT_QUARANTINE'
+              ? 'border-amber-signal/45 bg-amber-tint/35'
+              : 'border-hairline bg-well/45',
+        )}
+        data-testid="p11-dock-quarantine-card"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                DOCK-SCAN-2026-0419 · {isZh ? '收货码头序列号比对与危废/油污隔离' : 'Dock Serial-Mismatch Trap & Hazmat/Oil-Contaminated Quarantine'}
+              </span>
+              <Badge
+                tone={dockStatus === 'SN_MISMATCH_BLOCKED' ? 'crimson' : dockStatus === 'HAZMAT_QUARANTINE' ? 'amber' : 'neutral'}
+                data-testid="p11-dock-status"
+              >
+                {dockStatus}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '收货口扫码核对：工单申报序列号与旧件铭牌不一致时拦截入库；发现油污/危废泄漏时强制转入隔离仓 BIN-HAZ-04 并生成隔离单。'
+                : 'Dock scan verification: blocks receipt when manifest serial mismatches nameplate; routes oil/hazmat leakage to containment bin BIN-HAZ-04 with quarantine record.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={dockStatus === 'SN_MISMATCH_BLOCKED' ? 'secondary' : 'danger'}
+              disabled={dockStatus === 'SN_MISMATCH_BLOCKED'}
+              onClick={() => setDockStatus('SN_MISMATCH_BLOCKED')}
+              data-testid="p11-dock-sn-mismatch-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '拦截序列号不符' : 'Block Serial Mismatch'}
+            </Button>
+            <Button
+              size="sm"
+              variant={dockStatus === 'HAZMAT_QUARANTINE' ? 'secondary' : 'amber'}
+              disabled={dockStatus === 'HAZMAT_QUARANTINE'}
+              onClick={() => setDockStatus('HAZMAT_QUARANTINE')}
+              data-testid="p11-dock-hazmat-btn"
+            >
+              <Package className="h-3.5 w-3.5" />
+              {isZh ? '转入危废隔离仓' : 'Quarantine Hazmat Bin'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">manifest_serial = PH-G100-2024-88412</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-crimson">scanned_nameplate = PH-G100-2023-77105</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">containment_bin = BIN-HAZ-04</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-amber-signal">quarantine_record = QR-2026-0118</div>
+        </div>
+        {dockStatus !== 'RECEIVING' && (
+          <div
+            className={cn(
+              'mt-3 rounded-[6px] border px-3 py-2 font-mono text-[10px]',
+              dockStatus === 'SN_MISMATCH_BLOCKED'
+                ? 'border-crimson/35 bg-crimson-bg/50 text-crimson'
+                : 'border-amber-signal/40 bg-amber-tint/50 text-amber-signal',
+            )}
+            data-testid="p11-dock-result"
+          >
+            {dockStatus === 'SN_MISMATCH_BLOCKED'
+              ? 'serial_match=false · SN_MISMATCH_BLOCKED · dock_receipt=REJECTED · return_statuses append SN_MISMATCH_HOLD'
+              : 'oil_contaminated=true · HAZMAT_QUARANTINE · bin=BIN-HAZ-04 · record=QR-2026-0118 · hazmat_handling_required=true'}
+          </div>
+        )}
+        <p className="mt-2 font-mono text-[10px] text-slate-muted">
+          NO PRICING · {isZh ? 'P11 仅显示序列号、隔离仓与单据编号，不出现任何金额' : 'P11 shows serials, quarantine bin & document IDs only — zero monetary amounts'}
+        </p>
+      </Card>
       {clawbackCount > 0 && (
         <div
           className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-crimson/30 bg-crimson-bg px-4 py-2.5 text-xs text-crimson"
@@ -4566,6 +4772,15 @@ export const DealerFinancePartsView: React.FC = () => {
   const [disputeReason, setDisputeReason] = React.useState<'RMA_DELIVERY_PROOF' | 'CORE_RETEST' | null>(null);
   const [disputeNote, setDisputeNote] = React.useState('');
   const [disputeSubmitted, setDisputeSubmitted] = React.useState(false);
+  const [aogDispatched, setAogDispatched] = React.useState(false);
+  const [coreRefundPending, setCoreRefundPending] = React.useState(false);
+  const coreBackorderStatus = aogDispatched && coreRefundPending
+    ? 'DISPATCHED_AOG · CORE_REFUND_PENDING_RMA'
+    : aogDispatched
+      ? 'DISPATCHED_AOG'
+      : coreRefundPending
+        ? 'CORE_REFUND_PENDING_RMA'
+        : 'PENDING';
   const currentStockCad = (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad) - (variancePosted ? 1_610 : 0);
   const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
   const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
@@ -4697,6 +4912,65 @@ export const DealerFinancePartsView: React.FC = () => {
           </div>
         }
       />
+      <Card
+        className={cn(
+          'mb-4 p-4',
+          aogDispatched || coreRefundPending ? 'border-moss/35 bg-moss-bg/30' : 'border-amber-signal/35 bg-amber-tint/30',
+        )}
+        data-testid="p12-core-backorder-card"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                {isZh
+                  ? '旧件押金退款台账与 AOG 停工缺货紧急跨仓调拨'
+                  : 'Core Deposit Refund Ledger & Rig-Down AOG Emergency Inter-Warehouse Transfer'}
+              </span>
+              <Badge tone={aogDispatched || coreRefundPending ? 'moss' : 'amber'} data-testid="p12-core-backorder-status">
+                {coreBackorderStatus}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '再制造旧件押金 $1,200 CAD（关联 RMA-2026-0318）待验收退款；同时处理井场停工（AOG）缺货紧急跨仓调拨 WH-CALGARY → WH-FT-MCMURRAY（TRF-2026-0814）。'
+                : 'Remanufactured core deposit $1,200 CAD (linked to RMA-2026-0318) awaits inspection refund; handle AOG rig-down backorder emergency transfer WH-CALGARY → WH-FT-MCMURRAY (TRF-2026-0814).'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={aogDispatched ? 'secondary' : 'danger'}
+              disabled={aogDispatched}
+              onClick={() => setAogDispatched(true)}
+              data-testid="p12-emergency-transfer-btn"
+            >
+              <Package className="h-3.5 w-3.5" />
+              {aogDispatched
+                ? isZh ? 'AOG 紧急调拨已发运' : 'AOG Dispatch Posted'
+                : isZh ? '发起 AOG 紧急调拨' : 'Dispatch AOG Emergency Transfer'}
+            </Button>
+            <Button
+              size="sm"
+              variant={coreRefundPending ? 'secondary' : 'primary'}
+              disabled={coreRefundPending}
+              onClick={() => setCoreRefundPending(true)}
+              data-testid="p12-core-refund-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {coreRefundPending
+                ? isZh ? '押金退款待 RMA 关闭' : 'Core Refund Pending RMA'
+                : isZh ? '登记旧件押金退款' : 'Log Core Deposit Refund'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">core_deposit = $1,200 CAD · linked_rma = RMA-2026-0318</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">backorder_class = AOG_RIG_DOWN · facility_route = WH-CALGARY → WH-FT-MCMURRAY</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">transfer_no = TRF-2026-0814 · transfer_status = {aogDispatched ? 'DISPATCHED_AOG' : 'BACKORDER_PENDING'}</div>
+          <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-moss">core_refund_status = {coreRefundPending ? 'CORE_REFUND_PENDING_RMA' : 'AWAITING_RMA_CLOSE'}</div>
+        </div>
+      </Card>
       {(transferPosted || variancePosted) && (
         <div className="mb-4 space-y-2">
           {transferPosted && (

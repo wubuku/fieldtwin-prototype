@@ -86,6 +86,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P11 双向 RMA 多段物流路由追踪面板且严格隐藏金额](./assets/145-desktop-p11-rma-multi-leg-shipment-route.png)
 *图 6-3d：P11 多段 RMA 物理物流追踪——展示 `shipment_route_segments` 三段承运状态与 `shipment_items` 件数/毛重校验，严守 `NO PRICING` 隔离。*
 
+- **收货码头序列号不符拦截与危废/油污旧件隔离（`DOCK-SCAN-2026-0419 · SN_MISMATCH_BLOCKED / HAZMAT_QUARANTINE` Exception Path）**：在桌面端 RMA 收货码头环节，质检员扫码比对发运清单序列号（`PH-G100-2024-88412`）与实收铭牌（`PH-G100-2023-77105`），发现不符时可一键触发 **`SN_MISMATCH_BLOCKED`** 拦截入库（与移动端 P11 扫码齐平）；若返厂旧件存在机油泄漏或蓄电池危废风险，点击 **「转入危废隔离仓」** 即刻转入隔离库位 **`BIN-HAZ-04`** 并生成隔离记录 **`QR-2026-0118 (HAZMAT_QUARANTINE)`**，全程严格遵循 **`NO PRICING`**（0 个金额符号）。
+
+![P11 桌面端收货码头序列号比对与危废油污隔离仓 BIN-HAZ-04 视图（NO PRICING）](./assets/170-desktop-p11-dock-sn-mismatch-hazmat.png)
+*图 6-3e：P11 收货码头危废隔离与序列号比对 Exception Path——展示 `DOCK-SCAN-2026-0419` 序列号核对与 `HAZMAT_QUARANTINE (BIN-HAZ-04 · QR-2026-0118)`，严守 `NO PRICING`。*
+
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
 当故障件属于外购核心总成（如 Kubota 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：

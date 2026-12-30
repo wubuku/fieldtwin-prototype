@@ -58,6 +58,8 @@ const App: React.FC = () => {
   const [euPdiSigned, setEuPdiSigned] = React.useState(true);
   const [euPdiReceiptSigned, setEuPdiReceiptSigned] = React.useState(false);
   const [euDispatched, setEuDispatched] = React.useState(false);
+  const [euTicketStatus, setEuTicketStatus] = React.useState<'DISPATCHED' | 'EN_ROUTE' | 'ON_SITE' | 'QUEUED_OFFLINE' | 'SYNCED_DISPATCHED'>('DISPATCHED');
+  const [euOfflineMode, setEuOfflineMode] = React.useState(false);
   const [rmaVerdict, setRmaVerdict] = React.useState<MobileRmaVerdict>('VERIFIED_DEFECTIVE');
   const [tab, setTab] = React.useState<TabId>('capture');
   const [networkMode, setNetworkMode] = React.useState<'offline' | 'lte' | 'wifi'>('offline');
@@ -675,6 +677,114 @@ const App: React.FC = () => {
                     : isZh
                       ? 'NO PRICING：仅暴露在保时钟与维保履历，不展示任何经销采购价、返利阶梯或内部核赔规则。'
                       : 'NO PRICING: warranty clock & PM history only; zero commercial pricing exposed.'}
+                </p>
+              </section>
+              <section
+                className="space-y-2.5 rounded-[12px] border border-hairline bg-paper p-4"
+                data-testid="mobile-eu-ticket-card"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                      {isZh ? '停机报修工单进度 · 离线井场兜底' : 'Service Ticket Status Timeline · Offline Wellsite Fallback'}
+                    </div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-ink">#WO-2026-9914</div>
+                  </div>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                      euTicketStatus === 'SYNCED_DISPATCHED'
+                        ? 'bg-moss-bg text-moss'
+                        : euTicketStatus === 'QUEUED_OFFLINE'
+                          ? 'bg-amber-tint text-amber-signal'
+                          : 'bg-well text-ink'
+                    }`}
+                    data-testid="mobile-eu-ticket-status"
+                  >
+                    {euTicketStatus}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 font-mono text-[9px]">
+                  {([
+                    { key: 'DISPATCHED' as const, zh: '已派单', en: 'Dispatched' },
+                    { key: 'EN_ROUTE' as const, zh: '途中', en: 'En Route' },
+                    { key: 'ON_SITE' as const, zh: '到场', en: 'On Site' },
+                  ]).map((stage, idx) => {
+                    const active =
+                      euTicketStatus === 'SYNCED_DISPATCHED' || euTicketStatus === 'QUEUED_OFFLINE'
+                        ? stage.key === 'DISPATCHED'
+                        : euTicketStatus === stage.key;
+                    return (
+                      <div
+                        key={stage.key}
+                        className={`rounded-[6px] border px-2 py-1.5 text-center font-semibold ${
+                          active
+                            ? 'border-rail bg-rail text-white'
+                            : 'border-hairline bg-canvas text-slate-muted'
+                        }`}
+                      >
+                        <div>{idx + 1}. {stage.key}</div>
+                        <div className="mt-0.5 font-normal">{isZh ? stage.zh : stage.en}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="rounded-[6px] border border-amber-signal/35 bg-amber-tint/45 px-2.5 py-2 font-mono text-[10px] text-ink">
+                  {euOfflineMode
+                    ? isZh
+                      ? '当前：弱网 / 无信号（离线井场模式）· 工单可本地暂存待联网同步'
+                      : 'Now: weak / no signal (offline wellsite mode) — ticket can queue locally for later sync'
+                    : euTicketStatus === 'QUEUED_OFFLINE'
+                      ? isZh
+                        ? '当前：信号已恢复 · 本地离线工单待同步'
+                        : 'Now: signal restored — local offline ticket awaiting sync'
+                      : euTicketStatus === 'SYNCED_DISPATCHED'
+                        ? isZh
+                          ? '当前：离线工单已联网同步 · SYNCED_DISPATCHED'
+                          : 'Now: offline ticket synced online — SYNCED_DISPATCHED'
+                        : isZh
+                          ? '当前：在线 · 可模拟弱网/无信号触发离线队列兜底'
+                          : 'Now: online — simulate weak/no signal to exercise offline queue fallback'}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    data-testid="mobile-eu-offline-toggle-btn"
+                    onClick={() => setEuOfflineMode((v) => !v)}
+                    className={`min-h-[40px] rounded-[7px] border px-2 font-mono text-[9.5px] font-semibold transition-colors ${
+                      euOfflineMode
+                        ? 'border-amber-signal bg-amber-signal text-white'
+                        : 'border-hairline bg-canvas text-ink'
+                    }`}
+                  >
+                    {euOfflineMode
+                      ? isZh ? '恢复井场信号' : 'Restore Signal'
+                      : isZh ? '模拟弱网/无信号' : 'Simulate No Signal'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mobile-eu-queue-btn"
+                    disabled={!euOfflineMode || euTicketStatus === 'QUEUED_OFFLINE'}
+                    onClick={() => setEuTicketStatus('QUEUED_OFFLINE')}
+                    className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {euTicketStatus === 'QUEUED_OFFLINE'
+                      ? isZh ? '已离线暂存' : 'Queued Offline'
+                      : isZh ? '离线暂存工单' : 'Queue Offline'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mobile-eu-sync-btn"
+                    disabled={euOfflineMode || euTicketStatus !== 'QUEUED_OFFLINE'}
+                    onClick={() => setEuTicketStatus('SYNCED_DISPATCHED')}
+                    className="min-h-[40px] rounded-[7px] border border-moss bg-moss px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {euTicketStatus === 'SYNCED_DISPATCHED'
+                      ? isZh ? '已同步派单' : 'Synced'
+                      : isZh ? '联网同步工单' : 'Sync Ticket'}
+                  </button>
+                </div>
+                <p className="font-mono text-[9.5px] text-slate-muted">
+                  NO PRICING · {isZh ? '仅显示工单状态、时间线与离线队列状态，不出现任何金额。' : 'ticket status, timeline & offline queue state only — zero monetary amounts.'}
                 </p>
               </section>
             </div>

@@ -80,6 +80,11 @@ P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当�
 ![P7 经销商总经理审阅 FY27 续签协议草案并确认会签 DEALER_COUNTERSIGNED](./assets/155-desktop-p7-fy27-renewal-countersign.png)
 *图 5-2d：P7 续签协议会签态——展示 `AGR-CA-2027-PH01 DRAFT` 核心配额/价目/返利条款核验及点击确认后进入绿色 `DEALER_COUNTERSIGNED` 双边会签状态。*
 
+- **OEM 批次召回通告签收与在管设备池整改排期（`FSB-2026-014 · LOT-KB-2026-Q3-088`）**：当原厂 P4 发布批次召回通告后，P7 在经销商高管看板顶部即时收到本经销在管设备池受影响清单（`14 台` 机组，含 `3 台` 已超保仍按 `recall_bypass_warranty_expiry=true` 纳入免费整改的机组）；点击 **「确认签收并排期整改」** 后状态跃迁为 **`ACKNOWLEDGED_SCHEDULED`**，以 Append-Only 方式落盘 `dealer_acknowledged_by=P7_POWERHAUS` 与 `field_campaign_scheduled=2027-01-05`，完成 `P10 → P4 → P7` 跨组织召回协同闭环。
+
+![P7 经销商总经理签收 OEM 批次召回通告 FSB-2026-014 与在管设备池整改排期](./assets/168-desktop-p7-fsb-recall-ack-tracker.png)
+*图 5-2e：P7 召回通告签收与在管设备池整改排期态——展示 `FSB-2026-014` 命中 14 台受影响机组（含 3 台超保豁免）并完成 `ACKNOWLEDGED_SCHEDULED` 签收留痕。*
+
 ### 5.1.3 P12 经销商财务与备件主管：合规对账与 `< $75K` 备件违约预警
 P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣回 Debit Memo 对账，同时监控经销协议中的 **最低常备备件库存条款（`minimum_parts_stock = $75,000 CAD`）**：
 - **Happy Path（达标基线 + 凭证核销）**：当前常备备件估值 `$84,200 / $75,000 CAD`（达标 `112.3%`，含 `PhysicalInventory` 与 `FacilityLocation` 库龄明细）；点击 **「标记财务核销」** 后，`CM-2026-4418` 与 `DM-2026-0087` 同步标记为 `RECONCILED`。
@@ -110,6 +115,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![P12 经销商财务对已过账借项单 DM-2026-0087 发起对账争议并路由 P3/P10 仲裁](./assets/160-desktop-p12-debit-memo-dispute.png)
 *图 5-3f：P12 借项单争议申诉 Exception Path——提交 `RMA_DELIVERY_PROOF` 证明后，`DM-2026-0087` 状态切换为 `DISPUTED (Routed to P3/P10 Arbitration)`，原过账账本行保持只追加不可变。*
+
+- **再制造旧件押金退款台账与井场停工（AOG）缺货紧急跨仓调拨（`TRF-2026-0814` × `RMA-2026-0318`）**：针对再制造高值总成押金（`$1,200 CAD`，绑定 `RMA-2026-0318`）与油田停机（`AOG_RIG_DOWN`）缺货抢修场景，P12 可一键发起 **`WH-CALGARY → WH-FT-MCMURRAY`** 紧急跨仓调拨（`TRF-2026-0814 · DISPATCHED_AOG`）并登记旧件押金退还待核销状态（`CORE_REFUND_PENDING_RMA`），打通 P12 备件调度与 P11/P3 押金闭环。
+
+![P12 经销商财务再制造旧件押金退款与 AOG 停工缺货紧急跨仓调拨](./assets/171-desktop-p12-core-deposit-aog-transfer.png)
+*图 5-3g：P12 旧件押金与紧急跨仓调拨态——展示 `$1,200 CAD` 押金绑定 `RMA-2026-0318 (CORE_REFUND_PENDING_RMA)` 与 AOG 跨仓调拨 `TRF-2026-0814 (DISPATCHED_AOG)`。*
 
 ---
 
@@ -264,6 +274,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 EU 免登录扫码 H5 超保设备自动生成付费维保报价](./assets/119-mobile-eu-out-of-warranty-paid-quote.png)
 *图 5-11f：移动端 EU 免登录 H5 超保场景——切换至「超保付费」后标红 `PH-G100-2022-51009 · 已超保·付费 · 2,180 / 2,000 (+180)`，一键点击生成付费维保报价 `#SQ-2026-4108` 且严格执行 `NO PRICING`。*
+
+- **报修工单进度时间线与无信号井场离线暂存兜底（`#WO-2026-9914 · QUEUED_OFFLINE → SYNCED_DISPATCHED`）**：移动端 EU 扫码 H5 底部新增停机报修进度卡片，实时展示 `#WO-2026-9914` 的三段履约节点（`1. DISPATCHED 已派单 → 2. EN_ROUTE 途中 → 3. ON_SITE 到场`）；当井场进入无蜂窝信号盲区时，操作员可先将报修请求离线暂存（`QUEUED_OFFLINE`），恢复信号后一键同步为 `SYNCED_DISPATCHED`，全程严守 **`NO PRICING`**（零金额泄露）。
+
+![移动端 EU 免登录扫码 H5 停机报修工单进度时间线与离线井场同步兜底](./assets/172-mobile-eu-ticket-timeline-offline-sync.png)
+*图 5-11g：移动端 EU 工单进度与离线兜底态——展示 `#WO-2026-9914` 三段进度时间线与弱网暂存→恢复联网同步完成态（`SYNCED_DISPATCHED`），严守 `NO PRICING`。*
 
 ### 5.2.5 P11 移动仓库扫码质检：四态验真与即刻扣回触发
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。

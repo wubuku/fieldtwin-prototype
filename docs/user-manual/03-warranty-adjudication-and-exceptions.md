@@ -186,3 +186,8 @@
 
 ![P10 质保总监审批过保 50/50 商业善意分摊特批与 AI 越权拦截对比](./assets/140-desktop-p10-policy-goodwill-50-50.png)
 *图 3-10e：P10 人类总监商业善意特批态（`POLICY_GOODWILL_50_50 · HUMAN DIRECTOR OVERRIDE`）——在 `EX_AGENT_INVENTED_GOODWILL BLOCKED` 铁律前提下，由人类总监通过 `claim_adjudication_overrides` 签发 `OEM $483.00 CAD / dealer labor $0 OEM` 50/50 分摊。*
+
+- **经销商异常理赔舞弊稽查与合规冻结（`AUDIT-2026-0419 · COMPLIANCE_HOLD` Exception Path）**：当系统检测到单一经销商短期内重复出现 `SN_MISMATCH`（2 次序列号调包）与 `NON_OEM_PART`（1 次非原厂副厂件）高危异常时，P10 可在四眼工作台顶部开启稽查专案 **`AUDIT-2026-0419`** 并一键激活 **`COMPLIANCE_HOLD`**——立即暂停该经销商所有贷项单自动放款（`credit_memo_auto_disbursement = PAUSED`）、强制将待审理赔转入 `P10_COMPLIANCE` 四眼稽查队列；待整改核查通过后，再点击 **「解除冻结（审计通过）」** 恢复至 `CLEARED`。
+
+![P10 质保总监经销商合规冻结与舞弊审计调查专案 AUDIT-2026-0419](./assets/169-desktop-p10-compliance-hold-audit.png)
+*图 3-10f：P10 舞弊稽查与合规冻结 Exception Path——展示 `AUDIT-2026-0419 (COMPLIANCE_HOLD)` 暂停自动贷项放款并强制转入四眼合规审计队列。*

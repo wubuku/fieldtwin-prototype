@@ -475,8 +475,21 @@ async function main() {
       return { details: 'Desktop P6 sync monitor 409 preview + Wi-Fi sync 0 pending + 4-role handoff + strict NO PRICING (0 $)', overflowPx };
     });
 
-    await runCheck('D10', 'P7 Dealer Exec + Real Browser Reload Persistence', async () => {
+    await runCheck('D10', 'P7 Dealer Exec + FSB Campaign Ack + Real Browser Reload Persistence', async () => {
       await switchDesktopPersona(dPage, 'P7');
+      await dPage.getByTestId('p7-fsb-campaign-card').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p7-fsb-ack-btn').click();
+      const fsbAck = await dPage.getByTestId('p7-fsb-status').innerText();
+      if (!fsbAck.includes('ACKNOWLEDGED_SCHEDULED')) {
+        throw new Error(`P7 FSB status expected ACKNOWLEDGED_SCHEDULED, got: ${fsbAck}`);
+      }
+      await dPage.getByTestId('p7-fsb-ack-result').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p7-fsb-reset-btn').click();
+      const fsbPending = await dPage.getByTestId('p7-fsb-status').innerText();
+      if (!fsbPending.includes('PENDING_ACK')) {
+        throw new Error(`P7 FSB reset expected PENDING_ACK, got: ${fsbPending}`);
+      }
+      await dPage.getByTestId('p7-fsb-ack-btn').click();
       await dPage.getByTestId('p7-renewal-review-btn').click();
       await dPage.getByTestId('p7-renewal-review-card').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('p7-renewal-countersign-btn').click();
@@ -494,7 +507,7 @@ async function main() {
       const shot = await saveShot(dPage, '03-desktop-p7-reload-persistence.png');
       const overflowPx = await checkNoOverflow(dPage);
       return {
-        details: 'FY27 countersign + /rebates DEALER RLS + page.reload() persona/locale persistence PASS',
+        details: 'FSB-2026-014 ack/reset + FY27 countersign + /rebates DEALER RLS + page.reload() persona/locale persistence PASS',
         shot,
         overflowPx,
       };
@@ -514,18 +527,100 @@ async function main() {
           await dPage.getByTestId('p8-counter-offer-result').waitFor({ state: 'visible', timeout: 3000 });
         }
         if (code === 'P9') {
+          await dPage.locator('button', { hasText: /运行跨租户 RLS 隔离探针|Run RLS Isolation Probe/ }).click();
+          await dPage.waitForTimeout(150);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('0 rows leaked')) {
+            throw new Error('P9 RLS probe missing 0 rows leaked');
+          }
+          await dPage.locator('button', { hasText: /探活连接器|Ping Connectors/ }).click();
+          await dPage.waitForTimeout(100);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('142ms')) {
+            throw new Error('P9 connector ping missing 142ms');
+          }
+          await dPage.getByTestId('p9-iot-rollback-btn').click();
+          await dPage.getByTestId('p9-iot-rollback-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p9-topology-btn').click();
+          await dPage.getByTestId('p9-topology-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p9-contacts-routing-btn').click();
           await dPage.getByTestId('p9-contacts-routing-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.locator('button', { hasText: /模拟熔断外协账号|Suspend Subcontractor/ }).click();
+          await dPage.waitForTimeout(100);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('RLS REVOKED')) {
+            throw new Error('P9 subcontractor suspend missing RLS REVOKED');
+          }
         }
         if (code === 'P10') {
+          await dPage.getByTestId('p10-compliance-hold-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p10-compliance-hold-btn').click();
+          if (!(await dPage.getByTestId('p10-compliance-status').innerText()).includes('COMPLIANCE_HOLD')) {
+            throw new Error('P10 compliance hold status not COMPLIANCE_HOLD');
+          }
+          await dPage.getByTestId('p10-compliance-clear-btn').click();
+          if (!(await dPage.getByTestId('p10-compliance-status').innerText()).includes('CLEARED')) {
+            throw new Error('P10 compliance clear status not CLEARED');
+          }
+          await dPage.locator('button', { hasText: /驳回要求补证/ }).click();
+          await dPage.waitForTimeout(100);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('EMERGENCY_DISPATCH_LOG')) {
+            throw new Error('P10 reject needs evidence missing EMERGENCY_DISPATCH_LOG');
+          }
+          await dPage.locator('button', { hasText: /仲裁改判特批/ }).click();
+          await dPage.waitForTimeout(100);
+          await dPage.getByTestId('p10-recall-escalate-btn').click();
+          await dPage.getByTestId('p10-recall-escalation-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p10-goodwill-split-btn').click();
+          await dPage.getByTestId('p10-goodwill-split-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.locator('button', { hasText: /测试 P1 自批越权拦截|Test P1 Self-Sign Block/ }).click();
+          await dPage.waitForTimeout(150);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('SQLSTATE 23514')) {
+            throw new Error('P10 self-sign block missing SQLSTATE 23514');
+          }
           await clickSidebarLink(dPage, /理赔|质保|Warranty/);
           await dPage.getByTestId('p10-director-warranty-banner').waitFor({ state: 'visible', timeout: 3000 });
         }
         if (code === 'P11') {
+          await dPage.getByTestId('p11-dock-quarantine-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p11-dock-sn-mismatch-btn').click();
+          if (!(await dPage.getByTestId('p11-dock-status').innerText()).includes('SN_MISMATCH_BLOCKED')) {
+            throw new Error('P11 dock status missing SN_MISMATCH_BLOCKED');
+          }
+          await dPage.getByTestId('p11-dock-hazmat-btn').click();
+          if (!(await dPage.getByTestId('p11-dock-status').innerText()).includes('HAZMAT_QUARANTINE')) {
+            throw new Error('P11 dock status missing HAZMAT_QUARANTINE');
+          }
+          await dPage.getByTestId('p11-overdue-receipt-btn').click();
+          await dPage.getByTestId('p11-overdue-receipt-panel').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p11-shipment-route-btn').click();
+          await dPage.getByTestId('p11-shipment-route-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p11-lab-nff-btn').click();
+          await dPage.waitForTimeout(100);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('NO_FAULT_FOUND')) {
+            throw new Error('P11 lab NFF disposition missing');
+          }
+          await dPage.getByTestId('p11-lab-defective-btn').click();
+          await dPage.waitForTimeout(100);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('VERIFIED_DEFECTIVE')) {
+            throw new Error('P11 lab defective disposition missing');
+          }
+          const p11Body = await dPage.evaluate(() => document.body.innerText);
+          if (p11Body.includes('$')) {
+            throw new Error('P11 desktop contains forbidden $ symbol');
+          }
           await clickSidebarLink(dPage, /关联理赔|0891|Claim/);
           await dPage.waitForTimeout(250);
         }
         if (code === 'P12') {
+          await dPage.getByTestId('p12-core-backorder-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p12-emergency-transfer-btn').click();
+          await dPage.getByTestId('p12-core-refund-btn').click();
+          const coreBackorderStatus = await dPage.getByTestId('p12-core-backorder-status').innerText();
+          if (!coreBackorderStatus.includes('DISPATCHED_AOG') || !coreBackorderStatus.includes('CORE_REFUND_PENDING_RMA')) {
+            throw new Error(`P12 core/backorder status mismatch: ${coreBackorderStatus}`);
+          }
+          await dPage.getByTestId('p12-minmax-po-btn').click();
+          await dPage.getByTestId('p12-minmax-po-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p12-iid-ledger-btn').click();
+          await dPage.getByTestId('p12-iid-ledger-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p12-debit-memo-dispute-btn').click();
           await dPage.getByTestId('p12-debit-memo-dispute-panel').waitFor({ state: 'visible', timeout: 3000 });
           await dPage
@@ -540,6 +635,46 @@ async function main() {
             throw new Error(`P12 debit memo dispute status missing DISPUTED: ${disputeText}`);
           }
         }
+        if (code === 'EU') {
+          await dPage.locator('button', { hasText: /一键停机报修派单/ }).click();
+          await dPage.waitForTimeout(120);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('#WO-2026-9914')) {
+            throw new Error('Desktop EU in-warranty dispatch missing #WO-2026-9914');
+          }
+          await dPage.locator('button', { hasText: /超保 \+ 逾期保养/ }).click();
+          await dPage.waitForTimeout(120);
+          await dPage.locator('button', { hasText: /申请超保付费维保报价/ }).click();
+          await dPage.waitForTimeout(120);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('#SQ-2026-4108')) {
+            throw new Error('Desktop EU paid quote missing #SQ-2026-4108');
+          }
+          await dPage.locator('button', { hasText: /大客户直采 \(House Account\)/ }).click();
+          await dPage.waitForTimeout(120);
+          await dPage.locator('button', { hasText: /直连 OEM 总部紧急派单/ }).click();
+          await dPage.waitForTimeout(120);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('#WO-OEM-2026-308')) {
+            throw new Error('Desktop EU house account OEM direct missing #WO-OEM-2026-308');
+          }
+        }
+        if (code === 'AGT') {
+          await dPage.getByTestId('agt-guardrail-block-btn').click();
+          await dPage.getByTestId('agt-guardrail-block-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('verify-clause-btn').click();
+          await dPage.waitForTimeout(100);
+        }
+        if (code === 'OPS') {
+          await dPage.locator('button', { hasText: /测试超 30m 提权拦截|Test >30m Cap Block/ }).click();
+          await dPage.waitForTimeout(150);
+          if (!(await dPage.evaluate(() => document.body.innerText)).includes('chk_elevation_max_30m')) {
+            throw new Error('OPS over-30m guard missing chk_elevation_max_30m');
+          }
+          await dPage.locator('button', { hasText: /测试只读会话越权写入拦截|Test Read-Only Write Block/ }).click();
+          await dPage.waitForTimeout(150);
+          const opsBody = await dPage.evaluate(() => document.body.innerText);
+          if (!opsBody.includes('TRIGGER BLOCKED 403')) {
+            throw new Error('OPS read-only write guard missing TRIGGER BLOCKED 403');
+          }
+        }
         if (noPriceRoles.has(code)) {
           await checkNoPricing(dPage, `Desktop ${code}`);
         }
@@ -547,7 +682,7 @@ async function main() {
         visited.push(code);
       }
       return {
-        details: `All 8 remaining personas (${visited.join(', ')}) traversed via UI + P8 counter-offer + P12 DM dispute + strict NO PRICING on P9/P11/EU`,
+        details: `All 8 remaining personas (${visited.join(', ')}) traversed via UI + P9 RLS/IoT/topology + P10 compliance/four-eyes/recall/goodwill + P11 dock/hazmat/lab + P12 core/AOG/dispute + EU 3 scenarios + AGT/OPS guards + strict NO PRICING`,
       };
     });
 
@@ -575,8 +710,23 @@ async function main() {
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '05-desktop-exploratory-1024x768-narrow.png');
       await dPage.setViewportSize({ width: 1440, height: 900 });
+      await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'EN' }).click();
+      await dPage.waitForTimeout(250);
+      for (const code of ['P7', 'P10', 'P11', 'P12']) {
+        await switchDesktopPersona(dPage, code);
+        const enText = await dPage.evaluate(() => document.body.innerText);
+        const hits = enText.match(/[\u4e00-\u9fff]+/g) || [];
+        if (hits.length > 0) {
+          throw new Error(`Desktop EN i18n leak on ${code}: ${hits.slice(0, 5).join(', ')}`);
+        }
+        if (code === 'P11' && enText.includes('$')) {
+          throw new Error('Desktop P11 EN contains forbidden $ symbol');
+        }
+      }
+      await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
+      await switchDesktopPersona(dPage, 'P1');
       return {
-        details: 'EN mid-flow i18n with 0 CJK leak, browser Back/Forward, and 1024x768 narrow layout 0 overflow',
+        details: 'EN mid-flow i18n with 0 CJK leak, browser Back/Forward, 1024x768 narrow layout 0 overflow, P7/P10/P11/P12 EN 0 CJK + P11 0 $',
         shot,
         overflowPx,
       };
@@ -874,6 +1024,30 @@ async function main() {
       }
       await checkNoPricing(mPage, 'Mobile EU QR 3 scenarios');
       await checkNoOverflow(mPage);
+      await mPage.getByTestId('mobile-eu-ticket-card').scrollIntoViewIfNeeded();
+      await mPage.getByTestId('mobile-eu-ticket-card').waitFor({ state: 'visible', timeout: 3000 });
+      const ticketInitial = await mPage.getByTestId('mobile-eu-ticket-status').innerText();
+      if (!ticketInitial.includes('DISPATCHED')) {
+        throw new Error(`Mobile EU ticket initial status expected DISPATCHED, got: ${ticketInitial}`);
+      }
+      await mPage.getByTestId('mobile-eu-offline-toggle-btn').tap();
+      await mPage.getByTestId('mobile-eu-queue-btn').tap();
+      await mPage.waitForTimeout(120);
+      if (!(await mPage.getByTestId('mobile-eu-ticket-status').innerText()).includes('QUEUED_OFFLINE')) {
+        throw new Error('Mobile EU ticket offline queue did not reach QUEUED_OFFLINE');
+      }
+      await mPage.getByTestId('mobile-eu-offline-toggle-btn').tap();
+      await mPage.getByTestId('mobile-eu-sync-btn').tap();
+      await mPage.waitForTimeout(120);
+      const ticketSynced = await mPage.getByTestId('mobile-eu-ticket-status').innerText();
+      if (!ticketSynced.includes('SYNCED_DISPATCHED')) {
+        throw new Error(`Mobile EU ticket sync expected SYNCED_DISPATCHED, got: ${ticketSynced}`);
+      }
+      const euTicketZhBody = await mPage.evaluate(() => document.body.innerText);
+      if (euTicketZhBody.includes('$')) {
+        throw new Error('Mobile EU QR contains forbidden $ symbol');
+      }
+      await checkNoPricing(mPage, 'Mobile EU ticket offline sync');
       // Let the last ZH toast expire before switching to EN to assert 0 CJK on screen.
       await mPage.waitForTimeout(2300);
 
@@ -896,6 +1070,9 @@ async function main() {
       if (p11Cjk.length > 0) {
         throw new Error(`Mobile P11 EN leaked CJK characters: ${p11Cjk.slice(0, 5).join(', ')}`);
       }
+      if (p11EnText.includes('$')) {
+        throw new Error('Mobile P11 EN contains forbidden $ symbol');
+      }
       if (!p11EnText.includes('NO PRICING')) {
         throw new Error('Mobile P11 EN view missing NO PRICING indicator');
       }
@@ -914,11 +1091,17 @@ async function main() {
       if (euCjk.length > 0) {
         throw new Error(`Mobile EU EN leaked CJK characters: ${euCjk.slice(0, 5).join(', ')}`);
       }
+      if (euEnText.includes('$')) {
+        throw new Error('Mobile EU QR EN contains forbidden $ symbol');
+      }
+      if (!(await mPage.getByTestId('mobile-eu-ticket-card').innerText()).includes('SYNCED_DISPATCHED')) {
+        throw new Error('Mobile EU ticket card lost SYNCED_DISPATCHED status in EN view');
+      }
       await checkNoPricing(mPage, 'Mobile EU QR EN');
       await checkNoOverflow(mPage);
 
       return {
-        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308), P11 + EU EN 0 CJK + role h1 + strict NO PRICING',
+        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308) + ticket offline sync, P11 + EU EN 0 CJK + role h1 + strict NO PRICING (0 $)',
         shot,
         overflowPx,
       };

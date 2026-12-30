@@ -47,10 +47,10 @@ npm run test:ux-e2e
 | **D07** | Desktop P4 `/role/engineering` | 3D 画布、批次召回、交叉料号、选装特征、资料可见范围 | **严格 `NO PRICING` 零 `$` 断言** |
 | **D08** | Desktop P5 `/role/dealer-service` | 新建索赔草稿（整机阻断 + 部件提交）、过户、**外协单机派工授权/撤销 (`ASSIGNED_SCOPED→REVOKED`)**、50 MiB 拦截、重复 409、侧边栏查工单 | **负向门禁**：`WHOLE_UNIT` 模式下提交按钮必须 `disabled` |
 | **D09** | Desktop P6 `/role/field-mobile` | 菜单切换进入**交互式现场外勤离线同步监控（`409` 裁决预览 + 同步归零）与 4 角色交接矩阵** | **严格 `NO PRICING` 零 `$` 断言** |
-| **D10** | Desktop P7 `/role/dealer-exec` | FY27 续签会签 + 侧边栏进 `/rebates` | **真实 `page.reload()` 刷新持久化**：确认角色/语言/路由不丢失 |
-| **D11** | Desktop P8/P9/P10/P11/P12/EU/AGT/OPS | 纯 UI 菜单遍历其余 8 类主体及关键子页（含 P8 50%/50% 反报价协商、P9 通讯目录、P10/P11 联查 `/warranty`、P12 借项单 `DM-2026-0087` 争议申诉） | 全量 15 主体连续切换无崩毁 + P9/P11/EU 零 `$` 断言 |
+| **D10** | Desktop P7 `/role/dealer-exec` | **OEM 召回通告 `FSB-2026-014` 签收排期 (`ACKNOWLEDGED_SCHEDULED`)** + FY27 续签会签 + 侧边栏进 `/rebates` | **真实 `page.reload()` 刷新持久化**：确认角色/语言/路由不丢失 |
+| **D11** | Desktop P8/P9/P10/P11/P12/EU/AGT/OPS | 纯 UI 菜单遍历其余 8 类主体及深度交互（P8 50%/50% 反报价、P9 RLS/连接器/外协熔断/通讯目录、**P10 合规冻结 `AUDIT-2026-0419` + 自批拦截/申诉/善意特批**、**P11 码头序列号不符/危废隔离仓 `BIN-HAZ-04` + 实验室复检**、**P12 旧件押金/AOG 急调 + 借项单争议**、Desktop EU 三场景切换、OPS 超 30m/只读写入拦截） | 全量 15 主体深度交互零崩毁 + P9/P11/EU 零 `$` 断言 |
 | **D12** | Desktop 探索性专项 | 业务流中途切换 `EN`/`ZH`、浏览器原生 `Back / Forward`、窄屏 `1024×768` | **英文模式 0 中文字符泄漏断言** + 窄屏零横向溢出与历史栈无异常 |
 | **M01** | Mobile P6 自有 | `setOffline(true)` 真断网 + Fort McMurray GPS 仿真：围栏/工时/500h保养/换表/ATP=0邻车调拨 | 真实浏览器离线模式下全流程零报错 + 零 `$` |
 | **M02** | Mobile P6 3D/L2/L0 & 台账 | 3D 爆炸图滑块与热点选件、L0 (`LH-750K`) 自由直报并保存草稿 `OF-2026-023` 入队、L2 (`LT20-LED`) 2D BOM 降级选件、设备台账检索 | **探索性空检索**（`NONEXISTENT_XYZ_999`）→ 空态展示 → 内联「清除」按钮恢复 |
 | **M03** | Mobile P6 离线冲突→在线清零 | 真断网裁决 `409` 冲突（必保 `DRAFT`）→ `setOffline(false)` 切 Wi-Fi 同步归零 | 防止断网误标已同步 + 恢复联网后真实清零 |
-| **M04** | Mobile P6 外协 / EU / P11 | 外协设备台账单机 1 台隔离 + **外协到场签到与完工移交 (`ON_SITE → SUBCONTRACTOR_HANDOVER_READY`)**、EU 三场景完整路由、P11 `SN_MISMATCH` + 切 `EN` | 全 4 角色 × 中英双语严格零 `$` + **EN 0 中文残留与角色专属 `<h1>` 页头断言** |
+| **M04** | Mobile P6 外协 / EU / P11 | 外协设备台账单机 1 台隔离 + 外协到场签到与完工移交 (`ON_SITE → SUBCONTRACTOR_HANDOVER_READY`)、EU 三场景完整路由 + **工单进度时间线与弱网离线暂存同步 (`QUEUED_OFFLINE → SYNCED_DISPATCHED`)**、P11 多态验真含 `SN_MISMATCH` + 切 `EN` | 全 4 角色 × 中英双语严格零 `$` + **EN 0 中文残留与角色专属 `<h1>` 页头断言** |

@@ -268,3 +268,12 @@
   - **桌面端 P6 `/role/field-mobile` 升级为交互式「现场外勤离线同步监控 + 4 角色交接矩阵」（`166`）**：彻底消除原 2-toggle 静态薄弱页，支持 `409` 冲突裁决预览与 `0 待同步` 队列清零，全程严守 `NO PRICING`；
   - **移动端 P6 外协单机工单生命周期闭环（`167`）**：补齐 `PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY` 到场签到与完工移交签收，标示 `禁止中心仓领料 · 无价格权限`。
 - [x] **R26-2 · 全量零后门 UX E2E 扩展验证、167/167 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs`（D03/D05/D08/D09/M04）并实跑 **16/16 PASS**（`0 console.error`、`0 pageerror`、`0px` 溢出），双端 `tsc --noEmit && npm run build` 0 错误、`npm test` **32/32 PASS**、`npm run manual:check` 167/167 零断链零孤立与 SHA256 唯一，重编离线 HTML & A4 PDF 审阅版并推送 `origin/main`。
+
+### 第 27 轮空杯深度补盲：召回签收、舞弊合规冻结、码头危废隔离、旧件押金与移动 EU 离线兜底 + 全角色 E2E 加深（R27：`167 → 172` 图 · `91/91` UX→DDL · `16/16` UX E2E · `32/32` 单测）
+- [x] **R27-1 · 5 项高价值业务闭环与双端薄弱分支补齐（`168`–`172`）**：
+  - **P7 经销商总经理签收 OEM 批次召回通告 `FSB-2026-014` 与在管设备池整改排期（`168`）**：闭环 `P10 → P4 → P7` 跨组织召回链路，核对 14 台受影响机组（含 3 台超保豁免 `recall_bypass_warranty_expiry=true`）并签收落盘 `ACKNOWLEDGED_SCHEDULED`；
+  - **P10 质保总监经销商异常理赔舞弊稽查与合规冻结（`169`）**：开启 `AUDIT-2026-0419` 稽查专案并一键触发/解除 `COMPLIANCE_HOLD`（暂停自动贷项放款、强制四眼稽查）；
+  - **P11 桌面端收货码头序列号不符拦截与危废/油污隔离仓 `BIN-HAZ-04`（`170`）**：对齐移动端 P11 防调包能力，支持 `SN_MISMATCH_BLOCKED` 与 `HAZMAT_QUARANTINE (QR-2026-0118)`，全程严守 `NO PRICING`；
+  - **P12 经销商财务再制造旧件押金退款与 AOG 停工缺货跨仓紧急调拨（`171`）**：`$1,200 CAD` 押金绑定 `RMA-2026-0318 (CORE_REFUND_PENDING_RMA)` + `WH-CALGARY → WH-FT-MCMURRAY (TRF-2026-0814 · DISPATCHED_AOG)`；
+  - **移动端 EU QR 报修工单 `#WO-2026-9914` 三段进度时间线与无信号井场离线暂存兜底（`172`）**：支持弱网切换、`QUEUED_OFFLINE` 暂存与联网一键同步 `SYNCED_DISPATCHED`，严守 `NO PRICING`。
+- [x] **R27-2 · 全角色零后门 UX E2E 深度加严、172/172 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 不仅全覆盖上述 5 项新交互，还同步加深 P9（RLS 探针/外协熔断/IoT）、P10（自批拦截/申诉仲裁/善意特批）、P11（实验室复检/超期/多段路由）、Desktop EU（三场景切换）与 OPS（超 30m / 只读写入拦截）的真实点击断言，实跑 **16/16 PASS**（`0 console.error`、`0 pageerror`、`0px` 溢出），双端 `tsc --noEmit && npm run build` 0 错误、`npm test` **32/32 PASS**、`npm run manual:check` 172/172 零断链零孤立与 SHA256 唯一，重编离线 HTML & A4 PDF 审阅版并推送 `origin/main`。

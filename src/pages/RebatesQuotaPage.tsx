@@ -559,7 +559,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                   : 'House Account Carve-out Simulator'}
               </h2>
               <p className="font-mono text-[10px] text-slate-muted">
-                Suncor Energy 直采 {formatCad(houseAccountAmountCad)} · exclusivity_quota × tier_programs[0]
+                Suncor Energy {isZh ? '直采' : 'direct purchase'} {formatCad(houseAccountAmountCad)} · exclusivity_quota × tier_programs[0]
               </p>
             </div>
           </div>

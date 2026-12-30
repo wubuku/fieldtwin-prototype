@@ -47,6 +47,11 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 ![P3 多币种 USD 转 CAD 汇率锁定与已实现汇兑差异分录视图](./assets/138-desktop-p3-fx-usd-cad-settlement.png)
 *图 6-2g：P3 多币种汇兑结算态——基于 `uom_conversions_dated` 锁定 `BOC 2026-12-30 · 1.3850` 即期汇率，将 `$1,420.00 USD` 折算为 `$1,966.70 CAD` 并自动追加 `FX_REALIZED_VARIANCE (-$14.20 CAD)`。*
 
+- **60 天+ 逾期 AR 信用冻结与返利应计抵应收（`AR_CREDIT_HOLD` × `REBATE_OFFSET_AGAINST_AR` Exception Path）**：当某经销商应收账款逾期超 60 天（如 *Apex Oilfield Equipment Ltd.* 逾期 AR `$48,200.00 CAD`）时，P3 点击 **「触发 60 天逾期 AR 信用冻结」** 激活 `CREDIT_HOLD ACTIVE`——系统立即冻结该经销商的新整机发货（`shipment_hold=WHOLE_GOODS`），同时基于油田安全生产原则**保留紧急安全类质保索赔通道**（`emergency_warranty_claims=ALLOWED`）。点击 **「执行返利抵应收 (`REBATE_OFFSET_AGAINST_AR`)」** 后，账本严格按 Append-Only 规范追加一条反向抵销分录 **`OFFSET-2026-1201 (-$18,500.00 CAD)`**，将 FY26 返利应计直抵逾期 AR（剩余逾期 AR 实时重算为 **`$29,700.00 CAD`**），历史已过账凭证纹丝不动。
+
+![P3 60天逾期 AR 信用冻结与只追加返利抵应收 OFFSET-2026-1201 结算视图](./assets/159-desktop-p3-credit-hold-rebate-offset.png)
+*图 6-2h：P3 逾期信用冻结与返利抵应收 Exception Path——展示 `CREDIT_HOLD ACTIVE`（冻结整机发货但保留安全质保）与 `settlement_documents` 只追加 `OFFSET-2026-1201 (-$18,500.00 CAD)`，将逾期 AR 从 `$48,200` 净抵至 `$29,700 CAD`。*
+
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 
 FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经销商退回原厂 与 `VENDOR_RETURN` 原厂退回一级配套商）与 `ReturnItem` 建立双向 RMA 闭环（`/role/rma-inspector`）：
@@ -101,6 +106,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 ![P8 一级配套原厂 Kubota 70%/30% 折让分摊与协商拆分预览](./assets/120-desktop-p8-kubota-partial-recovery.png)
 *图 6-4c2：P8 部分追偿折让分摊态（`PARTIAL_RECOVERY`）——完整呈现 70% 追偿贷记、30% 厂商吸收差异、`communication_events` 协商轨迹与双边 `settlement_documents` 拆分明细。*
+
+- **双边反报价与独立实验室复检协商闭环（`SUBROGATION_NEGOTIATION` Exception Path）**：在 70%/30% 折让分摊卡片中，若一级配套原厂（Engine OEM）对分摊比例存在异议，可点击 **「发起反报价协商」** 提出 **「50% / 50% 反报价」**（`COUNTER_OFFER_50_50_PROPOSED · PENDING_HOST_OEM`）或 **「要求独立实验室复检」**（`LAB_RETEST_REQUESTED`），系统以 Append-Only 方式向 `communication_events` 追加 `COMM-2026-0920` 且不篡改原过账分摊行；同时明确脱敏边界为 **`经销商批发与零售定价已脱敏 — 仅保留追偿分摊计算基准`（`SUBROGATION_SPLIT_BASIS_ONLY`）**，杜绝经销商商业底价外泄。
+
+![P8 一级配套原厂发起 50%/50% 反报价协商与脱敏边界说明](./assets/161-desktop-p8-counter-offer-negotiation.png)
+*图 6-4c3：P8 双边反报价协商 Exception Path——展示 `COUNTER_OFFER_50_50_PROPOSED (PENDING_HOST_OEM)` 只追加协商记录（`COMM-2026-0920`）与 `PRICING REDACTED · SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界声明。*
 
 - **脱敏证据 ZIP 一键导出（Phase-1 邮件/离线协同模式）**：在未开通直连 EDI 的早期协同阶段，Kubota 追偿审核员在 `AWAITING_RECOVERY` 状态下点击右上角 **「导出脱敏证据 ZIP」**，按钮即时切换为绿色 **`已导出证据 ZIP`**，导出包内仅包含 `KB-V3800-FR09` 配件明细、故障码 `SPN-157 FMI-18` 与 `1,842.4 HRS` 小时表 OCR 证据，严格剔除主机厂返利、经销商结算价与人工覆写额。
 

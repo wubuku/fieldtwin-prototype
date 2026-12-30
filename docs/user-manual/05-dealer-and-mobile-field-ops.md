@@ -101,6 +101,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![P12 库存变动只追加审计明细账 inventory_item_details 视图](./assets/150-desktop-p12-inventory-item-details-ledger.png)
 *图 5-3e：P12 `inventory_item_details` 只追加审计账本视图——完整追溯补货、调拨、盘亏与工单领料引起的 QOH/ATP 变动流水（`prevent_ledger_mutation() · APPEND-ONLY`）。*
 
+- **经销商借项单对账争议申诉（`DM-2026-0087 → DISPUTED` Exception Path）**：当经销商财务对原厂已过账的借项单（如 `DM-2026-0087 · -$68,500.00 CAD`）存在异议时，点击 **「发起借项单争议」**，选择差异原因（如 `RMA 退件签收凭证已附 / RMA_DELIVERY_PROOF` 或 `要求旧件复检 / CORE_RETEST_REQUESTED`）并提交证明备注，系统自动生成争议单 `DISP-2026-0087`、追加 `communication_events` 记录并将状态流转至 **`DISPUTED (Routed to P3/P10 Arbitration)`**，同时严格保持原始已过账借项单行不可篡改（`POSTED ROW UNCHANGED · append_only=true`）。
+
+![P12 经销商财务对已过账借项单 DM-2026-0087 发起对账争议并路由 P3/P10 仲裁](./assets/160-desktop-p12-debit-memo-dispute.png)
+*图 5-3f：P12 借项单争议申诉 Exception Path——提交 `RMA_DELIVERY_PROOF` 证明后，`DM-2026-0087` 状态切换为 `DISPUTED (Routed to P3/P10 Arbitration)`，原过账账本行保持只追加不可变。*
+
 ---
 
 ## 5.2 移动端离线外勤 App（`NO PRICING` 全角色隔离）
@@ -265,3 +270,8 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P11 仓库扫码质检判定序列号调包 SN_MISMATCH 触发防舞弊扣回](./assets/124-mobile-p11-rma-sn-mismatch-clawback.png)
 *图 5-12e：移动端 P11 序列号调包拦截态——展示 `scanned_core_sn: ST-4420-SN-9901 ≠ work_order_bound_sn: ST-4420-SN-8842` 触发 `CORE_SWAP_DETECTED` 与 `SN_MISMATCH_CLAWBACK`，全程零金额泄露。*
+
+- **移动端角色专属页头与英文 `EN` 零中文残留验证**：在英文模式（`EN`）下切换至 `EU QR` 与 `P11 RMA` 时，顶部页头 `<h1>` 动态切换为对应角色专属标题（`End-User QR Portal` / `Mobile RMA Inspection`），且全屏副标题、工时/换表/缺货卡片与按钮保持 **0 中文字符残留** 与严格 `NO PRICING` 隔离。
+
+![移动端 P11 英文模式角色专属页头 Mobile RMA Inspection 与零中文残留验证](./assets/162-mobile-p11-en-fixed-header.png)
+*图 5-12f：移动端 P11 英文实机验证——页头正确渲染 `Mobile RMA Inspection`，配件副标题（`ST-4420-12V · Starter Motor Assembly · PowerHaus`）与 5 态质检按钮实现全屏零中文残留且严守 `NO PRICING`。*

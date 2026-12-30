@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（76 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（81 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -82,6 +82,11 @@
 | 74 | P7 `/role/dealer-exec` FY27 协议续约条款审阅、经销净价毛利测算与在线会签（`AGR-CA-2027-PH01 DRAFT → DEALER_COUNTERSIGNED` / `AMENDMENT_REQUESTED`） | 经销商端续约会签与本组织 RLS 隔离 | `agreements`、`agreement_versions`、`annual_quotas`、`product_prices`（`DEALER_NET`） | **已落地** |
 | 75 | P9 `/role/it-admin` 站点 24×7 应急联络与升级路由通讯录（`FAC-AB-REDDEER-14` / `FAC-OEM-RMA-EDM` / `FAC-COEM-KB-ON` 专线/邮箱与值班人，严守 `NO PRICING`） | 多站点应急调度与责任人路由治理 | `contact_mechs`、`party_contact_mechs`、`facility_contact_mechs`、`facility_parties` | **已落地** |
 | 76 | 移动端 P6 服务车领料缺货拦截（`item_issuances` `QOH=0/ATP=0 → INSUFFICIENT_TRUCK_STOCK_BLOCKED`）与一键车对车紧急调拨（`XFER-EMG-2026-0915 · TRK02 → TRK04 · QUEUED_OFFLINE`，严守 `NO PRICING`） | 禁止负库存出库与离线应急调拨闭环 | `item_issuances`、`inventory_items`、`inventory_transfers` | **已落地** |
+| 77 | P2 `/role/channel` 经销商协议终止与 14 台孤儿在管设备池无中断交接（`agreements.status = TERMINATED` → `Northern Ridge Fleet Services` / `OEM Direct Warranty Desk`，`0 warranty blackout` + 未结理赔/RMA 无缝转交） | 经销商解约与在管设备池孤儿托管交接 | `agreements`、`party_fixed_asset_assignments`、`fixed_assets`、`warranty_claims`、`return_headers` | **已落地** |
+| 78 | P3 `/role/finance` 60 天+ 逾期 AR 信用冻结（`AR_CREDIT_HOLD`：冻结整机发货但保留安全质保）与只追加返利抵应收（`OFFSET-2026-1201 · REBATE_OFFSET_AGAINST_AR -$18,500`，逾期 AR `$48,200 → $29,700`，原过账行不变） | 逾期信用冻结与 Append-Only 返利抵应收 | `settlement_documents`（`prevent_ledger_mutation()`）、`agreements` | **已落地** |
+| 79 | P12 `/role/dealer-finance` 经销商借项单对账争议申诉（`DM-2026-0087 → DISP-2026-0087 · DISPUTED (Routed to P3/P10 Arbitration)`，附 `RMA_DELIVERY_PROOF` / `CORE_RETEST_REQUESTED` 备注，原过账行不可变） | 借项单争议仲裁与不可变账本保护 | `settlement_documents`、`communication_events` | **已落地** |
+| 80 | P8 `/role/oem-subrogation` 追偿 70%/30% 分摊反报价协商（`50% / 50%` 反报价或 `独立实验室复检` → `communication_events` 只追加 `COMM-2026-0920`）与 `SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界声明 | 一级配套商双边反报价协商与经销商定价脱敏 | `communication_events`、`settlement_documents`、`data_resources` | **已落地** |
+| 81 | 移动端 `EU QR` / `P11 RMA` 角色专属页头动态映射（`End-User QR Portal` / `Mobile RMA Inspection`）与全站桌面/移动 EN 英文模式 0 中文残留验证（`npm run test:ux-e2e` 自动化回归门禁） | 全栈双语 i18n 零泄漏与零后门 UX E2E 验收 | `mobile-app/src/App.tsx`、`src/pages/RoleWorkspaces.tsx`、`scripts/ux-e2e-acceptance.mjs` | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -103,5 +108,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **32 / 32 PASS**（零 LLM 依赖，新增大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**157 张真实无头浏览器交互截图**（桌面端 124 张含 **17/17 全路由 100% 覆盖**、P1 确定性规则引擎 **14/14 全边界覆盖（含 `FALLBACK_MISSING_SRT_REVIEW`）**、首页 3D 热点语义绑定与 `架构透视` X-Ray 模式、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、P2 `product_prices` 时态价目表/质保政策模板与 FY27 配额绑定、P3 `/rebates` 财务审计视图与多币种 `USD→CAD` 汇兑差异、P4 `product_contents` 文档可见性分级/油田选装特征矩阵/供应商交叉料号与 500h 保养模板、P7 FY27 协议续约审阅与在线会签、P12 `inventory_item_details` 只追加库存审计账与 Min-Max 自动补货单、P5 重复索赔 `HTTP 409` 幂等防重与 `cust_request_parties` 链路、P10 过保 50/50 商业善意特批、P11 三段 RMA 物理路由追踪、P9 站点 24×7 联络路由 `contact_mechs`/组织仓网拓扑与 IoT CAN-Bus 倒拨检测、PG `BYTEA` 50 MiB 上限 413 拦截、P10→P4 故障率突增升级召回、混合行项 `PARTIALLY_APPROVED`、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 33 张含 **移动端 EN 双语**、**P6 服务车缺货拦截 `item_issuances` ATP=0 与车对车紧急调拨**、**P6 换表累计延续校准 `METER_REPLACED`**、**EU 扫码现场签署 PDI 启保 (`WE_COMPLETED`)**、**`PREVENTIVE_500H` 离线保养打卡**、**队列全清零 `0 待同步 · 全部已同步` 终态**、**`time_entries` 实干工时与 SRT 拆解**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**162 张真实无头浏览器交互截图**（桌面端 128 张 + 移动端 34 张，含 Round 25 新增的 P2 经销商终止与 14 台孤儿在管设备池无中断交接、P3 60 天+ 逾期 AR 信用冻结与只追加返利抵应收 `OFFSET-2026-1201`、P12 借项单 `DM-2026-0087` 对账争议仲裁、P8 追偿 50%/50% 反报价与实验室复检协商，以及移动端 P11 英文专属页头 `Mobile RMA Inspection` 与双端 EN 零中文残留验证）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，16/16 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

@@ -249,3 +249,13 @@
 ### 第 24 轮空杯最终 7 张核心 DDL 交互补盲与 P7 双边续签闭环（R24：`152 → 157` 图 · `76/76` UX→DDL · `32/32` 单测）
 - [x] **R24-1 · 5 处覆盖 7 张非交互 DDL 表的深度业务闭环与逐图视觉验收（`153`–`157`）**：P2 时态价目表与多层级价格隔离 `product_prices`（`LIST_PRICE` / `DEALER_NET` / `WARRANTY_REIMB_RATE +15%` / `OEM_INTERNAL_COST [RLS_OEM_ONLY]`，`153`，第 02 章）、P4 产品技术资料三级可见范围治理 `product_contents × data_resources.visibility_scope`（`PUBLIC_QR` / `DEALER_PORTAL` / `OEM_INTERNAL`，严守 `NO PRICING`，`154`，第 04 章）、P7 经销商总经理 FY27 续签协议审阅与双边会签 `AGR-CA-2027-PH01 DRAFT → DEALER_COUNTERSIGNED / AMENDMENT_REQUESTED`（强化原最薄弱的高管工作台，`155`，第 05 章）、P9 单租户仓库通讯地址与场站值守干系人目录 `contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties`（严守 `NO PRICING`，`156`，第 06 章），以及移动端 P6 随车备件领用 `item_issuances ATP=0 (INSUFFICIENT_TRUCK_STOCK_BLOCKED)` 硬拦截与邻近服务车应急调拨 `XFER-EMG-2026-0915 (inventory_transfers · QUEUED_OFFLINE)`（严守 `NO PRICING`，`157`，第 05 章）。
 - [x] **R24-2 · 全册 157/157 零重复验收与单文件 HTML/PDF 重新编译推送**：双端 `tsc` 与 Vite 生产构建 0 错误、`npm test` **32/32 PASS**、第 07 章升级至 **76/76 项**、`npm run manual:check` 157/157 零断链零孤立与 SHA256 157/157 唯一，重新编译离线单文件 HTML 与 A4 PDF 审阅版并推送 `origin/main`。
+
+### 第 25 轮空杯深挖：双端 i18n 零残留、4 大经销异常闭环与零后门 UX E2E 全覆盖（R25：`157 → 162` 图 · `81/81` UX→DDL · `16/16` UX E2E · `32/32` 单测）
+- [x] **R25-1 · 双端 i18n 与移动端角色专属页头彻底修复**：修复 `mobile-app/src/App.tsx` 页头 `<h1>` 忽略 `mobileRole` 的缺陷（`eu_qr` → `EU 免登录扫码` / `End-User QR Portal`，`p11_rma` → `移动 RMA 验真` / `Mobile RMA Inspection`），并清除移动端 6 处、桌面端 `RoleWorkspaces.tsx` / `RebatesQuotaPage.tsx` / `SidebarRail.tsx` 共 12+ 处英文模式硬编码中文残留，经 22 组双端英文运行时扫描确认 `0 中文字符残留`。
+- [x] **R25-2 · 4 项高价值油田经销异常路径闭环（`158`–`162`）**：
+  - **P2 经销商解约与孤儿在管设备池无中断交接（`158`）**：`agreements.status = TERMINATED` → 选择继任托管方（`Northern Ridge Fleet Services` / `OEM Direct Warranty Desk`）无缝转交 14 台在保设备与未结理赔/RMA，`0 warranty blackout`；
+  - **P3 60 天+ 逾期 AR 信用冻结与只追加返利抵应收（`159`）**：`AR_CREDIT_HOLD` 冻结整机发货但保留安全质保，追加 `OFFSET-2026-1201 (REBATE_OFFSET_AGAINST_AR -$18,500)` 将逾期 AR `$48,200 → $29,700`，历史行不可变；
+  - **P12 借项单对账争议申诉（`160`）**：`DM-2026-0087 → DISP-2026-0087 · DISPUTED (Routed to P3/P10 Arbitration)`，原过账借项单行保持不可变；
+  - **P8 追偿 50%/50% 反报价与实验室复检协商（`161`）**：追加 `communication_events (COMM-2026-0920)` 并明确 `PRICING REDACTED · SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界；
+  - **移动端 P11 英文专属页头与零中文残留实拍（`162`）**。
+- [x] **R25-3 · 卫生清理与 UX E2E 深度扩容（`npm run test:ux-e2e` 16/16 PASS）**：移除废弃未跟踪脚本 `scripts/ux-e2e-acceptance.py`，关闭 `docs/缺口清单.md` P1 浏览器自动化条目，并扩展 `scripts/ux-e2e-acceptance.mjs` 覆盖 Round 25 全部 4 条桌面异常流、双端 EN 零中文断言，以及移动端 L0 直报入队、L2 2D BOM 降级、3D 爆炸滑块/热点、外协单机台账隔离与 EU 三场景，全量 **16/16 PASS**、`0 console.error`、`0 pageerror`、`0px` 溢出，重编 162 图离线 HTML & A4 PDF 审阅版并推送 `origin/main`。

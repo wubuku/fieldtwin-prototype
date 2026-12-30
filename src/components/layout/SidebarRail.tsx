@@ -177,7 +177,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
                     : 'text-zinc-400 hover:text-zinc-200',
                 )}
               >
-                中文
+                ZH
               </button>
             </div>
           </div>

@@ -58,6 +58,11 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 ![P2 宽限期逾期未履约降级：REVOKE_EXCLUSIVITY 降级为 NON_EXCLUSIVE 并取消年度返利](./assets/65-desktop-p2-cure-period-revoked.png)
 *图 2-1c：P2 宽限期逾期处置 Exception Path——点击「逾期未履约降级」后，系统明确展示 `NON_EXCLUSIVE` 降级横幅与 `REVOKE_EXCLUSIVITY` / `FORFEIT_ANNUAL_REBATE` 合同影响摘要。*
 
+- **经销商协议终止与孤儿在管设备池无中断交接（`agreements.status = TERMINATED` → `party_fixed_asset_assignments` Exception Path）**：当某区域经销商因严重违约或退出市场而终止经销协议（如 *Apex Oilfield Equipment Ltd.*，`AGR-CA-2026-APEX-01`）时，P2 点击 **「模拟经销商解约与孤儿设备交接」**，系统自动识别其名下 **14 台在保在管设备（`fixed_assets`）** 与 **3 笔未结理赔 / 1 笔未结 RMA**，支持一键指定继任托管方（区域继任经销商 **Northern Ridge Fleet Services** 或 **OEM Direct Warranty Desk** 原厂直管兜底），以 Append-Only 方式批量追加 `party_fixed_asset_assignments` 归属记录并无缝转交未结单据，确保终端油田用户的 24 月 / 2,000h 质保时钟 **零中断（`0 warranty blackout`）**。
+
+![P2 经销商协议终止与 14 台孤儿在管设备池无中断交接至继任托管方](./assets/158-desktop-p2-dealer-termination-orphan-handoff.png)
+*图 2-1f：P2 经销商解约与孤儿在管设备池交接 Exception Path——协议终止（`DEALER_TERMINATED`）后选择 `Northern Ridge Fleet Services` 托管，14 台在保设备与 3 笔理赔 / 1 笔 RMA 无缝转交，终端用户质保零中断且只追加审计留痕。*
+
 ## 2.3 Q4 阶梯返利悬崖推演（`CLIFF_RETROACTIVE`）与季节性配额
 
 点击顶部或侧边栏 **「阶梯返利与配额」**（路由 `/rebates`），即可进入交互式推演沙盘：

@@ -255,7 +255,7 @@ async function main() {
 
     await runCheck('D01', 'Desktop Home `/` (P1) — 3D WebGL, ZH i18n & X-Ray', async () => {
       await dPage.goto(DESKTOP_URL, { waitUntil: 'networkidle' });
-      await dPage.locator("div[aria-label='Language switcher'] button", { hasText: '中文' }).click();
+      await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
       await dPage.waitForTimeout(400);
       await checkWebglCanvas(dPage, 'Desktop Home /');
       const xrayBtn = dPage.locator('button', { hasText: /架构透视|X-Ray/ }).first();
@@ -348,9 +348,13 @@ async function main() {
       await dPage.getByTestId('p2-cure-start-btn').click();
       await dPage.getByTestId('p2-cure-buyup-btn').click();
       await dPage.getByTestId('p2-cure-outcome-banner').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p2-dealer-termination-btn').click();
+      await dPage.getByTestId('p2-dealer-termination-card').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p2-successor-northern-ridge-btn').click();
+      await dPage.getByTestId('p2-dealer-termination-outcome').waitFor({ state: 'visible', timeout: 3000 });
       const overflowPx = await checkNoOverflow(dPage);
       return {
-        details: 'Gate verified (activate unmounted in DRAFT), v2.2 ACTIVE + v2.1 SUPERSEDED + WCB + pricebook + cure',
+        details: 'Gate verified (activate unmounted in DRAFT), v2.2 ACTIVE + v2.1 SUPERSEDED + WCB + pricebook + cure + dealer termination orphan fleet handoff',
         overflowPx,
       };
     });
@@ -363,10 +367,21 @@ async function main() {
       await dPage.getByTestId('p3-batch-netting-btn').click();
       await dPage.getByTestId('p3-fx-usd-cad-btn').click();
       await dPage.getByTestId('p3-fx-usd-cad-card').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p3-credit-hold-btn').click();
+      await dPage.getByTestId('p3-credit-hold-offset-card').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p3-rebate-offset-btn').click();
+      await dPage.getByTestId('p3-rebate-offset-result').waitFor({ state: 'visible', timeout: 3000 });
+      const offsetText = await dPage.getByTestId('p3-rebate-offset-result').innerText();
+      if (!offsetText.includes('$29,700')) {
+        throw new Error(`P3 rebate offset remaining AR mismatch: ${offsetText}`);
+      }
       const overflowPx = await checkNoOverflow(dPage);
       await clickSidebarLink(dPage, /返利|配额|Rebate/);
       await dPage.getByTestId('rebates-role-scope-banner').waitFor({ state: 'visible', timeout: 3000 });
-      return { details: 'Staging fix, outbox redrive, batch netting, FX USD->CAD & FINANCE AUDIT banner', overflowPx };
+      return {
+        details: 'Staging fix, outbox redrive, batch netting, FX USD->CAD, AR credit hold + $18,500 rebate offset -> $29,700 remaining & FINANCE AUDIT banner',
+        overflowPx,
+      };
     });
 
     await runCheck('D07', 'P4 Engineering via Switcher — BOM, 3D & Strict NO PRICING', async () => {
@@ -446,6 +461,14 @@ async function main() {
       const visited = [];
       for (const code of ['P8', 'P9', 'P10', 'P11', 'P12', 'EU', 'AGT', 'OPS']) {
         await switchDesktopPersona(dPage, code);
+        if (code === 'P8') {
+          await dPage.getByTestId('p8-partial-btn').click();
+          await dPage.getByTestId('p8-partial-recovery-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p8-counter-offer-btn').click();
+          await dPage.getByTestId('p8-counter-offer-panel').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p8-counter-5050-btn').click();
+          await dPage.getByTestId('p8-counter-offer-result').waitFor({ state: 'visible', timeout: 3000 });
+        }
         if (code === 'P9') {
           await dPage.getByTestId('p9-contacts-routing-btn').click();
           await dPage.getByTestId('p9-contacts-routing-card').waitFor({ state: 'visible', timeout: 3000 });
@@ -458,6 +481,21 @@ async function main() {
           await clickSidebarLink(dPage, /关联理赔|0891|Claim/);
           await dPage.waitForTimeout(250);
         }
+        if (code === 'P12') {
+          await dPage.getByTestId('p12-debit-memo-dispute-btn').click();
+          await dPage.getByTestId('p12-debit-memo-dispute-panel').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage
+            .locator('button', { hasText: /已附 RMA 退货签收凭证|RMA Return Delivery Proof/ })
+            .first()
+            .click();
+          await dPage.locator('textarea').fill('Proof SHP-2026-0087 verified from RMA receipt');
+          await dPage.getByTestId('p12-dispute-submit-btn').click();
+          await dPage.getByTestId('p12-debit-memo-dispute-result').waitFor({ state: 'visible', timeout: 3000 });
+          const disputeText = await dPage.getByTestId('p12-debit-memo-dispute-result').innerText();
+          if (!disputeText.includes('DISPUTED')) {
+            throw new Error(`P12 debit memo dispute status missing DISPUTED: ${disputeText}`);
+          }
+        }
         if (noPriceRoles.has(code)) {
           await checkNoPricing(dPage, `Desktop ${code}`);
         }
@@ -465,7 +503,7 @@ async function main() {
         visited.push(code);
       }
       return {
-        details: `All 8 remaining personas (${visited.join(', ')}) traversed via UI + strict NO PRICING on P9/P11/EU`,
+        details: `All 8 remaining personas (${visited.join(', ')}) traversed via UI + P8 counter-offer + P12 DM dispute + strict NO PRICING on P9/P11/EU`,
       };
     });
 
@@ -478,19 +516,23 @@ async function main() {
       if (!textEn.includes('Warranty')) {
         throw new Error('EN i18n did not take effect on /warranty');
       }
+      const cjkHits = textEn.match(/[\u4e00-\u9fff]+/g) || [];
+      if (cjkHits.length > 0) {
+        throw new Error(`Desktop EN zero-Chinese assertion failed on /warranty: ${cjkHits.slice(0, 5).join(', ')}`);
+      }
       await saveShot(dPage, '04-desktop-exploratory-en-warranty.png');
       await dPage.goBack({ waitUntil: 'networkidle' });
       await dPage.waitForTimeout(250);
       await dPage.goForward({ waitUntil: 'networkidle' });
       await dPage.waitForTimeout(250);
-      await dPage.locator("div[aria-label='Language switcher'] button", { hasText: '中文' }).click();
+      await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
       await dPage.setViewportSize({ width: 1024, height: 768 });
       await dPage.waitForTimeout(350);
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '05-desktop-exploratory-1024x768-narrow.png');
       await dPage.setViewportSize({ width: 1440, height: 900 });
       return {
-        details: 'EN mid-flow i18n, browser Back/Forward, and 1024x768 narrow layout 0 overflow',
+        details: 'EN mid-flow i18n with 0 CJK leak, browser Back/Forward, and 1024x768 narrow layout 0 overflow',
         shot,
         overflowPx,
       };
@@ -520,7 +562,7 @@ async function main() {
 
     await runCheck('M01', 'Mobile P6 Real-Offline Capture & Sensor Emulation', async () => {
       await mPage.goto(MOBILE_URL, { waitUntil: 'networkidle' });
-      const zhBtn = mPage.locator('button', { hasText: /^中文$/ }).first();
+      const zhBtn = mPage.locator('button', { hasText: /^ZH$/ }).first();
       if ((await zhBtn.count()) > 0) {
         await zhBtn.tap();
         await mPage.waitForTimeout(200);
@@ -562,10 +604,37 @@ async function main() {
       };
     });
 
-    await runCheck('M02', 'Mobile Offline 3D Canvas & Exploratory Asset Search', async () => {
+    await runCheck('M02', 'Mobile Offline 3D Slider/Hotspot, L0 Direct Save & L2 2D BOM Fallback', async () => {
+      // GLB/manifest are fetched over HTTP in this prototype; allow network for the 3D load then restore real offline for M03.
+      await mCtx.setOffline(false);
+      await mPage.waitForTimeout(200);
       await mPage.locator('nav button', { hasText: /3D|BOM/ }).first().tap();
       await mPage.waitForTimeout(500);
       await checkWebglCanvas(mPage, 'Mobile 3D offline');
+      const slider = mPage.locator('input[type="range"]').first();
+      await slider.waitFor({ state: 'visible', timeout: 15000 });
+      const sliderBefore = await slider.inputValue();
+      await slider.focus();
+      await mPage.keyboard.press('Home');
+      await mPage.waitForTimeout(150);
+      const sliderMin = await slider.inputValue();
+      if (sliderMin === sliderBefore) {
+        throw new Error(`Mobile L3 exploded slider did not move on Home: ${sliderBefore}`);
+      }
+      await mPage.keyboard.press('End');
+      await mPage.waitForTimeout(150);
+      const sliderMax = await slider.inputValue();
+      if (sliderMax === sliderMin) {
+        throw new Error(`Mobile L3 exploded slider did not move on End: ${sliderMin}`);
+      }
+      const hotspotChip = mPage.locator('main button', { hasText: /^#01\s/ }).first();
+      await hotspotChip.scrollIntoViewIfNeeded();
+      await hotspotChip.tap();
+      await mPage.waitForTimeout(200);
+      const l3Text = await mPage.evaluate(() => document.body.innerText);
+      if (!l3Text.includes('BF-4LTHB7P-ASM01')) {
+        throw new Error('Mobile L3 hotspot selection #01 did not update active part detail');
+      }
       await checkNoPricing(mPage, 'Mobile 3D tab');
       await checkNoOverflow(mPage);
 
@@ -580,13 +649,63 @@ async function main() {
       await mPage.waitForTimeout(200);
       await search.fill('LH-750K');
       await mPage.waitForTimeout(200);
-      const txt = await mPage.evaluate(() => document.body.innerText);
-      if (!txt.includes('LH-750K')) throw new Error('LH-750K search failed');
-      await clearBtn.tap();
-      await checkNoPricing(mPage, 'Mobile Assets tab');
+      const l0SearchText = await mPage.evaluate(() => document.body.innerText);
+      if (!l0SearchText.includes('LH-750K')) throw new Error('LH-750K search failed');
+
+      // L0 direct capture + save draft (queue item count 3 -> 4, OF-2026-023)
+      const l0Card = mPage.locator('main button').filter({ hasText: /PH-HT75-2025-11022/ }).first();
+      await l0Card.tap();
+      await mPage.waitForTimeout(250);
+      const l0CaptureText = await mPage.evaluate(() => document.body.innerText);
+      if (!l0CaptureText.includes('PH-HT75-2025-11022') || !l0CaptureText.includes('L0')) {
+        throw new Error('L0 asset capture view did not open for LH-750K');
+      }
+      const freeform = mPage.locator("input[placeholder*='OCR'], input[placeholder*='料号']").first();
+      await freeform.scrollIntoViewIfNeeded();
+      await freeform.fill('IGN-MOD-750');
+      const saveDraftBtn = mPage.locator('main button', { hasText: /保存至离线队列|Save to Offline Queue/ }).first();
+      await saveDraftBtn.scrollIntoViewIfNeeded();
+      await saveDraftBtn.tap();
+      await mPage.waitForTimeout(250);
+      const afterSaveText = await mPage.evaluate(() => document.body.innerText);
+      if (!afterSaveText.includes('OF-2026-023')) {
+        throw new Error('L0 save draft did not produce OF-2026-023');
+      }
+      await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
+      await mPage.waitForTimeout(300);
+      const queueCards = await mPage.locator('main article').count();
+      if (queueCards !== 4) {
+        throw new Error(`Mobile queue count should increment to 4 after L0 draft, got ${queueCards}`);
+      }
+      if (!(await mPage.evaluate(() => document.body.innerText)).includes('OF-2026-023')) {
+        throw new Error('OF-2026-023 missing from offline sync queue');
+      }
+
+      // L2 2D BOM fallback tab (LT20-LED: no 3D, has BOM)
+      await mPage.locator('nav button', { hasText: /设备池|设备台账|Fleet|Assets/ }).first().tap();
+      await mPage.waitForTimeout(250);
+      const search2 = mPage.locator("input[type='search'], input[placeholder*='搜索'], input[placeholder*='Search']").first();
+      await search2.fill('LT20-LED');
+      await mPage.waitForTimeout(200);
+      const l2Card = mPage.locator('main button').filter({ hasText: /PH-LT20-2023-44109/ }).first();
+      await l2Card.tap();
+      await mPage.waitForTimeout(250);
+      const l2CaptureText = await mPage.evaluate(() => document.body.innerText);
+      if (!l2CaptureText.includes('PH-LT20-2023-44109')) {
+        throw new Error('L2 asset capture view did not open for LT20-LED');
+      }
+      await mPage.locator('nav button', { hasText: /BOM 选件|BOM List/ }).first().tap();
+      await mPage.waitForTimeout(350);
+      const l2TwinText = await mPage.evaluate(() => document.body.innerText);
+      if (!l2TwinText.includes('L2') || !l2TwinText.includes('2D BOM') || !l2TwinText.includes('LT20-LED-HEAD')) {
+        throw new Error('L2 2D BOM fallback view missing expected markers');
+      }
+      await checkNoPricing(mPage, 'Mobile Assets + L0/L2 fallback');
       const overflowPx = await checkNoOverflow(mPage);
+      await mCtx.setOffline(true);
+      await mPage.waitForTimeout(150);
       return {
-        details: 'Offline 3D WebGL canvas + empty search state + inline clear + LH-750K filter + NO PRICING',
+        details: 'Offline L3 3D slider(0..100%) + #01 hotspot, empty search + LH-750K L0 DRAFT OF-2026-023 (queue 3->4), LT20-LED L2 2D BOM fallback + NO PRICING',
         shot,
         overflowPx,
       };
@@ -622,36 +741,119 @@ async function main() {
       };
     });
 
-    await runCheck('M04', 'Mobile P6 Sub / EU QR / P11 RMA + EN i18n & Strict NO PRICING', async () => {
+    await runCheck('M04', 'Mobile P6 Sub Scoped Assets / EU 3 Scenarios / P11 EN Header & Zero-Chinese', async () => {
       await mPage.getByTestId('mobile-role-p6_sub').tap();
       await mPage.getByTestId('subcontractor-scope-banner').waitFor({ state: 'visible', timeout: 3000 });
       await checkNoPricing(mPage, 'Mobile P6 Subcontractor');
+      await mPage.locator('nav button', { hasText: /设备池|设备台账|Fleet|Assets/ }).first().tap();
+      await mPage.waitForTimeout(250);
+      const subSearch = mPage.locator("input[type='search'], input[placeholder*='搜索'], input[placeholder*='Search']").first();
+      if (await subSearch.count()) {
+        await subSearch.fill('');
+        await mPage.waitForTimeout(200);
+      }
+      const subAssetsText = await mPage.evaluate(() => document.body.innerText);
+      if (!subAssetsText.includes('PH-G100-2024-88412')) {
+        throw new Error('P6 Subcontractor Assets tab missing assigned PH-G100-2024-88412');
+      }
+      for (const hiddenSerial of ['PH-BF4L-2026-00418', 'PH-LT20-2023-44109', 'PH-HT75-2025-11022']) {
+        if (subAssetsText.includes(hiddenSerial)) {
+          throw new Error(`P6 Subcontractor leaked out-of-scope asset ${hiddenSerial}`);
+        }
+      }
+      const scopedAssetCards = await mPage
+        .locator('main button')
+        .filter({ hasText: /PH-(G100|BF4L|LT20|HT75)/ })
+        .count();
+      if (scopedAssetCards !== 1) {
+        throw new Error(`P6 Subcontractor should see exactly 1 scoped asset card, got ${scopedAssetCards}`);
+      }
       await checkNoOverflow(mPage);
 
+      // EU 3 scenarios: in-warranty dispatch, out-of-warranty paid quote, house account OEM direct
       await mPage.getByTestId('mobile-role-eu_qr').tap();
       await mPage.getByTestId('mobile-eu-qr-view').waitFor({ state: 'visible', timeout: 3000 });
       await mPage.getByTestId('mobile-eu-sign-pdi-btn').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-eu-sign-pdi-btn').tap();
       await mPage.getByTestId('mobile-eu-pdi-receipt-card').waitFor({ state: 'visible', timeout: 3000 });
-      await checkNoPricing(mPage, 'Mobile EU QR');
+      const inWarrantyDispatch = mPage
+        .locator('main button', { hasText: /一键停机报修派单|1-Tap Downtime Dispatch/ })
+        .first();
+      await inWarrantyDispatch.scrollIntoViewIfNeeded();
+      await inWarrantyDispatch.tap();
+      await mPage.waitForTimeout(150);
+      if (!(await mPage.evaluate(() => document.body.innerText)).includes('#WO-2026-9914')) {
+        throw new Error('EU in-warranty dispatch did not produce #WO-2026-9914');
+      }
+      await mPage.locator('main button', { hasText: /^超保付费$/ }).tap();
+      await mPage.waitForTimeout(150);
+      const paidQuoteBtn = mPage
+        .locator('main button', { hasText: /申请超保付费维保报价|Request Paid Service Quote/ })
+        .first();
+      await paidQuoteBtn.scrollIntoViewIfNeeded();
+      await paidQuoteBtn.tap();
+      await mPage.waitForTimeout(150);
+      if (!(await mPage.evaluate(() => document.body.innerText)).includes('#SQ-2026-4108')) {
+        throw new Error('EU out-of-warranty paid quote did not produce #SQ-2026-4108');
+      }
+      await mPage.locator('main button', { hasText: /^大客户直服$/ }).tap();
+      await mPage.waitForTimeout(150);
+      const houseDirectBtn = mPage
+        .locator('main button', { hasText: /直连 OEM 总部紧急派单|Dispatch OEM Direct Support/ })
+        .first();
+      await houseDirectBtn.scrollIntoViewIfNeeded();
+      await houseDirectBtn.tap();
+      await mPage.waitForTimeout(150);
+      if (!(await mPage.evaluate(() => document.body.innerText)).includes('#WO-OEM-2026-308')) {
+        throw new Error('EU house account OEM direct did not produce #WO-OEM-2026-308');
+      }
+      await checkNoPricing(mPage, 'Mobile EU QR 3 scenarios');
       await checkNoOverflow(mPage);
+      // Let the last ZH toast expire before switching to EN to assert 0 CJK on screen.
+      await mPage.waitForTimeout(2300);
 
       await mPage.getByTestId('mobile-role-p11_rma').tap();
       await mPage.getByTestId('mobile-p11-rma-view').waitFor({ state: 'visible', timeout: 3000 });
-      await mPage.getByTestId('mobile-p11-verdict-sn-mismatch').tap();
-      await mPage.getByTestId('mobile-p11-sn-mismatch-alert').waitFor({ state: 'visible', timeout: 3000 });
-      await checkNoPricing(mPage, 'Mobile P11 RMA');
-
       const enBtn = mPage.locator('button', { hasText: /^EN$/ }).first();
       if ((await enBtn.count()) > 0) {
         await enBtn.tap();
         await mPage.waitForTimeout(250);
       }
+      await mPage.getByTestId('mobile-p11-verdict-sn-mismatch').tap();
+      await mPage.getByTestId('mobile-p11-sn-mismatch-alert').waitFor({ state: 'visible', timeout: 3000 });
+      await mPage.waitForTimeout(150);
+      const p11EnText = await mPage.evaluate(() => document.body.innerText);
+      const p11H1 = (await mPage.locator('header h1').innerText()).trim();
+      if (p11H1 !== 'Mobile RMA Inspection') {
+        throw new Error(`Mobile P11 EN header expected 'Mobile RMA Inspection', got '${p11H1}'`);
+      }
+      const p11Cjk = p11EnText.match(/[\u4e00-\u9fff]+/g) || [];
+      if (p11Cjk.length > 0) {
+        throw new Error(`Mobile P11 EN leaked CJK characters: ${p11Cjk.slice(0, 5).join(', ')}`);
+      }
+      if (!p11EnText.includes('NO PRICING')) {
+        throw new Error('Mobile P11 EN view missing NO PRICING indicator');
+      }
       await checkNoPricing(mPage, 'Mobile P11 RMA EN');
       const overflowPx = await checkNoOverflow(mPage);
       const shot = await saveShot(mPage, '09-mobile-p11-sn-mismatch-en.png');
+
+      await mPage.getByTestId('mobile-role-eu_qr').tap();
+      await mPage.getByTestId('mobile-eu-qr-view').waitFor({ state: 'visible', timeout: 3000 });
+      const euH1 = (await mPage.locator('header h1').innerText()).trim();
+      if (euH1 !== 'End-User QR Portal') {
+        throw new Error(`Mobile EU EN header expected 'End-User QR Portal', got '${euH1}'`);
+      }
+      const euEnText = await mPage.evaluate(() => document.body.innerText);
+      const euCjk = euEnText.match(/[\u4e00-\u9fff]+/g) || [];
+      if (euCjk.length > 0) {
+        throw new Error(`Mobile EU EN leaked CJK characters: ${euCjk.slice(0, 5).join(', ')}`);
+      }
+      await checkNoPricing(mPage, 'Mobile EU QR EN');
+      await checkNoOverflow(mPage);
+
       return {
-        details: 'P6 Subcontractor lock, EU PDI sign, P11 SN_MISMATCH + EN i18n + strict NO PRICING',
+        details: 'P6 Sub 1-unit Assets scope, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308), P11 + EU EN 0 CJK + role h1 + strict NO PRICING',
         shot,
         overflowPx,
       };

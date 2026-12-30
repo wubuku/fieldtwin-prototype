@@ -77,6 +77,8 @@ export const ChannelManagerView: React.FC = () => {
   const [wcbComplianceHold, setWcbComplianceHold] = React.useState(false);
   const [templateBindOpen, setTemplateBindOpen] = React.useState(false);
   const [pricebookOpen, setPricebookOpen] = React.useState(false);
+  const [dealerTerminationOpen, setDealerTerminationOpen] = React.useState(false);
+  const [successorCustodian, setSuccessorCustodian] = React.useState<'NORTHERN_RIDGE' | 'OEM_DIRECT' | null>(null);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -194,6 +196,17 @@ export const ChannelManagerView: React.FC = () => {
                 ? isZh ? '收起时态价目表' : 'Hide Temporal Pricebook'
                 : isZh ? '查看时态价目表 (product_prices)' : 'View Temporal Pricebook (product_prices)'}
             </Button>
+            <Button
+              size="sm"
+              variant={dealerTerminationOpen ? 'secondary' : 'danger'}
+              onClick={() => setDealerTerminationOpen((v) => !v)}
+              data-testid="p2-dealer-termination-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {dealerTerminationOpen
+                ? isZh ? '收起协议终止交接演练' : 'Hide Termination Handoff'
+                : isZh ? '发起经销商协议终止与设备交接' : 'Dealer Termination & Fleet Handoff'}
+            </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -257,8 +270,12 @@ export const ChannelManagerView: React.FC = () => {
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">duration_months = 24 · max_engine_hours = 2,000</div>
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">arctic_cold = -25°C · stock_grace = 6m</div>
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">FY27 quota = $1,800,000 CAD · 20 台整机</div>
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">agreement_product_appls = 3 款主销 SKU</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">
+              {isZh ? 'FY27 quota = $1,800,000 CAD · 20 台整机' : 'FY27 quota = $1,800,000 CAD · 20 units'}
+            </div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">
+              {isZh ? 'agreement_product_appls = 3 款主销 SKU' : 'agreement_product_appls = 3 anchor SKUs'}
+            </div>
           </div>
         </div>
       )}
@@ -575,6 +592,95 @@ export const ChannelManagerView: React.FC = () => {
         )}
       </Card>
 
+      {dealerTerminationOpen && (
+        <Card className="mb-5 border-crimson/35 bg-crimson-bg/20 p-4" data-testid="p2-dealer-termination-card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[11px] font-semibold text-crimson">
+                  agreements.status = TERMINATED · Apex Oilfield Equipment Ltd.
+                </span>
+                <Badge tone="crimson">DEALER_TERMINATED</Badge>
+              </div>
+              <p className="mt-1 text-xs text-ink">
+                {isZh
+                  ? '协议已终止：14 台在保在管设备与 3 笔未结理赔 / 1 笔未结 RMA 自动进入孤儿托管队列，终端用户质保零中断（0 warranty blackout）。请选择继任托管方以完成设备与未结单交接。'
+                  : 'Agreement terminated: 14 active in-warranty units plus 3 open claims / 1 open RMA enter the orphan custody queue with zero end-user warranty blackout. Choose a successor custodian to complete the handoff.'}
+              </p>
+            </div>
+            <span className="font-mono text-[10px] text-slate-muted">AGR-CA-2026-APEX-01</span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {([
+              {
+                id: 'NORTHERN_RIDGE' as const,
+                name: 'Northern Ridge Fleet Services',
+                zhDesc: '区域继任经销商接管在管设备池与在读未结工单，保持原质保时钟与责任边界。',
+                enDesc: 'Successor regional dealer takes over the active in-warranty fleet, open claims & RMAs with unchanged warranty clocks.',
+              },
+              {
+                id: 'OEM_DIRECT' as const,
+                name: 'OEM Direct Warranty Desk',
+                zhDesc: '由 OEM 总部直管质保台兜底接管，跨区派工与备件由 OEM 统一协调。',
+                enDesc: 'OEM headquarters warranty desk assumes custody, coordinating cross-territory dispatch and parts directly.',
+              },
+            ]).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSuccessorCustodian((prev) => (prev === opt.id ? null : opt.id))}
+                data-testid={opt.id === 'NORTHERN_RIDGE' ? 'p2-successor-northern-ridge-btn' : 'p2-successor-oem-direct-btn'}
+                className={cn(
+                  'rounded-[8px] border p-3 text-left transition-colors',
+                  successorCustodian === opt.id
+                    ? 'border-moss bg-moss-bg/60'
+                    : 'border-hairline bg-paper hover:border-moss/50',
+                )}
+              >
+                <div className="font-mono text-[11px] font-semibold text-ink">{opt.name}</div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-muted">
+                  {isZh ? opt.zhDesc : opt.enDesc}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          {successorCustodian && (
+            <div
+              className="mt-3 space-y-2 rounded-[8px] border border-moss/40 bg-moss-bg/55 p-3.5 text-xs text-moss"
+              data-testid="p2-dealer-termination-outcome"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {isZh ? '孤儿在管设备池交接已完成（Append-Only 审计已追加）' : 'Orphan In-Warranty Fleet Handoff Completed (Append-Only Audit Appended)'}
+                </span>
+                <Badge tone="moss">
+                  {successorCustodian === 'NORTHERN_RIDGE' ? 'Northern Ridge Fleet Services' : 'OEM Direct Warranty Desk'}
+                </Badge>
+              </div>
+              <div className="grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
+                <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5">
+                  fixed_assets: 14 {isZh ? '台在管设备 → 继任托管方' : 'active in-warranty units → successor custodian'}
+                </div>
+                <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5">
+                  party_fixed_asset_assignments: 14 {isZh ? '条归属记录追加（effective 2026-12-31）' : 'custody rows appended (effective 2026-12-31)'}
+                </div>
+                <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5">
+                  {isZh ? '未结理赔 / RMA：3 笔理赔 + 1 笔 RMA 无缝转交' : 'Open claims / RMA: 3 claims + 1 RMA carried over without gap'}
+                </div>
+                <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5">
+                  {isZh ? '终端用户质保：0 中断（原质保时钟与协议快照不变）' : 'End-user warranty: 0 blackout (original clocks & agreement snapshot preserved)'}
+                </div>
+              </div>
+              <p className="font-mono text-[10px] text-slate-muted">
+                audit_log: DEALER_TERMINATED → ORPHAN_FLEET_REASSIGNED → OPEN_CLAIMS_RMAs_CARRIED_OVER · append_only=true
+              </p>
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
           <h2 className="font-display text-sm font-semibold text-ink">
@@ -674,6 +780,8 @@ export const FinanceLedgerView: React.FC = () => {
   const [ledgerGuardMode, setLedgerGuardMode] = React.useState<'NONE' | 'MUTATION_BLOCKED' | 'REVERSAL_POSTED'>('NONE');
   const [batchNettingPosted, setBatchNettingPosted] = React.useState(false);
   const [fxUsdCadLocked, setFxUsdCadLocked] = React.useState(false);
+  const [creditHoldOpen, setCreditHoldOpen] = React.useState(false);
+  const [rebateOffsetExecuted, setRebateOffsetExecuted] = React.useState(false);
   const synced = outboxStage !== 'PENDING';
 
   const advanceOutbox = () => {
@@ -739,6 +847,23 @@ export const FinanceLedgerView: React.FC = () => {
             sync: isZh ? '已追加新凭证待同步' : 'Corrected Memo Appended',
             variant: 'moss' as const,
             note: isZh ? '重算后净额贷项单（审计链完整）' : 'Re-issued net credit memo (audit intact)',
+          },
+        ]
+      : []),
+    ...(rebateOffsetExecuted
+      ? [
+          {
+            docNo: 'OFFSET-2026-1201',
+            type: 'REBATE_OFFSET',
+            dealer: 'Apex Oilfield Equipment Ltd.',
+            ref: 'REBATE_OFFSET_AGAINST_AR',
+            amount: '-$18,500.00 CAD',
+            fx: 'CAD→CAD 1.0000',
+            sync: isZh ? '已追加抵销（Append-Only）' : 'Offset Appended',
+            variant: 'amber' as const,
+            note: isZh
+              ? 'FY26 返利应计抵减逾期 AR；已过账凭证保持不可变'
+              : 'FY26 rebate accrual offset against overdue AR; posted rows immutable',
           },
         ]
       : []),
@@ -840,6 +965,17 @@ export const FinanceLedgerView: React.FC = () => {
                 ? isZh ? '撤销 USD→CAD 汇兑试算' : 'Reset FX Settlement Demo'
                 : isZh ? '锁定 USD→CAD 汇率并试算汇兑差异' : 'Lock USD→CAD FX Rate & Compute Variance'}
             </Button>
+            <Button
+              size="sm"
+              variant={creditHoldOpen ? 'secondary' : 'danger'}
+              onClick={() => setCreditHoldOpen((v) => !v)}
+              data-testid="p3-credit-hold-btn"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {creditHoldOpen
+                ? isZh ? '解除 60 天逾期 AR 信用冻结' : 'Release 60d+ AR Credit Hold'
+                : isZh ? '模拟 60 天逾期 AR 信用冻结' : 'Place 60d+ AR Credit Hold'}
+            </Button>
             <Button size="sm" onClick={advanceOutbox}>
               {synced ? (
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -926,6 +1062,67 @@ export const FinanceLedgerView: React.FC = () => {
           <p className="font-mono text-[10px] text-slate-muted">
             uom_conversions_dated · from_date/thru_date · APPEND_ONLY
           </p>
+        </div>
+      )}
+      {creditHoldOpen && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg/35 px-4 py-3 text-xs text-ink"
+          data-testid="p3-credit-hold-offset-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-crimson">
+              AR_CREDIT_HOLD · Apex Oilfield Equipment Ltd. · 60d+ overdue AR $48,200.00 CAD
+            </span>
+            <Badge tone="crimson">CREDIT_HOLD ACTIVE</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '已冻结新整机发货（blocking new whole-goods shipments），同时保留紧急安全类质保索赔通道；可执行只追加 REBATE_OFFSET_AGAINST_AR，将 FY26 返利应计 $18,500.00 CAD 抵减逾期应收账款。'
+              : 'New whole-goods shipments blocked while emergency safety warranty claims remain allowed; append-only REBATE_OFFSET_AGAINST_AR nets the $18,500.00 CAD FY26 rebate accrual against overdue AR.'}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-paper px-3 py-2 font-mono text-[10px]">
+            <span className="text-ink">credit_hold=true · shipment_hold=WHOLE_GOODS · emergency_warranty_claims=ALLOWED</span>
+            <Button
+              size="sm"
+              variant={rebateOffsetExecuted ? 'secondary' : 'primary'}
+              disabled={rebateOffsetExecuted}
+              onClick={() => setRebateOffsetExecuted(true)}
+              data-testid="p3-rebate-offset-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {rebateOffsetExecuted
+                ? isZh ? '抵销分录已追加' : 'Offset Entry Posted'
+                : isZh ? '执行返利抵应收（REBATE_OFFSET_AGAINST_AR）' : 'Post Rebate Offset Against AR'}
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              {isZh ? '逾期 AR：' : 'Overdue AR: '}$48,200.00 CAD
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              FY26 {isZh ? '返利应计抵减：' : 'rebate accrual offset: '}$18,500.00 CAD
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-semibold text-crimson">
+              {isZh ? '剩余逾期 AR：' : 'Remaining Overdue AR: '}
+              {rebateOffsetExecuted ? '$29,700.00 CAD' : '$48,200.00 CAD'}
+            </div>
+          </div>
+          {rebateOffsetExecuted && (
+            <div
+              className="space-y-1 rounded-[6px] border border-moss/35 bg-moss-bg/60 px-3 py-2 text-moss"
+              data-testid="p3-rebate-offset-result"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {isZh ? '只追加抵销分录已写入 settlement_documents' : 'Append-Only Offset Entry Posted to settlement_documents'}
+                </span>
+                <Badge tone="moss">REBATE_OFFSET_AGAINST_AR</Badge>
+              </div>
+              <p className="font-mono text-[10px]">
+                OFFSET-2026-1201 · -$18,500.00 CAD · Remaining Overdue AR: $29,700.00 CAD · posted rows untouched (prevent_ledger_mutation)
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -1340,14 +1537,16 @@ export const EngineeringBomView: React.FC = () => {
                 ? 'ECN-2026-1231 时态 BOM 切版已落库（product_assocs.from_date / thru_date × standard_repair_times）'
                 : 'ECN-2026-1231 Temporal BOM Cutover Committed (product_assocs.from_date / thru_date × standard_repair_times)'}
             </span>
-            <Badge tone="moss">历史理赔零破坏</Badge>
+            <Badge tone="moss">{isZh ? '历史理赔零破坏' : 'Historical Claims Intact'}</Badge>
           </div>
           <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
             <div className="rounded-[5px] border border-hairline bg-paper px-3 py-1.5 text-slate-muted">
-              OLD: G100-T4F → ST-4420-12V · thru_date=2026-12-30 · SRT 2.0h（历史工单继续按旧版核定）
+              OLD: G100-T4F → ST-4420-12V · thru_date=2026-12-30 · SRT 2.0h
+              {isZh ? '（历史工单继续按旧版核定）' : ' (legacy claims stay on prior version)'}
             </div>
             <div className="rounded-[5px] border border-moss/35 bg-moss-bg/40 px-3 py-1.5 font-semibold text-moss">
-              NEW: G100-T4F → ST-4420-12V-REV2 · from_date=2026-12-31 · SRT 1.5h（新出厂批次生效）
+              NEW: G100-T4F → ST-4420-12V-REV2 · from_date=2026-12-31 · SRT 1.5h
+              {isZh ? '（新出厂批次生效）' : ' (applies to new production batches)'}
             </div>
           </div>
         </div>
@@ -1424,7 +1623,9 @@ export const EngineeringBomView: React.FC = () => {
               <span className="font-mono text-[11px] font-semibold text-ink">
                 PREVENTIVE_500H · {isZh ? '强制保养模板（product_maints）' : 'Mandatory Service Template (product_maints)'}
               </span>
-              <Badge tone="amber">驱动 CHK-04 WARRANTY_PM_LOG_GATE</Badge>
+              <Badge tone="amber">
+                {isZh ? '驱动 CHK-04 WARRANTY_PM_LOG_GATE' : 'Drives CHK-04 WARRANTY_PM_LOG_GATE'}
+              </Badge>
             </div>
             <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
               <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
@@ -2236,14 +2437,18 @@ export const DealerServiceView: React.FC = () => {
               </span>
               {claimScope === 'WHOLE_UNIT' ? (
                 <div className="mt-1.5 space-y-1">
-                  <p className="font-mono font-semibold text-crimson">G100-T4F · 整机索赔 ($42,500 CAD)</p>
+                  <p className="font-mono font-semibold text-crimson">
+                    G100-T4F · {isZh ? '整机索赔' : 'Whole-Unit Claim'} ($42,500 CAD)
+                  </p>
                   <p className="text-slate-muted">
                     {isZh ? 'catalog_match_status = WHOLE_UNIT · 违反协议条款 allow_whole_unit_claim = false' : 'catalog_match_status = WHOLE_UNIT · violates allow_whole_unit_claim = false'}
                   </p>
                 </div>
               ) : (
                 <div className="mt-1.5 space-y-1">
-                  <p className="font-mono font-semibold text-ink">ST-4420-12V ($420 × 1.15 加价) + SRT 1.5h ($187.50)</p>
+                  <p className="font-mono font-semibold text-ink">
+                    ST-4420-12V ($420 × 1.15 {isZh ? '加价' : 'markup'}) + SRT 1.5h ($187.50)
+                  </p>
                   <p className="text-slate-muted">
                     {isZh ? '符合 BOM 匹配、配件加价率 +15% 与 1.5h 标准工时上限' : 'Matches BOM, +15% parts markup, and 1.5h SRT cap'}
                   </p>
@@ -2906,6 +3111,8 @@ export const EngineOemSubrogationView: React.FC = () => {
   const isZh = locale === 'zh';
   const [exported, setExported] = React.useState(false);
   const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE' | 'PARTIAL_RECOVERY'>('AWAITING_RECOVERY');
+  const [counterOfferOpen, setCounterOfferOpen] = React.useState(false);
+  const [counterOfferStatus, setCounterOfferStatus] = React.useState<'NONE' | 'COUNTER_OFFER_50_50_PROPOSED' | 'INDEPENDENT_LAB_RETEST_REQUESTED'>('NONE');
 
   return (
     <div>
@@ -2977,7 +3184,14 @@ export const EngineOemSubrogationView: React.FC = () => {
                   ? 'Kubota 发起技术争议并要求寄回旧件拆解（VENDOR_RETURN · RMA-2026-4392）：已自动联动 P11 仓库生成发往 FAC-COEM-KB-ON 的退件单。'
                   : 'Kubota disputed & requested core teardown (VENDOR_RETURN · RMA-2026-4392): auto-linked to P11 warehouse dock FAC-COEM-KB-ON.'}
           </span>
-          <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'PARTIAL_RECOVERY' ? 'amber' : 'crimson'}>{subState}</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'PARTIAL_RECOVERY' ? 'amber' : 'crimson'}>{subState}</Badge>
+            {counterOfferStatus !== 'NONE' && (
+              <Badge tone={counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED' ? 'amber' : 'crimson'}>
+                {counterOfferStatus}
+              </Badge>
+            )}
+          </div>
         </div>
       )}
 
@@ -3022,8 +3236,14 @@ export const EngineOemSubrogationView: React.FC = () => {
             </span>
             <p className="mt-1 flex items-center gap-1.5 font-medium text-ink">
               <Lock className="h-3.5 w-3.5 text-amber-signal" />
-              {isZh ? '已自动剔除主机厂返利、经销商结算价与人工覆写额' : 'Dealer rebates, net pricing, and override amounts redacted'}
+              {isZh
+                ? '经销商批发与零售定价已脱敏 — 仅保留追偿分摊计算基准'
+                : 'Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only'}
             </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-muted">
+              <Badge tone="neutral">PRICING REDACTED</Badge>
+              <span data-testid="p8-redaction-note">SUBROGATION_SPLIT_BASIS_ONLY</span>
+            </div>
           </div>
         </div>
 
@@ -3113,6 +3333,94 @@ export const EngineOemSubrogationView: React.FC = () => {
                   </div>
                 </div>
               </div>
+            </div>
+            <div className="rounded-[8px] border border-hairline bg-well/50 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+                  subrogation_negotiation · {isZh ? '反报价与复检协商' : 'Counter-Offer & Lab Re-Test'}
+                </div>
+                <Button
+                  size="sm"
+                  variant={counterOfferOpen ? 'secondary' : 'amber'}
+                  onClick={() => setCounterOfferOpen((v) => !v)}
+                  data-testid="p8-counter-offer-btn"
+                >
+                  <Scale className="h-3.5 w-3.5" />
+                  {counterOfferOpen
+                    ? isZh ? '收起反报价协商' : 'Hide Counter-Offer'
+                    : isZh ? '发起反报价 / 独立复检协商' : 'Propose Counter-Offer / Lab Re-Test'}
+                </Button>
+              </div>
+              {counterOfferOpen && (
+                <div
+                  className="mt-3 space-y-2.5 rounded-[6px] border border-hairline bg-paper p-3"
+                  data-testid="p8-counter-offer-panel"
+                >
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    <button
+                      type="button"
+                      data-testid="p8-counter-5050-btn"
+                      onClick={() => setCounterOfferStatus('COUNTER_OFFER_50_50_PROPOSED')}
+                      className={cn(
+                        'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
+                        counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED'
+                          ? 'border-amber-signal bg-amber-tint text-ink'
+                          : 'border-hairline bg-canvas text-slate-muted hover:border-amber-signal/50',
+                      )}
+                    >
+                      {isZh ? '提出 50% / 50% 反报价' : 'Propose 50% / 50% Counter-Split'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="p8-counter-lab-retest-btn"
+                      onClick={() => setCounterOfferStatus('INDEPENDENT_LAB_RETEST_REQUESTED')}
+                      className={cn(
+                        'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
+                        counterOfferStatus === 'INDEPENDENT_LAB_RETEST_REQUESTED'
+                          ? 'border-sky-500 bg-sky-50 text-sky-700'
+                          : 'border-hairline bg-canvas text-slate-muted hover:border-sky-400/60',
+                      )}
+                    >
+                      {isZh ? '要求独立实验室复检' : 'Request Independent Lab Re-Test'}
+                    </button>
+                  </div>
+                  {counterOfferStatus === 'NONE' ? (
+                    <p className="font-mono text-[10px] text-slate-muted">
+                      {isZh
+                        ? '等待 Engine OEM 选择反报价分摊或独立实验室复检路径…'
+                        : 'Awaiting Engine OEM selection: counter-split proposal or independent lab re-test...'}
+                    </p>
+                  ) : (
+                    <div
+                      className="space-y-1.5 rounded-[5px] border border-amber-signal/40 bg-amber-tint/45 px-2.5 py-2 text-[11px] text-ink"
+                      data-testid="p8-counter-offer-result"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-amber-signal">{counterOfferStatus}</span>
+                        <Badge tone={counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED' ? 'amber' : 'neutral'}>
+                          {counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED' ? 'PENDING_HOST_OEM' : 'LAB_RETEST_HOLD'}
+                        </Badge>
+                      </div>
+                      <p>
+                        {counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED'
+                          ? isZh
+                            ? 'Engine OEM 已提交 50% / 50% 反报价（替代原 70% / 30%），等待主机厂确认；原 posted split 凭证不被篡改。'
+                            : 'Engine OEM proposed a 50% / 50% counter-split (replacing 70% / 30%); awaiting host OEM acceptance; posted split documents remain immutable.'
+                          : isZh
+                            ? 'Engine OEM 要求独立实验室复检：旧件保留在 FAC-OEM-RMA-EDM（RMA-2026-4392），原 70/30 分摊暂缓结案。'
+                            : 'Engine OEM requested independent lab re-test: core held at FAC-OEM-RMA-EDM (RMA-2026-4392); 70/30 split settlement paused.'}
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-muted">
+                        communication_events ·{' '}
+                        {counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED'
+                          ? 'COMM-2026-0920'
+                          : 'COMM-2026-0921'}{' '}
+                        · 2026-12-30 · append_only=true
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -3262,8 +3570,12 @@ export const ItAdminConsoleView: React.FC = () => {
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-4">
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">Apex Power OEM (tenant_id=APEX)</div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">→ PowerHaus HQ</div>
-            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">→ Red Deer 中心库 (BIN-A3)</div>
-            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-moss">→ 服务车 TRK-04</div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              → {isZh ? 'Red Deer 中心库' : 'Red Deer Central Warehouse'} (BIN-A3)
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-moss">
+              → {isZh ? '服务车 TRK-04' : 'Service Truck TRK-04'}
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-2 text-[11px] md:grid-cols-2">
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-2">
@@ -3302,7 +3614,9 @@ export const ItAdminConsoleView: React.FC = () => {
           <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
             <div className="rounded-[6px] border border-hairline bg-paper p-3">
               <div className="font-mono text-[10px] font-semibold text-ink">FAC-AB-REDDEER-14</div>
-              <div className="mt-1 text-[11px] font-medium text-ink">Red Deer 中心库</div>
+              <div className="mt-1 text-[11px] font-medium text-ink">
+                {isZh ? 'Red Deer 中心库' : 'Red Deer Central Warehouse'}
+              </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
                 <div>TELECOM_NUMBER +1-403-555-0194 (24×7 Oilfield Dispatch)</div>
                 <div>EMAIL dispatch-rd@powerhaus.ca</div>
@@ -3311,7 +3625,9 @@ export const ItAdminConsoleView: React.FC = () => {
             </div>
             <div className="rounded-[6px] border border-hairline bg-paper p-3">
               <div className="font-mono text-[10px] font-semibold text-ink">FAC-OEM-RMA-EDM</div>
-              <div className="mt-1 text-[11px] font-medium text-ink">埃德蒙顿 RMA 检验中心</div>
+              <div className="mt-1 text-[11px] font-medium text-ink">
+                {isZh ? '埃德蒙顿 RMA 检验中心' : 'Edmonton RMA Inspection Center'}
+              </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
                 <div>TELECOM_NUMBER +1-780-555-0148</div>
                 <div>RMA_INSPECTOR: P11_LAB_EDM</div>
@@ -3319,7 +3635,9 @@ export const ItAdminConsoleView: React.FC = () => {
             </div>
             <div className="rounded-[6px] border border-hairline bg-paper p-3">
               <div className="font-mono text-[10px] font-semibold text-ink">FAC-COEM-KB-ON</div>
-              <div className="mt-1 text-[11px] font-medium text-ink">Kubota 加拿大退件口</div>
+              <div className="mt-1 text-[11px] font-medium text-ink">
+                {isZh ? 'Kubota 加拿大退件口' : 'Kubota Canada Return Dock'}
+              </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
                 <div>EMAIL subrogation@kubota.ca</div>
                 <div>CO_OEM_LIAISON: P8_KUBOTA</div>
@@ -3760,7 +4078,9 @@ export const RmaInspectorView: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-crimson">
-                shipment_receipts 异常核验 · RMA-2026-0842
+                {isZh
+                  ? 'shipment_receipts 异常核验 · RMA-2026-0842'
+                  : 'shipment_receipts Exception Verification · RMA-2026-0842'}
               </span>
               <Badge tone="crimson">OVERDUE_CLAWBACK_QUEUED</Badge>
             </div>
@@ -4016,6 +4336,10 @@ export const DealerFinancePartsView: React.FC = () => {
   const [variancePosted, setVariancePosted] = React.useState(false);
   const [replenishmentPoCreated, setReplenishmentPoCreated] = React.useState(false);
   const [iidLedgerOpen, setIidLedgerOpen] = React.useState(false);
+  const [disputePanelOpen, setDisputePanelOpen] = React.useState(false);
+  const [disputeReason, setDisputeReason] = React.useState<'RMA_DELIVERY_PROOF' | 'CORE_RETEST' | null>(null);
+  const [disputeNote, setDisputeNote] = React.useState('');
+  const [disputeSubmitted, setDisputeSubmitted] = React.useState(false);
   const currentStockCad = (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad) - (variancePosted ? 1_610 : 0);
   const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
   const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
@@ -4224,6 +4548,114 @@ export const DealerFinancePartsView: React.FC = () => {
           </div>
         </div>
       )}
+      {disputePanelOpen && (
+        <div
+          className={cn(
+            'mb-4 space-y-2 rounded-[8px] border px-4 py-3 text-xs',
+            disputeSubmitted ? 'border-amber-signal/45 bg-amber-tint/55' : 'border-hairline bg-well/55',
+          )}
+          data-testid="p12-debit-memo-dispute-panel"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              DM-2026-0087 · DEBIT_MEMO · -$68,500.00 CAD
+            </span>
+            <Badge tone={disputeSubmitted ? 'amber' : 'crimson'}>
+              {disputeSubmitted ? 'DISPUTED (Routed to P3/P10 Arbitration)' : 'POSTED_ROW_IMMUTABLE'}
+            </Badge>
+          </div>
+          <p className="font-medium text-ink">
+            {isZh
+              ? '经销商财务可对原始已过账借项单 DM-2026-0087 发起对账争议并附证明备注，提交后状态流转为 DISPUTED (Routed to P3/P10 Arbitration)，原始借项单行保持不可变（Append-Only）。'
+              : 'Dealer finance can dispute posted debit memo DM-2026-0087 with a proof note; submission transitions the case to DISPUTED (Routed to P3/P10 Arbitration) while the original posted row stays immutable.'}
+          </p>
+          {!disputeSubmitted ? (
+            <>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {([
+                  {
+                    id: 'RMA_DELIVERY_PROOF' as const,
+                    zh: '已附 RMA 退货签收凭证',
+                    en: 'RMA Return Delivery Proof Attached',
+                  },
+                  {
+                    id: 'CORE_RETEST' as const,
+                    zh: '申请旧件复检',
+                    en: 'Core Inspection Re-Test Requested',
+                  },
+                ]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDisputeReason(opt.id)}
+                    className={cn(
+                      'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
+                      disputeReason === opt.id
+                        ? 'border-amber-signal bg-amber-tint text-ink'
+                        : 'border-hairline bg-paper text-slate-muted hover:border-amber-signal/50',
+                    )}
+                  >
+                    {isZh ? opt.zh : opt.en}
+                  </button>
+                ))}
+              </div>
+              <label className="block text-[11px] font-medium text-ink">
+                {isZh ? '争议证明备注（必填）' : 'Dispute proof note (required)'}
+                <textarea
+                  rows={2}
+                  value={disputeNote}
+                  onChange={(e) => setDisputeNote(e.target.value)}
+                  placeholder={
+                    isZh
+                      ? '例如：已核对 RMA 退件签收单 SHP-2026-0087 与旧件照片…'
+                      : 'e.g. Verified RMA receipt SHP-2026-0087 and core teardown photos...'
+                  }
+                  className="mt-1 w-full rounded-[6px] border border-hairline bg-paper px-2.5 py-2 font-mono text-[11px] text-ink outline-none focus:border-amber-signal"
+                />
+              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] text-slate-muted">
+                  {disputeReason && disputeNote.trim()
+                    ? isZh ? '可提交至 P3 / P10 仲裁队列' : 'Ready to route to P3 / P10 arbitration'
+                    : isZh ? '请选择差异原因并填写证明备注' : 'Select a discrepancy reason and enter a proof note'}
+                </span>
+                <Button
+                  size="sm"
+                  variant="amber"
+                  disabled={!disputeReason || !disputeNote.trim()}
+                  onClick={() => setDisputeSubmitted(true)}
+                  data-testid="p12-dispute-submit-btn"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {isZh ? '提交借项单争议' : 'Submit Debit Memo Dispute'}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div
+              className="space-y-1.5 rounded-[6px] border border-amber-signal/40 bg-paper px-3 py-2 text-ink"
+              data-testid="p12-debit-memo-dispute-result"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-amber-signal">
+                  DM-2026-0087 · DISPUTED (Routed to P3/P10 Arbitration)
+                </span>
+                <Badge tone="amber">DISP-2026-0087</Badge>
+              </div>
+              <div className="font-mono text-[10px] text-slate-muted">
+                reason = {disputeReason}
+              </div>
+              <div className="rounded-[5px] border border-hairline bg-well/50 px-2.5 py-1.5 text-[11px]">
+                {isZh ? '证明备注：' : 'Proof note: '}
+                {disputeNote}
+              </div>
+              <p className="font-mono text-[10px] text-slate-muted">
+                settlement_documents: DM-2026-0087 POSTED ROW UNCHANGED · communication_events appended · routed_to=P3_FINANCE+P10_WARRANTY_DIRECTOR · append_only=true
+              </p>
+            </div>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className={cn('p-5', simulateShortfall && 'border-crimson/45 bg-crimson-bg/35')}>
           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
@@ -4260,9 +4692,11 @@ export const DealerFinancePartsView: React.FC = () => {
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               {isZh ? '待核销应收贷项单 / 借项单' : 'Pending AR Credit / Debit Memos'}
             </p>
-            <Button size="sm" variant="secondary" onClick={() => setReconciledMemos((v) => !v)}>
+            <Button size="sm" variant="secondary" disabled={disputeSubmitted} onClick={() => setReconciledMemos((v) => !v)}>
               <CheckCircle2 className="h-3.5 w-3.5" />
-              {reconciledMemos ? (isZh ? '已核销对账' : 'Reconciled') : (isZh ? '标记财务核销' : 'Mark Reconciled')}
+              {disputeSubmitted
+                ? isZh ? '争议仲裁中' : 'In Dispute'
+                : reconciledMemos ? (isZh ? '已核销对账' : 'Reconciled') : (isZh ? '标记财务核销' : 'Mark Reconciled')}
             </Button>
           </div>
           <div className="mt-3 space-y-2 text-xs">
@@ -4270,9 +4704,47 @@ export const DealerFinancePartsView: React.FC = () => {
               <span className="font-mono font-semibold text-ink">CM-2026-4418 {reconciledMemos ? '· RECONCILED' : ''}</span>
               <span className="font-mono font-semibold tabular-nums text-moss">+$630.00 CAD</span>
             </div>
-            <div className="flex items-center justify-between rounded-[6px] border border-hairline bg-canvas px-3 py-2">
-              <span className="font-mono font-semibold text-ink">DM-2026-0087 {reconciledMemos ? '· RECONCILED' : ''}</span>
-              <span className="font-mono font-semibold tabular-nums text-crimson">-$68,500.00 CAD</span>
+            <div
+              className={cn(
+                'rounded-[6px] border px-3 py-2',
+                disputeSubmitted ? 'border-amber-signal/45 bg-amber-tint/50' : 'border-hairline bg-canvas',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-semibold text-ink">
+                  DM-2026-0087{' '}
+                  {disputeSubmitted
+                    ? '· DISPUTED (P3/P10 ARBITRATION)'
+                    : reconciledMemos
+                      ? '· RECONCILED'
+                      : ''}
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-crimson">-$68,500.00 CAD</span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-muted">
+                  {disputeSubmitted
+                    ? isZh
+                      ? '已路由 P3 / P10 仲裁；原始过账借项单保持不可变'
+                      : 'Routed to P3 / P10 arbitration; original posted debit memo unchanged'
+                    : isZh
+                      ? '原始已过账借项单不可修改，可发起对账争议'
+                      : 'Posted debit memo is immutable; dispute with proof to P3/P10'}
+                </span>
+                <Button
+                  size="sm"
+                  variant={disputeSubmitted ? 'secondary' : 'amber'}
+                  onClick={() => setDisputePanelOpen((v) => !v)}
+                  data-testid="p12-debit-memo-dispute-btn"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {disputePanelOpen
+                    ? isZh ? '收起借项单争议面板' : 'Hide Dispute Panel'
+                    : disputeSubmitted
+                      ? isZh ? '查看借项单争议' : 'View Debit Memo Dispute'
+                      : isZh ? '对 DM-2026-0087 发起争议' : 'Dispute Debit Memo'}
+                </Button>
+              </div>
             </div>
           </div>
         </Card>

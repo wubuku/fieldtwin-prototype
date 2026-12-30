@@ -391,23 +391,31 @@ const App: React.FC = () => {
             </div>
             <div className="min-w-0">
               <h1 className="truncate font-display text-[17px] font-semibold leading-tight tracking-tight text-ink">
-                {tab === 'capture'
+                {mobileRole === 'eu_qr'
                   ? isZh
-                    ? '现场离线采集'
-                    : 'Field Capture'
-                  : tab === 'twin'
-                    ? asset.has3DModel
-                      ? `3D Twin · ${asset.model}`
-                      : asset.hasBom
-                        ? `${isZh ? '2D BOM 选件' : 'BOM Picker'} · ${asset.model}`
-                        : `${isZh ? 'L0 单品直报' : 'L0 Direct Product'} · ${asset.model}`
-                    : tab === 'queue'
+                    ? 'EU 免登录扫码'
+                    : 'End-User QR Portal'
+                  : mobileRole === 'p11_rma'
+                    ? isZh
+                      ? '移动 RMA 验真'
+                      : 'Mobile RMA Inspection'
+                    : tab === 'capture'
                       ? isZh
-                        ? '同步队列与离线包'
-                        : 'Sync Queue & Packs'
-                      : isZh
-                        ? '在管设备缓存'
-                        : 'Field Assets'}
+                        ? '现场离线采集'
+                        : 'Field Capture'
+                      : tab === 'twin'
+                        ? asset.has3DModel
+                          ? `3D Twin · ${asset.model}`
+                          : asset.hasBom
+                            ? `${isZh ? '2D BOM 选件' : 'BOM Picker'} · ${asset.model}`
+                            : `${isZh ? 'L0 单品直报' : 'L0 Direct Product'} · ${asset.model}`
+                        : tab === 'queue'
+                          ? isZh
+                            ? '同步队列与离线包'
+                            : 'Sync Queue & Packs'
+                          : isZh
+                            ? '在管设备缓存'
+                            : 'Field Assets'}
               </h1>
               <p className="truncate font-mono text-[10px] text-slate-muted">
                 {mobileRole === 'p6_inhouse'
@@ -433,7 +441,7 @@ const App: React.FC = () => {
               className="inline-flex h-7 items-center gap-1 rounded border border-hairline bg-canvas px-2 font-mono text-[10px] font-semibold text-ink hover:bg-well"
             >
               <Languages className="h-3 w-3 text-amber-signal" />
-              {isZh ? 'EN' : '中'}
+              {isZh ? 'EN' : 'ZH'}
             </button>
           </div>
         </header>
@@ -522,8 +530,12 @@ const App: React.FC = () => {
                     </div>
                     <p className="text-xs text-slate-muted">
                       {euScenario === 'HOUSE_ACCOUNT'
-                        ? 'G250-T4F · CNRL Horizon 油砂矿区'
-                        : 'G100-T4F · 100kW 拖车式柴油发电机'}
+                        ? isZh
+                          ? 'G250-T4F · CNRL Horizon 油砂矿区'
+                          : 'G250-T4F · CNRL Horizon Oil Sands'
+                        : isZh
+                          ? 'G100-T4F · 100kW 拖车式柴油发电机'
+                          : 'G100-T4F · 100kW Towed Diesel Generator'}
                     </p>
                   </div>
                   <span className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
@@ -674,7 +686,9 @@ const App: React.FC = () => {
                       {isZh ? '移动 RMA 扫码验真 · ReturnItem' : 'Mobile RMA Core Scan · ReturnItem'}
                     </span>
                     <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">RMA-2026-4418</div>
-                    <p className="text-xs text-slate-muted">ST-4420-12V · 启动马达总成 · PowerHaus</p>
+                    <p className="text-xs text-slate-muted">
+                      ST-4420-12V · {isZh ? '启动马达总成' : 'Starter Motor Assembly'} · PowerHaus
+                    </p>
                   </div>
                   <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
                     CUSTOMER_RETURN
@@ -930,7 +944,9 @@ const App: React.FC = () => {
                   </div>
                   <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
                     {timeEntriesLogged
-                      ? 'Clock-In 08:15 → Clock-Out 10:33 · 实干 2.3 HRS'
+                      ? isZh
+                        ? 'Clock-In 08:15 → Clock-Out 10:33 · 实干 2.3 HRS'
+                        : 'Clock-In 08:15 → Clock-Out 10:33 · ACTUAL 2.3 HRS'
                       : 'time_entries × standard_repair_times · 2.3 HRS'}
                   </div>
                 </div>
@@ -956,14 +972,16 @@ const App: React.FC = () => {
                     </span>
                   </div>
                   <div className="rounded-[6px] border border-moss/25 bg-paper px-2.5 py-2 font-mono text-[11px] font-semibold text-ink">
-                    Clock-In 08:15 → Clock-Out 10:33 · 实干 2.3 HRS
+                    Clock-In 08:15 → Clock-Out 10:33 · {isZh ? '实干 2.3 HRS' : 'ACTUAL 2.3 HRS'}
                   </div>
                   <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px]">
                     <div className="rounded-[5px] border border-moss/25 bg-paper px-2.5 py-1.5 text-moss">
-                      标准 SRT: 1.5 HRS (AUTO)
+                      {isZh ? '标准 SRT: 1.5 HRS (AUTO)' : 'Standard SRT: 1.5 HRS (AUTO)'}
                     </div>
                     <div className="rounded-[5px] border border-amber-signal/35 bg-amber-tint/50 px-2.5 py-1.5 text-amber-signal">
-                      极寒超额: +0.8 HRS (EX_COLD_WEATHER_EXTRACTION · 待附件核验)
+                      {isZh
+                        ? '极寒超额: +0.8 HRS (EX_COLD_WEATHER_EXTRACTION · 待附件核验)'
+                        : 'Cold-Weather Excess: +0.8 HRS (EX_COLD_WEATHER_EXTRACTION · pending evidence review)'}
                     </div>
                   </div>
                   <p className="font-mono text-[10px] text-slate-muted">
@@ -1072,7 +1090,9 @@ const App: React.FC = () => {
                     </span>
                   </div>
                   <div className="rounded-[6px] border border-sky-400/30 bg-paper px-2.5 py-2 font-mono text-[11px] font-semibold text-ink">
-                    旧表终值 1,420.0 HRS + 新表读数 380.0 HRS = 真实累计 1,800.0 HRS
+                    {isZh
+                      ? '旧表终值 1,420.0 HRS + 新表读数 380.0 HRS = 真实累计 1,800.0 HRS'
+                      : 'Old meter final 1,420.0 HRS + new meter reading 380.0 HRS = true cumulative 1,800.0 HRS'}
                   </div>
                   <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px]">
                     <div className="rounded-[5px] border border-amber-signal/35 bg-amber-tint/50 px-2.5 py-1.5 text-amber-signal">
@@ -1127,7 +1147,8 @@ const App: React.FC = () => {
                     <span className="font-mono text-[10px] text-crimson">ATP=0</span>
                   </div>
                   <div className="rounded-[6px] border border-crimson/25 bg-paper px-2.5 py-2 font-mono text-[10px] text-ink">
-                    item_issuances: FAC-PH-TRK04 · ST-4420-12V · QOH=0 / ATP=0（禁止负库存出库）
+                    item_issuances: FAC-PH-TRK04 · ST-4420-12V · QOH=0 / ATP=0
+                    {isZh ? '（禁止负库存出库）' : ' (negative stock issue blocked)'}
                   </div>
                   <button
                     type="button"

@@ -76,6 +76,7 @@ export const ChannelManagerView: React.FC = () => {
   const [geoConflictBlocked, setGeoConflictBlocked] = React.useState(false);
   const [wcbComplianceHold, setWcbComplianceHold] = React.useState(false);
   const [templateBindOpen, setTemplateBindOpen] = React.useState(false);
+  const [pricebookOpen, setPricebookOpen] = React.useState(false);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -182,6 +183,17 @@ export const ChannelManagerView: React.FC = () => {
                 ? isZh ? '收起政策模板绑定演示' : 'Hide Template Binding'
                 : isZh ? '套用质保政策模板并绑定 FY27 配额' : 'Apply Warranty Template & Bind FY27 Quota'}
             </Button>
+            <Button
+              size="sm"
+              variant={pricebookOpen ? 'secondary' : 'primary'}
+              onClick={() => setPricebookOpen((v) => !v)}
+              data-testid="p2-pricebook-btn"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {pricebookOpen
+                ? isZh ? '收起时态价目表' : 'Hide Temporal Pricebook'
+                : isZh ? '查看时态价目表 (product_prices)' : 'View Temporal Pricebook (product_prices)'}
+            </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -248,6 +260,54 @@ export const ChannelManagerView: React.FC = () => {
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">FY27 quota = $1,800,000 CAD · 20 台整机</div>
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">agreement_product_appls = 3 款主销 SKU</div>
           </div>
+        </div>
+      )}
+      {pricebookOpen && (
+        <div
+          className="mb-5 space-y-2 rounded-[8px] border border-hairline bg-well/45 px-4 py-3 text-xs"
+          data-testid="p2-pricebook-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              product_prices · {isZh ? '时态价目表' : 'Temporal Pricebook'}
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="neutral">from_date 2026-01-01</Badge>
+              <Badge tone="neutral">thru_date 2026-12-31</Badge>
+              <Badge tone="amber">currency CAD</Badge>
+            </div>
+          </div>
+          <div className="overflow-x-auto rounded-[6px] border border-hairline bg-paper">
+            <table className="w-full text-left text-[11px]">
+              <thead className="border-b border-hairline bg-well/70 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                <tr>
+                  <th className="px-3 py-1.5">product_code</th>
+                  <th className="px-3 py-1.5">LIST_PRICE</th>
+                  <th className="px-3 py-1.5">DEALER_NET</th>
+                  <th className="px-3 py-1.5">OEM_INTERNAL_COST / WARRANTY_REIMB_RATE</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline font-mono text-ink">
+                <tr>
+                  <td className="px-3 py-2 font-semibold">G100-T4F</td>
+                  <td className="px-3 py-2">$52,000</td>
+                  <td className="px-3 py-2 font-semibold text-moss">$42,500</td>
+                  <td className="px-3 py-2 text-crimson">[RLS_OEM_ONLY]</td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-2 font-semibold">ST-4420-12V</td>
+                  <td className="px-3 py-2">$480</td>
+                  <td className="px-3 py-2 font-semibold text-moss">$420</td>
+                  <td className="px-3 py-2 text-amber-signal">WARRANTY_REIMB_RATE $483.00 (+15% parts_markup_pct)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            {isZh
+              ? 'OEM_INTERNAL_COST 经 PostgreSQL FORCE RLS 严格隔离，仅主机厂可见，对经销商（P5/P7/P12）与移动端完全不可见；ST-4420-12V WARRANTY_REIMB_RATE $483.00 = $420 × (1 + 15% parts_markup_pct)。'
+              : 'OEM_INTERNAL_COST is strictly isolated by PostgreSQL FORCE RLS to OEM only and hidden from dealers (P5/P7/P12) and mobile; ST-4420-12V WARRANTY_REIMB_RATE $483.00 = $420 × (1 + 15% parts_markup_pct).'}
+          </p>
         </div>
       )}
 
@@ -1094,6 +1154,7 @@ export const EngineeringBomView: React.FC = () => {
   const [recallPublished, setRecallPublished] = React.useState(false);
   const [crossRefPmOpen, setCrossRefPmOpen] = React.useState(false);
   const [featuresMatrixOpen, setFeaturesMatrixOpen] = React.useState(false);
+  const [visibilityMatrixOpen, setVisibilityMatrixOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!fullscreen3D) return;
@@ -1257,6 +1318,17 @@ export const EngineeringBomView: React.FC = () => {
                 ? isZh ? '收起油田选装特征矩阵' : 'Hide Product Features Matrix'
                 : isZh ? '查看油田选装特征矩阵' : 'View Oilfield Product Features Matrix'}
             </Button>
+            <Button
+              size="sm"
+              variant={visibilityMatrixOpen ? 'secondary' : 'primary'}
+              onClick={() => setVisibilityMatrixOpen((v) => !v)}
+              data-testid="p4-visibility-btn"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {visibilityMatrixOpen
+                ? isZh ? '收起技术文档可见性分级' : 'Hide Content Visibility Tiers'
+                : isZh ? '查看技术文档可见性分级 (product_contents)' : 'View Content Visibility Tiers (product_contents)'}
+            </Button>
           </div>
         }
       />
@@ -1413,6 +1485,60 @@ export const EngineeringBomView: React.FC = () => {
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P4 仅展示选装特征与适用产品类别，不出现任何金额' : 'P4 shows option features & product category membership only — zero monetary amounts'}
+          </p>
+        </div>
+      )}
+      {visibilityMatrixOpen && (
+        <div
+          className="mb-5 space-y-3 rounded-[8px] border border-hairline bg-well/45 px-4 py-3 text-xs"
+          data-testid="p4-visibility-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              product_contents × data_resources.visibility_scope
+            </span>
+            <Badge tone="neutral">BF-4LTHB7P · G100-T4F</Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div className="rounded-[6px] border border-moss/35 bg-moss-bg/40 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold text-moss">PUBLIC_QR</span>
+                <Badge tone="moss">{isZh ? 'EU 扫码可见' : 'EU QR'}</Badge>
+              </div>
+              <p className="mt-1.5 font-medium text-ink">
+                {isZh ? '操作安全手册与 500h 保养周期表' : 'Operator Safety Manual & 500h PM Schedule'}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-muted">
+                {isZh ? 'EU 免登录扫码可见' : 'Visible to zero-login EU QR'}
+              </p>
+            </div>
+            <div className="rounded-[6px] border border-amber-signal/40 bg-amber-tint/45 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold text-amber-signal">DEALER_PORTAL</span>
+                <Badge tone="amber">P5 / P6 / P12</Badge>
+              </div>
+              <p className="mt-1.5 font-medium text-ink">
+                {isZh ? '维修电路图、紧固力矩表与 3D 爆炸图 GLB' : 'Service Wiring Diagrams, Torque Tables & 3D Exploded GLB'}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-muted">
+                {isZh ? 'P5 / P6 / P12 可见' : 'Visible to P5 / P6 / P12'}
+              </p>
+            </div>
+            <div className="rounded-[6px] border border-crimson/35 bg-crimson-bg/35 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold text-crimson">OEM_INTERNAL</span>
+                <Badge tone="crimson">{isZh ? '仅主机厂可见' : 'OEM ONLY'}</Badge>
+              </div>
+              <p className="mt-1.5 font-medium text-ink">
+                {isZh ? '供应商失效树 FMEA 与内部改版工艺单' : 'Supplier FMEA & Internal Revision Process Sheets'}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-muted">
+                {isZh ? '仅主机厂可见，严禁外泄至 P5/P6/P8/EU' : 'OEM only — never exposed to P5/P6/P8/EU'}
+              </p>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P4 仅展示文档可见性分级与数据资源作用域，不出现任何金额' : 'P4 shows content visibility tiers & data scope only — zero monetary amounts'}
           </p>
         </div>
       )}
@@ -2535,6 +2661,8 @@ export const DealerExecView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [extraUnits, setExtraUnits] = React.useState<0 | 2 | 4>(0);
+  const [renewalReviewOpen, setRenewalReviewOpen] = React.useState(false);
+  const [renewalStatus, setRenewalStatus] = React.useState<'PENDING_DEALER_REVIEW' | 'DEALER_COUNTERSIGNED' | 'AMENDMENT_REQUESTED'>('PENDING_DEALER_REVIEW');
   const baseNetYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
   const netYtdCad = baseNetYtdCad + extraUnits * 42_500;
   const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
@@ -2560,12 +2688,78 @@ export const DealerExecView: React.FC = () => {
         badge={isZh ? 'RLS 隔离 · 商业机密保护' : 'RLS Isolated'}
         badgeVariant="moss"
         action={
-          <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={renewalReviewOpen ? 'secondary' : 'primary'}
+              onClick={() => setRenewalReviewOpen((v) => !v)}
+              data-testid="p7-renewal-review-btn"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {renewalReviewOpen
+                ? isZh ? '收起 FY27 续约审阅' : 'Hide FY27 Renewal Review'
+                : isZh ? '审阅 FY27 续约与毛利测算' : 'Review FY27 Renewal & Margin'}
+            </Button>
+            <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
               {isZh ? '打开 Q4 补单返利模拟器' : 'Open Q4 Restock Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
+          </div>
         }
       />
+      {renewalReviewOpen && (
+        <div
+          className="mb-5 space-y-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/45 px-4 py-3 text-xs text-ink"
+          data-testid="p7-renewal-review-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              AGR-CA-2027-PH01 DRAFT · {isZh ? 'FY27 续约条款清单' : 'FY27 Renewal Terms'}
+            </span>
+            <Badge tone={renewalStatus === 'DEALER_COUNTERSIGNED' ? 'moss' : renewalStatus === 'AMENDMENT_REQUESTED' ? 'crimson' : 'amber'}>
+              {renewalStatus}
+            </Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              annual_quotas: $1,800,000 CAD · 20 units
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              minimum_parts_stock: $75,000 CAD
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-moss">
+              DEALER_NET $42,500 vs LIST_PRICE $52,000 CAD
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-amber-signal">
+              Tier-3 6.0% retroactive rebate lift
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Button
+              size="sm"
+              variant={renewalStatus === 'DEALER_COUNTERSIGNED' ? 'secondary' : 'primary'}
+              onClick={() => setRenewalStatus('DEALER_COUNTERSIGNED')}
+              data-testid="p7-renewal-countersign-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {renewalStatus === 'DEALER_COUNTERSIGNED'
+                ? isZh ? '已会签确认 FY27 续约' : 'FY27 Renewal Countersigned'
+                : isZh ? '会签确认 FY27 续约' : 'Countersign FY27 Renewal'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setRenewalStatus('AMENDMENT_REQUESTED')}
+              data-testid="p7-renewal-amend-btn"
+            >
+              {isZh ? '发起条款修订请求' : 'Request Amendment'}
+            </Button>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            RLS · {isZh ? 'P7 仅可见 PowerHaus 自身续约条款与 DEALER_NET 净价，不可见其他经销商或 OEM 内部成本。' : 'P7 sees only PowerHaus terms & DEALER_NET pricing — no other dealers or OEM internal costs.'}
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="flex flex-col justify-between border-amber-signal/40 bg-amber-signal/5 p-6 lg:col-span-7">
@@ -2938,6 +3132,7 @@ export const ItAdminConsoleView: React.FC = () => {
   const [rlsProbeRun, setRlsProbeRun] = React.useState(false);
   const [iotRollbackDemo, setIotRollbackDemo] = React.useState(false);
   const [topologyOpen, setTopologyOpen] = React.useState(false);
+  const [contactsRoutingOpen, setContactsRoutingOpen] = React.useState(false);
 
   return (
     <div>
@@ -2982,6 +3177,17 @@ export const ItAdminConsoleView: React.FC = () => {
               {topologyOpen
                 ? isZh ? '收起租户仓网拓扑' : 'Hide Org & Facility Topology'
                 : isZh ? '查看租户组织与仓网拓扑' : 'View Org & Facility Topology'}
+            </Button>
+            <Button
+              size="sm"
+              variant={contactsRoutingOpen ? 'primary' : 'secondary'}
+              onClick={() => setContactsRoutingOpen((v) => !v)}
+              data-testid="p9-contacts-routing-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {contactsRoutingOpen
+                ? isZh ? '收起站点联络路由' : 'Hide Facility Contacts Routing'
+                : isZh ? '查看站点联络与 24×7 升级路由 (contact_mechs)' : 'View Facility Contacts & 24×7 Routing (contact_mechs)'}
             </Button>
             <Button size="sm" variant={dealerSuspended ? 'primary' : 'danger'} onClick={() => setDealerSuspended((v) => !v)}>
               <Lock className="h-3.5 w-3.5" />
@@ -3079,6 +3285,49 @@ export const ItAdminConsoleView: React.FC = () => {
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P9 仅显示组织、仓网与授权映射，不出现任何金额' : 'P9 shows org, facility network & assignments only — zero monetary amounts'}
+          </p>
+        </div>
+      )}
+      {contactsRoutingOpen && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-hairline bg-well/45 px-4 py-3 text-xs"
+          data-testid="p9-contacts-routing-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties
+            </span>
+            <Badge tone="neutral">24×7 ROUTING · NO PRICING</Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div className="rounded-[6px] border border-hairline bg-paper p-3">
+              <div className="font-mono text-[10px] font-semibold text-ink">FAC-AB-REDDEER-14</div>
+              <div className="mt-1 text-[11px] font-medium text-ink">Red Deer 中心库</div>
+              <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
+                <div>TELECOM_NUMBER +1-403-555-0194 (24×7 Oilfield Dispatch)</div>
+                <div>EMAIL dispatch-rd@powerhaus.ca</div>
+                <div>PRIMARY_DISPATCHER: P5_DCHEN</div>
+              </div>
+            </div>
+            <div className="rounded-[6px] border border-hairline bg-paper p-3">
+              <div className="font-mono text-[10px] font-semibold text-ink">FAC-OEM-RMA-EDM</div>
+              <div className="mt-1 text-[11px] font-medium text-ink">埃德蒙顿 RMA 检验中心</div>
+              <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
+                <div>TELECOM_NUMBER +1-780-555-0148</div>
+                <div>RMA_INSPECTOR: P11_LAB_EDM</div>
+              </div>
+            </div>
+            <div className="rounded-[6px] border border-hairline bg-paper p-3">
+              <div className="font-mono text-[10px] font-semibold text-ink">FAC-COEM-KB-ON</div>
+              <div className="mt-1 text-[11px] font-medium text-ink">Kubota 加拿大退件口</div>
+              <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
+                <div>EMAIL subrogation@kubota.ca</div>
+                <div>CO_OEM_LIAISON: P8_KUBOTA</div>
+              </div>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P9 仅显示站点联络方式与升级路由角色，不出现任何金额' : 'P9 shows facility contact routing only — zero monetary amounts'}
           </p>
         </div>
       )}

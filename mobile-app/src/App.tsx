@@ -74,6 +74,8 @@ const App: React.FC = () => {
   const [timeEntriesLogged, setTimeEntriesLogged] = React.useState(false);
   const [pm500hLogged, setPm500hLogged] = React.useState(false);
   const [meterReplacedOpen, setMeterReplacedOpen] = React.useState(false);
+  const [truckStockBlocked, setTruckStockBlocked] = React.useState(false);
+  const [transferRequested, setTransferRequested] = React.useState(false);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -1082,6 +1084,72 @@ const App: React.FC = () => {
                   </div>
                   <p className="font-mono text-[10px] text-slate-muted">
                     NO PRICING · {isZh ? '移动端仅显示表计读数与结转计算，不出现任何金额' : 'mobile shows meter readings & carry-over math only — zero monetary amounts'}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                data-testid="mobile-p6-truck-stock-btn"
+                onClick={() => setTruckStockBlocked((v) => !v)}
+                className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
+                  truckStockBlocked ? 'border-crimson/45 bg-crimson-bg' : 'border-hairline bg-paper'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                    <Package className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                    {isZh ? '模拟服务车缺货拦截 (item_issuances · ATP=0)' : 'Simulate Truck Out-of-Stock (item_issuances · ATP=0)'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                    {truckStockBlocked
+                      ? 'FAC-PH-TRK04 · ST-4420-12V · QOH=0 / ATP=0'
+                      : 'item_issuances · FAC-PH-TRK04 · ST-4420-12V'}
+                  </div>
+                </div>
+                <span
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    truckStockBlocked ? 'justify-end bg-crimson' : 'justify-start bg-zinc-400'
+                  }`}
+                >
+                  <span className="h-5 w-5 rounded-full bg-white" />
+                </span>
+              </button>
+              {truckStockBlocked && (
+                <div
+                  className="space-y-2 rounded-[10px] border border-crimson/40 bg-crimson-bg p-3 text-xs text-crimson"
+                  data-testid="mobile-p6-truck-stock-card"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded bg-crimson px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                      INSUFFICIENT_TRUCK_STOCK_BLOCKED
+                    </span>
+                    <span className="font-mono text-[10px] text-crimson">ATP=0</span>
+                  </div>
+                  <div className="rounded-[6px] border border-crimson/25 bg-paper px-2.5 py-2 font-mono text-[10px] text-ink">
+                    item_issuances: FAC-PH-TRK04 · ST-4420-12V · QOH=0 / ATP=0（禁止负库存出库）
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="mobile-p6-van-transfer-btn"
+                    onClick={() => setTransferRequested(true)}
+                    className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold ${
+                      transferRequested ? 'bg-moss text-white' : 'bg-rail text-white'
+                    }`}
+                  >
+                    <ArrowLeftRight className="h-4 w-4" />
+                    {isZh ? '一键发起车对车紧急调拨 (TRK02 → TRK04)' : '1-Tap Emergency Van Transfer (TRK02 → TRK04)'}
+                  </button>
+                  {transferRequested && (
+                    <div
+                      className="rounded-[6px] border border-moss/35 bg-moss-bg/60 px-2.5 py-2 font-mono text-[10px] text-moss"
+                      data-testid="mobile-p6-van-transfer-result"
+                    >
+                      XFER-EMG-2026-0915 (FAC-PH-TRK02 18 km · ATP=2 → FAC-PH-TRK04 · QUEUED_OFFLINE)
+                    </div>
+                  )}
+                  <p className="font-mono text-[10px] text-slate-muted">
+                    NO PRICING · {isZh ? '移动端仅显示库存可用量、调拨状态与单据编号，不出现任何金额' : 'mobile shows stock ATP, transfer status & document IDs only — zero monetary amounts'}
                   </p>
                 </div>
               )}

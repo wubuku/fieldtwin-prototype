@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（71 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（76 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -77,6 +77,11 @@
 | 69 | P12 只追加库存变动审计明细账（`IID-9041` 补货 `+4` / `IID-9040` 调拨 `-1` / `IID-9039` 盘亏 `-1` / `IID-9038` 领料 `-1`，QOH/ATP 全链路不可变审计） | Append-Only 库存变动审计追踪 | `inventory_item_details`（`prevent_ledger_mutation()`） | **已落地** |
 | 70 | P5 重复索赔幂等防重拦截（`SUB-PH-2026-0891-DUP → HTTP 409 IDEMPOTENT_DUPLICATE_BLOCKED`，复用 `#WC-2026-0891`）与五方干系人链路呈现 | 客户端提交幂等键防重与工单多方协作链 | `warranty_claims`（`UNIQUE (tenant_id, client_submission_id)`）、`cust_request_parties` | **已落地** |
 | 71 | 移动端 P6 更换损坏小时表累计延续校准（`METER_REPLACED`：`1,420.0 + 380.0 = 1,800.0 HRS`、`old_gauge_photo = REQUIRED`、`NO_ROLLBACK_FALSE_POSITIVE`，严守 `NO PRICING`） | 换表累计校准防误判倒拨舞弊 | `fixed_asset_meters`（`event_type = 'METER_REPLACED'`）、`fixed_assets` | **已落地** |
+| 72 | P2 `/role/channel` 时态价目表与质保结算价治理（`2026-01-01..2026-12-31 · CAD`：`LIST_PRICE` / `DEALER_NET` / `WARRANTY_REIMB_RATE $483.00 (+15% parts_markup_pct)` / `OEM_INTERNAL_COST [RLS_OEM_ONLY]`） | 时态价格切片与质保配件加价率基线 | `product_prices`（`from_date`, `thru_date`, `price_purpose_id`）+ `FORCE RLS` 屏蔽内部成本 | **已落地** |
+| 73 | P4 `/role/engineering` 产品技术文档可见性分级门控（`BF-4LTHB7P` & `G100-T4F`：`PUBLIC_QR` / `DEALER_PORTAL` / `OEM_INTERNAL`，严守 `NO PRICING`） | 多主体资料脱敏与作用域隔离 | `product_contents`、`data_resources`（`visibility_scope`） | **已落地** |
+| 74 | P7 `/role/dealer-exec` FY27 协议续约条款审阅、经销净价毛利测算与在线会签（`AGR-CA-2027-PH01 DRAFT → DEALER_COUNTERSIGNED` / `AMENDMENT_REQUESTED`） | 经销商端续约会签与本组织 RLS 隔离 | `agreements`、`agreement_versions`、`annual_quotas`、`product_prices`（`DEALER_NET`） | **已落地** |
+| 75 | P9 `/role/it-admin` 站点 24×7 应急联络与升级路由通讯录（`FAC-AB-REDDEER-14` / `FAC-OEM-RMA-EDM` / `FAC-COEM-KB-ON` 专线/邮箱与值班人，严守 `NO PRICING`） | 多站点应急调度与责任人路由治理 | `contact_mechs`、`party_contact_mechs`、`facility_contact_mechs`、`facility_parties` | **已落地** |
+| 76 | 移动端 P6 服务车领料缺货拦截（`item_issuances` `QOH=0/ATP=0 → INSUFFICIENT_TRUCK_STOCK_BLOCKED`）与一键车对车紧急调拨（`XFER-EMG-2026-0915 · TRK02 → TRK04 · QUEUED_OFFLINE`，严守 `NO PRICING`） | 禁止负库存出库与离线应急调拨闭环 | `item_issuances`、`inventory_items`、`inventory_transfers` | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -98,5 +103,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **32 / 32 PASS**（零 LLM 依赖，新增大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**152 张真实无头浏览器交互截图**（桌面端 120 张含 **17/17 全路由 100% 覆盖**、P1 确定性规则引擎 **14/14 全边界覆盖（含 `FALLBACK_MISSING_SRT_REVIEW`）**、首页 3D 热点语义绑定与 `架构透视` X-Ray 模式、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、P3 `/rebates` 财务审计视图与多币种 `USD→CAD` 汇兑差异、P2 质保政策模板与 FY27 配额绑定、P4 油田选装特征矩阵/供应商交叉料号与 500h 保养模板、P12 `inventory_item_details` 只追加库存审计账与 Min-Max 自动补货单、P5 重复索赔 `HTTP 409` 幂等防重与 `cust_request_parties` 链路、P10 过保 50/50 商业善意特批、P11 三段 RMA 物理路由追踪、P9 组织仓网拓扑与 IoT CAN-Bus 倒拨检测、PG `BYTEA` 50 MiB 上限 413 拦截、P10→P4 故障率突增升级召回、混合行项 `PARTIALLY_APPROVED`、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 32 张含 **移动端 EN 双语**、**P6 换表累计延续校准 `METER_REPLACED`**、**EU 扫码现场签署 PDI 启保 (`WE_COMPLETED`)**、**`PREVENTIVE_500H` 离线保养打卡**、**队列全清零 `0 待同步 · 全部已同步` 终态**、**`time_entries` 实干工时与 SRT 拆解**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**157 张真实无头浏览器交互截图**（桌面端 124 张含 **17/17 全路由 100% 覆盖**、P1 确定性规则引擎 **14/14 全边界覆盖（含 `FALLBACK_MISSING_SRT_REVIEW`）**、首页 3D 热点语义绑定与 `架构透视` X-Ray 模式、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、P2 `product_prices` 时态价目表/质保政策模板与 FY27 配额绑定、P3 `/rebates` 财务审计视图与多币种 `USD→CAD` 汇兑差异、P4 `product_contents` 文档可见性分级/油田选装特征矩阵/供应商交叉料号与 500h 保养模板、P7 FY27 协议续约审阅与在线会签、P12 `inventory_item_details` 只追加库存审计账与 Min-Max 自动补货单、P5 重复索赔 `HTTP 409` 幂等防重与 `cust_request_parties` 链路、P10 过保 50/50 商业善意特批、P11 三段 RMA 物理路由追踪、P9 站点 24×7 联络路由 `contact_mechs`/组织仓网拓扑与 IoT CAN-Bus 倒拨检测、PG `BYTEA` 50 MiB 上限 413 拦截、P10→P4 故障率突增升级召回、混合行项 `PARTIALLY_APPROVED`、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 33 张含 **移动端 EN 双语**、**P6 服务车缺货拦截 `item_issuances` ATP=0 与车对车紧急调拨**、**P6 换表累计延续校准 `METER_REPLACED`**、**EU 扫码现场签署 PDI 启保 (`WE_COMPLETED`)**、**`PREVENTIVE_500H` 离线保养打卡**、**队列全清零 `0 待同步 · 全部已同步` 终态**、**`time_entries` 实干工时与 SRT 拆解**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

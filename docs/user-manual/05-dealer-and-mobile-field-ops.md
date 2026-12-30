@@ -70,6 +70,11 @@ P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当�
 ![P7 经销商总经理 +4 台补单与独家保级/备件库存/贷项单联动简报](./assets/101-p7-exec-covenant-summary.png)
 *图 5-2c：P7 补单 `+4 台` 后（YTD 净采购 `$1.59M CAD`）的高管三栏风控联动视图，明确提示距 `$1.80M CAD` 独家配额尚差 `$210,000 CAD`（30 天整改预警）、P12 备件库存 `+12.3% BUFFER` 合规及未核销凭证净额。*
 
+- **FY27 续签协议审阅与经销商双边会签（`AGR-CA-2027-PH01 DRAFT` → `DEALER_COUNTERSIGNED` / `AMENDMENT_REQUESTED`）**：面对原厂 P2 推送的下一财年续签协议草案，P7 点击顶部 **「审阅 FY27 续签协议草案」** 即可在一屏内逐条核对核心商业条款（`annual_quotas $1,800,000 CAD · 20 台`、`minimum_parts_stock $75,000 CAD`、`DEALER_NET $42,500 vs LIST_PRICE $52,000 CAD` 及第 3 档 `6.0%` 追溯阶梯），并可执行 **「确认会签 (`DEALER_COUNTERSIGNED`)」**（回传 P2 触发最终生效激活）或 **「退回修订 (`AMENDMENT_REQUESTED`)」**，补齐经销商高管侧双边签约闭环。
+
+![P7 经销商总经理审阅 FY27 续签协议草案并确认会签 DEALER_COUNTERSIGNED](./assets/155-desktop-p7-fy27-renewal-countersign.png)
+*图 5-2d：P7 续签协议会签态——展示 `AGR-CA-2027-PH01 DRAFT` 核心配额/价目/返利条款核验及点击确认后进入绿色 `DEALER_COUNTERSIGNED` 双边会签状态。*
+
 ### 5.1.3 P12 经销商财务与备件主管：合规对账与 `< $75K` 备件违约预警
 P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣回 Debit Memo 对账，同时监控经销协议中的 **最低常备备件库存条款（`minimum_parts_stock = $75,000 CAD`）**：
 - **Happy Path（达标基线 + 凭证核销）**：当前常备备件估值 `$84,200 / $75,000 CAD`（达标 `112.3%`，含 `PhysicalInventory` 与 `FacilityLocation` 库龄明细）；点击 **「标记财务核销」** 后，`CM-2026-4418` 与 `DM-2026-0087` 同步标记为 `RECONCILED`。
@@ -135,6 +140,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P6 更换小时表累计延续校准 METER_REPLACED 防误判卡片](./assets/152-mobile-p6-meter-replaced-carryover.png)
 *图 5-4g：移动端 P6 换表校准态（`event_type = METER_REPLACED`）——自动累计 `1,420.0 + 380.0 = 1,800.0 HRS` 并要求旧表终值实拍（`NO_ROLLBACK_FALSE_POSITIVE`），全程严守 `NO PRICING`。*
+
+- **随车备件 ATP=0 缺货硬拦截与邻近服务车应急调拨（`item_issuances` → `inventory_transfers` Exception Path）**：当技师在井场尝试从当前服务车 `FAC-PH-TRK04` 领用高值配件（如 `ST-4420-12V`）但可用库存 `ATP = 0` 时，移动端立即亮红 **`INSUFFICIENT_TRUCK_STOCK_BLOCKED`** 阻断超发领料，同时检索附近 18 km 内的兄弟服务车 `FAC-PH-TRK02 (ATP = 2)`；技师点击 **「发起邻车应急调拨 (`inventory_transfers`)」** 即可离线生成调拨单 **`XFER-EMG-2026-0915 (FAC-PH-TRK02 → FAC-PH-TRK04 · QUEUED_OFFLINE)`**，全程严守移动端 `NO PRICING` 隔离。
+
+![移动端 P6 随车备件 ATP=0 拦截与邻近服务车应急调拨 XFER-EMG-2026-0915](./assets/157-mobile-p6-truck-stock-van-transfer.png)
+*图 5-4h：移动端 P6 随车领料缺货异常态——展示 `item_issuances ATP=0 (INSUFFICIENT_TRUCK_STOCK_BLOCKED)` 硬拦截与一键发起邻车应急调拨 `XFER-EMG-2026-0915 (QUEUED_OFFLINE)`，全程零金额泄露。*
 
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*

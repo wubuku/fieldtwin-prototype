@@ -133,6 +133,11 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 ![P9 单租户组织仓网拓扑与外协最小权限映射视图](./assets/146-desktop-p9-org-facility-topology.png)
 *图 6-4g：P9 租户组织与仓网拓扑治理——集中核查 `party_relationships`、`facility_assocs`、`facility_locations`、`user_logins` 与 `work_effort_party_assignments` 映射，全程零金额泄露。*
 
+7. **仓库通讯路由与场站值守干系人目录（`contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties`）**：P9 点击 **「查看仓库通讯与值守目录」** 可在单一租户内维护所有关键场站（Red Deer 中心库 `FAC-AB-REDDEER-14`、Edmonton OEM 质检仓 `FAC-OEM-RMA-EDM`、Kubota Ontario 一级配套返修中心 `FAC-COEM-KB-ON`）的物理收发货地址、紧急调度电话、RMA 回执邮箱及场站负责人绑定关系，支撑多段 RMA 物流与工单派发精准触达，全程严守 `NO PRICING`。
+
+![P9 仓库通讯地址与场站值守干系人路由目录视图（NO PRICING）](./assets/156-desktop-p9-facility-contacts-routing.png)
+*图 6-4h：P9 通讯路由与值守目录——集中展示 `contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties` 绑定关系，全程严格执行 `NO PRICING`。*
+
 ## 6.5 AGT 系统主体与 Stdio MCP Server 流水线
 
 AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的后台 AI 预审与外部 MCP 工具暴露面（支持通过 `npm run mcp:server` 以零依赖 Stdio JSON-RPC 2.0 接入 Codex 等外部 Agent）：

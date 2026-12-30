@@ -34,6 +34,11 @@
 ![P4 油田选装特征矩阵与产品类别归属维护视图（NO PRICING）](./assets/149-desktop-p4-product-features-matrix.png)
 *图 4-1a4：P4 油田选装特征矩阵视图——展示 `product_features × product_feature_appls × product_category_members` 3 项核心油田配置（`FEAT-ARCTIC-40C` / `FEAT-PAS-VALVE` / `FEAT-DUAL-VOLT`），全程严格执行 `NO PRICING`。*
 
+- **多层级产品资料可见范围治理（`product_contents × data_resources.visibility_scope`）**：P4 点击 **「管理产品资料可见范围 (`product_contents`)」**，可在严守 `NO PRICING` 前提下为同款机型的技术文档分级授权——面向终端扫码用户的 `PUBLIC_QR`（如操作员快速手册）、仅限授权经销商门户与离线技师的 `DEALER_PORTAL`（如维修电路图与扭矩手册），以及严禁流出的 `OEM_INTERNAL`（如原厂内部工艺与质量分析报告），从数据层杜绝机密工程图纸越权泄露。
+
+![P4 产品技术资料三级可见范围治理视图（NO PRICING）](./assets/154-desktop-p4-content-visibility-tiers.png)
+*图 4-1a5：P4 产品资料分级可见范围治理——展示 `product_contents × data_resources.visibility_scope`（`PUBLIC_QR` / `DEALER_PORTAL` / `OEM_INTERNAL`）三层权限边界，全程严格执行 `NO PRICING`。*
+
 ## 4.2 理赔反哺 BOM 候选收件箱（L0 → L2 自动化沉淀）
 
 当 L0 冷启动机型（例如 `LH-750K`）在理赔工作台产生首笔已核准索赔（如 `WC-2026-0912` 申报 `IGN-MOD-750` 燃烧器点火控制模块，实测标准工时 `2.0h`）后，系统自动向 P4 工作台顶部的 **「理赔反哺 BOM 候选收件箱」** 推送一条待审核沉淀建议：

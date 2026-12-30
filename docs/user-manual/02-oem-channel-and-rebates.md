@@ -31,6 +31,11 @@
 ![P2 复用标准质保政策模板并原子绑定 FY27 年度配额](./assets/144-desktop-p2-warranty-template-quota-bind.png)
 *图 2-1d：P2 政策模板复用态——展示 `warranty_policy_templates (TPL-OILFIELD-ARCTIC-24M-2000H)` 与 `FY27 annual_quotas ($1,800,000 CAD · 20 台整机)` 原子绑定面板。*
 
+- **时态价目表与多层级价格隔离管理（`product_prices` · `from_date` / `thru_date`）**：P2 可点击顶部 **「查看时态价目表 (`product_prices`)」** 检视 `2026-01-01 ~ 2026-12-31 · CAD` 时态生效价目：包含整机 `G100-T4F`（`LIST_PRICE $52,000.00` / `DEALER_NET $42,500.00` / `OEM_INTERNAL_COST [RLS_OEM_ONLY]`）与高值核心件 `ST-4420-12V`（`LIST_PRICE $480.00` / `DEALER_NET $420.00` / `WARRANTY_REIMB_RATE $483.00 (+15% parts_markup_pct)`），同时通过 RLS 严格隔离原厂内部成本价不向经销商泄露。
+
+![P2 时态价目表 product_prices 与多层级价格隔离视图](./assets/153-desktop-p2-temporal-pricebook.png)
+*图 2-1e：P2 时态价目表视图——展示 `product_prices`（`2026-01-01..2026-12-31 · CAD`）的 `LIST_PRICE`、`DEALER_NET`、`WARRANTY_REIMB_RATE (+15%)` 及 `OEM_INTERNAL_COST [RLS_OEM_ONLY]` 隔离边界。*
+
 ## 2.2 管辖大区配额看板与 30 天宽限期预警（Exception Path）
 
 P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的独家代理商数据（受 PostgreSQL `FORCE RLS` 区域隔离保护）：

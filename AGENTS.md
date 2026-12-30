@@ -16,6 +16,7 @@
 - [未来正式产品工程化落地注意事项](docs/生产落地注意事项.md) — 原型→生产后端/RLS/规则引擎/3D合流/前端拆解与 E2E 交接清单（正式开发必读）
 - [缺口清单](docs/缺口清单.md) — 文档、工程与测试缺口
 - [文档管理技能](.agents/skills/project-docs/SKILL.md) — 本仓库文档规范与检查清单
+- [用户手册离线版构建技能](.agents/skills/build-user-manual/SKILL.md) — 可重复编译 `docs/user-manual/dist/` 单文件 HTML 与 A4 PDF 的脚本、依赖与校验门禁
 
 ## 3. 快速命令
 
@@ -24,6 +25,9 @@
 npm run typecheck && npm test && npm run build
 npm run mcp:server   # 零依赖 Stdio JSON-RPC 2.0 MCP Server
 npm run dev
+
+# 用户手册离线审阅版校验与构建（HTML + A4 PDF → docs/user-manual/dist/）
+npm run manual:check && npm run manual:build
 
 # 移动端原型（端口 5181）
 cd mobile-app && npm run typecheck && npm run build

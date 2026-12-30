@@ -22,11 +22,21 @@
 - **我是授权经销商（Dealer）或一线技师**：读 [第 05 章](05-dealer-and-mobile-field-ops.md)（含桌面端 P5/P7/P12 与移动端 P6/EU 全套操作与离线异常处理）。
 - **我是租户 IT、系统架构师或 AI Agent 开发者**：先读 [第 01 章](01-getting-started-and-roles.md) 与 [第 06 章](06-finance-rma-subrogation-and-governance.md) 的 P9 / AGT / OPS 安全边界，再查阅 [第 07 章](07-ux-to-data-model-traceability.md) 的 UX→DDL 全链路追踪表。
 
-## 2.1 离线单文件审阅版（HTML & PDF）
+## 2.1 离线单文件审阅版（HTML & PDF）与可重复构建
 
-面向管理层、业务评审与离线传阅，全册 8 篇章节与 68 张实机交互截图已编译打包为独立单文件审阅版：
+面向管理层、业务评审与离线传阅，全册 9 篇文档与 68 张实机交互截图可通过仓库内置脚本一键编译为独立单文件审阅版（输出至 `.gitignore` 忽略的本地 `dist/` 目录，不入 Git 仓库）：
 - **交互式离线单文件 HTML（带侧边目录与打印样式）**：[`dist/FieldTwin-用户手册-审阅版.html`](dist/FieldTwin-用户手册-审阅版.html)
 - **A4 高清分页审阅版 PDF**：[`dist/FieldTwin-用户手册-审阅版.pdf`](dist/FieldTwin-用户手册-审阅版.pdf)
+
+**可重复构建方式**（详细规范与避坑要点见 [`.agents/skills/build-user-manual/SKILL.md`](../../.agents/skills/build-user-manual/SKILL.md)）：
+- 构建脚本与样式源：[`scripts/build-user-manual.py`](../../scripts/build-user-manual.py)、[`scripts/manual-review.css`](../../scripts/manual-review.css)
+- 环境依赖：`python3 -m pip install markdown pillow playwright pypdf && python3 -m playwright install chromium`（仅校验断链无需额外包；`--html-only` 仅需 `markdown` 与 `pillow`）
+- 仓库根目录执行：
+  ```bash
+  npm run manual:check                         # 校验 0 断链 / 0 孤儿截图
+  npm run manual:build                         # 编译离线单文件 HTML + A4 PDF 并自动校验
+  python3 scripts/build-user-manual.py --html-only  # 仅编译离线 HTML（无 Chromium 时兜底）
+  ```
 
 ## 3. 核心术语红线速查
 

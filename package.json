@@ -9,7 +9,9 @@
     "preview": "vite preview --port 5179 --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "node --test src/domain/__tests__/*.test.ts",
-    "mcp:server": "node src/domain/mcp/server.ts"
+    "mcp:server": "node src/domain/mcp/server.ts",
+    "manual:check": "python3 scripts/build-user-manual.py --check-only",
+    "manual:build": "python3 scripts/build-user-manual.py"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

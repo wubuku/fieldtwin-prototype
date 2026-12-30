@@ -42,6 +42,11 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 ![P3 月末多单轧差批量结算与无跳号连续单号锁定 BAT-2026-12-0041](./assets/128-desktop-p3-batch-netting-settlement.png)
 *图 6-2f：P3 月末批量轧差态——展示 `3× CREDIT_MEMO (+$4,820.00)` 与 `1× RMA DEBIT_CLAWBACK (-$630.00)` 净轧差 `+$4,190.00 CAD`，并锁定无跳号序列 `BAT-2026-12-0041`。*
 
+- **跨境多币种 `USD → CAD` 汇兑结算与已实现汇兑差异（`uom_conversions_dated`）**：面对美国一级配套原厂（如 Kubota USD 追偿单 `SUB-KB-9921 · $1,420.00 USD`）的跨境结算，P3 点击 **「锁定 USD→CAD 汇率并试算汇兑差异」**，系统依据 `uom_conversions_dated`（`BOC 2026-12-30` 即期汇率 `1.3850`）折算入账 `$1,966.70 CAD`，并与原预估汇率 `1.3950`（`$1,980.90 CAD`）自动比对，只追加生成 **`FX_REALIZED_VARIANCE (-$14.20 CAD)`** 汇兑差异分录。
+
+![P3 多币种 USD 转 CAD 汇率锁定与已实现汇兑差异分录视图](./assets/138-desktop-p3-fx-usd-cad-settlement.png)
+*图 6-2g：P3 多币种汇兑结算态——基于 `uom_conversions_dated` 锁定 `BOC 2026-12-30 · 1.3850` 即期汇率，将 `$1,420.00 USD` 折算为 `$1,966.70 CAD` 并自动追加 `FX_REALIZED_VARIANCE (-$14.20 CAD)`。*
+
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 
 FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经销商退回原厂 与 `VENDOR_RETURN` 原厂退回一级配套商）与 `ReturnItem` 建立双向 RMA 闭环（`/role/rma-inspector`）：

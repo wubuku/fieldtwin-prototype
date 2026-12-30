@@ -24,6 +24,11 @@
 ![P4 发布批次质量召回通告 FSB-2026-014 与超保豁免命中视图](./assets/125-desktop-p4-lot-recall-fsb-campaign.png)
 *图 4-1a2：P4 批次召回通告态（`FSB-2026-014 · LOT-KB-2026-Q3-088`）——基于 `lots × product_assocs × fixed_assets` 实时锁定 14 台受影响机组（含 3 台超保豁免），全程严守 `NO PRICING`。*
 
+- **供应商交叉料号对照与 500h 强制保养模板（`supplier_products × good_identifications × product_maints`）**：P4 点击 **「查看供应商交叉料号 & 500h 保养模板」**，可在严守 `NO PRICING`（零金额）前提下核对 OEM 料号 `ST-4420-12V` 与 Kubota（`1G962-63012`）、Denso（`428000-1180`）的跨厂对照映射，并维护 `PREVENTIVE_500H` 强制保养清单（机油滤芯 `FLT-G100-PM500`、柴油滤芯 `FLT-G100-FUEL500`、气门间隙检查 `VALVE-CLR-500H`），直接驱动理赔端 `CHK-04 WARRANTY_PM_LOG_GATE` 门禁。
+
+![P4 供应商交叉料号对照表与 500h 强制保养模板维护视图（NO PRICING）](./assets/139-desktop-p4-supplier-crossref-pm-template.png)
+*图 4-1a3：P4 交叉料号与保养模板视图——联动 `supplier_products`、`good_identifications` 与 `product_maints`（`PREVENTIVE_500H` 驱动 `CHK-04`），全程严格执行 `NO PRICING · ZERO AMOUNTS`。*
+
 ## 4.2 理赔反哺 BOM 候选收件箱（L0 → L2 自动化沉淀）
 
 当 L0 冷启动机型（例如 `LH-750K`）在理赔工作台产生首笔已核准索赔（如 `WC-2026-0912` 申报 `IGN-MOD-750` 燃烧器点火控制模块，实测标准工时 `2.0h`）后，系统自动向 P4 工作台顶部的 **「理赔反哺 BOM 候选收件箱」** 推送一条待审核沉淀建议：

@@ -232,4 +232,8 @@
 
 ### 第 20 轮空杯收官闭环：PG BYTEA 50 MiB 上限、P10→P4 召回联动、首页 3D 语义绑定与 32/32 单测（R20：`133 → 137` 图 · `58/58` UX→DDL · `32/32` 单测）
 - [x] **R20-1 · 4 处收官闭环与逐图视觉验收（`134`–`137`）**：P5 上传 `68.4 MiB` 4K 视频触发 PostgreSQL `data_resource_blobs` `50 MiB` 单对象硬上限拦截（`HTTP 413 PAYLOAD_TOO_LARGE` + `KEYFRAME_EXTRACT + SHA256_DEDUP`，`134`，第 05 章）、P10 监控 `LOT-KB-2026-Q3-088` 90 天故障率突增（`14.2% > 5.0%`）一键升级推送 P4 发起批次召回 `FSB-2026-014`（`135`，第 03 章）、首页 `/` Three.js 3D 热点 `#04` 与底部 `SemanticBindingRail` 层切换交互实拍（`136`，第 01 章），以及移动端 P6 Wi-Fi 同步与冲突裁决后的 `0 待同步 · 全部已同步` 清零终态（`137`，第 05 章）。
-- [x] **R20-2 · 确定性规则引擎单元测试扩充（`28 → 32 PASS`）与全册 137/137 重编推送**：双端 `tsc --noEmit` 0 错误、`npm test` **32/32 PASS**、第 07 章升级至 **58/58 项**，`npm run manual:check` 137/137 零断链零孤立、137/137 SHA256 零重复，重编离线单文件 HTML 与 A4 PDF 审阅版并推送 `origin/main`。
+- [x] **R20-2 · 确定性规则引擎单元测试扩充（`28 → 32 PASS`）与全册 137/137 重编推送**：双端 `tsc --noEmit` 0 错误、`npm test` **32/32 PASS**、第 07 章升级至 **58/58 项**，`npm run manual:check` 137/137 零断链零孤立、137/137 SHA256 零重复，重编离线单文件 HTML 与 A4 PDF 审阅版并推送 `origin/main`（`7a17c74`）。
+
+### 第 21 轮空杯深水区 5 项真实缺口收口与目录索引校准（R21：`137 → 142` 图 · `62/62` UX→DDL · `32/32` 单测）
+- [x] **R21-1 · 4 处高价值业务/DDL 交互补齐 + 1 处架构 X-Ray 实拍（`138`–`142`）**：P3 跨境 `USD → CAD` 汇兑结算与 `FX_REALIZED_VARIANCE`（`uom_conversions_dated`，`138`，第 06 章）、P4 供应商交叉料号与 `PREVENTIVE_500H` 强制保养模板（`supplier_products × good_identifications × product_maints`，严守 `NO PRICING`，`139`，第 04 章）、P10 过保 50/50 商业善意分摊特批（`POLICY_GOODWILL_50_50` 对比阻断 `EX_AGENT_INVENTED_GOODWILL`，`140`，第 03 章）、移动端 P6 离线 500h 定期保养打卡（`fixed_asset_maints · PM_500H_COMPLIANT`，严守 `NO PRICING`，`141`，第 05 章），以及首页 `/` `</> 架构透视` X-Ray 底层 Schema 映射模式（`142`，第 01 章）。
+- [x] **R21-2 · 修复 `docs/user-manual/README.md` 章节截图导航表漂移并完成 142/142 重编推送**：将 01–06 章全部 142 张截图编号精确对齐至 `README.md` 章节导航表，双端 `tsc` 与 Vite 生产构建 0 错误、`npm test` **32/32 PASS**、`npm run manual:check` 142/142 零断链零孤立与 SHA256 142/142 唯一，重新编译离线 HTML & A4 PDF 审阅版并推送 `origin/main`。

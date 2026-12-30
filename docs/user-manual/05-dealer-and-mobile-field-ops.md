@@ -116,6 +116,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P6 实干工时 time_entries 打卡与 SRT 超时自动拆解态](./assets/133-mobile-p6-time-entries-srt-breakdown.png)
 *图 5-4e：移动端 P6 实干工时拆解态——展示 `WE-2026-0918` 的 `2.3 HRS` 自动拆分为 `1.5 HRS` 标准 SRT 与 `+0.8 HRS` 极寒例外超额，全程零金额泄露。*
 
+- **现场 500h 定期保养离线打卡（`fixed_asset_maints · PREVENTIVE_500H`）**：技师开启 **「记录 500h 定期保养 (`fixed_asset_maints`)」** 后，可在井场无网环境下直接记录保养表盘读数（`1,502.0 HRS`）与滤芯批次号（`LOT-FLT-2026-09`），离线上报后自动点亮 `PM_500H_COMPLIANT` 并满足理赔端 `CHK-04` 质保保养合规门禁，全程严守移动端 `NO PRICING`。
+
+![移动端 P6 离线记录 500h 定期保养 fixed_asset_maints 打卡卡片](./assets/141-mobile-p6-pm-500h-maintenance-log.png)
+*图 5-4f：移动端 P6 定期保养打卡态——记录 `PREVENTIVE_500H`（`1,502.0 HRS · LOT-FLT-2026-09`）自动满足 `CHK-04 (PM_500H_COMPLIANT)`，全程仅展示保养读数与批次、零金额泄露。*
+
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*
 

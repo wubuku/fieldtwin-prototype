@@ -71,6 +71,7 @@ const App: React.FC = () => {
   const [extraPhotos, setExtraPhotos] = React.useState(0);
   const [geofenceMismatch, setGeofenceMismatch] = React.useState(false);
   const [timeEntriesLogged, setTimeEntriesLogged] = React.useState(false);
+  const [pm500hLogged, setPm500hLogged] = React.useState(false);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -916,6 +917,65 @@ const App: React.FC = () => {
                   </div>
                   <p className="font-mono text-[10px] text-slate-muted">
                     NO PRICING · {isZh ? '移动端仅显示工时与 SRT 拆解，不出现任何金额' : 'mobile shows hours & SRT split only — zero monetary amounts'}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                data-testid="mobile-p6-pm-mode-btn"
+                onClick={() => setPm500hLogged((v) => !v)}
+                className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
+                  pm500hLogged ? 'border-moss/45 bg-moss-bg/60' : 'border-hairline bg-paper'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                    <Wrench className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                    {isZh ? '记录 500h 定期保养 (fixed_asset_maints)' : 'Log 500h Preventive Maintenance (fixed_asset_maints)'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                    {pm500hLogged
+                      ? 'PREVENTIVE_500H · 1,502.0 HRS · LOT-FLT-2026-09'
+                      : 'fixed_asset_maints · PREVENTIVE_500H'}
+                  </div>
+                </div>
+                <span
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    pm500hLogged ? 'justify-end bg-moss' : 'justify-start bg-zinc-400'
+                  }`}
+                >
+                  <span className="h-5 w-5 rounded-full bg-white" />
+                </span>
+              </button>
+              {pm500hLogged && (
+                <div
+                  className="space-y-2 rounded-[10px] border border-moss/40 bg-moss-bg/45 p-3 text-xs text-ink"
+                  data-testid="mobile-p6-pm-500h-card"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-moss">
+                      fixed_asset_maints · PREVENTIVE_500H
+                    </span>
+                    <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-moss">
+                      PM_500H_COMPLIANT
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
+                    <div className="rounded-[5px] border border-moss/25 bg-paper px-2.5 py-1.5 text-ink">
+                      {isZh ? '表盘读数' : 'Meter Reading'}: 1,502.0 HRS
+                    </div>
+                    <div className="rounded-[5px] border border-moss/25 bg-paper px-2.5 py-1.5 text-ink">
+                      {isZh ? '滤芯批次' : 'Filter Lot'}: LOT-FLT-2026-09
+                    </div>
+                  </div>
+                  <div className="rounded-[5px] border border-moss/25 bg-paper px-2.5 py-1.5 text-[11px] font-medium text-moss">
+                    {isZh
+                      ? '离线上报后自动点亮 CHK-04 质保保养合规已满足 (PM_500H_COMPLIANT)'
+                      : 'Offline upload auto-lights CHK-04 warranty PM compliance satisfied (PM_500H_COMPLIANT)'}
+                  </div>
+                  <p className="font-mono text-[10px] text-slate-muted">
+                    NO PRICING · {isZh ? '移动端仅显示保养读数与批次，不出现任何金额' : 'mobile shows PM reading & lot only — zero monetary amounts'}
                   </p>
                 </div>
               )}

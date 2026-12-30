@@ -170,3 +170,8 @@
 
 ![P10 监控在管设备池故障率突增并一键升级推送至 P4 发起批次召回 FSB-2026-014](./assets/135-desktop-p10-fleet-spike-recall-escalation.png)
 *图 3-10d：P10 → P4 跨角色召回升级实机验证——展示 `failure_rate_90d = 14.2% > 5.0%` 与 `batch = LOT-KB-2026-Q3-088 · affected_units = 14` 一键推送至 P4 发起 `FSB-2026-014`（`closed_loop = P10 → P4 → P5/P6`）。*
+
+- **过保 50/50 商业善意分摊特批（`POLICY_GOODWILL_50_50` · 人类总监 vs. AI 铁律边界）**：对于刚过保的战略客户机组（如 `PH-G100-2024-77210 · 25.4m > 24.0m`），确定性规则引擎严格输出 `AUTO_REJECTED` 且**禁止 AI Agent 自创善意例外（`EX_AGENT_INVENTED_GOODWILL BLOCKED`）**；但 P10 人类总监可点击 **「审批过保 50/50 商业善意分摊」**，经 `claim_adjudication_overrides`（强制 `second_approved_by ≠ P1`）签发 `50/50` 商业善意分摊——配件由 OEM 承担 `$483.00 CAD`、人工由经销商自担（`$0 OEM`），全过程不可篡改留痕。
+
+![P10 质保总监审批过保 50/50 商业善意分摊特批与 AI 越权拦截对比](./assets/140-desktop-p10-policy-goodwill-50-50.png)
+*图 3-10e：P10 人类总监商业善意特批态（`POLICY_GOODWILL_50_50 · HUMAN DIRECTOR OVERRIDE`）——在 `EX_AGENT_INVENTED_GOODWILL BLOCKED` 铁律前提下，由人类总监通过 `claim_adjudication_overrides` 签发 `OEM $483.00 CAD / dealer labor $0 OEM` 50/50 分摊。*

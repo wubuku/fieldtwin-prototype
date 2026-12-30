@@ -20,6 +20,7 @@ import {
   Camera,
   Layers,
   Maximize2,
+  Scale,
   Sliders,
   X,
 } from 'lucide-react';
@@ -573,6 +574,7 @@ export const FinanceLedgerView: React.FC = () => {
   const [stagingFixed, setStagingFixed] = React.useState(false);
   const [ledgerGuardMode, setLedgerGuardMode] = React.useState<'NONE' | 'MUTATION_BLOCKED' | 'REVERSAL_POSTED'>('NONE');
   const [batchNettingPosted, setBatchNettingPosted] = React.useState(false);
+  const [fxUsdCadLocked, setFxUsdCadLocked] = React.useState(false);
   const synced = outboxStage !== 'PENDING';
 
   const advanceOutbox = () => {
@@ -728,6 +730,17 @@ export const FinanceLedgerView: React.FC = () => {
                 ? isZh ? '已执行月末批量轧差' : 'Batch Netting Posted'
                 : isZh ? '执行月末多单轧差批量结算' : 'Run Month-End Batch Netting'}
             </Button>
+            <Button
+              size="sm"
+              variant={fxUsdCadLocked ? 'secondary' : 'primary'}
+              onClick={() => setFxUsdCadLocked((v) => !v)}
+              data-testid="p3-fx-usd-cad-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {fxUsdCadLocked
+                ? isZh ? '撤销 USD→CAD 汇兑试算' : 'Reset FX Settlement Demo'
+                : isZh ? '锁定 USD→CAD 汇率并试算汇兑差异' : 'Lock USD→CAD FX Rate & Compute Variance'}
+            </Button>
             <Button size="sm" onClick={advanceOutbox}>
               {synced ? (
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -787,6 +800,33 @@ export const FinanceLedgerView: React.FC = () => {
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">1 × RMA DEBIT_CLAWBACK: -$630.00 CAD</div>
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">NET PAYABLE: +$4,190.00 CAD</div>
           </div>
+        </div>
+      )}
+      {fxUsdCadLocked && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-3 text-xs text-ink"
+          data-testid="p3-fx-usd-cad-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              {isZh ? 'uom_conversions_dated · 多币种 USD→CAD 结算' : 'uom_conversions_dated · Multi-Currency USD→CAD Settlement'}
+            </span>
+            <Badge tone="amber">BOC 2026-12-30 · 1.3850</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? 'Kubota USD 追偿单 $1,420.00 USD 按 BOC 2026-12-30 即期汇率 1.3850 折算入账 $1,966.70 CAD，并与原预估汇率 1.3950 对比自动生成只追加汇兑差异分录 FX_REALIZED_VARIANCE (-$14.20 CAD)。'
+              : 'Kubota USD recovery $1,420.00 USD converted at BOC 2026-12-30 spot rate 1.3850 to $1,966.70 CAD; vs original estimated rate 1.3950, auto-appends FX_REALIZED_VARIANCE (-$14.20 CAD).'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-ink">SUB-KB-9921 · $1,420.00 USD</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-moss">× 1.3850 → $1,966.70 CAD</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-slate-muted">est. 1.3950 → $1,980.90 CAD</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 font-semibold text-crimson">FX_REALIZED_VARIANCE (-$14.20 CAD)</div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            uom_conversions_dated · from_date/thru_date · APPEND_ONLY
+          </p>
         </div>
       )}
 
@@ -1013,6 +1053,7 @@ export const EngineeringBomView: React.FC = () => {
   const [fullscreen3D, setFullscreen3D] = React.useState(false);
   const [ecnCutover, setEcnCutover] = React.useState(false);
   const [recallPublished, setRecallPublished] = React.useState(false);
+  const [crossRefPmOpen, setCrossRefPmOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!fullscreen3D) return;
@@ -1154,6 +1195,17 @@ export const EngineeringBomView: React.FC = () => {
                 ? isZh ? '撤销批次召回通告' : 'Reset Lot Recall'
                 : isZh ? '发布批次召回通告 (FSB-2026-014)' : 'Publish Lot Recall (FSB-2026-014)'}
             </Button>
+            <Button
+              size="sm"
+              variant={crossRefPmOpen ? 'secondary' : 'primary'}
+              onClick={() => setCrossRefPmOpen((v) => !v)}
+              data-testid="p4-crossref-pm-btn"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {crossRefPmOpen
+                ? isZh ? '收起交叉料号与保养模板' : 'Hide CrossRef & PM Template'
+                : isZh ? '查看供应商交叉料号 & 500h 保养模板' : 'View Supplier CrossRef & 500h PM Template'}
+            </Button>
           </div>
         }
       />
@@ -1212,6 +1264,59 @@ export const EngineeringBomView: React.FC = () => {
           </div>
           <p className="mt-2 font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P4 仅展示批次、时态 BOM 与受影响固定资产，不出现任何金额' : 'P4 shows lot, temporal BOM & affected fixed assets only — zero monetary amounts'}
+          </p>
+        </div>
+      )}
+      {crossRefPmOpen && (
+        <div
+          className="mb-5 space-y-3 rounded-[8px] border border-moss/35 bg-moss-bg/35 px-4 py-3 text-xs"
+          data-testid="p4-crossref-pm-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-moss">
+              supplier_products × good_identifications × product_maints
+            </span>
+            <Badge tone="moss">NO PRICING · ZERO AMOUNTS</Badge>
+          </div>
+          <div className="overflow-x-auto rounded-[6px] border border-hairline bg-paper">
+            <table className="w-full text-left text-[11px]">
+              <thead className="border-b border-hairline bg-well/70 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                <tr>
+                  <th className="px-3 py-1.5">OEM good_identifications</th>
+                  <th className="px-3 py-1.5">Kubota supplier_products</th>
+                  <th className="px-3 py-1.5">Denso supplier_products</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="font-mono text-ink">
+                  <td className="px-3 py-2 font-semibold">ST-4420-12V</td>
+                  <td className="px-3 py-2">1G962-63012</td>
+                  <td className="px-3 py-2">428000-1180</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="rounded-[6px] border border-amber-signal/35 bg-amber-tint/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                PREVENTIVE_500H · {isZh ? '强制保养模板（product_maints）' : 'Mandatory Service Template (product_maints)'}
+              </span>
+              <Badge tone="amber">驱动 CHK-04 WARRANTY_PM_LOG_GATE</Badge>
+            </div>
+            <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
+              <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+                {isZh ? '机油滤芯' : 'Oil Filter'}: FLT-G100-PM500
+              </div>
+              <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+                {isZh ? '柴油滤芯' : 'Fuel Filter'}: FLT-G100-FUEL500
+              </div>
+              <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+                {isZh ? '气门间隙检查' : 'Valve Clearance Check'}: VALVE-CLR-500H
+              </div>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P4 仅展示交叉料号、保养模板与合规门禁，不出现任何金额/单价' : 'P4 shows cross-refs, PM template & compliance gate only — zero prices or amounts'}
           </p>
         </div>
       )}
@@ -2867,6 +2972,7 @@ export const WarrantyDirectorView: React.FC = () => {
   const [selfApprovalBlocked, setSelfApprovalBlocked] = React.useState(false);
   const [appealVerdict, setAppealVerdict] = React.useState<'APPEALED' | 'UPHELD_REJECTED' | 'OVERTURNED_APPROVED'>('APPEALED');
   const [recallEscalatedToP4, setRecallEscalatedToP4] = React.useState(false);
+  const [goodwillSplitOpen, setGoodwillSplitOpen] = React.useState(false);
 
   return (
     <div>
@@ -2902,6 +3008,17 @@ export const WarrantyDirectorView: React.FC = () => {
               {recallEscalatedToP4
                 ? isZh ? '撤销召回升级演示' : 'Reset Recall Escalation'
                 : isZh ? '质量波动升级推送 P4 召回 (FSB)' : 'Escalate Quality Spike to P4 Recall (FSB)'}
+            </Button>
+            <Button
+              size="sm"
+              variant={goodwillSplitOpen ? 'secondary' : 'primary'}
+              onClick={() => setGoodwillSplitOpen((v) => !v)}
+              data-testid="p10-goodwill-split-btn"
+            >
+              <Scale className="h-3.5 w-3.5" />
+              {goodwillSplitOpen
+                ? isZh ? '收起商业善意分摊演示' : 'Hide Goodwill Split Demo'
+                : isZh ? '审批过保 50/50 商业善意分摊' : 'Approve Out-of-Warranty 50/50 Goodwill Split'}
             </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开理赔工作台' : 'Open Claim Workbench'}
@@ -2945,6 +3062,30 @@ export const WarrantyDirectorView: React.FC = () => {
             <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-crimson">failure_rate_90d = 14.2% &gt; 5.0%</div>
             <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-ink">batch = LOT-KB-2026-Q3-088 · affected_units = 14</div>
             <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-moss">closed_loop = P10 → P4 → P5/P6</div>
+          </div>
+        </div>
+      )}
+      {goodwillSplitOpen && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-3 text-xs text-ink"
+          data-testid="p10-goodwill-split-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold text-ink">
+              POLICY_GOODWILL_50_50 · claim_adjudication_overrides
+            </span>
+            <Badge tone="amber">HUMAN DIRECTOR OVERRIDE</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '针对刚过保机组 PH-G100-2024-77210 (25.4m > 24.0m · 规则引擎 AUTO_REJECTED)：Agent 严禁自创善意赔付（EX_AGENT_INVENTED_GOODWILL BLOCKED），但 P10 人类总监可经 claim_adjudication_overrides（second_approved_by ≠ P1）签发 50/50 分摊——配件 OEM 承担 $483.00 CAD / 人工经销商自担 $0 OEM。'
+              : 'For out-of-warranty unit PH-G100-2024-77210 (25.4m > 24.0m · rule engine AUTO_REJECTED): Agents cannot invent goodwill (EX_AGENT_INVENTED_GOODWILL BLOCKED), but P10 human director may sign a 50/50 split via claim_adjudication_overrides (second_approved_by ≠ P1) — parts OEM bears $483.00 CAD / labor dealer $0 OEM.'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] md:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-crimson">PH-G100-2024-77210 · 25.4m &gt; 24.0m · AUTO_REJECTED</div>
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-crimson">EX_AGENT_INVENTED_GOODWILL BLOCKED</div>
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-ink">claim_adjudication_overrides · second_approved_by ≠ P1 · 50/50</div>
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-moss">OEM $483.00 CAD · dealer labor $0 OEM</div>
           </div>
         </div>
       )}

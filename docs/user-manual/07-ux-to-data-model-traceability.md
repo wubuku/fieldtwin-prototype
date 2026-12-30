@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（58 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（62 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -64,6 +64,10 @@
 | 56 | P5 经销商门户上传 `68.4 MiB` 原始 4K 视频触发 PostgreSQL `BYTEA` `50 MiB` 单对象硬上限拦截（`HTTP 413 PAYLOAD_TOO_LARGE` + `KEYFRAME_EXTRACT + SHA256_DEDUP`，严守零 S3） | 单对象体积上限门禁与 SHA256 去重指引 | `data_resource_blobs`（`BYTEA STORAGE EXTERNAL`、`sha256_hex`、`byte_size <= 52428800`）、`data_resources` | **已落地** |
 | 57 | P10 监控在管设备池 90 天故障率突增（`14.2% > 5.0%` · 批次 `LOT-KB-2026-Q3-088`）一键升级推送至 P4 发起批次召回通告 `FSB-2026-014`（覆盖 14 台受影响机组，`P10 → P4 → P5/P6` 闭环） | 质量波动阈值预警与跨角色召回升级 | `lots`、`warranty_claims`、`fixed_assets`、`communication_events` | **已落地** |
 | 58 | 首页 `/` Three.js 3D 爆炸图热点交互选件（`#04 Kohler 柴油发动机总成`、`SRT 4.5 HRS`）联动 `SemanticBindingRail` 层切换（`L0→L3`）+ 移动端队列全清零终态（`0 待同步 · 全部已同步 · 0.0 MB`） | 3D 网格热点语义绑定与离线幂等队列清零 | `product_assocs`（`mesh_binding_json`）、`standard_repair_times`、`fixed_asset_meters`（`client_submission_id`） | **已落地** |
+| 59 | P3 跨境多币种 `USD → CAD` 汇兑结算（`SUB-KB-9921 · $1,420.00 USD × BOC 1.3850 = $1,966.70 CAD`）与只追加已实现汇兑差异分录（`FX_REALIZED_VARIANCE -$14.20 CAD`） | 时态汇率锁定与只追加汇兑差异记账 | `uom_conversions_dated`（`from_date`, `thru_date`）、`settlement_documents` | **已落地** |
+| 60 | P4 供应商交叉料号对照（`ST-4420-12V ↔ Kubota 1G962-63012 ↔ Denso 428000-1180`）与 `PREVENTIVE_500H` 强制保养模板维护（驱动 `CHK-04`，严守 `NO PRICING`） | 跨厂料号映射与保养合规门禁上游模板 | `supplier_products`、`good_identifications`、`product_maints` | **已落地** |
+| 61 | P10 人类总监审批刚过保机组（`25.4m > 24.0m`）`POLICY_GOODWILL_50_50` 商业善意 50/50 分摊（OEM `$483.00 CAD` / 经销商人工 `$0 OEM`，对比阻断 `EX_AGENT_INVENTED_GOODWILL`） | 人类总监特批覆写与 AI 禁止自创善意双边界 | `claim_adjudication_overrides`（`second_approved_by ≠ P1`）、`warranty_claims` | **已落地** |
+| 62 | 移动端 P6 离线记录 `PREVENTIVE_500H` 定期保养（`1,502.0 HRS · LOT-FLT-2026-09 → PM_500H_COMPLIANT` 满足 `CHK-04`，严守 `NO PRICING`）+ 首页 `/` `架构透视` X-Ray 底层 Schema 映射 | 离线保养合规闭环与前端到 DDL 映射透视 | `fixed_asset_maints`、`fixed_assets`、`product_maints` | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -85,5 +89,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **32 / 32 PASS**（零 LLM 依赖，新增大额直批+RMA、小时表过保、增量累进+`min_units` 与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**137 张真实无头浏览器交互截图**（桌面端 108 张含 **17/17 全路由 100% 覆盖**、首页 3D 热点与语义绑定联动态、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、PG `BYTEA` 50 MiB 上限 413 拦截、P10→P4 故障率突增升级召回、混合行项 `PARTIALLY_APPROVED`、Phase-2 IoT CAN-Bus 倒拨检测、Min-Max 自动补货单、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 29 张含 **移动端 EN 双语**、**队列全清零 `0 待同步 · 全部已同步` 终态**、**`time_entries` 实干工时与 SRT 拆解**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**142 张真实无头浏览器交互截图**（桌面端 112 张含 **17/17 全路由 100% 覆盖**、首页 3D 热点语义绑定与 `架构透视` X-Ray 模式、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、P3 多币种 `USD→CAD` 汇兑差异、P4 供应商交叉料号与 500h 保养模板、P10 过保 50/50 商业善意特批、PG `BYTEA` 50 MiB 上限 413 拦截、P10→P4 故障率突增升级召回、混合行项 `PARTIALLY_APPROVED`、Phase-2 IoT CAN-Bus 倒拨检测、Min-Max 自动补货单、批次召回 `lots`、二手过户、WCB 合规冻结、月末批量轧差、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 30 张含 **移动端 EN 双语**、**`PREVENTIVE_500H` 离线保养打卡**、**队列全清零 `0 待同步 · 全部已同步` 终态**、**`time_entries` 实干工时与 SRT 拆解**、**跨区井场 GPS 围栏偏离拦截**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

@@ -32,6 +32,11 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 ![P3 按 Append-Only 规范追加红冲凭证与重算贷项单](./assets/111-desktop-p3-reversal-entry-posted.png)
 *图 6-2d：P3 红冲调账 Happy Path——点击「开具红冲调账凭证」后，凭证台账自动追加 `REV-2026-4418 (-$630.00 CAD)` 与 `CM-2026-4418-R1 (+$580.00 CAD)` 两行新分录，原历史行纹丝不动。*
 
+- **ERP 发件箱死信队列幂等重推（`DEAD_LETTER → REDRIVEN → RECONCILED`）**：当 `erp_sync_outbox` 中的 `OUTBOX-8839 (CM-2026-8839)` 耗尽自动重试进入死信队列（`5/5 RETRIES · HTTP 503 TIMEOUT`）后，P3 点击 **「幂等重推（Idempotent Re-Drive）」**，系统复用原幂等键 `IDEM-CM-2026-8839` 与 `UNIQUE(tenant_id, doc_id)` 约束安全重投至 NetSuite 并返回 `REDRIVEN → RECONCILED (0 DUPLICATE POSTINGS)`。
+
+![P3 erp_sync_outbox 死信队列复用幂等键重推成功且零重复入账](./assets/122-desktop-p3-outbox-deadletter-redriven.png)
+*图 6-2e：P3 死信队列幂等重推态——`OUTBOX-8839` 复用 `IDEM-CM-2026-8839` 完成重投并跃迁为绿色 `REDRIVEN → RECONCILED`，确保 ERP 零重复入账。*
+
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 
 FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经销商退回原厂 与 `VENDOR_RETURN` 原厂退回一级配套商）与 `ReturnItem` 建立双向 RMA 闭环（`/role/rma-inspector`）：
@@ -56,6 +61,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P11 实验室复检流转 NO_FAULT_FOUND 并递增 DEBIT_MEMO 扣回队列](./assets/40-desktop-p11-lab-nofault-clawback.png)
 *图 6-3b：P11 实验室复检 Exception Path——`RMA-2026-4392` 从 `INSPECTION_ON_HOLD` 跃迁为 `NO_FAULT_FOUND`，写入 `P11_LAB_EDM` 与 `row_version=2`，顶部自动更新为 2 件异常旧件排队生成 `DEBIT_MEMO` 扣回单。*
 
+- **30 天超期未寄回与收货破损短装差异追缴（`shipment_receipts` Exception Path）**：当高值旧件（如 `RMA-2026-0842`）超过 30 天仍未寄回或在到货核验（`SHP-2026-0842 / RCPT-2026-0831`）中出现运输破损/短装（`quantity_accepted=0 / quantity_rejected=1`）时，系统自动沿 `return_statuses` 推进至 `OVERDUE_30D_OR_TRANSIT_DAMAGE → OVERDUE_CLAWBACK_QUEUED` 并向 P3 推送 `DEBIT_MEMO` 追缴队列，同时在 P11 视图严守 `NO PRICING` 零金额泄露边界。
+
+![P11 30天超期未寄回与收货破损差异触发自动追缴且严格隐藏金额](./assets/123-desktop-p11-overdue-receipt-clawback.png)
+*图 6-3c：P11 超期与收货差异 Exception Path——展示 `RMA-2026-0842` 的 `shipment_receipts` 拒收差异（`quantity_rejected=1`）流转 `OVERDUE_CLAWBACK_QUEUED` 并递增 P3 扣回队列，全程严守 `NO PRICING`。*
+
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
 当故障件属于外购核心总成（如 Kubota 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
@@ -71,6 +81,11 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 ![P8 一级配套原厂脱敏追偿门户：争议并要求寄回旧件（Exception Path · DISPUTED_REQUEST_CORE）](./assets/88-desktop-p8-kubota-disputed-core.png)
 *图 6-4c：P8 一级配套原厂（Kubota）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态（徽章切换为 `争议 · 需寄回 VENDOR_RETURN`），自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
+
+- **反报价部分追偿折让分摊（`PARTIAL_RECOVERY` · 70%/30% Split）**：当 Kubota 提出折让分摊结案（如索赔原额 `$1,420.00 CAD` → Kubota 认赔 70% `$994.00 CAD`、主机厂吸收 30% `$426.00 CAD` 并豁免旧件回寄）时，点击 **「Kubota 70% 折让分摊」** 可实时预览 `communication_events` 双边协商记录（`COMM-2026-0918` / `COMM-2026-0919`）与 `settlement_documents` 双分录拆分（`SUBROGATION_RECOVERY_CREDIT +$994.00 CAD` + `MANUFACTURER_ABSORBED_VARIANCE $426.00 CAD`）。
+
+![P8 一级配套原厂 Kubota 70%/30% 折让分摊与协商拆分预览](./assets/120-desktop-p8-kubota-partial-recovery.png)
+*图 6-4c2：P8 部分追偿折让分摊态（`PARTIAL_RECOVERY`）——完整呈现 70% 追偿贷记、30% 厂商吸收差异、`communication_events` 协商轨迹与双边 `settlement_documents` 拆分明细。*
 
 - **脱敏证据 ZIP 一键导出（Phase-1 邮件/离线协同模式）**：在未开通直连 EDI 的早期协同阶段，Kubota 追偿审核员在 `AWAITING_RECOVERY` 状态下点击右上角 **「导出脱敏证据 ZIP」**，按钮即时切换为绿色 **`已导出证据 ZIP`**，导出包内仅包含 `KB-V3800-FR09` 配件明细、故障码 `SPN-157 FMI-18` 与 `1,842.4 HRS` 小时表 OCR 证据，严格剔除主机厂返利、经销商结算价与人工覆写额。
 
@@ -108,6 +123,11 @@ AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的
 
 ![AGT 系统主体条款溯源人工修订解锁（HUMAN_OVERRIDDEN）](./assets/50-desktop-agt-clause-human-overridden.png)
 *图 6-5c：人工修订解锁态——若发现 AI 提取参数需微调，点击「人工修订 (`HUMAN_OVERRIDDEN`)」后徽章切换为绿色 `HUMAN_OVERRIDDEN · READY → ACTIVE`，`agent_runs` 审计表同步写入 `reviewed_by_user_login_id = P2_MCHEN (OVERRIDDEN)`。*
+
+- **只读 MCP 沙箱越权写库硬拦截（`BLOCKED_BY_GUARDRAIL` Security Exception Path）**：点击右上角 **「测试 AI 越权写库拦截」** 可模拟大模型试图绕过确定性引擎直接执行 `UPDATE settlement_documents`——Read-Only MCP Tool Sandbox 立即返回 `HTTP 403 / MCP_TOOL_READ_ONLY_VIOLATION`（`0 rows mutated`），并在 `agent_runs` 审计表顶部实时追加 `BLOCKED_BY_GUARDRAIL` 记录（`reviewed_by_user_login_id = SYSTEM_POLICY_GUARD`），从工程底盘守死「AI 只建议、确定性代码裁决、人工签批」铁律。
+
+![AGT 只读 MCP 沙箱 403 拦截 AI 越权写库并实时追加 agent_runs 审计记录](./assets/121-desktop-agt-readonly-guardrail-blocked.png)
+*图 6-5d：AGT 安全异常路径——LLM 越权写库被 Read-Only MCP Tool Sandbox 返回 `HTTP 403 / MCP_TOOL_READ_ONLY_VIOLATION` 零写入拦截，并实时记入 `agent_runs` 不可变审计日志。*
 
 ## 6.6 OPS SaaS 平台运维：零默认权限与限时提权审计
 

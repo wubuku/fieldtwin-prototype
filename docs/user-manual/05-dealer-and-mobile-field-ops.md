@@ -198,4 +198,9 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 *图 5-12c：移动端 P11 选中 `NO_FAULT_FOUND`（检测无故障）后的异常扣回态——自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列且手持端严格遵循 `NO PRICING` 屏蔽金额。*
 
 ![移动端 P11 仓库扫码质检判定 NON_OEM_PART 触发 DEBIT_MEMO 扣回告警](./assets/52-mobile-p11-rma-non-oem-clawback.png)
-*图 5-12d：移动端 P11 点击 `NON_OEM_PART`（非原厂副厂件）后的异常扣回态，与图 5-12a/b/c 共同实现移动端 RMA 全部 4 种验真枚举（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）100% 闭环覆盖。*
+*图 5-12d：移动端 P11 点击 `NON_OEM_PART`（非原厂副厂件）后的异常扣回态，与图 5-12a/b/c 共同实现移动端 RMA 全部标准验真枚举闭环覆盖。*
+
+- **序列号调包反舞弊拦截（`SN_MISMATCH · CORE_SWAP_DETECTED` Exception Path）**：仓库质检员扫码比对返厂旧件条码时，若实扫序列号（`ST-4420-SN-9901`）与工单原绑定序列号（`ST-4420-SN-8842`）不符，点击第 5 态 **「序列号调包 / SN Mismatch」** 立即触发红色 `CORE_SWAP_DETECTED` 硬拦截，写入不可变 `return_statuses → SN_MISMATCH_CLAWBACK` 并自动向财务 P3 推送追缴队列，同时严守移动端 `NO PRICING` 红线。
+
+![移动端 P11 仓库扫码质检判定序列号调包 SN_MISMATCH 触发防舞弊扣回](./assets/124-mobile-p11-rma-sn-mismatch-clawback.png)
+*图 5-12e：移动端 P11 序列号调包拦截态——展示 `scanned_core_sn: ST-4420-SN-9901 ≠ work_order_bound_sn: ST-4420-SN-8842` 触发 `CORE_SWAP_DETECTED` 与 `SN_MISMATCH_CLAWBACK`，全程零金额泄露。*

@@ -533,7 +533,7 @@ export const FinanceLedgerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [outboxStage, setOutboxStage] = React.useState<'PENDING' | 'EXPORTED_CSV' | 'RECONCILED'>('PENDING');
-  const [failedOutboxStatus, setFailedOutboxStatus] = React.useState<'FAILED' | 'SENT'>('FAILED');
+  const [deadLetterRedriven, setDeadLetterRedriven] = React.useState(false);
   const [stagingFixed, setStagingFixed] = React.useState(false);
   const [ledgerGuardMode, setLedgerGuardMode] = React.useState<'NONE' | 'MUTATION_BLOCKED' | 'REVERSAL_POSTED'>('NONE');
   const synced = outboxStage !== 'PENDING';
@@ -848,9 +848,9 @@ export const FinanceLedgerView: React.FC = () => {
             <div
               className={cn(
                 'my-2 rounded-[6px] border p-3',
-                failedOutboxStatus === 'FAILED'
-                  ? 'border-crimson/35 bg-crimson-bg/30'
-                  : 'border-moss/35 bg-moss-bg/35',
+                deadLetterRedriven
+                  ? 'border-moss/35 bg-moss-bg/35'
+                  : 'border-crimson/35 bg-crimson-bg/30',
               )}
               data-testid="outbox-failed-8839"
             >
@@ -861,47 +861,51 @@ export const FinanceLedgerView: React.FC = () => {
                   </div>
                   <div className="text-[11px] text-slate-muted">
                     NetSuite REST ·{' '}
-                    {failedOutboxStatus === 'FAILED'
+                    {deadLetterRedriven
                       ? isZh
-                        ? 'HTTP 503 TIMEOUT · 可安全幂等重试'
-                        : 'HTTP 503 TIMEOUT · safe to retry idempotently'
-                      : isZh
-                        ? 'HTTP 200 · NS-CM-491820 · idempotency_key 校验通过（无重复生单）'
-                        : 'HTTP 200 · NS-CM-491820 · idempotency_key verified (no duplicate doc)'}
+                        ? 'REDRIVEN → RECONCILED · HTTP 200 · NS-CM-491820 · 复用原幂等键完成重投（ERP 零重复入账）'
+                        : 'REDRIVEN → RECONCILED · HTTP 200 · NS-CM-491820 · re-driven with original idempotency key (zero duplicate ERP posting)'
+                      : 'DEAD_LETTER · 5/5 RETRIES · HTTP 503 TIMEOUT'}
                   </div>
                   <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                    idempotency_key = IDEM-CM-2026-8839-A4F1 · UNIQUE (tenant_id, doc_id)
+                    idempotency_key = IDEM-CM-2026-8839 · UNIQUE (tenant_id, doc_id)
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge
-                    tone={failedOutboxStatus === 'FAILED' ? 'crimson' : 'moss'}
+                    tone={deadLetterRedriven ? 'moss' : 'crimson'}
                     data-testid="outbox-8839-status"
                   >
-                    {failedOutboxStatus === 'FAILED'
-                      ? 'FAILED · HTTP 503 TIMEOUT'
-                      : 'SENT (NS-CM-491820)'}
+                    {deadLetterRedriven
+                      ? 'REDRIVEN → RECONCILED'
+                      : 'DEAD_LETTER · 5/5 RETRIES · HTTP 503 TIMEOUT'}
                   </Badge>
-                  {failedOutboxStatus === 'FAILED' ? (
+                  {!deadLetterRedriven && (
                     <Button
                       size="sm"
                       variant="amber"
-                      onClick={() => setFailedOutboxStatus('SENT')}
-                      data-testid="retry-outbox-btn"
+                      onClick={() => setDeadLetterRedriven(true)}
+                      data-testid="outbox-redrive-8839-btn"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      {isZh ? '幂等重试推送（Retry Outbox）' : 'Retry Outbox (Idempotent)'}
+                      {isZh ? '幂等重推（Idempotent Re-Drive）' : 'Idempotent Re-Drive'}
                     </Button>
-                  ) : (
-                    <span
-                      className="font-mono text-[10px] font-semibold text-moss"
-                      data-testid="outbox-8839-audit"
-                    >
-                      retry #1 · HTTP 200 · idempotency_key OK · no duplicate doc
-                    </span>
                   )}
                 </div>
               </div>
+              {deadLetterRedriven && (
+                <div
+                  className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-moss/35 bg-moss-bg px-3 py-2 text-[11px] text-moss"
+                  data-testid="outbox-8839-audit"
+                >
+                  <span>
+                    {isZh
+                      ? '幂等重推成功：复用原幂等键 IDEM-CM-2026-8839 完成重投 · REDRIVEN → RECONCILED · ERP 零重复入账（0 duplicate postings）'
+                      : 'Idempotent re-drive succeeded: reused IDEM-CM-2026-8839 · REDRIVEN → RECONCILED · zero duplicate ERP postings'}
+                  </span>
+                  <Badge tone="moss">0 DUPLICATE POSTINGS</Badge>
+                </div>
+              )}
             </div>
             <div className="flex items-center justify-between pt-3">
               <span className="font-mono text-[10px] text-slate-muted">
@@ -2259,7 +2263,7 @@ export const EngineOemSubrogationView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [exported, setExported] = React.useState(false);
-  const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE'>('AWAITING_RECOVERY');
+  const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE' | 'PARTIAL_RECOVERY'>('AWAITING_RECOVERY');
 
   return (
     <div>
@@ -2289,6 +2293,15 @@ export const EngineOemSubrogationView: React.FC = () => {
               <CheckCircle2 className="h-3.5 w-3.5" />
               {isZh ? '确认追偿赔付' : 'Approve Recovery'}
             </Button>
+            <Button
+              size="sm"
+              variant={subState === 'PARTIAL_RECOVERY' ? 'secondary' : 'amber'}
+              onClick={() => setSubState('PARTIAL_RECOVERY')}
+              data-testid="p8-partial-btn"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {isZh ? 'Kubota 70% 折让分摊' : 'Accept 70% Partial Split'}
+            </Button>
             <Button size="sm" variant="danger" onClick={() => setSubState('DISPUTED_REQUEST_CORE')} data-testid="p8-dispute-btn">
               <AlertTriangle className="h-3.5 w-3.5" />
               {isZh ? '争议：要求寄回旧件复检' : 'Dispute: Request VENDOR_RETURN'}
@@ -2303,7 +2316,9 @@ export const EngineOemSubrogationView: React.FC = () => {
             'mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-4 py-2.5 text-xs',
             subState === 'RECOVERY_APPROVED'
               ? 'border-moss/35 bg-moss-bg text-moss'
-              : 'border-crimson/35 bg-crimson-bg text-crimson',
+              : subState === 'PARTIAL_RECOVERY'
+                ? 'border-amber-signal/45 bg-amber-tint/60 text-ink'
+                : 'border-crimson/35 bg-crimson-bg text-crimson',
           )}
           data-testid="p8-subrogation-status-banner"
         >
@@ -2312,11 +2327,15 @@ export const EngineOemSubrogationView: React.FC = () => {
               ? isZh
                 ? 'Kubota 已确认代位追偿赔付（SUB-KB-9921）：自动通知主机厂财务（P3）核销应收追偿单。'
                 : 'Kubota confirmed subrogation recovery (SUB-KB-9921): Finance (P3) notified to clear AR.'
-              : isZh
-                ? 'Kubota 发起技术争议并要求寄回旧件拆解（VENDOR_RETURN · RMA-2026-4392）：已自动联动 P11 仓库生成发往 FAC-COEM-KB-ON 的退件单。'
-                : 'Kubota disputed & requested core teardown (VENDOR_RETURN · RMA-2026-4392): auto-linked to P11 warehouse dock FAC-COEM-KB-ON.'}
+              : subState === 'PARTIAL_RECOVERY'
+                ? isZh
+                  ? 'Kubota 反报价 70% 折让分摊（SUB-KB-9921）：索赔原额 $1,420.00 → Kubota 认赔 70% = $994.00 CAD 记入 SUBROGATION_RECOVERY_CREDIT，厂商吸收 30% = $426.00 CAD 记入 MANUFACTURER_ABSORBED_VARIANCE。'
+                  : 'Kubota counter-offer 70% partial split (SUB-KB-9921): claimed $1,420.00 → Kubota pays 70% = $994.00 CAD as SUBROGATION_RECOVERY_CREDIT; manufacturer absorbs 30% = $426.00 CAD as MANUFACTURER_ABSORBED_VARIANCE.'
+                : isZh
+                  ? 'Kubota 发起技术争议并要求寄回旧件拆解（VENDOR_RETURN · RMA-2026-4392）：已自动联动 P11 仓库生成发往 FAC-COEM-KB-ON 的退件单。'
+                  : 'Kubota disputed & requested core teardown (VENDOR_RETURN · RMA-2026-4392): auto-linked to P11 warehouse dock FAC-COEM-KB-ON.'}
           </span>
-          <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : 'crimson'}>{subState}</Badge>
+          <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'PARTIAL_RECOVERY' ? 'amber' : 'crimson'}>{subState}</Badge>
         </div>
       )}
 
@@ -2325,12 +2344,14 @@ export const EngineOemSubrogationView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-ink">SUB-KB-9921</span>
-              <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'DISPUTED_REQUEST_CORE' ? 'crimson' : 'amber'}>
+              <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'PARTIAL_RECOVERY' ? 'amber' : subState === 'DISPUTED_REQUEST_CORE' ? 'crimson' : 'amber'}>
                 {subState === 'RECOVERY_APPROVED'
                   ? isZh ? 'Kubota 已确认赔付' : 'Recovery Approved'
-                  : subState === 'DISPUTED_REQUEST_CORE'
-                    ? isZh ? '争议 · 需寄回 VENDOR_RETURN' : 'Disputed · Core Requested'
-                    : isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}
+                  : subState === 'PARTIAL_RECOVERY'
+                    ? isZh ? '70% 折让分摊' : '70% Partial Split'
+                    : subState === 'DISPUTED_REQUEST_CORE'
+                      ? isZh ? '争议 · 需寄回 VENDOR_RETURN' : 'Disputed · Core Requested'
+                      : isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}
               </Badge>
             </div>
             <p className="mt-1 text-xs text-slate-muted">
@@ -2389,6 +2410,70 @@ export const EngineOemSubrogationView: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {subState === 'PARTIAL_RECOVERY' && (
+          <div className="mt-4 space-y-3" data-testid="p8-partial-recovery-card">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {isZh ? '索赔原额' : 'Original Claim Amount'}
+                </span>
+                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-ink">$1,420.00 CAD</p>
+                <p className="mt-1 text-[11px] text-slate-muted">KB-V3800-FR09 · #WC-2026-0894</p>
+              </div>
+              <div className="rounded-[8px] border border-amber-signal/40 bg-amber-tint/45 p-3.5 text-xs">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-amber-signal">
+                  {isZh ? 'Kubota 认赔 70%' : 'Kubota 70% Share'}
+                </span>
+                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-amber-signal">$994.00 CAD</p>
+                <p className="mt-1 font-mono text-[10px] text-ink">SUBROGATION_RECOVERY_CREDIT</p>
+                <p className="mt-0.5 text-[11px] text-slate-muted">
+                  {isZh ? '$1,420.00 × 70% → 记入追偿回款贷记' : '$1,420.00 × 70% → subrogation recovery credit'}
+                </p>
+              </div>
+              <div className="rounded-[8px] border border-hairline bg-well/60 p-3.5 text-xs">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                  {isZh ? '厂商吸收 30%' : 'Manufacturer Absorbed 30%'}
+                </span>
+                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-ink">$426.00 CAD</p>
+                <p className="mt-1 font-mono text-[10px] text-crimson">MANUFACTURER_ABSORBED_VARIANCE</p>
+                <p className="mt-0.5 text-[11px] text-slate-muted">
+                  {isZh ? '$1,420.00 × 30% → 记入制造差异吸收' : '$1,420.00 × 30% → absorbed manufacturing variance'}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+                  communication_events · {isZh ? '协商记录摘要' : 'Negotiation Summary'}
+                </div>
+                <div className="mt-2 space-y-1.5 font-mono text-[11px]">
+                  <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+                    COMM-2026-0918 · 2026-12-30 09:40 · {isZh ? 'Kubota 反报价 70/30 折让分摊，豁免旧件寄回复检' : 'Kubota counter-offer 70/30 split; core teardown waived'}
+                  </div>
+                  <div className="rounded-[5px] border border-moss/35 bg-moss-bg/50 px-2.5 py-1.5 text-moss">
+                    COMM-2026-0919 · 2026-12-30 10:15 · {isZh ? '主机厂接受 70/30 部分追偿结案，无需 VENDOR_RETURN' : 'Host OEM accepted 70/30 partial settlement; no VENDOR_RETURN'}
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-[8px] border border-hairline bg-canvas p-3.5 text-xs">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+                  settlement_documents · {isZh ? '双边拆分预览' : 'Bilateral Split Preview'}
+                </div>
+                <div className="mt-2 space-y-1.5 font-mono text-[11px]">
+                  <div className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+                    <span className="text-ink">SUB-KB-9921-A · SUBROGATION_RECOVERY_CREDIT</span>
+                    <span className="font-semibold text-amber-signal">+$994.00 CAD</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
+                    <span className="text-ink">SUB-KB-9921-B · MANUFACTURER_ABSORBED_VARIANCE</span>
+                    <span className="font-semibold text-crimson">$426.00 CAD</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );
@@ -2688,6 +2773,7 @@ export const RmaInspectorView: React.FC = () => {
     'RMA-2026-4392': 'INSPECTION_ON_HOLD',
     'RMA-2026-4310': 'NON_OEM_PART',
   });
+  const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
 
   const cores = [
     {
@@ -2731,7 +2817,9 @@ export const RmaInspectorView: React.FC = () => {
     },
   ];
 
-  const clawbackCount = Object.values(verdicts).filter((v) => v === 'NO_FAULT_FOUND' || v === 'NON_OEM_PART').length;
+  const clawbackCount =
+    Object.values(verdicts).filter((v) => v === 'NO_FAULT_FOUND' || v === 'NON_OEM_PART').length +
+    (overdueReceiptFlagged ? 1 : 0);
   const verdictOptions: readonly { readonly value: RmaVerdict; readonly tone: 'moss' | 'neutral' | 'amber' | 'crimson' }[] = [
     { value: 'VERIFIED_DEFECTIVE', tone: 'moss' },
     { value: 'INSPECTION_ON_HOLD', tone: 'neutral' },
@@ -2752,10 +2840,23 @@ export const RmaInspectorView: React.FC = () => {
         badge={isZh ? 'ReturnHeader · 双向退件' : 'OFBiz ReturnHeader'}
         badgeVariant="neutral"
         action={
-          <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-            {isZh ? '查看关联工单' : 'Inspect Linked Claims'}
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={overdueReceiptFlagged ? 'primary' : 'danger'}
+              onClick={() => setOverdueReceiptFlagged((v) => !v)}
+              data-testid="p11-overdue-receipt-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {overdueReceiptFlagged
+                ? isZh ? '重置超期核验演示' : 'Reset Overdue Receipt'
+                : isZh ? '模拟 30 天超期未寄回 / 收货破损差异' : 'Simulate 30d Overdue / Damaged Receipt'}
+            </Button>
+            <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+              {isZh ? '查看关联工单' : 'Inspect Linked Claims'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         }
       />
       {clawbackCount > 0 && (
@@ -2771,6 +2872,46 @@ export const RmaInspectorView: React.FC = () => {
           </span>
           <span className="font-mono text-[10px] uppercase">return_items.inspection_status</span>
         </div>
+      )}
+
+      {overdueReceiptFlagged && (
+        <Card
+          className="mb-4 border-crimson/40 bg-crimson-bg/25 p-4"
+          data-testid="p11-overdue-receipt-panel"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-crimson">
+                shipment_receipts 异常核验 · RMA-2026-0842
+              </span>
+              <Badge tone="crimson">OVERDUE_CLAWBACK_QUEUED</Badge>
+            </div>
+            <span className="font-mono text-[10px] text-slate-muted">
+              SHP-2026-0842 · RCPT-2026-0831
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 text-[11px] md:grid-cols-2">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-crimson dark:border-zinc-800 dark:bg-zinc-950">
+              quantity_accepted=0 / quantity_rejected=1 · OVERDUE_30D_OR_TRANSIT_DAMAGE
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+              {isZh
+                ? '收货异常（30 天超期未寄回 / 运输破损短装）：已流转 OVERDUE_CLAWBACK_QUEUED 并自动向 P3 推送 DEBIT_MEMO 追缴队列。'
+                : 'Receipt exception (30d overdue / transit damage short-ship): transitioned to OVERDUE_CLAWBACK_QUEUED and auto-queued DEBIT_MEMO clawback to P3.'}
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-muted">
+            <span className="uppercase">return_statuses:</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">RETURN_REQUESTED</span>
+            <span>→</span>
+            <span className="rounded border border-crimson/40 bg-crimson-bg px-1.5 py-0.5 font-semibold text-crimson">OVERDUE_30D_OR_TRANSIT_DAMAGE</span>
+            <span>→</span>
+            <span className="rounded border border-crimson/40 bg-crimson-bg px-1.5 py-0.5 font-semibold text-crimson">OVERDUE_CLAWBACK_QUEUED</span>
+          </div>
+          <p className="mt-2 font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P11 仅显示状态、件数与单据编号，不显示任何金额' : 'P11 shows status, quantities & document IDs only — zero monetary amounts'}
+          </p>
+        </Card>
       )}
 
       {/* Interactive Lab Teardown & Re-Inspection Workflow (RMA-2026-4392) */}
@@ -2810,8 +2951,8 @@ export const RmaInspectorView: React.FC = () => {
                   : 'Bench test: 160 MPa hold 30 min · 0 leaks · rail sensor nominal. Ready for final lab disposition.'
                 : verdicts['RMA-2026-4392'] === 'NO_FAULT_FOUND'
                   ? isZh
-                    ? '实验室复检判定无故障（NO_FAULT_FOUND）：已写入 inspected_by_user_login_id=P11_LAB_EDM、追加 return_statuses 审计流，并自动向财务（P3）排队生成 $1,450.00 CAD DEBIT_MEMO 扣回单。'
-                    : 'Lab teardown ruled NO_FAULT_FOUND: logged inspected_by_user_login_id=P11_LAB_EDM, appended return_statuses, and queued $1,450.00 CAD DEBIT_MEMO clawback to P3.'
+                    ? '实验室复检判定无故障（NO_FAULT_FOUND）：已写入 inspected_by_user_login_id=P11_LAB_EDM、追加 return_statuses 审计流，并自动向财务（P3）排队生成 DEBIT_MEMO 扣回单（NO PRICING：质检端不显示金额）。'
+                    : 'Lab teardown ruled NO_FAULT_FOUND: logged inspected_by_user_login_id=P11_LAB_EDM, appended return_statuses, and queued DEBIT_MEMO clawback to P3 (NO PRICING: amount hidden on warehouse view).'
                   : isZh
                     ? '实验室复检确认制造缺陷（VERIFIED_DEFECTIVE）：解除挂起，return_statuses 闭环为 RETURN_COMPLETED，放行 Kubota 代位追偿（SUB-KB-9921）结案。'
                     : 'Lab teardown confirmed VERIFIED_DEFECTIVE: hold cleared, return_statuses closed as RETURN_COMPLETED, releasing SUB-KB-9921 recovery.'}
@@ -3387,6 +3528,7 @@ export const SystemAgentPipelineView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [clauseStatus, setClauseStatus] = React.useState<'PENDING_REVIEW' | 'VERIFIED' | 'HUMAN_OVERRIDDEN'>('PENDING_REVIEW');
+  const [guardrailBlocked, setGuardrailBlocked] = React.useState(false);
 
   const events = [
     { step: '01 · OCR', detail: isZh ? '铭牌/小时表提取完成：PH-G100-2024-88412 / 1,842.4 HRS（置信度 99.4%）' : 'Nameplate & hour-meter extracted: PH-G100-2024-88412 / 1,842.4 HRS (99.4%)' },
@@ -3396,6 +3538,19 @@ export const SystemAgentPipelineView: React.FC = () => {
   ];
 
   const agentRuns = [
+    ...(guardrailBlocked
+      ? [
+          {
+            runType: 'BLOCKED_BY_GUARDRAIL',
+            modelId: 'policy-guard-sandbox',
+            promptVersion: 'mcp-readonly-v1',
+            minConfidence: '0.000',
+            latencyMs: '12 ms',
+            reviewer: 'SYSTEM_POLICY_GUARD',
+            reviewed: false,
+          },
+        ]
+      : []),
     {
       runType: 'AGREEMENT_CLAUSE_EXTRACT',
       modelId: 'gemini-2.5-pro',
@@ -3442,7 +3597,41 @@ export const SystemAgentPipelineView: React.FC = () => {
         }
         badge="party_class = SYSTEM_AGENT"
         badgeVariant="amber"
+        action={
+          <Button
+            size="sm"
+            variant={guardrailBlocked ? 'primary' : 'danger'}
+            onClick={() => setGuardrailBlocked((v) => !v)}
+            data-testid="agt-guardrail-block-btn"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            {guardrailBlocked
+              ? isZh ? '恢复只读 MCP 沙箱' : 'Restore Read-Only Sandbox'
+              : isZh ? '测试 AI 越权写库拦截' : 'Test AI Write Guardrail'}
+          </Button>
+        }
       />
+      {guardrailBlocked && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-crimson/45 bg-crimson-bg px-4 py-3 text-xs text-crimson"
+          data-testid="agt-guardrail-block-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              {isZh
+                ? 'Read-Only MCP Tool Sandbox 硬拦截：LLM 试图直接执行 UPDATE settlement_documents / 绕过确定性规则引擎'
+                : 'Read-Only MCP Tool Sandbox blocked: LLM attempted direct UPDATE settlement_documents / bypassing deterministic engine'}
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="crimson">HTTP 403</Badge>
+              <Badge tone="crimson">MCP_TOOL_READ_ONLY_VIOLATION</Badge>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] leading-relaxed">
+            attempted_sql: UPDATE settlement_documents SET amount_cad = ... WHERE doc_no=&apos;CM-2026-4418&apos; → BLOCKED · 0 rows mutated · audit appended to agent_runs (reviewed_by_user_login_id=SYSTEM_POLICY_GUARD)
+          </p>
+        </div>
+      )}
       <Card className="divide-y divide-hairline overflow-hidden">
         {events.map((e) => (
           <div key={e.step} className="flex flex-wrap items-center gap-4 px-5 py-3.5 text-xs">
@@ -3552,7 +3741,17 @@ export const SystemAgentPipelineView: React.FC = () => {
                   <td className="px-5 py-3 text-right font-mono font-semibold tabular-nums text-ink">{run.minConfidence}</td>
                   <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-muted">{run.latencyMs}</td>
                   <td className="px-5 py-3">
-                    <Badge tone={run.reviewed ? 'moss' : 'amber'}>{run.reviewer}</Badge>
+                    <Badge
+                      tone={
+                        run.runType === 'BLOCKED_BY_GUARDRAIL'
+                          ? 'crimson'
+                          : run.reviewed
+                            ? 'moss'
+                            : 'amber'
+                      }
+                    >
+                      {run.reviewer}
+                    </Badge>
                   </td>
                 </tr>
               ))}

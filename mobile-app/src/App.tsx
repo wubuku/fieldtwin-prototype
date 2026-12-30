@@ -44,7 +44,7 @@ import { MobileThreeTwinViewer } from './components/MobileThreeTwinViewer';
 
 type TabId = 'capture' | 'twin' | 'queue' | 'assets';
 type MobileRoleId = 'p6_inhouse' | 'p6_sub' | 'eu_qr' | 'p11_rma';
-type MobileRmaVerdict = 'VERIFIED_DEFECTIVE' | 'INSPECTION_ON_HOLD' | 'NO_FAULT_FOUND' | 'NON_OEM_PART';
+type MobileRmaVerdict = 'VERIFIED_DEFECTIVE' | 'INSPECTION_ON_HOLD' | 'NO_FAULT_FOUND' | 'NON_OEM_PART' | 'SN_MISMATCH';
 
 const QUEUE_KEY = 'fieldtwin_mobile_sync_queue_v2';
 
@@ -629,10 +629,11 @@ const App: React.FC = () => {
                   SHP-2026-4418 · UPS 1Z999AA101 · FAC-OEM-RMA-EDM · NO PRICING
                 </div>
                 <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
-                  {(['VERIFIED_DEFECTIVE', 'INSPECTION_ON_HOLD', 'NO_FAULT_FOUND', 'NON_OEM_PART'] as const).map((v) => (
+                  {(['VERIFIED_DEFECTIVE', 'INSPECTION_ON_HOLD', 'NO_FAULT_FOUND', 'NON_OEM_PART', 'SN_MISMATCH'] as const).map((v) => (
                     <button
                       key={v}
                       type="button"
+                      data-testid={v === 'SN_MISMATCH' ? 'mobile-p11-verdict-sn-mismatch' : undefined}
                       onClick={() => {
                         setRmaVerdict(v);
                         showToast(isZh ? `已提交验真结果：${v}` : `Verdict logged: ${v}`);
@@ -649,7 +650,7 @@ const App: React.FC = () => {
                           : 'border-hairline bg-canvas text-ink'
                       }`}
                     >
-                      {v}
+                      {v === 'SN_MISMATCH' ? isZh ? '序列号调包 / SN Mismatch' : 'SN Mismatch' : v}
                     </button>
                   ))}
                 </div>
@@ -661,6 +662,30 @@ const App: React.FC = () => {
                         ? `已自动推送财务（P3）生成 DEBIT_MEMO 扣回队列（原因：${rmaVerdict}）；质检端不可见扣回金额。`
                         : `Auto-queued DEBIT_MEMO clawback to Finance (P3) for ${rmaVerdict}; dollar amount hidden on warehouse device.`}
                     </span>
+                  </div>
+                )}
+                {rmaVerdict === 'SN_MISMATCH' && (
+                  <div
+                    className="space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg p-3 text-xs text-crimson"
+                    data-testid="mobile-p11-sn-mismatch-alert"
+                  >
+                    <div className="flex items-center gap-2 font-semibold">
+                      <TriangleAlert className="h-4 w-4 shrink-0" />
+                      <span>
+                        {isZh ? 'CORE_SWAP_DETECTED · 序列号调包拦截' : 'CORE_SWAP_DETECTED · Serial Swap Blocked'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-1 rounded-[5px] border border-crimson/25 bg-paper/70 p-2 font-mono text-[10px] text-ink">
+                      <div>scanned_core_sn: ST-4420-SN-9901</div>
+                      <div>work_order_bound_sn: ST-4420-SN-8842</div>
+                      <div>match: false · CORE_SWAP_DETECTED</div>
+                      <div>return_statuses → SN_MISMATCH_CLAWBACK</div>
+                    </div>
+                    <p className="leading-relaxed">
+                      {isZh
+                        ? '扫码旧件条码与工单绑定序列号不一致：已自动生成序列号调包追缴工单并推送 P3 扣回队列（严守 NO PRICING：质检端不显示任何金额）。'
+                        : 'Scanned core barcode does not match work-order bound serial: auto-created SN swap clawback work order and routed to P3 (NO PRICING: zero amounts shown).'}
+                    </p>
                   </div>
                 )}
               </section>

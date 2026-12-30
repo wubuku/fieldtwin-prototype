@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（35 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（46 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -47,6 +47,11 @@
 | 39 | P2 独家区域/有效期重叠 GiST 排他冲突拦截（`CA-AB` 重叠签批失败） | 排他协议地理与时间窗防重叠 | `agreements`、`agreement_geographical_appls`、`geos`、`geo_assocs`（`EXCLUDE USING gist · SQLSTATE 23P01`） | **已落地** |
 | 40 | P3 已过账历史账本防篡改硬拦截（`prevent_ledger_mutation()`）与红冲调账凭证追加（`REV-2026-4418` + `CM-2026-4418-R1`） | Append-Only 会计不可变与红冲调账 | `settlement_documents`（11 张只追加账本表挂接 `prevent_ledger_mutation()`）、`uom_conversions_dated`、`integration_staging_rows` | **已落地** |
 | 41 | P4 工程变更通知 ECN 时态 BOM 切版（`ST-4420-12V` 归档 `thru_date` + `ST-4420-12V-REV2` 生效 `from_date`、SRT 2.0h→1.5h，历史理赔零破坏）与 P5 端内发起 `REJECTED → APPEALED` 申诉及越权改价 `403` 硬拦截 | 时态 BOM 切版与经销商防篡改守卫 | `product_assocs`（`from_date`, `thru_date`）、`standard_repair_times`、`warranty_claims`（`guard_warranty_claim_dealer_mutation()`）、`claim_contents`、`claim_adjudication_overrides` | **已落地** |
+| 42 | P8 一级配套原厂（Kubota）70%/30% 反报价部分追偿折让分摊（`PARTIAL_RECOVERY` · `$994.00` 追偿贷记 + `$426.00` 厂商吸收差异）与双边协商记录 | 部分追偿分摊核算与双分录预览 | `communication_events`、`settlement_documents`（`SUBROGATION_RECOVERY_CREDIT` / `MANUFACTURER_ABSORBED_VARIANCE`） | **已落地** |
+| 43 | AGT 只读 MCP 沙箱硬拦截 AI 越权写库（`UPDATE settlement_documents → HTTP 403 / MCP_TOOL_READ_ONLY_VIOLATION`、`0 rows mutated`）并实时落盘审计 | Read-Only MCP Tool Sandbox 边界护栏 | `agent_runs`（`BLOCKED_BY_GUARDRAIL`、`reviewed_by_user_login_id='SYSTEM_POLICY_GUARD'`） | **已落地** |
+| 44 | P3 `erp_sync_outbox` 死信队列（`5/5 RETRIES · HTTP 503`）复用原幂等键 `IDEM-CM-2026-8839` 手工重推至 `REDRIVEN → RECONCILED` 且零重复入账 | 事务发件箱死信幂等重推契约 | `erp_sync_outbox`（`idempotency_key`、`retry_count`、`UNIQUE(tenant_id, settlement_doc_id, erp_target)`） | **已落地** |
+| 45 | P11 桌面端 30 天超期未寄回旧件与 `shipment_receipts` 到货破损短装差异（`quantity_accepted=0 / quantity_rejected=1`）自动触发 `OVERDUE_CLAWBACK_QUEUED`（严守 `NO PRICING`） | RMA 超期与收货差异自动追缴触发 | `shipment_receipts`、`return_items`、`return_statuses`（`trg_return_statuses_append_only`） | **已落地** |
+| 46 | 移动端 P11 仓库扫码验真第 5 态 `SN_MISMATCH`（实扫 `ST-4420-SN-9901 ≠ ST-4420-SN-8842` 序列号调包反舞弊拦截，严守 `NO PRICING`） | 返厂旧件序列号绑定一致性校验 | `fixed_asset_idents`、`return_items`、`return_statuses`（`SN_MISMATCH_CLAWBACK`） | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -68,5 +73,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**119 张真实无头浏览器交互截图**（桌面端 94 张含 **17/17 全路由 100% 覆盖**、三层 15 类主体切换器展开态、全部 15 类主体全深度交互与北美英文双语验证图 + 移动端 25 张含 **移动端 EN 双语**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**124 张真实无头浏览器交互截图**（桌面端 98 张含 **17/17 全路由 100% 覆盖**、三层 15 类主体切换器展开态、全部 15 类主体全深度交互、只读 MCP 沙箱 403 护栏、ERP 死信幂等重推、P8 折让分摊、P11 超期收货差异与北美英文双语验证图 + 移动端 26 张含 **移动端 EN 双语**、**语音听写/多图/服务车领料**、**3D 爆炸图 100% 展开选件**、**EU 三场景完整路由**、**P11 序列号调包反舞弊 `SN_MISMATCH`** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

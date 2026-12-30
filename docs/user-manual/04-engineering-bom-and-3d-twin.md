@@ -33,7 +33,10 @@ FieldTwin 坚持 **PostgreSQL-First（零外部 S3 / OSS 对象存储依赖）**
 *图 4-1：P4 售后工程与 BOM 管理员工作台基线态，展示顶部的理赔反哺 BOM 候选收件箱（`LH-750K` 当前处于 `L0`）、4 款统一产品目录以及下方实时 Three.js 3D 爆炸图与 `mesh_binding_json` 联动面板。*
 
 ![P4 批准理赔反哺候选后 LH-750K 从 L0 实时晋级为 L2](./assets/32-desktop-p4-bom-l0-promoted-l2.png)
-*图 4-2：交互态验证——P4 点击「批准并沉淀为 L2 BOM」后，候选条目标记为已入库，`LH-750K` 成熟度标签立即由 `L0` 跃迁为 `L2`，后续同类理赔自动启用结构化 SRT 校核。*
+*图 4-2a：Happy Path 交互验证——P4 点击「批准并沉淀为 L2 BOM」后，候选条目标记为已入库，`LH-750K` 成熟度标签立即由 `L0` 跃迁为 `L2`，后续同类理赔自动启用结构化 SRT 校核。*
+
+![P4 驳回理赔反哺 BOM 候选后 LH-750K 保持 L0 防止脏数据污染](./assets/77-desktop-p4-bom-inbox-rejected.png)
+*图 4-2b：Exception Path 交互验证——P4 点击「驳回」后，候选收件箱徽章切换为红色 `已驳回候选`，同时下方统一产品目录中的 `LH-750K` 严格保持 `L0`（0 条边），杜绝非标改装件或一次性外协件污染官方 `ProductAssoc` 树。*
 
 ![P4 售后工程 3D 爆炸孪生全屏检视模态框](./assets/47-desktop-p4-3d-fullscreen-modal.png)
 *图 4-3：点击 3D 视口右上角「全屏检视」后弹出的全屏 Three.js 爆炸图检视模态框，支持工程师在无遮挡画布下核验 12 组 `mesh_binding_json` 网格绑定与爆炸分离间距（按 `Esc` 退出）。*

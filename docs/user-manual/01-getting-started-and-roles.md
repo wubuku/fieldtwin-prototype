@@ -58,8 +58,11 @@ FieldTwin 在设计之初就确立了不可逾越的**四方职责边界**，既
 3. **人负责「最终审核签批」**：协议从 `DRAFT` 激活为 `ACTIVE`、超阈值例外覆写、财务凭证签发等关键门禁，始终必须由人工主体（P1 / P2 / P3 / P10）审核确认。
 4. **传统 GUI 负责「人审与兜底」**：与 Agent 共享同一套确定性后端 API 与规则校验，作为人机审校面以及 Agent 失效、低置信度或异常时的兜底操作界面。
 
+![AI 代做助手正向路径：生成协议修订草案 v2（DRAFT_PREPARED）并挂载 PDF 溯源锚点](./assets/79-desktop-agent-drawer-draft-ok.png)
+*图 1-4a：Happy Path 演示——点击「1. 正常代做：生成协议修订 DRAFT（带 PDF 溯源）」后，`fieldtwin_prepare_agreement_draft_diff` 生成带 §6.2 第 14 页逐字引文与 `98.5%` 置信度的协议草案 `v2`（`DRAFT_PREPARED`），状态严格锁定在 `DRAFT` 并推送 P2/P10 人工签批。*
+
 ![AI 审核前代做助手抽屉与铁律拦截演示](./assets/04-desktop-agent-assist-drawer.png)
-*图 1-4：点击右下角「AI 代做助手 · MCP」展开交互抽屉；当测试「尝试直接激活 ACTIVE」时，确定性引擎立即返回 `FORBIDDEN_DIRECT_ACTIVATION` 红色拦截，强制状态留在 `DRAFT` 并要求 P2/P10 人工签批。*
+*图 1-4b：Exception Path 演示——当测试「2. 越权测试：尝试直接激活 ACTIVE」时，确定性引擎立即返回 `FORBIDDEN_DIRECT_ACTIVATION` 红色拦截，强制状态留在 `DRAFT` 并要求 P2/P10 人工签批。*
 
 - **并发乐观锁契约（`412 PRECONDITION_FAILED / STALE_ROW_VERSION`）**：除越权状态跃迁外，全局 AI 助手抽屉还提供第 5 项并发乐观锁测试，模拟携带陈旧 `expectedVersion=2` 对已推进至 `row_version=3` 的记录发起提交；系统立即返回 `412 PRECONDITION_FAILED (STALE_ROW_VERSION)` 拒绝盲写覆盖（与业务状态冲突 `409 CONFLICT` 严格区分），确保 12 张可变核心聚合表在多审理员或 Agent 并发协作下零静默覆盖。
 

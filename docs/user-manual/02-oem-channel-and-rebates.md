@@ -30,8 +30,11 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 ![P2 渠道销售总监经销协议版本与年度配额预警看板](./assets/05-desktop-p2-channel-quota.png)
 *图 2-1：P2 渠道销售总监工作台，展示 `AGR-CA-2026-PH01 v2.2` 已完成 `PROVENANCE_VERIFIED` 待人工签批激活，以及下方 PrairieLine Field Power 已触发 `已发 30 天宽限函` 状态。*
 
+![P2 宽限期 Buy-up 差额保底维持 EXCLUSIVE 与年度返利资格](./assets/76-desktop-p2-cure-period-buyup.png)
+*图 2-1b：P2 宽限期履约处置 Happy Path——点击「Buy-up 差额保底（维持 EXCLUSIVE）」后，系统依据 `allow_buy_up = true` 与 `buy_up_penalty_pct = 100%` 确认 `$560,000.00 CAD` 差额补足，呈现绿色 `BUY-UP COMMITTED · 协议维持 EXCLUSIVE` 横幅并保留年度返利资格。*
+
 ![P2 宽限期逾期未履约降级：REVOKE_EXCLUSIVITY 降级为 NON_EXCLUSIVE 并取消年度返利](./assets/65-desktop-p2-cure-period-revoked.png)
-*图 2-1b：P2 宽限期逾期处置 Exception Path——点击「逾期未履约降级」后，系统明确展示 `NON_EXCLUSIVE` 降级横幅与 `REVOKE_EXCLUSIVITY` / `FORFEIT_ANNUAL_REBATE` 合同影响摘要。*
+*图 2-1c：P2 宽限期逾期处置 Exception Path——点击「逾期未履约降级」后，系统明确展示 `NON_EXCLUSIVE` 降级横幅与 `REVOKE_EXCLUSIVITY` / `FORFEIT_ANNUAL_REBATE` 合同影响摘要。*
 
 ## 2.3 Q4 阶梯返利悬崖推演（`CLIFF_RETROACTIVE`）与季节性配额
 

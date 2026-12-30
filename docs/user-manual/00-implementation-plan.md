@@ -152,4 +152,17 @@
 - [x] **R8-2（`/rebates` `INCREMENTAL` 超额累进算法与「达额缺台」`min_units` 门控 · 图 `73`）**：在 `useRebateSimulator.ts` 与 `RebatesQuotaPage.tsx` 新增 `toggle-unit-shortfall-btn`（`INV-2026-1599 (SIM)` 高单价置换 `+$120K / -5 台` → 净额 `$1,540,000 ≥ $1,500,000` 但仅 `18 < 20 台`），配合 `INCREMENTAL` 切换唤醒 `nextTierUnitsDelta = 2`（`金额已达标，仍需补齐 2 台整机解锁下一档`），锁定第 2 档 `4.0%`（应计 `$46,600.00 CAD`）。
 - [x] **R8-3（移动端 P6 离线态下 `409 Conflict` 裁决暂存 `DRAFT` · 图 `74`）**：实机验证断网（`离线`）状态下裁决 `OF-2026-018` 小时表冲突后，冲突计数归零（`冲突 0`）且单据保持 `DRAFT / 就绪待传`（`已裁决·待联网上传`），与图 `68`（`Wi-Fi · SUBMITTED`）构成严格一致的离线/在线双态闭环。
 - [x] **R8-4（OPS 平台运维默认零业务数据权限基线态 · 图 `75`）**：实机留档 `/role/platform-ops` 未开启 `TICKET-2026-0412` 时的默认零权限基线（`默认零业务数据权限`、`临时工单提权会话 = 0`），与图 `35`（30 分钟限时只读提权态）构成完整治理双态。
-- [x] **R8-5（全量验收与 75 图审阅版重编）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（75/75 零断链零孤儿）全部通过，本地重编 75 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`。
+- [x] **R8-5（全量验收与 75 图审阅版重编）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（75/75 零断链零孤儿）全部通过，本地重编 75 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，提交 `c4650fc`。
+
+---
+
+## 11. Round 9 全路由 17/17 与三态/双态交互闭环收口（已完成 · 75 → 80 张实机截图 · 33 项 UX→DDL 闭环）
+
+以空杯心态对 `src/App.tsx` 全部 17 条桌面路由、`RoleWorkspaces.tsx` 与 `AgentAssistDrawer.tsx` 的每一处交互分支逐一核对，精准补齐最后 5 处已实现但尚未留图的关键路径（总计 **80 张实机截图**、**桌面端 17/17 路由 100% 覆盖**、**33 项 UX→DDL 核验**）：
+
+- [x] **R9-1（P2 宽限期 `Buy-up` 差额保底维持 `EXCLUSIVE` Happy Path · 图 `76`）**：在 `/role/channel` 触发 30 天宽限期后点击 `Buy-up 差额保底`，展示绿色 `BUY-UP COMMITTED · 协议维持 EXCLUSIVE`（`$560,000.00 CAD` 差额补足、`allow_buy_up=true`、`buy_up_penalty_pct=100%`、保留年度返利资格），与图 `05`（`CURE_NOTICE_SENT`）和图 `65`（`NON_EXCLUSIVE` 降级）构成完整 3 态闭环。
+- [x] **R9-2（P4 BOM 候选收件箱驳回 `REJECTED` Exception Path · 图 `77`）**：在 `/role/engineering` 点击「驳回」`LH-750K → IGN-MOD-750` 候选条目，徽章切换为红色 `已驳回候选` 且 `LH-750K` 严格维持 `L0`（0 条边），与图 `32`（批准晋级 `L2`）构成完整双态闭环。
+- [x] **R9-3（桌面端 P6 `/role/field-mobile` 移动离线仿真桥接页 · 图 `78`）**：补齐桌面端 17 条路由中最后 1 条无截图路由，展示极寒 `-28°C` 离线采证仿真框、`商业价格已屏蔽 · 离线优先` 与独立移动端 `mobile-app/` 能力映射，达成 **17/17（100%）桌面路由覆盖**。
+- [x] **R9-4（全局 `AgentAssistDrawer` 正向路径 `DRAFT_PREPARED` · 图 `79`）**：点击「1. 正常代做：生成协议修订 DRAFT（带 PDF 溯源）」展示 `fieldtwin_prepare_agreement_draft_diff` 生成 `v2`（§6.2 第 14 页逐字引文、98.5% 置信度、锁定 `DRAFT` 需人工签批），与图 `04`（越权直激拦截）和图 `44`（`412 STALE_ROW_VERSION`）构成完整 3 态闭环。
+- [x] **R9-5（AGT 条款溯源核验通过 `VERIFIED` Happy Path · 图 `80`）**：在 `/role/system-agent` 点击「核验通过 (`VERIFIED`)」，徽章跃迁为绿色 `VERIFIED · READY → ACTIVE` 并写入 `reviewed_by_user_login_id` 与 `reviewed_at`，与图 `15`（`PENDING_REVIEW`）和图 `50`（`HUMAN_OVERRIDDEN`）构成完整 3 态 HITL 闭环。
+- [x] **R9-6（全量验收、80 图审阅版重编与远程推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（80/80 零断链零孤儿）全绿，本地重编 80 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`。

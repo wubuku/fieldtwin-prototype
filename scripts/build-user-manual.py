@@ -239,7 +239,14 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
 
     # 2. Front-matter clickable Table of Contents (visible in BOTH HTML and printed PDF)
     doc_toc_blocks: list[str] = []
-    for idx, (sid, label, sub_headings) in enumerate(toc_tree, start=1):
+    for sid, label, sub_headings in toc_tree:
+        if sid == "ch-overview":
+            badge_text = "总览"
+            clean_label = label
+        else:
+            mm_ch = re.match(r"^(\d{2})\s*·\s*(.+)$", label)
+            badge_text = mm_ch.group(1) if mm_ch else sid
+            clean_label = mm_ch.group(2) if mm_ch else label
         sub_links_html = ""
         if sub_headings:
             sub_items = "".join(
@@ -249,8 +256,8 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
             sub_links_html = f'<ul class="doc-toc-sub">{sub_items}</ul>'
         doc_toc_blocks.append(
             '<div class="doc-toc-group">'
-            f'<div class="doc-toc-ch"><a href="#{sid}"><span class="doc-toc-idx">{idx:02d}</span>'
-            f'<span class="doc-toc-label">{html.escape(label)}</span></a></div>'
+            f'<div class="doc-toc-ch"><a href="#{sid}"><span class="doc-toc-idx">{html.escape(badge_text)}</span>'
+            f'<span class="doc-toc-label">{html.escape(clean_label)}</span></a></div>'
             f"{sub_links_html}"
             "</div>"
         )

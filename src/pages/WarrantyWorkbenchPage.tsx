@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { FieldEvidencePanel } from '@/components/warranty/FieldEvidencePanel';
 import { AdjudicationVerdictPanel } from '@/components/warranty/AdjudicationVerdictPanel';
 import { EvidenceLightbox } from '@/components/warranty/EvidenceLightbox';
@@ -28,6 +29,7 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
         ? `返回 ${persona.roleZh}工作台`
         : `Back to ${persona.roleEn}`;
   const {
+    scenarioId,
     scenario,
     selectScenario,
     coldWeatherOverride,
@@ -40,6 +42,47 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
     openLightbox,
     closeLightbox,
   } = useWarrantyAdjudication();
+  const [batchSettled, setBatchSettled] = React.useState(false);
+  const canBatchApprove = Boolean(persona.canApproveOverride && persona.canSeePricing);
+  const eligibleCount = batchSettled ? 0 : 1;
+  const slaQueue = [
+    {
+      claim: '#WC-2026-0891',
+      asset: 'G100-T4F',
+      scenarioId: 'starter' as const,
+      statusCode: 'PENDING_HUMAN_REVIEW',
+      statusZh: '待人工复核',
+      statusEn: 'Pending Human Review',
+      slaZh: 'SLA 剩余 14 小时',
+      slaEn: 'SLA 14h left',
+      eligible: false,
+      tone: 'amber' as const,
+    },
+    {
+      claim: '#WC-2026-0912',
+      asset: 'BF-4LTHB7P',
+      scenarioId: 'lighttower_3d' as const,
+      statusCode: 'SLA_48H_BREACH_WARNING',
+      statusZh: 'SLA 48h 超期预警',
+      statusEn: 'SLA 48H BREACH WARNING',
+      slaZh: 'SLA 48h 预警',
+      slaEn: 'SLA 48H BREACH WARNING',
+      eligible: false,
+      tone: 'crimson' as const,
+    },
+    {
+      claim: '#WC-2026-0920',
+      asset: 'LH-750K',
+      scenarioId: 'heater_l0' as const,
+      statusCode: batchSettled ? 'BATCH_SETTLED' : 'AUTO_APPROVE_ELIGIBLE',
+      statusZh: batchSettled ? '批量已核准' : '低风险可自动核准',
+      statusEn: batchSettled ? 'Batch Settled' : 'Auto-Approve Eligible',
+      slaZh: '低风险自动核准',
+      slaEn: 'AUTO_APPROVE_ELIGIBLE',
+      eligible: true,
+      tone: 'moss' as const,
+    },
+  ];
 
   return (
     <div className={className ?? 'space-y-6'}>
@@ -97,6 +140,90 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 : 'Viewing as Dealer Service Manager (P5): inspect rule citations, file appeals with supplemental 500h PM logs on rejected claims; final Credit Memo issuance & overrides require OEM P1 sign-off.'}
           </span>
         </div>
+      )}
+
+      {(persona.id === 'p1' || persona.id === 'p10') && (
+        <section
+          className="mb-5 space-y-3 rounded-[8px] border border-hairline bg-paper p-4"
+          data-testid="p1-sla-workqueue-bar"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                {isZh ? '多理赔 SLA 工作队列' : 'Multi-Claim SLA Workqueue'}
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-muted">
+                {isZh
+                  ? '点击工单切换当前理赔工作台；低风险可自动核准项支持批量处理。'
+                  : 'Click a claim to switch the active workbench; low-risk eligible items support batch auto-approve.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={eligibleCount > 0 ? 'moss' : 'neutral'}>
+                {eligibleCount} {isZh ? '可自动核准' : 'eligible'}
+              </Badge>
+              <Button
+                size="sm"
+                variant={batchSettled ? 'secondary' : 'primary'}
+                disabled={!canBatchApprove || batchSettled || eligibleCount === 0}
+                onClick={() => setBatchSettled(true)}
+                data-testid="p1-batch-auto-approve-btn"
+              >
+                {batchSettled
+                  ? isZh ? '批量自动核准完成' : 'Batch Auto-Approve Done'
+                  : canBatchApprove
+                    ? isZh
+                      ? `批量自动核准低风险工单 (${eligibleCount} -> ${Math.max(0, eligibleCount - 1)})`
+                      : `Batch Auto-Approve Eligible (${eligibleCount} -> ${Math.max(0, eligibleCount - 1)})`
+                    : isZh ? '只读视图 · 无批处理权限' : 'Read-Only · No Batch Approve'}
+              </Button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+            {slaQueue.map((item) => {
+              const active = scenarioId === item.scenarioId;
+              return (
+                <button
+                  key={item.claim}
+                  type="button"
+                  onClick={() => selectScenario(item.scenarioId)}
+                  className={`rounded-[7px] border p-2.5 text-left transition-colors ${
+                    active
+                      ? 'border-rail bg-well/60 dark:border-zinc-300'
+                      : 'border-hairline bg-canvas hover:border-amber-signal/50'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-ink">{item.claim}</span>
+                    <Badge tone={item.tone}>{item.statusCode}</Badge>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-muted">
+                    <span>{item.asset}</span>
+                    <span className={item.tone === 'crimson' ? 'font-semibold text-crimson' : ''}>
+                      {isZh ? item.slaZh : item.slaEn}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-[11px] font-medium text-ink">
+                    {isZh ? item.statusZh : item.statusEn}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {batchSettled && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-moss/35 bg-moss-bg/55 px-3 py-2 text-[11px] text-moss"
+              data-testid="p1-batch-approve-result"
+            >
+              <span className="font-semibold">
+                {isZh
+                  ? 'BATCH_SETTLED · #WC-2026-0920 已批量自动核准 · append-only 审计已写入'
+                  : 'BATCH_SETTLED · #WC-2026-0920 batch auto-approved · append-only audit appended'}
+              </span>
+              <Badge tone="moss">0 {isZh ? '可自动核准' : 'eligible'}</Badge>
+            </div>
+          )}
+        </section>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

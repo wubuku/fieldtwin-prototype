@@ -76,6 +76,7 @@ const App: React.FC = () => {
   const [meterReplacedOpen, setMeterReplacedOpen] = React.useState(false);
   const [truckStockBlocked, setTruckStockBlocked] = React.useState(false);
   const [transferRequested, setTransferRequested] = React.useState(false);
+  const [subJobStatus, setSubJobStatus] = React.useState<'PRTYASGN_ACCEPTED' | 'ON_SITE' | 'SUBCONTRACTOR_HANDOVER_READY'>('PRTYASGN_ACCEPTED');
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -773,6 +774,67 @@ const App: React.FC = () => {
                       : 'Subcontractor least-privilege (is_subcontractor=true): scoped strictly to 1 assigned WorkEffort (PH-G100-2024-88412); fleet browsing blocked.'}
                   </span>
                 </div>
+              )}
+              {mobileRole === 'p6_sub' && (
+                <section
+                  className="mb-3 space-y-2.5 rounded-[10px] border border-hairline bg-paper p-3 text-[11px]"
+                  data-testid="mobile-sub-job-lifecycle-card"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-muted">
+                        {isZh ? '外协单机工单生命周期' : 'Subcontractor Single-Job Lifecycle'}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] font-bold text-ink">
+                        WE-2026-0891 · PH-G100-2024-88412
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                        subJobStatus === 'SUBCONTRACTOR_HANDOVER_READY'
+                          ? 'bg-moss-bg text-moss'
+                          : subJobStatus === 'ON_SITE'
+                            ? 'bg-amber-tint text-amber-signal'
+                            : 'bg-well text-ink'
+                      }`}
+                      data-testid="mobile-sub-job-status"
+                    >
+                      {subJobStatus}
+                    </span>
+                  </div>
+                  <div className="rounded-[6px] border border-amber-signal/35 bg-amber-tint/50 px-2.5 py-1.5 font-mono text-[9.5px] font-semibold text-ink">
+                    {isZh ? '禁止中心仓领料 · 无价格权限' : 'NO MAIN WAREHOUSE DRAW · NO PRICING'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-testid="mobile-sub-checkin-btn"
+                      disabled={subJobStatus !== 'PRTYASGN_ACCEPTED'}
+                      onClick={() => setSubJobStatus('ON_SITE')}
+                      className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[10px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {subJobStatus === 'PRTYASGN_ACCEPTED'
+                        ? isZh ? '到场签到 (ON_SITE)' : 'Check In On-Site (ON_SITE)'
+                        : isZh ? '已到场签到' : 'Checked In'}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="mobile-sub-handover-btn"
+                      disabled={subJobStatus !== 'ON_SITE'}
+                      onClick={() => setSubJobStatus('SUBCONTRACTOR_HANDOVER_READY')}
+                      className="min-h-[40px] rounded-[7px] border border-moss bg-moss px-2 font-mono text-[10px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {subJobStatus === 'SUBCONTRACTOR_HANDOVER_READY'
+                        ? isZh ? '移交签收完成' : 'Handover Signed'
+                        : isZh ? '完工移交签收' : 'Handover Sign-Off'}
+                    </button>
+                  </div>
+                  <p className="font-mono text-[9.5px] text-slate-muted">
+                    {isZh
+                      ? '状态流转：PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY · 仅限单台设备，禁止领料与价格字段。'
+                      : 'Lifecycle: PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY · single unit only; warehouse draw & pricing fields blocked.'}
+                  </p>
+                </section>
               )}
           {tab === 'capture' && (
             <div className="space-y-3.5">

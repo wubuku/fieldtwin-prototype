@@ -258,4 +258,13 @@
   - **P12 借项单对账争议申诉（`160`）**：`DM-2026-0087 → DISP-2026-0087 · DISPUTED (Routed to P3/P10 Arbitration)`，原过账借项单行保持不可变；
   - **P8 追偿 50%/50% 反报价与实验室复检协商（`161`）**：追加 `communication_events (COMM-2026-0920)` 并明确 `PRICING REDACTED · SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界；
   - **移动端 P11 英文专属页头与零中文残留实拍（`162`）**。
-- [x] **R25-3 · 卫生清理与 UX E2E 深度扩容（`npm run test:ux-e2e` 16/16 PASS）**：移除废弃未跟踪脚本 `scripts/ux-e2e-acceptance.py`，关闭 `docs/缺口清单.md` P1 浏览器自动化条目，并扩展 `scripts/ux-e2e-acceptance.mjs` 覆盖 Round 25 全部 4 条桌面异常流、双端 EN 零中文断言，以及移动端 L0 直报入队、L2 2D BOM 降级、3D 爆炸滑块/热点、外协单机台账隔离与 EU 三场景，全量 **16/16 PASS**、`0 console.error`、`0 pageerror`、`0px` 溢出，重编 162 图离线 HTML & A4 PDF 审阅版并推送 `origin/main`。
+- [x] **R25-3 · 卫生清理与 UX E2E 深度扩容（`npm run test:ux-e2e` 16/16 PASS）**：移除废弃未跟踪脚本 `scripts/ux-e2e-acceptance.py`，关闭 `docs/缺口清单.md` P1 浏览器自动化条目，并扩展 `scripts/ux-e2e-acceptance.mjs` 覆盖 Round 25 全部 4 条桌面异常流、双端 EN 零中文断言，以及移动端 L0 直报入队、L2 2D BOM 降级、3D 爆炸滑块/热点、外协单机台账隔离与 EU 三场景，全量 **16/16 PASS**、`0 console.error`、`0 pageerror`、`0px` 溢出，重编 162 图离线 HTML & A4 PDF 审阅版并推送 `origin/main`（`079c3f0`）。
+
+### 第 26 轮空杯收官：外协派工/移交全链路、不可抗力豁免、多理赔 SLA 批核与 P6 桌面同步监控（R26：`162 → 167` 图 · `86/86` UX→DDL · `16/16` UX E2E · `32/32` 单测）
+- [x] **R26-1 · 5 项高价值业务闭环与薄弱页升级（`163`–`167`）**：
+  - **P2 区域不可抗力与极寒野火批量豁免（`163`）**：`FM-2026-AB-COLD` 对 `CA-AB` 全区将索赔与 RMA 窗口 `30d → 60d`、暂停宽限期罚则（`cure_period_penalty: PAUSED`），Append-Only 写入 `agreement_terms`；
+  - **P1 `/warranty` 多理赔 SLA 工作队列与低风险批量核准（`164`）**：支持 3 笔工单实时切换（含 `SLA_48H_BREACH_WARNING`）与低风险单据 `#WC-2026-0920` 一键批量自动核准（`BATCH_SETTLED`）；
+  - **P5 外协技师单机派工与 48h TTL 作用域授权/一键撤销（`165`）**：补齐外协生命周期上游派工授权（`sub_tech_09 · PH-G100-2024-88412 · warehouse_draw=FORBIDDEN · ASSIGNED_SCOPED / REVOKED`）；
+  - **桌面端 P6 `/role/field-mobile` 升级为交互式「现场外勤离线同步监控 + 4 角色交接矩阵」（`166`）**：彻底消除原 2-toggle 静态薄弱页，支持 `409` 冲突裁决预览与 `0 待同步` 队列清零，全程严守 `NO PRICING`；
+  - **移动端 P6 外协单机工单生命周期闭环（`167`）**：补齐 `PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY` 到场签到与完工移交签收，标示 `禁止中心仓领料 · 无价格权限`。
+- [x] **R26-2 · 全量零后门 UX E2E 扩展验证、167/167 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs`（D03/D05/D08/D09/M04）并实跑 **16/16 PASS**（`0 console.error`、`0 pageerror`、`0px` 溢出），双端 `tsc --noEmit && npm run build` 0 错误、`npm test` **32/32 PASS**、`npm run manual:check` 167/167 零断链零孤立与 SHA256 唯一，重编离线 HTML & A4 PDF 审阅版并推送 `origin/main`。

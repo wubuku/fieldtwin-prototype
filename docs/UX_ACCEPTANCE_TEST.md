@@ -40,17 +40,17 @@ npm run test:ux-e2e
 |------|---------|----------------------------------|------------------------|
 | **D01** | Desktop P1 `/` | 切换中文、3D 爆炸图渲染、`架构透视` X-Ray 开关 | WebGL `<canvas>` 实际尺寸与零溢出 |
 | **D02** | Desktop 全局 | `AgentAssistDrawer` 5/5 治理铁律按钮全测 | 键盘 `Escape` 关闭抽屉可用性 |
-| **D03** | Desktop P1 `/warranty` | 侧边栏进入，遍历 10 项核心规则仿真 + `PARTIALLY_APPROVED` | 连续切换全部仿真态无状态污染、无控制台报错 |
+| **D03** | Desktop P1 `/warranty` | 侧边栏进入，**多理赔 SLA 队列切换与批量核准 (`BATCH_SETTLED`)** + 遍历 10 项核心规则仿真 + `PARTIALLY_APPROVED` | 连续切换全部仿真态与队列无状态污染、无控制台报错 |
 | **D04** | Desktop P1 `/rebates` | 侧边栏进入，阶梯补单/备件/退货扣回/大客户直采/Spring Breakup | 多开关叠加交互下的实时重算稳定性 |
-| **D05** | Desktop P2 `/role/channel` | 菜单切换进入，条款溯源→激活 `v2.2`→`v2.1 SUPERSEDED`、WCB、模板、价目表、宽限期、**经销商解约与 14 台孤儿设备池无中断交接** | **负向门禁**：核验前 `ACTIVE` 激活按钮状态校验 + 孤儿托管交接断言 |
-| **D06** | Desktop P3 `/role/finance` | 暂存修复、Outbox 推进与死信重推、月末轧差、USD→CAD 汇兑、**60 天逾期 AR 信用冻结与返利抵应收 (`$48,200→$29,700`)**、侧边栏进 `/rebates` | 跨页 `FINANCE AUDIT` 角色隔离横幅与 Append-Only 抵销行验证 |
+| **D05** | Desktop P2 `/role/channel` | 菜单切换进入，条款溯源→激活 `v2.2`→`v2.1 SUPERSEDED`、WCB、模板、价目表、宽限期、经销商解约与孤儿设备池交接、**区域不可抗力豁免 (`FM-2026-AB-COLD`)** | **负向门禁**：核验前 `ACTIVE` 激活按钮状态校验 + 不可抗力/孤儿交接断言 |
+| **D06** | Desktop P3 `/role/finance` | 暂存修复、Outbox 推进与死信重推、月末轧差、USD→CAD 汇兑、60 天逾期 AR 信用冻结与返利抵应收 (`$48,200→$29,700`)、侧边栏进 `/rebates` | 跨页 `FINANCE AUDIT` 角色隔离横幅与 Append-Only 抵销行验证 |
 | **D07** | Desktop P4 `/role/engineering` | 3D 画布、批次召回、交叉料号、选装特征、资料可见范围 | **严格 `NO PRICING` 零 `$` 断言** |
-| **D08** | Desktop P5 `/role/dealer-service` | 新建索赔草稿（整机阻断 + 部件提交）、过户、50 MiB 拦截、重复 409、侧边栏查工单 | **负向门禁**：`WHOLE_UNIT` 模式下提交按钮必须 `disabled` |
-| **D09** | Desktop P6 `/role/field-mobile` | 菜单切换进入移动离线桥接页 | **严格 `NO PRICING` 零 `$` 断言** |
+| **D08** | Desktop P5 `/role/dealer-service` | 新建索赔草稿（整机阻断 + 部件提交）、过户、**外协单机派工授权/撤销 (`ASSIGNED_SCOPED→REVOKED`)**、50 MiB 拦截、重复 409、侧边栏查工单 | **负向门禁**：`WHOLE_UNIT` 模式下提交按钮必须 `disabled` |
+| **D09** | Desktop P6 `/role/field-mobile` | 菜单切换进入**交互式现场外勤离线同步监控（`409` 裁决预览 + 同步归零）与 4 角色交接矩阵** | **严格 `NO PRICING` 零 `$` 断言** |
 | **D10** | Desktop P7 `/role/dealer-exec` | FY27 续签会签 + 侧边栏进 `/rebates` | **真实 `page.reload()` 刷新持久化**：确认角色/语言/路由不丢失 |
-| **D11** | Desktop P8/P9/P10/P11/P12/EU/AGT/OPS | 纯 UI 菜单遍历其余 8 类主体及关键子页（含 **P8 50%/50% 反报价协商**、P9 通讯目录、P10/P11 联查 `/warranty`、**P12 借项单 `DM-2026-0087` 争议申诉**） | 全量 15 主体连续切换无崩毁 + P9/P11/EU 零 `$` 断言 |
+| **D11** | Desktop P8/P9/P10/P11/P12/EU/AGT/OPS | 纯 UI 菜单遍历其余 8 类主体及关键子页（含 P8 50%/50% 反报价协商、P9 通讯目录、P10/P11 联查 `/warranty`、P12 借项单 `DM-2026-0087` 争议申诉） | 全量 15 主体连续切换无崩毁 + P9/P11/EU 零 `$` 断言 |
 | **D12** | Desktop 探索性专项 | 业务流中途切换 `EN`/`ZH`、浏览器原生 `Back / Forward`、窄屏 `1024×768` | **英文模式 0 中文字符泄漏断言** + 窄屏零横向溢出与历史栈无异常 |
 | **M01** | Mobile P6 自有 | `setOffline(true)` 真断网 + Fort McMurray GPS 仿真：围栏/工时/500h保养/换表/ATP=0邻车调拨 | 真实浏览器离线模式下全流程零报错 + 零 `$` |
-| **M02** | Mobile P6 3D/L2/L0 & 台账 | 3D 爆炸图滑块与热点选件、**L0 (`LH-750K`) 自由直报并保存草稿 `OF-2026-023` 入队**、**L2 (`LT20-LED`) 2D BOM 降级选件**、设备台账检索 | **探索性空检索**（`NONEXISTENT_XYZ_999`）→ 空态展示 → 内联「清除」按钮恢复 |
+| **M02** | Mobile P6 3D/L2/L0 & 台账 | 3D 爆炸图滑块与热点选件、L0 (`LH-750K`) 自由直报并保存草稿 `OF-2026-023` 入队、L2 (`LT20-LED`) 2D BOM 降级选件、设备台账检索 | **探索性空检索**（`NONEXISTENT_XYZ_999`）→ 空态展示 → 内联「清除」按钮恢复 |
 | **M03** | Mobile P6 离线冲突→在线清零 | 真断网裁决 `409` 冲突（必保 `DRAFT`）→ `setOffline(false)` 切 Wi-Fi 同步归零 | 防止断网误标已同步 + 恢复联网后真实清零 |
-| **M04** | Mobile P6 外协 / EU / P11 | **外协设备台账单机 1 台隔离断言**、**EU 三场景完整路由（在保 PDI / 超保付费 `#SQ-2026-4108` / 大客户直服 `#WO-OEM-2026-308`）**、P11 `SN_MISMATCH` + 切 `EN` | 全 4 角色 × 中英双语严格零 `$` + **EN 0 中文残留与角色专属 `<h1>` 页头断言** |
+| **M04** | Mobile P6 外协 / EU / P11 | 外协设备台账单机 1 台隔离 + **外协到场签到与完工移交 (`ON_SITE → SUBCONTRACTOR_HANDOVER_READY`)**、EU 三场景完整路由、P11 `SN_MISMATCH` + 切 `EN` | 全 4 角色 × 中英双语严格零 `$` + **EN 0 中文残留与角色专属 `<h1>` 页头断言** |

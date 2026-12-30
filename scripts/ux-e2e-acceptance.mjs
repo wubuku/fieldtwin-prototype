@@ -290,6 +290,21 @@ async function main() {
     await runCheck('D03', 'P1 `/warranty` via Sidebar — Rule Branches & Partial Approval', async () => {
       await clickSidebarLink(dPage, /理赔|质保|Warranty/);
       await dPage.getByTestId('exception-simulator-bar').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p1-sla-workqueue-bar').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage
+        .locator('[data-testid="p1-sla-workqueue-bar"] button', { hasText: '#WC-2026-0912' })
+        .click();
+      await dPage.waitForTimeout(200);
+      await dPage.getByTestId('p1-batch-auto-approve-btn').click();
+      await dPage.getByTestId('p1-batch-approve-result').waitFor({ state: 'visible', timeout: 3000 });
+      const batchText = await dPage.getByTestId('p1-batch-approve-result').innerText();
+      if (!batchText.includes('BATCH_SETTLED')) {
+        throw new Error(`P1 batch approve result missing BATCH_SETTLED: ${batchText}`);
+      }
+      await dPage
+        .locator('[data-testid="p1-sla-workqueue-bar"] button', { hasText: '#WC-2026-0891' })
+        .click();
+      await dPage.waitForTimeout(200);
       const modes = [
         'no_maintenance_log',
         'low_ocr_confidence',
@@ -311,7 +326,7 @@ async function main() {
       await dPage.getByTestId('warranty-partial-approve-btn').click();
       await dPage.getByTestId('warranty-partial-approval-card').waitFor({ state: 'visible', timeout: 3000 });
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: `${modes.length} deterministic rule modes + partial approval verified`, overflowPx };
+      return { details: `${modes.length} deterministic rule modes + partial approval + SLA workqueue batch BATCH_SETTLED verified`, overflowPx };
     });
 
     await runCheck('D04', 'P1 `/rebates` via Sidebar — Cliff, Clawback & House Account', async () => {
@@ -352,9 +367,15 @@ async function main() {
       await dPage.getByTestId('p2-dealer-termination-card').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('p2-successor-northern-ridge-btn').click();
       await dPage.getByTestId('p2-dealer-termination-outcome').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p2-force-majeure-btn').click();
+      await dPage.getByTestId('p2-force-majeure-active-banner').waitFor({ state: 'visible', timeout: 3000 });
+      const fmText = await dPage.getByTestId('p2-force-majeure-active-banner').innerText();
+      if (!fmText.includes('FM-2026-AB-COLD') || !fmText.includes('PAUSED')) {
+        throw new Error(`P2 force majeure banner missing FM-2026-AB-COLD/PAUSED: ${fmText}`);
+      }
       const overflowPx = await checkNoOverflow(dPage);
       return {
-        details: 'Gate verified (activate unmounted in DRAFT), v2.2 ACTIVE + v2.1 SUPERSEDED + WCB + pricebook + cure + dealer termination orphan fleet handoff',
+        details: 'Gate verified (activate unmounted in DRAFT), v2.2 ACTIVE + v2.1 SUPERSEDED + WCB + pricebook + cure + dealer termination orphan fleet handoff + FM-2026-AB-COLD waiver',
         overflowPx,
       };
     });
@@ -414,21 +435,44 @@ async function main() {
       await dPage.getByTestId('p5-resale-transfer-btn').click();
       await dPage.getByTestId('p5-blob-cap-btn').click();
       await dPage.getByTestId('p5-dup-claim-btn').click();
+      await dPage.getByTestId('p5-sub-dispatch-btn').click();
+      const dispatchedText = await dPage.getByTestId('p5-sub-dispatch-status').innerText();
+      if (!dispatchedText.includes('ASSIGNED_SCOPED')) {
+        throw new Error(`P5 subcontractor dispatch status expected ASSIGNED_SCOPED, got: ${dispatchedText}`);
+      }
+      await dPage.getByTestId('p5-sub-revoke-btn').click();
+      const revokedText = await dPage.getByTestId('p5-sub-dispatch-status').innerText();
+      if (!revokedText.includes('REVOKED')) {
+        throw new Error(`P5 subcontractor revoke status expected REVOKED, got: ${revokedText}`);
+      }
       const overflowPx = await checkNoOverflow(dPage);
       await clickSidebarLink(dPage, /工单|0891|Claim/);
       await dPage.waitForTimeout(250);
       return {
-        details: 'WHOLE_UNIT disabled gate verified, component draft submitted, resale/50MiB/409 verified',
+        details: 'WHOLE_UNIT disabled gate verified, component draft submitted, resale/50MiB/409 + subcontractor ASSIGNED_SCOPED->REVOKED verified',
         shot,
         overflowPx,
       };
     });
 
-    await runCheck('D09', 'P6 Desktop Mobile Bridge — Render & Strict NO PRICING', async () => {
+    await runCheck('D09', 'P6 Desktop Field Ops Sync Monitor & Strict NO PRICING', async () => {
       await switchDesktopPersona(dPage, 'P6');
+      await dPage.getByTestId('p6-desktop-sync-monitor').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p6-desktop-resolve-conflict-btn').click();
+      await dPage.getByTestId('p6-desktop-conflict-preview').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p6-desktop-sync-all-btn').click();
+      await dPage.waitForTimeout(250);
+      const monitorText = await dPage.getByTestId('p6-desktop-sync-monitor').innerText();
+      if (!/0\s*(待同步|pending)/.test(monitorText)) {
+        throw new Error('P6 desktop sync monitor did not reach 0 pending');
+      }
+      const p6Body = await dPage.evaluate(() => document.body.innerText);
+      if (p6Body.includes('$')) {
+        throw new Error('P6 desktop /role/field-mobile contains forbidden $ symbol');
+      }
       await checkNoPricing(dPage, 'Desktop P6 Mobile Bridge');
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'Desktop P6 mobile handoff bridge verified + strict NO PRICING', overflowPx };
+      return { details: 'Desktop P6 sync monitor 409 preview + Wi-Fi sync 0 pending + 4-role handoff + strict NO PRICING (0 $)', overflowPx };
     });
 
     await runCheck('D10', 'P7 Dealer Exec + Real Browser Reload Persistence', async () => {
@@ -744,6 +788,27 @@ async function main() {
     await runCheck('M04', 'Mobile P6 Sub Scoped Assets / EU 3 Scenarios / P11 EN Header & Zero-Chinese', async () => {
       await mPage.getByTestId('mobile-role-p6_sub').tap();
       await mPage.getByTestId('subcontractor-scope-banner').waitFor({ state: 'visible', timeout: 3000 });
+      await mPage.getByTestId('mobile-sub-job-lifecycle-card').waitFor({ state: 'visible', timeout: 3000 });
+      const subJobBefore = await mPage.getByTestId('mobile-sub-job-status').innerText();
+      if (!subJobBefore.includes('PRTYASGN_ACCEPTED')) {
+        throw new Error(`Mobile P6 Sub job status expected PRTYASGN_ACCEPTED, got: ${subJobBefore}`);
+      }
+      await mPage.getByTestId('mobile-sub-checkin-btn').tap();
+      await mPage.waitForTimeout(150);
+      const subJobOnSite = await mPage.getByTestId('mobile-sub-job-status').innerText();
+      if (!subJobOnSite.includes('ON_SITE')) {
+        throw new Error(`Mobile P6 Sub job status expected ON_SITE, got: ${subJobOnSite}`);
+      }
+      await mPage.getByTestId('mobile-sub-handover-btn').tap();
+      await mPage.waitForTimeout(150);
+      const subJobHandover = await mPage.getByTestId('mobile-sub-job-status').innerText();
+      if (!subJobHandover.includes('SUBCONTRACTOR_HANDOVER_READY')) {
+        throw new Error(`Mobile P6 Sub job status expected SUBCONTRACTOR_HANDOVER_READY, got: ${subJobHandover}`);
+      }
+      const subJobBody = await mPage.evaluate(() => document.body.innerText);
+      if (subJobBody.includes('$')) {
+        throw new Error('Mobile P6 Sub lifecycle contains forbidden $ symbol');
+      }
       await checkNoPricing(mPage, 'Mobile P6 Subcontractor');
       await mPage.locator('nav button', { hasText: /设备池|设备台账|Fleet|Assets/ }).first().tap();
       await mPage.waitForTimeout(250);
@@ -853,7 +918,7 @@ async function main() {
       await checkNoOverflow(mPage);
 
       return {
-        details: 'P6 Sub 1-unit Assets scope, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308), P11 + EU EN 0 CJK + role h1 + strict NO PRICING',
+        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308), P11 + EU EN 0 CJK + role h1 + strict NO PRICING',
         shot,
         overflowPx,
       };

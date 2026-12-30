@@ -31,6 +31,11 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 在库设备转入自持租赁池 IN_RENTAL_FLEET 锁死质保时钟](./assets/66-desktop-p5-rental-fleet-clock-locked.png)
 *图 5-1d：P5 在库设备转入自持租赁池——点击转入后状态切换为绿色 `IN_RENTAL_FLEET`，自动锁定起保日 `2026-12-30` 并写入 `party_fixed_asset_assignments` 审计记录。*
 
+- **外协技师单机派工与 48h TTL 作用域授权/一键撤销（`work_effort_party_assignments` × `party_fixed_asset_assignments`）**：当经销商需要临时委派第三方外协承包商（`sub_tech_09 · NorthStar Field Contractors`）抢修单台设备（`PH-G100-2024-88412 / WE-2026-0891`）时，P5 点击 **「派工并授予单机作用域」**，系统以 `is_subcontractor=true`、`thru_date=2027-01-02 (48h TTL)` 与 `warehouse_draw=FORBIDDEN` 签发最小权限授权（`ASSIGNED_SCOPED`），并与移动端 P6 外协执行及 P9 一键熔断形成完整外协闭环；任务结束或异常时可随时点击 **「立即撤销作用域授权」**（`REVOKED`）实时回收。
+
+![P5 经销商服务经理外协技师单机派工与 48h TTL 作用域授权](./assets/165-desktop-p5-subcontractor-scoped-dispatch.png)
+*图 5-1d1：P5 外协单机派工上游授权态——展示 `sub_tech_09` 绑定单台设备 `PH-G100-2024-88412`、`48h TTL` 自动回收、`warehouse_draw=FORBIDDEN` 与一键撤销按钮。*
+
 - **二手转售过户触发原厂质保自动终止（`WARRANTY_VOID_RESALE` Exception Path）**：当设备被转售过户至二手买方（如 `PH-G100-2024-88412 → Northern Basin Rentals`）时，系统依据协议 `warranty_transferable = false` 自动将 `asset_warranty_coverages.status` 置为 `TERMINATED_ON_RESALE (WARRANTY_VOID_RESALE)`，并向 `fixed_asset_registrations`（`REG-2026-1201`）与 `party_fixed_asset_assignments`（`PRTY_FXD_ASGN_RESALE`）写入只追加过户审计链。
 
 ![P5 二手转售过户触发原厂质保自动终止 WARRANTY_VOID_RESALE](./assets/126-desktop-p5-resale-ownership-void.png)
@@ -120,6 +125,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![桌面端 P6 /role/field-mobile 移动离线仿真桥接视图](./assets/78-desktop-p6-mobile-handoff-bridge.png)
 *图 5-4a：桌面端 P6 移动离线仿真桥接页（`/role/field-mobile`），标注 `商业价格已屏蔽 · 离线优先`，完整展示极寒离线采证预览与独立移动端能力规格。*
 
+- **桌面端 P6 升级为交互式「现场外勤离线同步监控 + 4 角色移动端交接矩阵」**：右侧面板现已升级为可交互的离线队列监控台，支持实时预览 `OF-2026-018` 的 `409 Conflict` 小时表裁决并将 `3` 条离线草稿模拟 Wi-Fi 同步清零至 **`0 待同步 / SUBMITTED`**，同时直观呈现 `P6 自有 / P6 外协 / EU 扫码 / P11 RMA` 四角色移动端交接矩阵，全程严格遵循 **`NO PRICING`**（零 `$` 金额符号）。
+
+![桌面端 P6 交互式现场外勤离线同步监控与 4 角色移动端交接矩阵](./assets/166-desktop-p6-sync-monitor-handoff.png)
+*图 5-4a2：桌面端 P6 同步监控与交接矩阵态——完成 `409` 冲突裁决预览与 `0 待同步` 队列清零，并展示四类移动端角色边界，全程严格执行 `NO PRICING`。*
+
 ![移动端 P6 自有技师离线采证界面](./assets/16-mobile-p6-offline-capture.png)
 *图 5-4b：独立移动端 P6 自有技师离线采证视图（`390×844 @2x`），展示离线指示灯、多设备切换与现场照片采集，全程严格遵循 `NO PRICING`。*
 
@@ -179,6 +189,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P6 外协技师最小权限隔离界面](./assets/17-mobile-p6-subcontractor-scope.png)
 *图 5-7a：移动端 P6 外协技师离线采集视图（`is_subcontractor=true`），仅限访问已派发单台设备 `PH-G100-2024-88412`，设备池切换按钮已被强制锁定。*
+
+- **外协单机工单生命周期闭环（`PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY`）**：外协技师接单后，在专属卡片中按序执行 **「到场签到」**（`ON_SITE`）与 **「完工移交签收」**（`SUBCONTRACTOR_HANDOVER_READY`），卡片明确标示 **`禁止中心仓领料 · 无价格权限`**（`NO MAIN WAREHOUSE DRAW · NO PRICING`），与桌面端 P5 派工授权（图 5-1d1）及 P9 熔断机制构成端到端外协闭环。
+
+![移动端 P6 外协技师单机工单到场签到与完工移交签收闭环](./assets/167-mobile-p6-sub-checkin-handover.png)
+*图 5-7a2：移动端 P6 外协单机工单生命周期态——完成 `PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY` 流转并标示「禁止中心仓领料 · 无价格权限」。*
 
 ![移动端 P6 外协技师在管设备台账单机隔离视图](./assets/92-mobile-p6-subcontractor-assets-scoped.png)
 *图 5-7b：外协技师切换至底部「设备台账」标签页后，列表仅渲染被派工的 1 台设备（`PH-G100-2024-88412 / WE-2026-0891`），与自有技师 3 台全池视图（图 5-6a）形成严格的最小权限隔离对比。*

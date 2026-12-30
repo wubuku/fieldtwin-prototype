@@ -63,6 +63,11 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 ![P2 经销商协议终止与 14 台孤儿在管设备池无中断交接至继任托管方](./assets/158-desktop-p2-dealer-termination-orphan-handoff.png)
 *图 2-1f：P2 经销商解约与孤儿在管设备池交接 Exception Path——协议终止（`DEALER_TERMINATED`）后选择 `Northern Ridge Fleet Services` 托管，14 台在保设备与 3 笔理赔 / 1 笔 RMA 无缝转交，终端用户质保零中断且只追加审计留痕。*
 
+- **区域不可抗力与极寒野火批量豁免声明（`FM-2026-AB-COLD` · `FORCE_MAJEURE_ACTIVE` Exception Path）**：北美油田突发野火疏散或 `-45°C` 极端冻灾道路管制时，P2 点击 **「声明区域不可抗力豁免」** 即可对 `CA-AB` 全区授权经销商一键启用确定性批量宽限——将索赔提交窗口（`claim_submission_window_days`）与旧件 RMA 退回窗口同步由 `30d` 展期至 `60d`，并暂停 30 天宽限期违约罚则（`cure_period_penalty: PAUSED`），同时以 Append-Only 方式写入 `agreement_terms` 审计覆写记录。
+
+![P2 声明 CA-AB 区域不可抗力与极寒野火批量豁免 FM-2026-AB-COLD](./assets/163-desktop-p2-force-majeure-waiver.png)
+*图 2-1g：P2 区域不可抗力豁免 Exception Path——激活 `FM-2026-AB-COLD (Wildfire / -45°C Road Ban)` 后，`CA-AB` 全区索赔与 RMA 窗口统一展期 `30d → 60d` 且暂停宽限期罚则（`append_only=true`）。*
+
 ## 2.3 Q4 阶梯返利悬崖推演（`CLIFF_RETROACTIVE`）与季节性配额
 
 点击顶部或侧边栏 **「阶梯返利与配额」**（路由 `/rebates`），即可进入交互式推演沙盘：

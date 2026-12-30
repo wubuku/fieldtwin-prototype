@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（81 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（86 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -87,6 +87,11 @@
 | 79 | P12 `/role/dealer-finance` 经销商借项单对账争议申诉（`DM-2026-0087 → DISP-2026-0087 · DISPUTED (Routed to P3/P10 Arbitration)`，附 `RMA_DELIVERY_PROOF` / `CORE_RETEST_REQUESTED` 备注，原过账行不可变） | 借项单争议仲裁与不可变账本保护 | `settlement_documents`、`communication_events` | **已落地** |
 | 80 | P8 `/role/oem-subrogation` 追偿 70%/30% 分摊反报价协商（`50% / 50%` 反报价或 `独立实验室复检` → `communication_events` 只追加 `COMM-2026-0920`）与 `SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界声明 | 一级配套商双边反报价协商与经销商定价脱敏 | `communication_events`、`settlement_documents`、`data_resources` | **已落地** |
 | 81 | 移动端 `EU QR` / `P11 RMA` 角色专属页头动态映射（`End-User QR Portal` / `Mobile RMA Inspection`）与全站桌面/移动 EN 英文模式 0 中文残留验证（`npm run test:ux-e2e` 自动化回归门禁） | 全栈双语 i18n 零泄漏与零后门 UX E2E 验收 | `mobile-app/src/App.tsx`、`src/pages/RoleWorkspaces.tsx`、`scripts/ux-e2e-acceptance.mjs` | **已落地** |
+| 82 | P2 `/role/channel` 区域不可抗力与极寒野火批量豁免（`FM-2026-AB-COLD · CA-AB`：索赔与 RMA 窗口 `30d → 60d`、`cure_period_penalty: PAUSED`，Append-Only `agreement_terms` 审计） | 区域不可抗力确定性批量展期与罚则暂停 | `agreement_terms`、`agreement_geographical_appls`、`agreements` | **已落地** |
+| 83 | P1 `/warranty` 多理赔 SLA 工作队列切换（`SLA 14h` / `SLA_48H_BREACH_WARNING` / `AUTO_APPROVE_ELIGIBLE`）与低风险单据一键批量核准（`BATCH_SETTLED`） | 多案件 SLA 排序与批量免审权限门控 | `warranty_claims`、`cust_request_statuses`、`settlement_documents` | **已落地** |
+| 84 | P5 `/role/dealer-service` 外协技师单机派工与 48h TTL 作用域授权/一键撤销（`sub_tech_09 · is_subcontractor=true · PH-G100-2024-88412 · warehouse_draw=FORBIDDEN`） | 外协最小权限派工上游授权与即时回收 | `work_effort_party_assignments`、`party_fixed_asset_assignments`、`user_logins` | **已落地** |
+| 85 | 移动端 P6 外协技师单机工单生命周期（`PRTYASGN_ACCEPTED → ON_SITE → SUBCONTRACTOR_HANDOVER_READY`，严守 `NO MAIN WAREHOUSE DRAW · NO PRICING`） | 外协现场签到、完工移交与零领料/零金额隔离 | `work_effort_party_assignments`、`work_effort_statuses`、`work_efforts` | **已落地** |
+| 86 | 桌面端 P6 `/role/field-mobile` 升级为交互式「现场外勤离线同步监控（`409` 冲突裁决预览 + 一键清零 `0 pending`）+ 4 角色移动端交接矩阵」，全程严守 `NO PRICING` | 桌面/移动端同步状态对齐与全角色交接矩阵 | `fixed_asset_meters`、`work_efforts`、`user_logins` | **已落地** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -108,5 +113,5 @@
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **32 / 32 PASS**（零 LLM 依赖，新增大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**162 张真实无头浏览器交互截图**（桌面端 128 张 + 移动端 34 张，含 Round 25 新增的 P2 经销商终止与 14 台孤儿在管设备池无中断交接、P3 60 天+ 逾期 AR 信用冻结与只追加返利抵应收 `OFFSET-2026-1201`、P12 借项单 `DM-2026-0087` 对账争议仲裁、P8 追偿 50%/50% 反报价与实验室复检协商，以及移动端 P11 英文专属页头 `Mobile RMA Inspection` 与双端 EN 零中文残留验证）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，16/16 PASS，0 控制台/页面报错，0px 溢出）。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**167 张真实无头浏览器交互截图**（桌面端 132 张 + 移动端 35 张，含 Round 26 新增的 P2 区域不可抗力极寒野火批量豁免 `FM-2026-AB-COLD`、P1 多理赔 SLA 工作队列与批量自动核准 `BATCH_SETTLED`、P5 外协技师单机派工与 48h TTL 授权/撤销、桌面端 P6 交互式现场离线同步监控与 4 角色交接矩阵，以及移动端 P6 外协单机工单签到与完工移交签收闭环）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，16/16 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

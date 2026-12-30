@@ -20,6 +20,11 @@
 ![P1 质保理赔工作台正常核定视图](./assets/01-desktop-p1-warranty-happy.png)
 *图 3-1a：P1 质保理赔工作台（Happy Path · G100 起动马达），左侧展示 3D 故障定位与双维时钟，右侧展示确定性引擎逐项校验通过与 SRT 工时封顶核定结果。*
 
+- **多理赔 SLA 工作队列切换与低风险批量自动核准（`BATCH_SETTLED`）**：面对每日高峰期多笔待审单据，P1 / P10 在工作台顶部可直接通过 **「多理赔 SLA 工作队列」** 实时切换案件（`#WC-2026-0891` 待人工复核 `SLA 剩余 14h`、`#WC-2026-0912` 标红 `SLA_48H_BREACH_WARNING`、`#WC-2026-0920` 低风险可自动核准），并支持对符合免审条件的低风险单据一键点击 **「批量自动核准」**，状态跃迁为绿色 **`BATCH_SETTLED`** 并写入 Append-Only 审计流水（受 `canApproveOverride && canSeePricing` 权限门控保护）。
+
+![P1 质保工作台多理赔 SLA 队列切换与低风险批量自动核准 BATCH_SETTLED](./assets/164-desktop-p1-sla-workqueue-batch-approve.png)
+*图 3-1a2：P1 多理赔 SLA 工作队列与批量核准态——清晰区分 `SLA 剩余 14 小时`、`SLA_48H_BREACH_WARNING` 与一键批量核准后的 `#WC-2026-0920 (BATCH_SETTLED)`。*
+
 - **现场证据原图放大与 OCR 置信度复核（`EvidenceLightbox`）**：点击左侧「石英模拟小时表实拍」或「机身铭牌」卡片，可呼出全屏 `EvidenceLightbox` 灯箱核对原始表盘读数（`01842.4 HRS`）、OCR 置信度（`99.4% · 通过 (< 2,000 小时)`）与现场采集时间戳（`2026-12-23 06:48 MST`），确保每一笔核赔均有高清影像可溯源。
 
 ![P1 质保工作台 EvidenceLightbox 大图核验小时表 OCR](./assets/54-desktop-warranty-ocr-lightbox.png)

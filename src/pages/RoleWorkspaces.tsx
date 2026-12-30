@@ -79,6 +79,7 @@ export const ChannelManagerView: React.FC = () => {
   const [pricebookOpen, setPricebookOpen] = React.useState(false);
   const [dealerTerminationOpen, setDealerTerminationOpen] = React.useState(false);
   const [successorCustodian, setSuccessorCustodian] = React.useState<'NORTHERN_RIDGE' | 'OEM_DIRECT' | null>(null);
+  const [forceMajeureActive, setForceMajeureActive] = React.useState(false);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -432,6 +433,68 @@ export const ChannelManagerView: React.FC = () => {
           </div>
         </Card>
       )}
+
+      {/* Round 26: Regional Force Majeure / Wildfire-Extreme Cold Blanket Waiver */}
+      <Card className="mb-5 p-4" data-testid="p2-force-majeure-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                FM-2026-AB-COLD · {isZh ? '区域不可抗力 / 极寒野火豁免' : 'Regional Force Majeure / Wildfire-Extreme Cold Waiver'}
+              </span>
+              <Badge tone={forceMajeureActive ? 'crimson' : 'neutral'}>
+                {forceMajeureActive ? 'FORCE_MAJEURE_ACTIVE' : 'STANDBY'}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? 'CA-AB 野火 / -45°C 道路管制区域声明：一键启用确定性批量宽限，覆盖所有授权经销商，暂停宽限期罚则并延展索赔与 RMA 窗口。'
+                : 'CA-AB Wildfire / -45°C Road Ban declaration: deterministic blanket relief for all authorized dealers; pauses Cure Period penalty and extends claim/RMA windows.'}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant={forceMajeureActive ? 'secondary' : 'danger'}
+            onClick={() => setForceMajeureActive((v) => !v)}
+            data-testid="p2-force-majeure-btn"
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            {forceMajeureActive
+              ? isZh ? '解除区域不可抗力声明' : 'Lift Force Majeure'
+              : isZh ? '宣布 CA-AB 区域不可抗力' : 'Declare CA-AB Force Majeure'}
+          </Button>
+        </div>
+        {forceMajeureActive && (
+          <div
+            className="mt-3 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg/30 p-3.5 text-xs"
+            data-testid="p2-force-majeure-active-banner"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-crimson">
+                FM-2026-AB-COLD · Wildfire / -45°C Road Ban
+              </span>
+              <Badge tone="crimson">GEO_SCOPE · CA-AB</Badge>
+            </div>
+            <div className="grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
+              <div className="rounded-[5px] border border-crimson/25 bg-paper px-2.5 py-1.5">
+                claim_submission_window_days: 30d -&gt; 60d
+              </div>
+              <div className="rounded-[5px] border border-crimson/25 bg-paper px-2.5 py-1.5">
+                rma_return_window_days: 30d -&gt; 60d
+              </div>
+              <div className="rounded-[5px] border border-crimson/25 bg-paper px-2.5 py-1.5">
+                cure_period_penalty: PAUSED
+              </div>
+              <div className="rounded-[5px] border border-crimson/25 bg-paper px-2.5 py-1.5">
+                geo_scope: CA-AB (All Authorized Dealers)
+              </div>
+            </div>
+            <p className="font-mono text-[10px] text-slate-muted">
+              agreement_terms override audit · override_id=FM-2026-AB-COLD · append_only=true · declared_by=P2_MCHEN · deterministic_blanket_relief=true
+            </p>
+          </div>
+        )}
+      </Card>
 
       {/* Round 6: 30-Day Cure Period & Year-End Non-Compliance Dual Disposition */}
       <Card className="mb-5 p-4" data-testid="p2-cure-panel">
@@ -2115,6 +2178,7 @@ export const DealerServiceView: React.FC = () => {
   const [resaleTransferred, setResaleTransferred] = React.useState(false);
   const [blobCapBlocked, setBlobCapBlocked] = React.useState(false);
   const [dupClaimBlocked, setDupClaimBlocked] = React.useState(false);
+  const [subDispatchStatus, setSubDispatchStatus] = React.useState<'UNASSIGNED' | 'ASSIGNED_SCOPED' | 'REVOKED'>('UNASSIGNED');
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -2600,6 +2664,72 @@ export const DealerServiceView: React.FC = () => {
         )}
       </Card>
 
+      {/* Round 26: Subcontractor Single-Unit Dispatch & Scoped Assignment */}
+      <Card className="mb-5 p-5" data-testid="p5-subcontractor-dispatch-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2">
+            <Lock className="mt-0.5 h-4 w-4 text-amber-signal" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                  {isZh
+                    ? '外协技师单机派工与作用域授权（work_effort_party_assignments）'
+                    : 'Subcontractor Single-Unit Dispatch & Scoped Assignment (work_effort_party_assignments)'}
+                </h2>
+                <Badge
+                  tone={subDispatchStatus === 'ASSIGNED_SCOPED' ? 'moss' : subDispatchStatus === 'REVOKED' ? 'crimson' : 'amber'}
+                  data-testid="p5-sub-dispatch-status"
+                >
+                  {subDispatchStatus}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-muted">
+                {isZh
+                  ? '外协技师 sub_tech_09 (NorthStar Field Contractors) · 仅授权单台设备 PH-G100-2024-88412 / 工单 WE-2026-0891；禁止从中心仓库领料，48 小时 TTL 到期自动回收。'
+                  : 'Subcontractor sub_tech_09 (NorthStar Field Contractors) · scoped strictly to PH-G100-2024-88412 / WE-2026-0891; warehouse draw forbidden; 48h TTL auto-expires.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={subDispatchStatus === 'ASSIGNED_SCOPED' ? 'secondary' : 'primary'}
+              disabled={subDispatchStatus === 'ASSIGNED_SCOPED'}
+              onClick={() => setSubDispatchStatus('ASSIGNED_SCOPED')}
+              data-testid="p5-sub-dispatch-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {subDispatchStatus === 'ASSIGNED_SCOPED'
+                ? isZh ? '已派工 · ASSIGNED_SCOPED' : 'Dispatched · ASSIGNED_SCOPED'
+                : isZh ? '派工单机作用域' : 'Assign Single-Unit Scope'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={subDispatchStatus !== 'ASSIGNED_SCOPED'}
+              onClick={() => setSubDispatchStatus('REVOKED')}
+              data-testid="p5-sub-revoke-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '立即撤销作用域授权' : 'Revoke Scope Immediately'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            work_effort_party_assignments · WE-2026-0891 · sub_tech_09 · is_subcontractor=true · thru_date=2027-01-02 (48h TTL) · {subDispatchStatus === 'REVOKED' ? 'enabled=N / RLS_REVOKED' : subDispatchStatus === 'ASSIGNED_SCOPED' ? 'PRTYASGN_ACCEPTED' : 'NOT_DISPATCHED'}
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            party_fixed_asset_assignments · PH-G100-2024-88412 · single_unit_scope=true · warehouse_draw=FORBIDDEN · {subDispatchStatus === 'REVOKED' ? 'SCOPE_REVOKED' : subDispatchStatus === 'ASSIGNED_SCOPED' ? 'PRTY_FXD_ASGN_ASSIGNED' : 'AWAITING_ASSIGNMENT'}
+          </div>
+        </div>
+        <p className="mt-2 font-mono text-[10px] text-slate-muted">
+          {isZh
+            ? '最小权限边界：外协账号仅可访问已派工单台设备及关联工单，撤销后 PostgreSQL RLS 立即拒绝其全部离线同步与 API 请求。'
+            : 'Least-privilege boundary: subcontractor sees only the assigned single unit and work order; revoke immediately blocks all offline sync & API requests at PostgreSQL RLS.'}
+        </p>
+      </Card>
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           {
@@ -2682,6 +2812,9 @@ export const FieldTechMobileView: React.FC = () => {
   const isZh = locale === 'zh';
   const [coldFlag, setColdFlag] = React.useState(true);
   const [saved, setSaved] = React.useState(false);
+  const [p6ConflictResolved, setP6ConflictResolved] = React.useState(false);
+  const [p6SyncAllDone, setP6SyncAllDone] = React.useState(false);
+  const p6PendingCount = p6SyncAllDone ? 0 : p6ConflictResolved ? 2 : 3;
 
   return (
     <div>
@@ -2822,35 +2955,128 @@ export const FieldTechMobileView: React.FC = () => {
           </div>
         </div>
 
-        {/* Design Notes Side Panel */}
-        <div className="w-full max-w-md space-y-4">
+        {/* Round 26: Field Ops Offline Sync Monitor & Mobile Role Handoff Matrix */}
+        <div className="w-full max-w-md space-y-4" data-testid="p6-desktop-sync-monitor">
+          <Card className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
+                <Smartphone className="h-4 w-4 text-amber-signal" />
+                {isZh ? '现场外勤离线同步监控' : 'Field Ops Offline Sync Monitor'}
+              </h3>
+              <Badge tone={p6SyncAllDone ? 'moss' : p6ConflictResolved ? 'amber' : 'crimson'}>
+                {p6PendingCount} {isZh ? '待同步' : 'pending'}
+              </Badge>
+            </div>
+            <div className="mt-3 space-y-2 font-mono text-[10px]">
+              {([
+                {
+                  id: 'OF-2026-018',
+                  detail: isZh ? '小时表冲突 · 本地 2,104h vs 云端 2,118h' : 'Hour meter conflict · local 2,104h vs cloud 2,118h',
+                  status: p6SyncAllDone ? 'SUBMITTED' : p6ConflictResolved ? 'READY' : '409 CONFLICT',
+                },
+                {
+                  id: 'OF-2026-019',
+                  detail: isZh ? '启动马达 -28°C 极寒覆写草稿' : 'Starter motor -28°C override draft',
+                  status: p6SyncAllDone ? 'SUBMITTED' : 'DRAFT',
+                },
+                {
+                  id: 'OF-2026-017',
+                  detail: isZh ? '无焰加热器燃烧器传感器草稿' : 'Flameless heater burner sensor draft',
+                  status: p6SyncAllDone ? 'SUBMITTED' : 'DRAFT',
+                },
+              ]).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-canvas px-2.5 py-2"
+                >
+                  <div>
+                    <div className="font-semibold text-ink">{item.id}</div>
+                    <div className="text-slate-muted">{item.detail}</div>
+                  </div>
+                  <Badge tone={item.status === '409 CONFLICT' ? 'crimson' : item.status === 'SUBMITTED' ? 'moss' : 'amber'}>
+                    {item.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+            {p6ConflictResolved && (
+              <div
+                className="mt-3 rounded-[6px] border border-amber-signal/35 bg-amber-tint/45 px-2.5 py-2 font-mono text-[10px] text-ink"
+                data-testid="p6-desktop-conflict-preview"
+              >
+                {isZh
+                  ? '409 冲突裁决预览：采纳本地新读数 2,104h，附 HOUR_METER_PHOTO 凭证，写入 offline_sync_resolutions（append-only）。'
+                  : '409 conflict resolution preview: adopt local 2,104h with HOUR_METER_PHOTO evidence, append to offline_sync_resolutions (append-only).'}
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={p6ConflictResolved || p6SyncAllDone}
+                onClick={() => setP6ConflictResolved(true)}
+                data-testid="p6-desktop-resolve-conflict-btn"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {p6ConflictResolved
+                  ? isZh ? '冲突已裁决预览' : 'Conflict Previewed'
+                  : isZh ? '预览裁决 409 冲突' : 'Preview 409 Resolution'}
+              </Button>
+              <Button
+                size="sm"
+                variant={p6SyncAllDone ? 'secondary' : 'primary'}
+                disabled={p6SyncAllDone}
+                onClick={() => {
+                  setP6ConflictResolved(true);
+                  setP6SyncAllDone(true);
+                }}
+                data-testid="p6-desktop-sync-all-btn"
+              >
+                <WifiOff className="h-3.5 w-3.5" />
+                {p6SyncAllDone
+                  ? isZh ? '已同步 · 0 待同步' : 'Synced · 0 pending'
+                  : isZh ? '模拟 Wi-Fi 同步全部' : 'Simulate Wi-Fi Sync All'}
+              </Button>
+            </div>
+            <p className="mt-3 font-mono text-[10px] text-slate-muted">
+              NO PRICING · {isZh ? '严格隐藏价格、折扣与返利字段，仅显示离线队列状态与证据凭证。' : 'pricing, discounts & rebates hidden; offline queue status & evidence only.'}
+            </p>
+          </Card>
+
           <Card className="p-5">
             <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
               <Smartphone className="h-4 w-4 text-amber-signal" />
-              {isZh ? '移动端专属离线能力（已同步 Stitch 设计稿）' : 'Mobile Offline Capabilities'}
+              {isZh ? '移动端角色交接矩阵' : 'Mobile Role Handoff Matrix'}
             </h3>
-            <ul className="mt-3 space-y-2 text-xs text-slate-muted">
-              <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
-                <span>{isZh ? '离线采集包：原生 Three.js 12 组 3D 选件（PG BYTEA 缓存）、SRT 工时与 184 台在管设备质保时钟。' : 'Pre-cached native Three.js 12-group 3D picker, SRT caps, and 184 fleet warranty clocks.'}</span>
-              </li>
-              <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
-                <span>{isZh ? '防冻手套交互：最小 48px 触控热区，支持语音转写免打字。' : 'Glove-friendly 48px+ targets and voice-to-text field memos.'}</span>
-              </li>
-              <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
-                <span>{isZh ? '幂等重传与冲突保护：携带 client_submission_id 防重复提交，小时表冲突触发裁决提示。' : 'Idempotent retries via client_submission_id plus hour-meter conflict guard.'}</span>
-              </li>
-              <li className="flex gap-2">
-                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-signal" />
-                <span>{isZh ? '权限红线：彻底隐藏采购价、折扣率、阶梯返利与贷项单金额。' : 'Role isolation: purchase prices, rebates, and credit memos are strictly hidden.'}</span>
-              </li>
-            </ul>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {[
+                {
+                  role: isZh ? 'P6 自有技师' : 'P6 Staff',
+                  scope: isZh ? '离线采集 + 3D 选件 + 同步队列' : 'Offline capture + 3D picker + sync queue',
+                },
+                {
+                  role: isZh ? 'P6 外协技师' : 'P6 Sub',
+                  scope: isZh ? '单机作用域 + 签到 + 完工移交签收' : 'Single-unit scope + check-in + handover sign-off',
+                },
+                {
+                  role: isZh ? 'EU 终端扫码' : 'EU QR',
+                  scope: isZh ? '免登录查保 + PDI 启保 + 停机报修' : 'Zero-login warranty lookup + PDI + downtime dispatch',
+                },
+                {
+                  role: isZh ? 'P11 仓库质检' : 'P11 RMA',
+                  scope: isZh ? '移动 RMA 验真 + 序列号调包拦截' : 'Mobile RMA scan + serial mismatch guard',
+                },
+              ].map((role) => (
+                <div key={role.role} className="rounded-[6px] border border-hairline bg-canvas px-2.5 py-2 text-[11px]">
+                  <div className="font-mono font-semibold text-ink">{role.role}</div>
+                  <p className="mt-1 leading-relaxed text-slate-muted">{role.scope}</p>
+                </div>
+              ))}
+            </div>
             <p className="mt-3 border-t border-hairline pt-3 font-mono text-[10px] text-slate-muted">
               {isZh
-                ? '独立可运行移动端原型已拆分为 mobile-app/ 子项目（端口 5181）。'
-                : 'Standalone runnable mobile prototype is split into the mobile-app/ subproject (port 5181).'}
+                ? '独立可运行移动端原型已拆分为 mobile-app/ 子项目（端口 5181）；所有移动端角色统一执行 NO PRICING。'
+                : 'Standalone runnable mobile prototype is split into mobile-app/ (port 5181); NO PRICING enforced across all mobile roles.'}
             </p>
           </Card>
         </div>

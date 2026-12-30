@@ -53,6 +53,7 @@ const App: React.FC = () => {
   const isZh = locale === 'zh';
 
   const [mobileRole, setMobileRole] = React.useState<MobileRoleId>('p6_inhouse');
+  const [euScenario, setEuScenario] = React.useState<'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT'>('IN_WARRANTY');
   const [euPdiSigned, setEuPdiSigned] = React.useState(true);
   const [euDispatched, setEuDispatched] = React.useState(false);
   const [rmaVerdict, setRmaVerdict] = React.useState<MobileRmaVerdict>('VERIFIED_DEFECTIVE');
@@ -466,27 +467,90 @@ const App: React.FC = () => {
         <main className="flex-1 overflow-y-auto px-3.5 pb-28 pt-3.5">
           {mobileRole === 'eu_qr' ? (
             <div className="space-y-3.5" data-testid="mobile-eu-qr-view">
-              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
-                <div className="flex items-center justify-between">
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { id: 'IN_WARRANTY', zh: '在保常规', en: 'In Warranty' },
+                  { id: 'OUT_OF_WARRANTY', zh: '超保付费', en: 'Expired' },
+                  { id: 'HOUSE_ACCOUNT', zh: '大客户直服', en: 'House Acct' },
+                ] as const).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setEuScenario(s.id);
+                      setEuDispatched(false);
+                    }}
+                    className={`rounded-[7px] border py-1.5 font-mono text-[10px] font-semibold transition-colors ${
+                      euScenario === s.id
+                        ? 'border-rail bg-rail text-white'
+                        : 'border-hairline bg-paper text-slate-muted'
+                    }`}
+                  >
+                    {isZh ? s.zh : s.en}
+                  </button>
+                ))}
+              </div>
+              <section className={`space-y-3 rounded-[12px] border bg-paper p-4 ${
+                euScenario === 'OUT_OF_WARRANTY'
+                  ? 'border-crimson/45'
+                  : euScenario === 'HOUSE_ACCOUNT'
+                    ? 'border-amber-signal/45'
+                    : 'border-hairline'
+              }`}>
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="font-mono text-[10px] uppercase text-slate-muted">
-                      {isZh ? '免登录设备铭牌扫码 · FixedAsset' : 'Zero-Login QR Check · FixedAsset'}
+                      {euScenario === 'HOUSE_ACCOUNT'
+                        ? isZh ? '大客户直采例外 · HOUSE_ACCOUNT_CARVEOUT' : 'House Account · OEM Direct'
+                        : isZh ? '免登录设备铭牌扫码 · FixedAsset' : 'Zero-Login QR Check · FixedAsset'}
                     </span>
-                    <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">PH-G100-2024-88412</div>
-                    <p className="text-xs text-slate-muted">G100-T4F · 100kW 拖车式柴油发电机</p>
+                    <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">
+                      {euScenario === 'OUT_OF_WARRANTY'
+                        ? 'PH-G100-2022-51009'
+                        : euScenario === 'HOUSE_ACCOUNT'
+                          ? 'CNRL-G250-2025-00412'
+                          : 'PH-G100-2024-88412'}
+                    </div>
+                    <p className="text-xs text-slate-muted">
+                      {euScenario === 'HOUSE_ACCOUNT'
+                        ? 'G250-T4F · CNRL Horizon 油砂矿区'
+                        : 'G100-T4F · 100kW 拖车式柴油发电机'}
+                    </p>
                   </div>
-                  <span className="rounded bg-moss-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-moss">
-                    {isZh ? '在保有效' : 'IN WARRANTY'}
+                  <span className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    euScenario === 'OUT_OF_WARRANTY'
+                      ? 'bg-crimson-bg text-crimson'
+                      : euScenario === 'HOUSE_ACCOUNT'
+                        ? 'bg-amber-tint text-amber-signal'
+                        : 'bg-moss-bg text-moss'
+                  }`}>
+                    {euScenario === 'OUT_OF_WARRANTY'
+                      ? isZh ? '已超保·付费' : 'EXPIRED'
+                      : euScenario === 'HOUSE_ACCOUNT'
+                        ? isZh ? 'OEM 直服' : 'OEM DIRECT'
+                        : isZh ? '在保有效' : 'IN WARRANTY'}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
                   <div className="rounded-[8px] border border-hairline bg-well p-2.5">
                     <span className="text-[10px] text-slate-muted">{isZh ? '日历剩余' : 'Calendar Left'}</span>
-                    <div className="mt-1 font-bold text-ink">5.7 / 24.0 MOS</div>
+                    <div className={`mt-1 font-bold ${euScenario === 'OUT_OF_WARRANTY' ? 'text-crimson' : 'text-ink'}`}>
+                      {euScenario === 'OUT_OF_WARRANTY'
+                        ? '0.0 / 24.0 MOS'
+                        : euScenario === 'HOUSE_ACCOUNT'
+                          ? '18.5 / 36.0 MOS'
+                          : '5.7 / 24.0 MOS'}
+                    </div>
                   </div>
                   <div className="rounded-[8px] border border-hairline bg-well p-2.5">
                     <span className="text-[10px] text-slate-muted">{isZh ? '小时剩余' : 'Hours Left'}</span>
-                    <div className="mt-1 font-bold text-ink">157.6 / 2,000 HRS</div>
+                    <div className={`mt-1 font-bold ${euScenario === 'OUT_OF_WARRANTY' ? 'text-crimson' : 'text-ink'}`}>
+                      {euScenario === 'OUT_OF_WARRANTY'
+                        ? '2,180 / 2,000 (+180)'
+                        : euScenario === 'HOUSE_ACCOUNT'
+                          ? '1,840 / 3,000 HRS'
+                          : '157.6 / 2,000 HRS'}
+                    </div>
                   </div>
                 </div>
                 <div className="space-y-2 pt-1">
@@ -509,22 +573,40 @@ const App: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setEuDispatched((v) => !v);
-                      showToast(isZh ? '已向 PowerHaus 发起停机派单 #WO-2026-9914' : 'Dispatched #WO-2026-9914');
+                      showToast(
+                        euScenario === 'OUT_OF_WARRANTY'
+                          ? isZh ? '已生成付费维修报价 #SQ-2026-4108' : 'Created Paid Quote #SQ-2026-4108'
+                          : euScenario === 'HOUSE_ACCOUNT'
+                            ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM Direct #WO-OEM-2026-308'
+                            : isZh ? '已向 PowerHaus 发起停机派单 #WO-2026-9914' : 'Dispatched #WO-2026-9914',
+                      );
                     }}
                     className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold text-white ${
-                      euDispatched ? 'bg-moss' : 'bg-amber-signal'
+                      euDispatched ? 'bg-moss' : euScenario === 'OUT_OF_WARRANTY' ? 'bg-crimson' : 'bg-amber-signal'
                     }`}
                   >
                     <Wrench className="h-4 w-4" />
                     {euDispatched
-                      ? isZh ? '已派单 #WO-2026-9914（PowerHaus 响应中）' : 'Dispatched #WO-2026-9914'
-                      : isZh ? '一键停机报修派单（免登录）' : '1-Tap Downtime Dispatch'}
+                      ? euScenario === 'OUT_OF_WARRANTY'
+                        ? isZh ? '已生成付费报价 #SQ-2026-4108' : 'Paid Quote #SQ-2026-4108'
+                        : euScenario === 'HOUSE_ACCOUNT'
+                          ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM #WO-OEM-2026-308'
+                          : isZh ? '已派单 #WO-2026-9914（PowerHaus 响应中）' : 'Dispatched #WO-2026-9914'
+                      : euScenario === 'OUT_OF_WARRANTY'
+                        ? isZh ? '申请超保付费维保报价（免登录）' : 'Request Paid Service Quote'
+                        : euScenario === 'HOUSE_ACCOUNT'
+                          ? isZh ? '直连 OEM 总部紧急派单（大客户）' : 'Dispatch OEM Direct Support'
+                          : isZh ? '一键停机报修派单（免登录）' : '1-Tap Downtime Dispatch'}
                   </button>
                 </div>
                 <p className="rounded-[6px] bg-well px-3 py-2 font-mono text-[10px] text-slate-muted">
-                  {isZh
-                    ? 'NO PRICING：仅暴露在保时钟与维保履历，不展示任何经销采购价、返利阶梯或内部核赔规则。'
-                    : 'NO PRICING: warranty clock & PM history only; zero commercial pricing exposed.'}
+                  {euScenario === 'HOUSE_ACCOUNT'
+                    ? isZh
+                      ? '服务归口：Apex Power OEM 直服中心（豁免经销商独家区）· NO PRICING：零商业价格暴露。'
+                      : 'Servicing: Apex Power OEM Direct (House Account Carve-out). NO PRICING enforced.'
+                    : isZh
+                      ? 'NO PRICING：仅暴露在保时钟与维保履历，不展示任何经销采购价、返利阶梯或内部核赔规则。'
+                      : 'NO PRICING: warranty clock & PM history only; zero commercial pricing exposed.'}
                 </p>
               </section>
             </div>

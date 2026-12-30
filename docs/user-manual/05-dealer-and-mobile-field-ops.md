@@ -31,6 +31,11 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 在库设备转入自持租赁池 IN_RENTAL_FLEET 锁死质保时钟](./assets/66-desktop-p5-rental-fleet-clock-locked.png)
 *图 5-1d：P5 在库设备转入自持租赁池——点击转入后状态切换为绿色 `IN_RENTAL_FLEET`，自动锁定起保日 `2026-12-30` 并写入 `party_fixed_asset_assignments` 审计记录。*
 
+- **15 天首次申诉与经销商越权改价触发器拦截（`guard_warranty_claim_dealer_mutation()`）**：P5 可在门户内对驳回单（`#WC-2026-0874`）合法发起 `REJECTED → APPEALED` 首次申诉并只追加证据附件；若经销商试图越权篡改 `warranty_claims.approved_amount` 或已提交行项，PostgreSQL 触发器直接返回 `SQLSTATE P0001 / HTTP 403` 硬拦截。
+
+![P5 经销商门户越权改价被 guard_warranty_claim_dealer_mutation 触发器 403 拦截](./assets/113-desktop-p5-dealer-tamper-blocked.png)
+*图 5-1e：P5 安全异常路径——尝试越权修改核定金额时被 PostgreSQL `guard_warranty_claim_dealer_mutation()` 触发器返回 `TRIGGER BLOCKED 403` 硬拦截。*
+
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
 P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
 - **基线态**：显示距第 3 档（`6.0%`）追溯悬崖仅差 `$80,000 CAD`（当前 YTD 净采购额 `$1.42M CAD`，进度 `94.7%`）。
@@ -163,6 +168,9 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![桌面端 EU 大客户直采设备绕过经销商直派 OEM 总部](./assets/106-eu-house-account-oem-direct.png)
 *图 5-11d：EU 大客户直采例外场景（`HOUSE_ACCOUNT_CARVEOUT`）——展示 `CNRL-G250-2025-00412` 在保状态并一键直派 OEM 总部紧急工单 `#WO-OEM-2026-308`。*
+
+![移动端 EU 免登录扫码 H5 大客户直采直派 OEM 总部](./assets/114-mobile-eu-house-account-oem-direct.png)
+*图 5-11e：移动端 EU 免登录 H5 与桌面端 100% 场景对齐——切换至「大客户直服」后直接识别 `CNRL-G250-2025-00412 (HOUSE_ACCOUNT_CARVEOUT)` 并一键直派 OEM 总部 `#WO-OEM-2026-308`，全程严守 `NO PRICING`。*
 
 ### 5.2.5 P11 移动仓库扫码质检：四态验真与即刻扣回触发
 - 仓库质检员在收货台手持移动端切换至 **「P11 RMA」**，扫码定位返厂旧件后，可直接点选四态质检结论（`VERIFIED_DEFECTIVE` / `INSPECTION_ON_HOLD` / `NO_FAULT_FOUND` / `NON_OEM_PART`）。

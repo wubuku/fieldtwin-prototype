@@ -43,28 +43,30 @@
 | 35 | OPS 平台运维默认零业务数据权限基线、30 分钟限时提权（`TICKET-2026-0412`）、超 30m 硬拦截（`chk_elevation_max_30m`）与只读越权写入拦截（`403`） | 平台控制面限时会话与双护栏演练 | `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`：`platform_support_elevations`（`chk_elevation_max_30m`、`READ_ONLY_AUDIT`、`guard_platform_support_elevation_mutation()` 只追加守卫） | **已落地（独立控制面 DDL）** |
 | 36 | P10 四眼原则自批硬拦截（`P1 == P1 → SQLSTATE 23514`）与 `APPEALED` 重大争议申诉仲裁（改判特批 / 维持原驳回） | 确定性四眼门禁与争议仲裁 | `warranty_claims`（`chk_override_four_eyes`、`guard_warranty_claim_dealer_mutation()`）、`cust_request_statuses` | **已落地** |
 | 37 | P12 仓车备件调拨（`XFER-2026-0912`、`row_version v1→v2`）与周期盘点差异只追加登记（`PI-2026-Q4-PH01` 盘亏跌破 `Min 6` 告警） | 乐观锁库存调拨与只追加盘点账本 | `inventory_transfers`（`row_version`）、`physical_inventories`、`inventory_item_variances`、`inventory_items` | **已落地** |
-| 38 | EU 免登录门户多场景路由（在保正常派单 / 超保+逾期保养转付费报价 `#SQ-2026-4108` / 大客户直采 `HOUSE_ACCOUNT_CARVEOUT` 直派 OEM 总部）与 P9 跨租户 `FORCE RLS` 隔离自检探针（`0 rows leaked` / `HTTP 412`） | 场景化路由与多租户安全自检 | `fixed_assets`、`fixed_asset_maints`、`agreement_terms`（`HOUSE_ACCOUNT_CARVEOUT`）、81/81 `FORCE RLS` 策略 | **已落地** |
+| 38 | EU 免登录门户（桌面 + 移动双端）多场景路由（在保正常派单 / 超保+逾期保养转付费报价 `#SQ-2026-4108` / 大客户直采 `HOUSE_ACCOUNT_CARVEOUT` 直派 OEM 总部）与 P9 跨租户 `FORCE RLS` 隔离自检探针（`0 rows leaked` / `HTTP 412`） | 场景化路由与多租户安全自检 | `fixed_assets`、`fixed_asset_maints`、`agreement_terms`（`HOUSE_ACCOUNT_CARVEOUT`）、81/81 `FORCE RLS` 策略 | **已落地** |
+| 39 | P2 独家区域/有效期重叠 GiST 排他冲突拦截（`CA-AB` 重叠签批失败） | 排他协议地理与时间窗防重叠 | `agreements`、`agreement_geographical_appls`、`geos`、`geo_assocs`（`EXCLUDE USING gist · SQLSTATE 23P01`） | **已落地** |
+| 40 | P3 已过账历史账本防篡改硬拦截（`prevent_ledger_mutation()`）与红冲调账凭证追加（`REV-2026-4418` + `CM-2026-4418-R1`） | Append-Only 会计不可变与红冲调账 | `settlement_documents`（11 张只追加账本表挂接 `prevent_ledger_mutation()`）、`uom_conversions_dated`、`integration_staging_rows` | **已落地** |
+| 41 | P4 工程变更通知 ECN 时态 BOM 切版（`ST-4420-12V` 归档 `thru_date` + `ST-4420-12V-REV2` 生效 `from_date`、SRT 2.0h→1.5h，历史理赔零破坏）与 P5 端内发起 `REJECTED → APPEALED` 申诉及越权改价 `403` 硬拦截 | 时态 BOM 切版与经销商防篡改守卫 | `product_assocs`（`from_date`, `thru_date`）、`standard_repair_times`、`warranty_claims`（`guard_warranty_claim_dealer_mutation()`）、`claim_contents`、`claim_adjudication_overrides` | **已落地** |
 
-## 7.2 走查发现的唯一数据模型增量建议（Phase-2 平台控制面）
+## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
-在全量 38 项 UX 反推核验中，**37/38 项租户业务与安全需求已 100% 落在 V5.4（82 表）PostgreSQL DDL 中**，第 35 项平台控制面提权审计表与双护栏（`chk_elevation_max_30m` + `guard_platform_support_elevation_mutation()`）也已以独立可执行 DDL（`docs/architecture/04b-platform-control-plane-ddl-phase2.sql`）落地并在 OPS 工作台完成实机交互验证，实现 **38/38 全链路可执行 DDL 闭环**。
+为确保「UI/UX 反推数据模型」不遗漏任何支撑性规范表，下表将 V5.4（R41）全量 **82 张租户/全局核心表**（`1 tenants` + `81` 张读写分离 `FORCE RLS` 租户表）与 **1 张 Phase-2 平台控制面表** 完整归口至 7 大业务领域与对应手册章节：
 
-唯一识别出的增量项为 **OPS 平台运维 30 分钟限时提权审计记录**（对应 UI 中的 `TICKET-2026-0412` 开关）：
+| 业务领域 | 表数 | 包含完整 PostgreSQL 表名（全部可执行落地） | 对应手册章节与 UI 触点 |
+|----------|------|------------------------------------------|------------------------|
+| **1. 多租户、主体、地理与通讯** | 12 | `tenants`、`parties`、`party_roles`、`party_relationships`、`user_logins`、`party_identifications`、`geos`、`geo_assocs`、`geo_points`、`contact_mechs`、`party_contact_mechs`、`communication_events` | Ch 01 / Ch 06（15 类主体、RLS 隔离、P9 熔断、EU/井场 GeoPoint 坐标） |
+| **2. 经销协议、授权与年度配额** | 8 | `agreements`、`agreement_versions`、`agreement_terms`、`agreement_geographical_appls`、`agreement_product_appls`、`warranty_policy_templates`、`annual_quotas`、`sales_transactions` | Ch 02 / Ch 05（P2 协议激活/GiST 冲突/宽限期、`/rebates` 悬崖推演、P7 高管简报） |
+| **3. 统一产品、时态 BOM 与维保模板** | 12 | `products`、`product_categories`、`product_category_members`、`product_features`、`product_feature_appls`、`good_identifications`、`product_contents`、`product_assocs`、`product_prices`、`supplier_products`、`standard_repair_times`、`product_maints` | Ch 04（P4 L0→L3 统一模型、ECN 时态切版、SRT 基线、多原厂料号与价格屏蔽） |
+| **4. 资产孪生、质保时钟与现场派工** | 12 | `fixed_assets`、`party_fixed_asset_assignments`、`fixed_asset_idents`、`fixed_asset_registrations`、`asset_warranty_coverages`、`fixed_asset_meters`、`fixed_asset_geo_points`、`fixed_asset_maints`、`work_efforts`、`work_effort_party_assignments`、`work_effort_statuses`、`time_entries` | Ch 03 / Ch 05（在管设备池、P5 自持租赁池启保、Mobile P6 离线采证/409 小时表裁决、EU 扫码 PDI/维保） |
+| **5. 仓库、批次、备件库存与调拨盘点** | 14 | `facilities`、`facility_contact_mechs`、`facility_parties`、`facility_assocs`、`facility_locations`、`product_facilities`、`lots`、`inventory_items`、`inventory_item_details`、`inventory_transfers`、`physical_inventories`、`inventory_item_variances`、`item_issuances`、`work_effort_good_standards` | Ch 05（P12 `$75K` 最低备件考核、仓车调拨 `row_version`、周期盘点差异、服务车领料） |
+| **6. 质保理赔、RMA 与双向发运收货** | 14 | `warranty_claims`、`cust_request_parties`、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`、`cust_request_statuses`、`return_headers`、`return_items`、`return_statuses`、`shipments`、`shipment_items`、`shipment_route_segments`、`shipment_statuses`、`shipment_receipts` | Ch 03 / Ch 05 / Ch 06（P1 核赔、13 大异常拦截、P10 四眼/仲裁、P5 申诉/发运、P11 四态验真、P8 追偿） |
+| **7. 财务凭证、二进制存储与审计集成** | 10+1 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权双护栏） |
 
-- **设计原则**：该表属于 **SaaS 平台控制面（Platform Plane）** 而非租户业务面，**不应混入 81 张租户 `FORCE RLS` 表集合**，从而严格保持既有 V5.4 `82 表 = 1 tenants + 81 租户 FORCE RLS 表 / 324 离散策略` 的安全契约不被破坏。
-- **Phase-2 建表落地要点（`platform_support_elevations`）**：
-  - `elevation_id` (UUID PK)
-  - `ops_user_login_id` (TEXT NOT NULL) — 执行提权的平台运维主体
-  - `target_tenant_id` (UUID NOT NULL REFERENCES `tenants(tenant_id)`) — 被授权排障的目标租户
-  - `support_ticket_code` (TEXT NOT NULL) — 关联审批工单号（如 `TICKET-2026-0412`）
-  - `approved_by_tenant_admin_id` (TEXT NOT NULL) — 租户侧 P9 授权人
-  - `access_mode` (TEXT NOT NULL CHECK (`access_mode IN ('READ_ONLY_AUDIT')`)) — 默认仅允许只读排障
-  - `granted_at` / `expires_at` / `revoked_at` (TIMESTAMPTZ) — 硬性 30 分钟到期自动失效（`chk_elevation_max_30m`）
-  - 挂接 `guard_platform_support_elevation_mutation()` 不可变审计守卫触发器（拦截任何业务写入与历史篡改）。
+> 合计：`12 + 8 + 12 + 12 + 14 + 14 + 10 = 82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表，实现 **100% 表级可追溯**。
 
 ## 7.3 工程验证基线结论
 
-- **TypeScript 静态检查**：`npm run typecheck` 通过（0 errors）。
+- **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**108 张真实无头浏览器交互截图**（桌面端 87 张含 **17/17 全路由 100% 覆盖**、全部 15 类主体全深度交互与北美英文双语验证图 + 移动端 21 张含 **移动端 EN 双语** 与 **新建离线草稿 `OF-2026-023` 入队闭环**，覆盖 13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P7 高管三栏风控联动、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活/跨租户 RLS 探针/外协熔断三态、P10 四眼自批 DB 硬拦截与 `APPEALED` 申诉仲裁、P12 仓车调拨 `row_version` 与周期盘点差异、EU 在保/超保付费/大客户直采三场景路由、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决，以及 OPS 零默认权限/限时提权/超 30m 拦截/只读越权写入拦截四态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**114 张真实无头浏览器交互截图**（桌面端 92 张含 **17/17 全路由 100% 覆盖**、全部 15 类主体全深度交互与北美英文双语验证图 + 移动端 22 张含 **移动端 EN 双语**、**EU 三场景路由** 与 **新建离线草稿 `OF-2026-023` 入队闭环**）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

@@ -14,8 +14,12 @@
 ![P2 激活 v2.2 ACTIVE 后的 v2.1 SUPERSEDED 只读历史快照](./assets/39-desktop-p2-active-snapshot-readonly.png)
 *图 2-1a：P2 完成条款溯源核验并人工签批激活 `AGR-CA-2026-PH01 v2.2` 后，系统自动冻结展示 `v2.1 SUPERSEDED · 只读历史快照`（标注 `EXCLUDE USING gist`、`row_version=3 (LOCKED)` 与新旧极寒覆写上限差异），并将看板中 PowerHaus 当前生效版本切换为 `v2.2 (ACTIVE)`。*
 
-### 异常路径：AI 尝试绕过人工直接激活协议
-- 若内置或外部 Agent 调用 `fieldtwin_prepare_agreement_draft_diff` 时传入 `requested_status: "ACTIVE"`，确定性引擎直接抛出 `FORBIDDEN_DIRECT_ACTIVATION`，拒绝落库并记录审计日志（见第 01 章图 1-2）。
+### 异常路径：AI 尝试绕过人工直接激活协议与独家区域 GiST 冲突拦截
+- **AI 越权直激拦截**：若内置或外部 Agent 调用 `fieldtwin_prepare_agreement_draft_diff` 时传入 `requested_status: "ACTIVE"`，确定性引擎直接抛出 `FORBIDDEN_DIRECT_ACTIVATION`，拒绝落库并记录审计日志（见第 01 章图 1-2）。
+- **独家区域 / 有效期重叠硬拦截（`EXCLUDE USING gist`）**：当 P2 试图在同一省份/大区（如 `CA-AB`）与重叠有效期（`2026-07-01 ~ 2026-12-31`）为竞品经销商（如 *NorthStar Oilfield Rentals*）签批生效另一份 `EXCLUSIVE` 协议时，PostgreSQL `agreements × agreement_geographical_appls` 排他约束直接返回 `SQLSTATE 23P01` 硬拦截，保护现有 PowerHaus 独家区域权益。
+
+![P2 独家区域与有效期重叠触发 PostgreSQL EXCLUDE USING gist 硬拦截](./assets/109-desktop-p2-gist-territory-conflict.png)
+*图 2-1b：P2 独家区域冲突 Exception Path——触发 `EXCLUDE USING gist (SQLSTATE 23P01)` 拦截竞品在 `CA-AB` 重叠有效期内的独家协议激活。*
 
 ## 2.2 管辖大区配额看板与 30 天宽限期预警（Exception Path）
 

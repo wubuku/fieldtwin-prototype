@@ -24,6 +24,14 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 ![P3 财务结算 erp_sync_outbox NetSuite 失败凭证幂等重试成功](./assets/67-desktop-p3-erp-outbox-retry-sent.png)
 *图 6-2b：NetSuite 发件箱幂等重试——`CM-2026-8839` 经 `idempotency_key` 防重校验后由 `FAILED · HTTP 503 TIMEOUT` 跃迁为绿色 `SENT (NS-CM-491820)`。*
 
+- **不可变账本防篡改拦截与红冲调账（`prevent_ledger_mutation()` × Append-Only Reversal）**：任何试图对已过账凭证（如 `CM-2026-4418`）执行 `UPDATE / DELETE` 的操作都会被 11 张账本表挂接的 `prevent_ledger_mutation()` 触发器直接返回 `SQLSTATE P0001` 硬拦截；需要更正金额时，P3 点击 **「开具红冲调账凭证」**，系统严格遵循会计红冲规范追加反向借项单 `REV-2026-4418 (-$630.00 CAD)` 与重算贷项单 `CM-2026-4418-R1 (+$580.00 CAD)`，保留完整不可篡改审计链。
+
+![P3 历史过账凭证被 prevent_ledger_mutation 触发器硬拦截](./assets/110-desktop-p3-ledger-mutation-blocked.png)
+*图 6-2c：P3 账本安全异常路径——尝试篡改已过账凭证 `CM-2026-4418` 时被 `prevent_ledger_mutation() (SQLSTATE P0001)` 硬拦截。*
+
+![P3 按 Append-Only 规范追加红冲凭证与重算贷项单](./assets/111-desktop-p3-reversal-entry-posted.png)
+*图 6-2d：P3 红冲调账 Happy Path——点击「开具红冲调账凭证」后，凭证台账自动追加 `REV-2026-4418 (-$630.00 CAD)` 与 `CM-2026-4418-R1 (+$580.00 CAD)` 两行新分录，原历史行纹丝不动。*
+
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 
 FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经销商退回原厂 与 `VENDOR_RETURN` 原厂退回一级配套商）与 `ReturnItem` 建立双向 RMA 闭环（`/role/rma-inspector`）：

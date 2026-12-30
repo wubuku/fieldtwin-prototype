@@ -72,6 +72,7 @@ export const ChannelManagerView: React.FC = () => {
   const [agreementState, setAgreementState] = React.useState<'DRAFT' | 'PROVENANCE_VERIFIED' | 'ACTIVE'>('DRAFT');
   const [cureStarted, setCureStarted] = React.useState(false);
   const [cureOutcome, setCureOutcome] = React.useState<'PENDING' | 'BUY_UP' | 'REVOKE'>('PENDING');
+  const [geoConflictBlocked, setGeoConflictBlocked] = React.useState(false);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -143,14 +144,36 @@ export const ChannelManagerView: React.FC = () => {
             : 'Scoped to your assigned Western Canada territories. Track agreement versions, YTD net spend, and Q4 Tier-3 cliff outreach.'
         }
         badge={isZh ? '管辖区域 RLS 隔离' : 'Territory RLS Scoped'}
-        badgeVariant="amber"
+        badgeVariant={geoConflictBlocked ? 'crimson' : 'amber'}
         action={
-          <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={geoConflictBlocked ? 'primary' : 'danger'}
+              onClick={() => setGeoConflictBlocked((v) => !v)}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {geoConflictBlocked
+                ? isZh ? '清除 GiST 冲突告警' : 'Clear GiST Alert'
+                : isZh ? '测试独家区域 GiST 冲突拦截' : 'Test Territory GiST Block'}
+            </Button>
+            <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
+          </div>
         }
       />
+      {geoConflictBlocked && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? 'PostgreSQL EXCLUDE USING gist 排他约束硬拦截（SQLSTATE 23P01 · agreements × agreement_geographical_appls）：尝试为竞品经销商 NorthStar Oilfield Rentals 激活 CA-AB（2026-07-01 ~ 2026-12-31）独家协议失败——与 PowerHaus 生效中独家协议 AGR-CA-2026-PH01 时间/区域重叠！'
+              : 'PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01 · agreements × agreement_geographical_appls): Cannot activate competing EXCLUSIVE agreement for NorthStar on CA-AB (2026-07-01..2026-12-31) — overlaps active PowerHaus AGR-CA-2026-PH01.'}
+          </span>
+          <Badge tone="crimson">EXCLUDE USING gist · 23P01</Badge>
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
@@ -512,6 +535,7 @@ export const FinanceLedgerView: React.FC = () => {
   const [outboxStage, setOutboxStage] = React.useState<'PENDING' | 'EXPORTED_CSV' | 'RECONCILED'>('PENDING');
   const [failedOutboxStatus, setFailedOutboxStatus] = React.useState<'FAILED' | 'SENT'>('FAILED');
   const [stagingFixed, setStagingFixed] = React.useState(false);
+  const [ledgerGuardMode, setLedgerGuardMode] = React.useState<'NONE' | 'MUTATION_BLOCKED' | 'REVERSAL_POSTED'>('NONE');
   const synced = outboxStage !== 'PENDING';
 
   const advanceOutbox = () => {
@@ -554,6 +578,32 @@ export const FinanceLedgerView: React.FC = () => {
       variant: 'moss' as const,
       note: isZh ? '基于 $1.42M 净采购应计' : 'Accrued on $1.42M net spend',
     },
+    ...(ledgerGuardMode === 'REVERSAL_POSTED'
+      ? [
+          {
+            docNo: 'REV-2026-4418',
+            type: 'DEBIT_MEMO',
+            dealer: 'PowerHaus Rentals',
+            ref: 'Reversal of CM-2026-4418',
+            amount: '-$630.00 CAD',
+            fx: 'CAD→CAD 1.0000',
+            sync: isZh ? '红冲已追加（Append-Only）' : 'Reversal Appended',
+            variant: 'amber' as const,
+            note: isZh ? '冲销原错账凭证（不改写历史行）' : 'Counter-entry reversing CM-2026-4418',
+          },
+          {
+            docNo: 'CM-2026-4418-R1',
+            type: 'CREDIT_MEMO',
+            dealer: 'PowerHaus Rentals',
+            ref: 'Corrected #WC-2026-0891',
+            amount: '+$580.00 CAD',
+            fx: 'CAD→CAD 1.0000',
+            sync: isZh ? '已追加新凭证待同步' : 'Corrected Memo Appended',
+            variant: 'moss' as const,
+            note: isZh ? '重算后净额贷项单（审计链完整）' : 'Re-issued net credit memo (audit intact)',
+          },
+        ]
+      : []),
   ];
 
   const stagingErrors = [
@@ -609,22 +659,62 @@ export const FinanceLedgerView: React.FC = () => {
             : 'Append-only settlement ledger unifying Credit/Debit Memos, Rebate Accruals, upstream import staging, and ERP sync outbox.'
         }
         badge={isZh ? 'Append-Only 审计强约束' : 'Append-Only Audit'}
-        badgeVariant="moss"
+        badgeVariant={ledgerGuardMode === 'MUTATION_BLOCKED' ? 'crimson' : 'moss'}
         action={
-          <Button size="sm" onClick={advanceOutbox}>
-            {synced ? (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            ) : (
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-            )}
-            {outboxStage === 'RECONCILED'
-              ? isZh ? '已对账完成（点击重置）' : 'Reconciled (Reset)'
-              : outboxStage === 'EXPORTED_CSV'
-                ? isZh ? '确认 NetSuite 对账' : 'Confirm Reconciliation'
-                : isZh ? '导出并推送至 NetSuite' : 'Export & Push to NetSuite'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => setLedgerGuardMode((m) => (m === 'MUTATION_BLOCKED' ? 'NONE' : 'MUTATION_BLOCKED'))}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {isZh ? '测试历史账本防篡改拦截' : 'Test Ledger Mutation Block'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setLedgerGuardMode((m) => (m === 'REVERSAL_POSTED' ? 'NONE' : 'REVERSAL_POSTED'))}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {ledgerGuardMode === 'REVERSAL_POSTED'
+                ? isZh ? '已追加红冲调账凭证' : 'Reversal Posted'
+                : isZh ? '开具红冲调账凭证' : 'Post Reversal Entry'}
+            </Button>
+            <Button size="sm" onClick={advanceOutbox}>
+              {synced ? (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : (
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              )}
+              {outboxStage === 'RECONCILED'
+                ? isZh ? '已对账完成（点击重置）' : 'Reconciled (Reset)'
+                : outboxStage === 'EXPORTED_CSV'
+                  ? isZh ? '确认 NetSuite 对账' : 'Confirm Reconciliation'
+                  : isZh ? '导出并推送至 NetSuite' : 'Export & Push to NetSuite'}
+            </Button>
+          </div>
         }
       />
+      {ledgerGuardMode === 'MUTATION_BLOCKED' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? 'PostgreSQL 只追加账本触发器硬拦截（prevent_ledger_mutation() · SQLSTATE P0001）：禁止对已过账凭证 CM-2026-4418 执行 UPDATE 或 DELETE，请点击「开具红冲调账凭证」追加反向分录！'
+              : 'PostgreSQL trigger block (prevent_ledger_mutation() · SQLSTATE P0001): Posted settlement row CM-2026-4418 cannot be updated or deleted; post a counter-entry reversal instead.'}
+          </span>
+          <Badge tone="crimson">prevent_ledger_mutation()</Badge>
+        </div>
+      )}
+      {ledgerGuardMode === 'REVERSAL_POSTED' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-moss/35 bg-moss-bg/60 px-4 py-2.5 text-xs text-moss">
+          <span className="font-medium">
+            {isZh
+              ? '已按 Append-Only 会计规范追加反向冲销凭证 REV-2026-4418 (-$630.00 CAD) 与重算贷项单 CM-2026-4418-R1 (+$580.00 CAD)，原凭证保持不可变审计痕迹。'
+              : 'Appended reversal REV-2026-4418 (-$630.00 CAD) & corrected CM-2026-4418-R1 (+$580.00 CAD) while keeping original posted row immutable.'}
+          </span>
+          <Badge tone="moss">APPEND-ONLY REVERSAL</Badge>
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-hairline bg-well/60 px-5 py-3">
@@ -843,6 +933,7 @@ export const EngineeringBomView: React.FC = () => {
   const [selectedModel, setSelectedModel] = React.useState<'BF-4LTHB7P' | 'G100-T4F'>('BF-4LTHB7P');
   const [activeCallout, setActiveCallout] = React.useState<string>('#04');
   const [fullscreen3D, setFullscreen3D] = React.useState(false);
+  const [ecnCutover, setEcnCutover] = React.useState(false);
 
   React.useEffect(() => {
     if (!fullscreen3D) return;
@@ -963,9 +1054,37 @@ export const EngineeringBomView: React.FC = () => {
             ? '无静态成品/零件枚举：通过时态 ProductAssoc 维护 BOM，并将 GLB/预览图/CAD 资产以 PostgreSQL BYTEA（STORAGE EXTERNAL + ETag）统一托管，支持前端按需动态加载与双向联动。'
             : 'No static finished-good vs part enum. Maintain temporal ProductAssoc BOMs and PostgreSQL BYTEA (STORAGE EXTERNAL + ETag) 3D assets with dynamic on-demand Three.js viewing.'
         }
-        badge={isZh ? 'PG_BYTEA 零 S3 依赖' : 'PG_BYTEA · Zero S3'}
-        badgeVariant="moss"
+        badge={ecnCutover ? (isZh ? 'ECN-2026-1231 时态切版已生效' : 'ECN-2026-1231 Active') : (isZh ? 'PG_BYTEA 零 S3 依赖' : 'PG_BYTEA · Zero S3')}
+        badgeVariant={ecnCutover ? 'amber' : 'moss'}
+        action={
+          <Button size="sm" variant={ecnCutover ? 'primary' : 'secondary'} onClick={() => setEcnCutover((v) => !v)}>
+            <Layers className="h-3.5 w-3.5" />
+            {ecnCutover
+              ? isZh ? '撤销 ECN 时态切版演示' : 'Reset ECN Cutover'
+              : isZh ? '执行 ECN 时态切版 (ST-4420→REV2)' : 'Run Temporal ECN Cutover'}
+          </Button>
+        }
       />
+      {ecnCutover && (
+        <div className="mb-5 rounded-[8px] border border-amber-signal/45 bg-amber-tint/50 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-ink">
+              {isZh
+                ? 'ECN-2026-1231 时态 BOM 切版已落库（product_assocs.from_date / thru_date × standard_repair_times）'
+                : 'ECN-2026-1231 Temporal BOM Cutover Committed (product_assocs.from_date / thru_date × standard_repair_times)'}
+            </span>
+            <Badge tone="moss">历史理赔零破坏</Badge>
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
+            <div className="rounded-[5px] border border-hairline bg-paper px-3 py-1.5 text-slate-muted">
+              OLD: G100-T4F → ST-4420-12V · thru_date=2026-12-30 · SRT 2.0h（历史工单继续按旧版核定）
+            </div>
+            <div className="rounded-[5px] border border-moss/35 bg-moss-bg/40 px-3 py-1.5 font-semibold text-moss">
+              NEW: G100-T4F → ST-4420-12V-REV2 · from_date=2026-12-31 · SRT 1.5h（新出厂批次生效）
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Claim-Driven BOM Enrichment Inbox (L0 -> L2) */}
       <Card className="mb-5 border-amber-signal/35 bg-amber-tint/40 p-5 dark:bg-amber-signal/10">
@@ -1334,6 +1453,7 @@ export const DealerServiceView: React.FC = () => {
   const [claimScope, setClaimScope] = React.useState<'COMPONENT' | 'WHOLE_UNIT'>('COMPONENT');
   const [draftSubmitted, setDraftSubmitted] = React.useState(false);
   const [rentalFleetTransferred, setRentalFleetTransferred] = React.useState(false);
+  const [p5AppealGuard, setP5AppealGuard] = React.useState<'NONE' | 'APPEALED' | 'TAMPER_BLOCKED'>('NONE');
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -1427,6 +1547,24 @@ export const DealerServiceView: React.FC = () => {
                 ? isZh ? '收起新建草稿' : 'Close Claim Draft'
                 : isZh ? '+ 新建索赔草稿（确定性预审）' : '+ New Claim Draft (Pre-Screen)'}
             </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setP5AppealGuard((s) => (s === 'APPEALED' ? 'NONE' : 'APPEALED'))}
+            >
+              <UploadCloud className="h-3.5 w-3.5" />
+              {p5AppealGuard === 'APPEALED'
+                ? isZh ? '已发起申诉 (APPEALED)' : 'Appealed (#WC-0874)'
+                : isZh ? '发起 15 天申诉 (#WC-0874)' : 'File 15d Appeal (#WC-0874)'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => setP5AppealGuard((s) => (s === 'TAMPER_BLOCKED' ? 'NONE' : 'TAMPER_BLOCKED'))}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {isZh ? '测试越权改价触发器拦截' : 'Test Dealer Tamper Block'}
+            </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
               {isZh ? '查看工单 #WC-2026-0891 详情' : 'Inspect #WC-2026-0891'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1434,6 +1572,26 @@ export const DealerServiceView: React.FC = () => {
           </div>
         }
       />
+      {p5AppealGuard === 'APPEALED' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2.5 text-xs text-ink">
+          <span className="font-medium">
+            {isZh
+              ? '已对驳回单 #WC-2026-0874 发起首次申诉（REJECTED → APPEALED · appeal_count 0→1）：已只追加上传暴雪封路通讯中断证明（CLAIM_APPEAL_EVIDENCE），原始 claim_line_items 锁定不可改，已推入 P10 仲裁队列。'
+              : 'Filed 1st appeal on #WC-2026-0874 (REJECTED → APPEALED · appeal_count 0→1): appended CLAIM_APPEAL_EVIDENCE while claim_line_items stay locked; routed to P10.'}
+          </span>
+          <Badge tone="amber">APPEALED (1/1)</Badge>
+        </div>
+      )}
+      {p5AppealGuard === 'TAMPER_BLOCKED' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
+          <span className="font-medium">
+            {isZh
+              ? 'PostgreSQL 触发器硬拦截（guard_warranty_claim_dealer_mutation() · SQLSTATE P0001 / HTTP 403）：经销商角色禁止修改 warranty_claims.approved_amount 或篡改已提交行项，仅允许合法状态跃迁 REJECTED → APPEALED！'
+              : 'PostgreSQL trigger block (guard_warranty_claim_dealer_mutation() · SQLSTATE P0001 / HTTP 403): Dealer cannot mutate approved_amount or submitted facts; only REJECTED → APPEALED is allowed.'}
+          </span>
+          <Badge tone="crimson">TRIGGER BLOCKED 403</Badge>
+        </div>
+      )}
 
       {showNewClaim && (
         <Card

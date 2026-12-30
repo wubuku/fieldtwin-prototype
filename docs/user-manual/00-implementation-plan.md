@@ -204,3 +204,12 @@
   - **EU (`EndUserQrView`)**：新增三场景切换器（`在保常规设备` / `超保 + 逾期保养 → 付费报价 #SQ-2026-4108` / `大客户直采 HOUSE_ACCOUNT_CARVEOUT → 直派 OEM 总部 #WO-OEM-2026-308`），全场景严守 `NO PRICING`；
   - **OPS (`PlatformOpsView`)**：新增 Phase-2 控制面双重数据库硬护栏演练——超 30m 提权拦截（`chk_elevation_max_30m · SQLSTATE 23514`）与只读会话越权写入拦截（`guard_platform_support_elevation_mutation() · HTTP 403`），并同步渲染底部 `platform_support_elevations` 只追加审计流水表。
 - [x] **R14-2 · 8 张零重复新状态实机截图（`101`–`108`）与 `38/38` UX→DDL 闭环**：全量嵌入第 03/05/06/07 章并通过逐图视觉验收、0 断链/0 孤立校验及离线单文件 HTML/PDF 重新编译。
+
+### 第 15 轮全量 82 表映射、数据库核心触发器/排他约束实机演练与移动端 EU 齐平（R15：`108 → 114` 图 · `41/41` 追踪 · `82/82` 全表映射）
+- [x] **R15-1 · 四大核心数据库约束/触发器实机演练（`src/pages/RoleWorkspaces.tsx`）**：
+  - **P2 (`ChannelManagerView`)**：新增 `EXCLUDE USING gist` 独家区域/有效期重叠冲突拦截（`SQLSTATE 23P01 · agreements × agreement_geographical_appls`，保护 PowerHaus `CA-AB` 独家权益）；
+  - **P3 (`FinanceLedgerView`)**：新增已过账历史账本防篡改拦截（`prevent_ledger_mutation() · SQLSTATE P0001`）及按 Append-Only 会计规范实时追加红冲调账凭证（`REV-2026-4418` + `CM-2026-4418-R1`）；
+  - **P4 (`EngineeringBomView`)**：新增工程变更通知 ECN 时态 BOM 切版（`ECN-2026-1231 · product_assocs.from_date / thru_date` 归档旧边 `ST-4420-12V` 并启用 `ST-4420-12V-REV2`、`SRT 2.0h → 1.5h`，历史理赔零破坏）；
+  - **P5 (`DealerServiceView`)**：新增门户内发起 15 天首次申诉（`#WC-2026-0874 · REJECTED → APPEALED`）与越权修改核定金额触发器拦截（`guard_warranty_claim_dealer_mutation() · HTTP 403`）。
+- [x] **R15-2 · 移动端 EU 三场景与桌面端 100% 齐平（`mobile-app/src/App.tsx`）**：为移动端 `EU 扫码` H5 补齐「在保常规 / 超保付费 / 大客户直服」三场景切换器，严守 `NO PRICING` 隔离。
+- [x] **R15-3 · 全量 82/82 张核心表 + Phase-2 表级可追溯总览（第 07 章 §7.2）与 6 张新实机截图（`109`–`114`）**：补齐全部 82 张 DDL 表的领域映射矩阵，6 张新图经逐图视觉验收后嵌入手册并重新编译单文件 HTML/PDF 审阅版。

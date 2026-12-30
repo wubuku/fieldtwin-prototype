@@ -55,16 +55,19 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 - **脱敏边界（`NO PRICING` + `OEM_INTERNAL` 隔离）**：向 P8 导出的追偿包（含 3D 定位、小时表照片、序列号与 `VENDOR_RETURN` RMA 运单）自动剥离终端租赁客户身份、经销商商业折扣以及标注为 `OEM_INTERNAL` 的原厂内部审校批注，保障商业机密不外泄。
 - **三态追偿交互流转**：Kubota 追偿审核员可在门户内对每笔追偿单执行 **`待追偿 (AWAITING_RECOVERY)` → `核准追偿赔付 (RECOVERY_APPROVED)`** 或 **异常路径：`提出争议 · 要求寄回旧件 (DISPUTED_REQUEST_CORE)`**，触发 `VENDOR_RETURN`（如 `RMA-2026-4392`）强制回寄核心旧件至 Kubota 实验室。
 
-![P8 一级配套原厂脱敏追偿门户：确认代位追偿赔付（Happy Path）](./assets/41-desktop-p8-kubota-approved.png)
-*图 6-4a：P8 一级配套原厂（Kubota）Happy Path——点击「确认追偿赔付」后进入 `RECOVERY_APPROVED` 绿色闭环态，自动通知主机厂财务（P3）核销应收追偿单，全程保持 `NO PRICING` 与终端客户屏蔽边界。*
+![P8 一级配套原厂脱敏追偿门户：待 Kubota 确认回款基线态（AWAITING_RECOVERY）](./assets/33-desktop-p8-kubota-subrogation.png)
+*图 6-4a：P8 一级配套原厂（Kubota）初始基线态（`待 KUBOTA 确认回款`），展示 `KB-V3800-FR09` 高压共轨燃油导轨故障明细与 `1,842.4 HRS · OCR 99.4%` 小时表证据，并自动剥离主机厂返利、经销商结算价与人工覆写额。*
 
-![P8 一级配套原厂脱敏追偿门户：争议并要求寄回旧件（Exception Path）](./assets/33-desktop-p8-kubota-subrogation.png)
-*图 6-4b：P8 一级配套原厂（Kubota）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态，自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
+![P8 一级配套原厂脱敏追偿门户：确认代位追偿赔付（Happy Path）](./assets/41-desktop-p8-kubota-approved.png)
+*图 6-4b：P8 一级配套原厂（Kubota）Happy Path——点击「确认追偿赔付」后进入 `RECOVERY_APPROVED` 绿色闭环态，自动通知主机厂财务（P3）核销应收追偿单，全程保持 `NO PRICING` 与终端客户屏蔽边界。*
+
+![P8 一级配套原厂脱敏追偿门户：争议并要求寄回旧件（Exception Path · DISPUTED_REQUEST_CORE）](./assets/88-desktop-p8-kubota-disputed-core.png)
+*图 6-4c：P8 一级配套原厂（Kubota）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态（徽章切换为 `争议 · 需寄回 VENDOR_RETURN`），自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
 
 - **脱敏证据 ZIP 一键导出（Phase-1 邮件/离线协同模式）**：在未开通直连 EDI 的早期协同阶段，Kubota 追偿审核员在 `AWAITING_RECOVERY` 状态下点击右上角 **「导出脱敏证据 ZIP」**，按钮即时切换为绿色 **`已导出证据 ZIP`**，导出包内仅包含 `KB-V3800-FR09` 配件明细、故障码 `SPN-157 FMI-18` 与 `1,842.4 HRS` 小时表 OCR 证据，严格剔除主机厂返利、经销商结算价与人工覆写额。
 
 ![P8 一级配套原厂脱敏证据 ZIP 一键导出态](./assets/85-desktop-p8-kubota-export-sanitized-zip.png)
-*图 6-4c：P8 脱敏证据 ZIP 导出态——点击导出后按钮切换为绿色 `已导出证据 ZIP`，在 `AWAITING_RECOVERY` 状态下完成离线脱敏取证包下载，全程坚守 `NO PRICING` 与 `OEM_INTERNAL` 隔离边界。*
+*图 6-4d：P8 脱敏证据 ZIP 导出态——点击导出后按钮切换为绿色 `已导出证据 ZIP`，在 `AWAITING_RECOVERY` 状态下完成离线脱敏取证包下载，全程坚守 `NO PRICING` 与 `OEM_INTERNAL` 隔离边界。*
 
 ## 6.4 P9 租户 IT 治理：`FORCE RLS`、连接器探活与外协账号即时熔断
 

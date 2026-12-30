@@ -32,6 +32,9 @@ FieldTwin 坚持 **PostgreSQL-First（零外部 S3 / OSS 对象存储依赖）**
 ![P4 售后工程与统一产品 BOM 及 3D 数字孪生工作台](./assets/08-desktop-p4-3d-bom.png)
 *图 4-1：P4 售后工程与 BOM 管理员工作台基线态，展示顶部的理赔反哺 BOM 候选收件箱（`LH-750K` 当前处于 `L0`）、4 款统一产品目录以及下方实时 Three.js 3D 爆炸图与 `mesh_binding_json` 联动面板。*
 
+![P4 工程管理员切换至 G100-T4F 柴油发电机 3D BOM 与 4 条时态 ProductAssoc 边](./assets/99-desktop-p4-bom-g100-generator-3d.png)
+*图 4-1b：在统一产品目录点击切换至 `G100-T4F 100kW 拖车式柴油发电机` 后，右侧同步加载 `Kubota V3800 柴油发动机本体（KUBOTA 穿透 · SRT 4.0h）`、`ECU 模块`、`起动马达总成` 与 `极寒预热套件` 4 条活跃时态 `ProductAssoc` 边，支持无损跨批次换型（`thru_date` / `from_date`）。*
+
 ![P4 批准理赔反哺候选后 LH-750K 从 L0 实时晋级为 L2](./assets/32-desktop-p4-bom-l0-promoted-l2.png)
 *图 4-2a：Happy Path 交互验证——P4 点击「批准并沉淀为 L2 BOM」后，候选条目标记为已入库，`LH-750K` 成熟度标签立即由 `L0` 跃迁为 `L2`，后续同类理赔自动启用结构化 SRT 校核。*
 

@@ -76,6 +76,9 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P6 在管设备池台账与离线缓存列表](./assets/37-mobile-p6-assets-fleet.png)
 *图 5-6a：移动端 P6「设备池」标签页，展示经销商在管设备池（严禁译为车队）的铭牌序列号、双维时钟进度与 L0/L2/L3 离线包就绪态。*
 
+![移动端 P6 设备台账输入 LH-750K 实时检索过滤与一键清除按钮](./assets/100-mobile-p6-assets-search-filtered.png)
+*图 5-6a2：在「设备台账」搜索框输入 `LH-750K` 后，实时过滤命中 `PH-HT75-2025-11022 (L0)` 无焰加热器并内联呈现「清除」按钮，方便井场技师在大型在管设备池中秒级定位目标机组。*
+
 - **L2 无 3D 设备自动降级为 2D BOM 清单选件（Fallback Path）**：当技师切换至具备结构化 BOM 但尚未上传 3D 剖面的 `L2` 机型（如 `PH-LT20-2023-44109 · LT20-LED` 20kW LED 照明灯塔）并进入底部 **「BOM 选件」** 标签页时，系统无缝降级为 2D `ProductAssoc` 部件清单（附 SRT 工时与供应商料号），在保校验与工时核定不受任何影响。
 
 ![移动端 P6 切换 L2 无 3D 设备自动降级为 2D BOM 清单选件](./assets/57-mobile-p6-l2-bom-fallback.png)

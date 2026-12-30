@@ -190,3 +190,7 @@
 - [x] **R12-1 · 补齐 `/warranty`（P10）与 `/rebates`（P7/P12/P3）跨角色权限横幅**：在 `WarrantyWorkbenchPage.tsx` 为 P10 质保总监新增二线四眼复核绿色横幅（`second_approved_by_user_login_id ≠ P1`），在 `RebatesQuotaPage.tsx` 为 P7/P12 经销商与 P3 财务新增 `DEALER RLS · READ-ONLY` / `FINANCE AUDIT` 角色隔离横幅，并补录 `93`（P10 `/warranty`）与 `94`（P7 `/rebates`）实机截图。
 - [x] **R12-2 · 补齐最后 3 个状态枚举分支（`95`–`97`）**：补录 P10 四眼队列初始待审态（`95`，完成 `PENDING / APPROVED / REJECTED_NEEDS_EVIDENCE` 3/3 闭环）、桌面端 EU 交付前待签收 PDI 启保态（`96`）与移动端 P11 `NO_FAULT_FOUND` 无故障扣回态（`97`，完成移动端 RMA 4/4 枚举全闭环）。
 - [x] **R12-3 · 35/35 可执行 DDL 全闭环**：新增独立平台控制面脚本 `docs/architecture/04b-platform-control-plane-ddl-phase2.sql`（`platform_support_elevations` + 30 分钟硬约束 + `guard_platform_support_elevation_mutation()` 不可变守卫），在不污染 81 张租户 `FORCE RLS` 表的前提下实现 UX→DDL 35/35 项全数可执行落地。
+
+### 第 13 轮最终交互分支收口与移动端搜索 UX 修复（R13：`97 → 100` 图满分里程碑）
+- [x] **R13-1 · 移动端设备池搜索内联清除按钮修复（`mobile-app/src/App.tsx`）**：走查发现移动端搜索框在有匹配结果时缺少内联一键清除按钮（原仅在 0 结果时显示），已补充输入非空即显的「清除」按钮并通过移动端 `tsc --noEmit` 与生产构建。
+- [x] **R13-2 · 补齐最后 3 个未截屏交互分支达成 100 张零重复实机图（`98`–`100`）**：补录 P2 协议 `PROVENANCE_VERIFIED` 溯源已核验解锁激活中间闸门态（`98`，达成 `DRAFT / PROVENANCE_VERIFIED / ACTIVE` 3/3 闭环）、P4 切换 `G100-T4F` 柴油发电机 3D BOM 与 4 条时态 `ProductAssoc` 边（`99`）以及移动端 P6 设备池 `LH-750K` 实时搜索过滤与内联清除按钮态（`100`）。

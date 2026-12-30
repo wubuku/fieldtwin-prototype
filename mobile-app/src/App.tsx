@@ -1466,6 +1466,16 @@ const App: React.FC = () => {
                   }
                   className="w-full bg-transparent text-xs text-ink outline-none placeholder:text-slate-muted"
                 />
+                {searchQuery.trim() !== '' && (
+                  <button
+                    type="button"
+                    aria-label={isZh ? '清除搜索条件' : 'Clear Search'}
+                    onClick={() => setSearchQuery('')}
+                    className="shrink-0 rounded-[4px] border border-hairline bg-well px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-muted hover:text-ink"
+                  >
+                    {isZh ? '清除' : 'Clear'}
+                  </button>
+                )}
               </div>
               {filteredAssets.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-hairline bg-paper px-4 py-8 text-center">

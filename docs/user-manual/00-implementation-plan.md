@@ -221,3 +221,7 @@
 ### 第 17 轮空杯深度异常路径、防舞弊与 ERP 死信闭环（R17：`119 → 124` 图 · `46/46` UX→DDL 闭环）
 - [x] **R17-1 · 5 处双端深度异常路径代码增强与逐图视觉验收（`120`–`124`）**：补齐桌面端 P8 Kubota 70%/30% 部分追偿折让分摊与 `communication_events` 协商拆分（`120`，第 06 章）、AGT 只读 MCP 沙箱 403 越权写库硬拦截与 `agent_runs` 实时审计行（`121`，第 06 章）、P3 `erp_sync_outbox` 死信队列复用原幂等键重推至 `RECONCILED (0 DUPLICATE POSTINGS)`（`122`，第 06 章）、P11 30 天超期未寄回与 `shipment_receipts` 收货破损差异自动追缴且严格 `NO PRICING`（`123`，第 06 章），以及移动端 P11 仓库扫码验真第 5 态 `SN_MISMATCH` 序列号调包反舞弊拦截（`124`，第 05 章）。
 - [x] **R17-2 · 双端回归验证与全册 124/124 重编推送**：桌面端与移动端 `tsc --noEmit` 0 错误、`npm test` 28/28 PASS、第 07 章 UX→DDL 追踪矩阵升级至 **46/46 项**，`npm run manual:check` 124/124 零断链零孤立、124/124 SHA256 零重复，重编单文件 HTML/PDF 审阅版并推送 `origin/main`。
+
+### 第 18 轮空杯核心 DDL 业务表全交互化闭环（R18：`124 → 129` 图 · `51/51` UX→DDL 闭环）
+- [x] **R18-1 · 补齐 5 张尚无交互 UI 的核心 DDL 业务表并逐图视觉验收（`125`–`129`）**：P4 批次质量召回通告 `FSB-2026-014`（`lots × fixed_assets`，14 台受影响含 3 台超保豁免，`125`，第 04 章）、P5 二手转售过户终止质保 `WARRANTY_VOID_RESALE`（`fixed_asset_registrations × party_fixed_asset_assignments`，`126`，第 05 章）、P2 经销商 WCB/COR 资质过期合规冻结 `COMPLIANCE_HOLD`（`party_identifications`，`127`，第 02 章）、P3 月末多单轧差批量结算与无跳号序列锁 `BAT-2026-12-0041`（`document_number_generators`，`128`，第 06 章），以及移动端 P6 跨区井场 GPS 电子围栏偏离 `518 km` 拦截（`fixed_asset_geo_points × agreement_geographical_appls`，`129`，第 05 章）。
+- [x] **R18-2 · 全册 129/129 零重复验收与单文件 HTML/PDF 重新编译**：双端 `tsc --noEmit` 0 错误、`npm test` 28/28 PASS、第 07 章升级至 **51/51 项**，`npm run manual:check` 129/129 零断链零孤立、129/129 SHA256 零重复，重编审阅版并推送 `origin/main`。

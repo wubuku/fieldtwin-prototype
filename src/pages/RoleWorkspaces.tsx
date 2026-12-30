@@ -73,6 +73,7 @@ export const ChannelManagerView: React.FC = () => {
   const [cureStarted, setCureStarted] = React.useState(false);
   const [cureOutcome, setCureOutcome] = React.useState<'PENDING' | 'BUY_UP' | 'REVOKE'>('PENDING');
   const [geoConflictBlocked, setGeoConflictBlocked] = React.useState(false);
+  const [wcbComplianceHold, setWcbComplianceHold] = React.useState(false);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -144,7 +145,7 @@ export const ChannelManagerView: React.FC = () => {
             : 'Scoped to your assigned Western Canada territories. Track agreement versions, YTD net spend, and Q4 Tier-3 cliff outreach.'
         }
         badge={isZh ? '管辖区域 RLS 隔离' : 'Territory RLS Scoped'}
-        badgeVariant={geoConflictBlocked ? 'crimson' : 'amber'}
+        badgeVariant={geoConflictBlocked || wcbComplianceHold ? 'crimson' : 'amber'}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -156,6 +157,17 @@ export const ChannelManagerView: React.FC = () => {
               {geoConflictBlocked
                 ? isZh ? '清除 GiST 冲突告警' : 'Clear GiST Alert'
                 : isZh ? '测试独家区域 GiST 冲突拦截' : 'Test Territory GiST Block'}
+            </Button>
+            <Button
+              size="sm"
+              variant={wcbComplianceHold ? 'primary' : 'danger'}
+              onClick={() => setWcbComplianceHold((v) => !v)}
+              data-testid="p2-wcb-hold-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {wcbComplianceHold
+                ? isZh ? '解除 WCB/COR 合规冻结' : 'Release WCB/COR Hold'
+                : isZh ? '模拟 WCB/COR 资质过期冻结' : 'Simulate WCB/COR Expiry Hold'}
             </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
@@ -172,6 +184,30 @@ export const ChannelManagerView: React.FC = () => {
               : 'PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01 · agreements × agreement_geographical_appls): Cannot activate competing EXCLUSIVE agreement for NorthStar on CA-AB (2026-07-01..2026-12-31) — overlaps active PowerHaus AGR-CA-2026-PH01.'}
           </span>
           <Badge tone="crimson">EXCLUDE USING gist · 23P01</Badge>
+        </div>
+      )}
+      {wcbComplianceHold && (
+        <div
+          className="mb-5 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson"
+          data-testid="p2-wcb-hold-banner"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              COMPLIANCE_HOLD · party_identifications
+            </span>
+            <Badge tone="crimson">thru_date &lt; CURRENT_DATE</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '经销商 PrairieLine Field Power 的 WCB-AB-884120 安全清关证书于 2026-12-15 过期（thru_date < CURRENT_DATE），系统自动冻结新派工权限并暂缓 Q4 返利放款，直至上传新证解除冻结。'
+              : 'PrairieLine Field Power WCB-AB-884120 safety clearance expired on 2026-12-15 (thru_date < CURRENT_DATE): new work dispatch frozen and Q4 rebate payout held until renewed certificate is uploaded.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+            <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">party_identification = WCB-AB-884120</span>
+            <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">status = COMPLIANCE_HOLD</span>
+            <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">dispatch_frozen = true</span>
+            <span className="rounded border border-crimson/35 bg-paper px-1.5 py-0.5 text-crimson">q4_rebate_payout = HELD</span>
+          </div>
         </div>
       )}
 
@@ -536,6 +572,7 @@ export const FinanceLedgerView: React.FC = () => {
   const [deadLetterRedriven, setDeadLetterRedriven] = React.useState(false);
   const [stagingFixed, setStagingFixed] = React.useState(false);
   const [ledgerGuardMode, setLedgerGuardMode] = React.useState<'NONE' | 'MUTATION_BLOCKED' | 'REVERSAL_POSTED'>('NONE');
+  const [batchNettingPosted, setBatchNettingPosted] = React.useState(false);
   const synced = outboxStage !== 'PENDING';
 
   const advanceOutbox = () => {
@@ -680,6 +717,17 @@ export const FinanceLedgerView: React.FC = () => {
                 ? isZh ? '已追加红冲调账凭证' : 'Reversal Posted'
                 : isZh ? '开具红冲调账凭证' : 'Post Reversal Entry'}
             </Button>
+            <Button
+              size="sm"
+              variant={batchNettingPosted ? 'secondary' : 'primary'}
+              onClick={() => setBatchNettingPosted((v) => !v)}
+              data-testid="p3-batch-netting-btn"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {batchNettingPosted
+                ? isZh ? '已执行月末批量轧差' : 'Batch Netting Posted'
+                : isZh ? '执行月末多单轧差批量结算' : 'Run Month-End Batch Netting'}
+            </Button>
             <Button size="sm" onClick={advanceOutbox}>
               {synced ? (
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -713,6 +761,32 @@ export const FinanceLedgerView: React.FC = () => {
               : 'Appended reversal REV-2026-4418 (-$630.00 CAD) & corrected CM-2026-4418-R1 (+$580.00 CAD) while keeping original posted row immutable.'}
           </span>
           <Badge tone="moss">APPEND-ONLY REVERSAL</Badge>
+        </div>
+      )}
+      {batchNettingPosted && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-moss/40 bg-moss-bg/60 px-4 py-3 text-xs text-moss"
+          data-testid="p3-batch-netting-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              {isZh ? '月末多单轧差批量结算已锁定' : 'Month-End Batch Netting Settlement Locked'}
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="moss">BAT-2026-12-0041</Badge>
+              <Badge tone="moss">GAP_FREE_LOCKED</Badge>
+            </div>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '合并 3 笔贷项单 (+$4,820.00 CAD) 与 1 笔 RMA 借项扣回 (-$630.00 CAD) → 净应付汇总 +$4,190.00 CAD；租户连续无跳号序列锁定 BAT-2026-12-0041（document_number_generators · SEQ#0041 · GAP_FREE_LOCKED）。'
+              : 'Netted 3 credit memos (+$4,820.00 CAD) against 1 RMA debit clawback (-$630.00 CAD) → net payable +$4,190.00 CAD; tenant gap-free sequence locked at BAT-2026-12-0041 (document_number_generators · SEQ#0041 · GAP_FREE_LOCKED).'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">3 × CREDIT_MEMO: +$4,820.00 CAD</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">1 × RMA DEBIT_CLAWBACK: -$630.00 CAD</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">NET PAYABLE: +$4,190.00 CAD</div>
+          </div>
         </div>
       )}
 
@@ -938,6 +1012,7 @@ export const EngineeringBomView: React.FC = () => {
   const [activeCallout, setActiveCallout] = React.useState<string>('#04');
   const [fullscreen3D, setFullscreen3D] = React.useState(false);
   const [ecnCutover, setEcnCutover] = React.useState(false);
+  const [recallPublished, setRecallPublished] = React.useState(false);
 
   React.useEffect(() => {
     if (!fullscreen3D) return;
@@ -1061,12 +1136,25 @@ export const EngineeringBomView: React.FC = () => {
         badge={ecnCutover ? (isZh ? 'ECN-2026-1231 时态切版已生效' : 'ECN-2026-1231 Active') : (isZh ? 'PG_BYTEA 零 S3 依赖' : 'PG_BYTEA · Zero S3')}
         badgeVariant={ecnCutover ? 'amber' : 'moss'}
         action={
-          <Button size="sm" variant={ecnCutover ? 'primary' : 'secondary'} onClick={() => setEcnCutover((v) => !v)}>
-            <Layers className="h-3.5 w-3.5" />
-            {ecnCutover
-              ? isZh ? '撤销 ECN 时态切版演示' : 'Reset ECN Cutover'
-              : isZh ? '执行 ECN 时态切版 (ST-4420→REV2)' : 'Run Temporal ECN Cutover'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant={ecnCutover ? 'primary' : 'secondary'} onClick={() => setEcnCutover((v) => !v)}>
+              <Layers className="h-3.5 w-3.5" />
+              {ecnCutover
+                ? isZh ? '撤销 ECN 时态切版演示' : 'Reset ECN Cutover'
+                : isZh ? '执行 ECN 时态切版 (ST-4420→REV2)' : 'Run Temporal ECN Cutover'}
+            </Button>
+            <Button
+              size="sm"
+              variant={recallPublished ? 'primary' : 'danger'}
+              onClick={() => setRecallPublished((v) => !v)}
+              data-testid="p4-lot-recall-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {recallPublished
+                ? isZh ? '撤销批次召回通告' : 'Reset Lot Recall'
+                : isZh ? '发布批次召回通告 (FSB-2026-014)' : 'Publish Lot Recall (FSB-2026-014)'}
+            </Button>
+          </div>
         }
       />
       {ecnCutover && (
@@ -1087,6 +1175,44 @@ export const EngineeringBomView: React.FC = () => {
               NEW: G100-T4F → ST-4420-12V-REV2 · from_date=2026-12-31 · SRT 1.5h（新出厂批次生效）
             </div>
           </div>
+        </div>
+      )}
+
+      {recallPublished && (
+        <div
+          className="mb-5 rounded-[8px] border border-crimson/40 bg-crimson-bg/45 px-4 py-3 text-xs"
+          data-testid="p4-lot-recall-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-crimson">
+                FSB-2026-014 · LOT-KB-2026-Q3-088
+              </span>
+              <Badge tone="crimson">LOT RECALL PUBLISHED</Badge>
+            </div>
+            <span className="font-mono text-[10px] text-slate-muted">
+              lots × product_assocs × fixed_assets
+            </span>
+          </div>
+          <p className="mt-2 font-medium text-ink">
+            {isZh
+              ? '批次质量召回看板：Kubota 燃油导轨冶金批次缺陷，自动命中在管设备池 14 台受影响机组（含 3 台已超保豁免 · RECALL_BYPASS_WARRANTY_EXPIRY = true）。'
+              : 'Lot Quality Recall Board: Kubota fuel rail metallurgical batch defect auto-matches 14 affected units in the active fleet (3 warranty-expired bypass · RECALL_BYPASS_WARRANTY_EXPIRY = true).'}
+          </p>
+          <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-3">
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              {isZh ? '受影响机组' : 'Affected Units'}: 14
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-crimson">
+              {isZh ? '超保豁免' : 'Warranty-Expired Bypass'}: 3
+            </div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
+              recall_bypass_warranty_expiry = true
+            </div>
+          </div>
+          <p className="mt-2 font-mono text-[10px] text-slate-muted">
+            NO PRICING · {isZh ? 'P4 仅展示批次、时态 BOM 与受影响固定资产，不出现任何金额' : 'P4 shows lot, temporal BOM & affected fixed assets only — zero monetary amounts'}
+          </p>
         </div>
       )}
 
@@ -1458,6 +1584,7 @@ export const DealerServiceView: React.FC = () => {
   const [draftSubmitted, setDraftSubmitted] = React.useState(false);
   const [rentalFleetTransferred, setRentalFleetTransferred] = React.useState(false);
   const [p5AppealGuard, setP5AppealGuard] = React.useState<'NONE' | 'APPEALED' | 'TAMPER_BLOCKED'>('NONE');
+  const [resaleTransferred, setResaleTransferred] = React.useState(false);
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -1569,6 +1696,17 @@ export const DealerServiceView: React.FC = () => {
               <Lock className="h-3.5 w-3.5" />
               {isZh ? '测试越权改价触发器拦截' : 'Test Dealer Tamper Block'}
             </Button>
+            <Button
+              size="sm"
+              variant={resaleTransferred ? 'primary' : 'danger'}
+              onClick={() => setResaleTransferred((v) => !v)}
+              data-testid="p5-resale-transfer-btn"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {resaleTransferred
+                ? isZh ? '撤销过户演示' : 'Reset Resale Transfer'
+                : isZh ? '模拟二手转售过户（终止质保）' : 'Simulate Resale Transfer (Void Warranty)'}
+            </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
               {isZh ? '查看工单 #WC-2026-0891 详情' : 'Inspect #WC-2026-0891'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1594,6 +1732,32 @@ export const DealerServiceView: React.FC = () => {
               : 'PostgreSQL trigger block (guard_warranty_claim_dealer_mutation() · SQLSTATE P0001 / HTTP 403): Dealer cannot mutate approved_amount or submitted facts; only REJECTED → APPEALED is allowed.'}
           </span>
           <Badge tone="crimson">TRIGGER BLOCKED 403</Badge>
+        </div>
+      )}
+      {resaleTransferred && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson"
+          data-testid="p5-resale-transfer-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              {isZh ? '二手转售过户核验 · 质保自动终止' : 'Resale Ownership Transfer · Warranty Terminated'}
+            </span>
+            <Badge tone="crimson">TERMINATED_ON_RESALE (WARRANTY_VOID_RESALE)</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '设备 PH-G100-2024-88412 过户至二手买方 Northern Basin Rentals：依据协议条款 warranty_transferable = false，asset_warranty_coverages.status 自动置为 TERMINATED_ON_RESALE (WARRANTY_VOID_RESALE)。'
+              : 'Asset PH-G100-2024-88412 transferred to resale buyer Northern Basin Rentals: under warranty_transferable = false, asset_warranty_coverages.status is set to TERMINATED_ON_RESALE (WARRANTY_VOID_RESALE).'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] md:grid-cols-2">
+            <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
+              fixed_asset_registrations · REG-2026-1201 · buyer=Northern Basin Rentals · resale_voided=true
+            </div>
+            <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
+              party_fixed_asset_assignments · PRTY_FXD_ASGN_RESALE · counterparty=Northern Basin Rentals · append-only audit
+            </div>
+          </div>
         </div>
       )}
 

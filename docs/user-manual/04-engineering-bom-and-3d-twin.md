@@ -19,6 +19,11 @@
 ![P4 工程变更通知 ECN 时态 BOM 切版与 SRT 工时更新](./assets/112-desktop-p4-ecn-temporal-cutover.png)
 *图 4-1a：P4 执行 `ECN-2026-1231` 时态切版——旧边 `ST-4420-12V` 归档封口（`thru_date=2026-12-30`）而新边 `ST-4420-12V-REV2` 生效（`from_date=2026-12-31 · SRT 1.5h`），历史理赔工单可追溯零破坏。*
 
+- **批次质量召回通告（`FSB-2026-014 · lots × product_assocs × fixed_assets`）**：当特定生产批次（如 `LOT-KB-2026-Q3-088` Kubota 燃油导轨冶金批次）检出质量缺陷时，P4 点击 **「发布批次召回通告」**，系统自动反查在管设备池受影响机组（`14 台`），并对其中 `3 台` 已超保机组自动启用 `recall_bypass_warranty_expiry = true` 豁免过保拦截，同时严守 P4 `NO PRICING` 隔离。
+
+![P4 发布批次质量召回通告 FSB-2026-014 与超保豁免命中视图](./assets/125-desktop-p4-lot-recall-fsb-campaign.png)
+*图 4-1a2：P4 批次召回通告态（`FSB-2026-014 · LOT-KB-2026-Q3-088`）——基于 `lots × product_assocs × fixed_assets` 实时锁定 14 台受影响机组（含 3 台超保豁免），全程严守 `NO PRICING`。*
+
 ## 4.2 理赔反哺 BOM 候选收件箱（L0 → L2 自动化沉淀）
 
 当 L0 冷启动机型（例如 `LH-750K`）在理赔工作台产生首笔已核准索赔（如 `WC-2026-0912` 申报 `IGN-MOD-750` 燃烧器点火控制模块，实测标准工时 `2.0h`）后，系统自动向 P4 工作台顶部的 **「理赔反哺 BOM 候选收件箱」** 推送一条待审核沉淀建议：

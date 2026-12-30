@@ -21,6 +21,11 @@
 ![P2 独家区域与有效期重叠触发 PostgreSQL EXCLUDE USING gist 硬拦截](./assets/109-desktop-p2-gist-territory-conflict.png)
 *图 2-1b：P2 独家区域冲突 Exception Path——触发 `EXCLUDE USING gist (SQLSTATE 23P01)` 拦截竞品在 `CA-AB` 重叠有效期内的独家协议激活。*
 
+- **经销商 WCB/COR 油田安全资质过期合规冻结（`party_identifications · COMPLIANCE_HOLD`）**：阿尔伯塔油田要求所有授权经销商持续保有有效 WCB 清关与 COR 安全认证（记录于 `party_identifications`，带 `thru_date` 有效期）。当某经销商证书过期（如 *PrairieLine Field Power* 的 `WCB-AB-884120` 于 `2026-12-15` 失效）时，系统自动触发 `COMPLIANCE_HOLD`，同步冻结新派工权限（`dispatch_frozen = true`）并暂缓 Q4 返利放款（`q4_rebate_payout = HELD`），直至上传新证后解除。
+
+![P2 经销商 WCB 安全资质过期触发合规冻结 COMPLIANCE_HOLD](./assets/127-desktop-p2-wcb-compliance-hold.png)
+*图 2-1c：P2 合规异常路径——`party_identifications` 检测到 `WCB-AB-884120` 过期（`thru_date < CURRENT_DATE`），自动冻结新派工并暂缓 Q4 返利放款。*
+
 ## 2.2 管辖大区配额看板与 30 天宽限期预警（Exception Path）
 
 P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的独家代理商数据（受 PostgreSQL `FORCE RLS` 区域隔离保护）：

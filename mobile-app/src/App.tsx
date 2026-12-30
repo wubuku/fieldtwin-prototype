@@ -68,6 +68,7 @@ const App: React.FC = () => {
   const [issueFromTruck, setIssueFromTruck] = React.useState(true);
   const [recording, setRecording] = React.useState(false);
   const [extraPhotos, setExtraPhotos] = React.useState(0);
+  const [geofenceMismatch, setGeofenceMismatch] = React.useState(false);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -798,6 +799,67 @@ const App: React.FC = () => {
                   </button>
                 </div>
               </section>
+
+              <button
+                type="button"
+                data-testid="mobile-p6-geofence-btn"
+                onClick={() => setGeofenceMismatch((v) => !v)}
+                className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
+                  geofenceMismatch ? 'border-crimson/45 bg-crimson-bg' : 'border-amber-signal/40 bg-amber-tint/50'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
+                    {isZh ? '模拟跨区井场 GPS 围栏偏离' : 'Simulate Out-of-Territory GPS Geofence'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
+                    {geofenceMismatch
+                      ? 'GPS_GEOFENCE_MISMATCH · requires_p1_override=true'
+                      : 'fixed_asset_geo_points · 50 km authorized radius'}
+                  </div>
+                </div>
+                <span
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    geofenceMismatch ? 'justify-end bg-crimson' : 'justify-start bg-zinc-400'
+                  }`}
+                >
+                  <span className="h-5 w-5 rounded-full bg-white" />
+                </span>
+              </button>
+              {geofenceMismatch && (
+                <div
+                  className="space-y-2 rounded-[10px] border border-crimson/40 bg-crimson-bg p-3 text-xs text-crimson"
+                  data-testid="mobile-p6-geofence-alert"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <TriangleAlert className="h-4 w-4 shrink-0" />
+                    <span>
+                      GPS_GEOFENCE_MISMATCH · {isZh ? '跨区井场围栏偏离' : 'Out-of-Territory Geofence'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1 rounded-[6px] border border-crimson/25 bg-paper/80 p-2 font-mono text-[10px] text-ink">
+                    <div>current_gps: 56.7267°N, 111.3790°W (Fort McMurray)</div>
+                    <div>registered_geo_point: 55.1707°N, 118.7947°W · Grande Prairie</div>
+                    <div>
+                      distance: 518 km &gt; 50 km {isZh ? '授权半径' : 'authorized radius'}
+                    </div>
+                    <div>agreement_geographical_appls: OUT_OF_FENCE</div>
+                    <div>requires_p1_override = true</div>
+                  </div>
+                  <label className="block text-[11px] font-medium">
+                    {isZh ? '跨区应急派工说明（必填）' : 'Cross-territory emergency dispatch justification (required)'}
+                    <textarea
+                      rows={2}
+                      placeholder={isZh ? '说明紧急派工原因与客户授权…' : 'Describe emergency dispatch reason & customer authorization...'}
+                      className="mt-1 w-full rounded-[6px] border border-crimson/30 bg-paper px-2.5 py-2 font-mono text-[11px] text-ink outline-none"
+                    />
+                  </label>
+                  <p className="font-mono text-[10px] text-slate-muted">
+                    NO PRICING · {isZh ? '移动端仅显示定位、围栏与授权状态，不出现任何金额' : 'mobile shows GPS, geofence & authorization only — zero monetary amounts'}
+                  </p>
+                </div>
+              )}
 
               {/* Hour Meter & Photos */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">

@@ -31,6 +31,11 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 在库设备转入自持租赁池 IN_RENTAL_FLEET 锁死质保时钟](./assets/66-desktop-p5-rental-fleet-clock-locked.png)
 *图 5-1d：P5 在库设备转入自持租赁池——点击转入后状态切换为绿色 `IN_RENTAL_FLEET`，自动锁定起保日 `2026-12-30` 并写入 `party_fixed_asset_assignments` 审计记录。*
 
+- **二手转售过户触发原厂质保自动终止（`WARRANTY_VOID_RESALE` Exception Path）**：当设备被转售过户至二手买方（如 `PH-G100-2024-88412 → Northern Basin Rentals`）时，系统依据协议 `warranty_transferable = false` 自动将 `asset_warranty_coverages.status` 置为 `TERMINATED_ON_RESALE (WARRANTY_VOID_RESALE)`，并向 `fixed_asset_registrations`（`REG-2026-1201`）与 `party_fixed_asset_assignments`（`PRTY_FXD_ASGN_RESALE`）写入只追加过户审计链。
+
+![P5 二手转售过户触发原厂质保自动终止 WARRANTY_VOID_RESALE](./assets/126-desktop-p5-resale-ownership-void.png)
+*图 5-1d2：P5 二手过户 Exception Path——展示 `PH-G100-2024-88412` 过户后依据 `warranty_transferable=false` 终止原厂质保并落盘 `fixed_asset_registrations` 与 `party_fixed_asset_assignments` 审计轨迹。*
+
 - **15 天首次申诉与经销商越权改价触发器拦截（`guard_warranty_claim_dealer_mutation()`）**：P5 可在门户内对驳回单（`#WC-2026-0874`）合法发起 `REJECTED → APPEALED` 首次申诉并只追加证据附件；若经销商试图越权篡改 `warranty_claims.approved_amount` 或已提交行项，PostgreSQL 触发器直接返回 `SQLSTATE P0001 / HTTP 403` 硬拦截。
 
 ![P5 经销商门户越权改价被 guard_warranty_claim_dealer_mutation 触发器 403 拦截](./assets/113-desktop-p5-dealer-tamper-blocked.png)
@@ -90,6 +95,11 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P6 极寒语音听写、追加多图与服务车备件领用采证态](./assets/117-mobile-p6-voice-dictation-photos-truck.png)
 *图 5-4c：移动端 P6 极寒 `-26°C` 戴手套高频采证态——同时开启语音转文字听写（「停止录音」实时波形）、追加 2 张现场照片、开启 `工程车备件领用 (ItemIssuance · TRUCK-04 · BIN-A3)` 与 `极寒腐蚀覆写申请 (≤ -25°C)` 开关。*
+
+- **跨区井场 GPS 电子围栏偏离拦截（`GPS_GEOFENCE_MISMATCH` Exception Path）**：当技师提交的现场 GPS 坐标（`56.7267°N, 111.3790°W · Fort McMurray`）与设备在 `fixed_asset_geo_points` 注册的授权井场（`55.1707°N, 118.7947°W · Grande Prairie`）偏离 `518 km > 50 km` 授权半径且超出 `agreement_geographical_appls` 围栏时，移动端即刻亮红 `GPS_GEOFENCE_MISMATCH`，强制标记 `requires_p1_override = true` 并要求必填跨区应急派工说明（全程严守 `NO PRICING`）。
+
+![移动端 P6 跨区井场 GPS 电子围栏偏离 518km 拦截与跨区说明必填态](./assets/129-mobile-p6-gps-geofence-mismatch.png)
+*图 5-4d：移动端 P6 GPS 电子围栏异常态——展示 `518 km > 50 km` 偏离告警、`agreement_geographical_appls: OUT_OF_FENCE`、`requires_p1_override = true` 与跨区应急派工必填框，严守 `NO PRICING`。*
 
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*

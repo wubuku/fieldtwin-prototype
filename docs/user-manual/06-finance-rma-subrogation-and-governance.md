@@ -37,6 +37,11 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 ![P3 erp_sync_outbox 死信队列复用幂等键重推成功且零重复入账](./assets/122-desktop-p3-outbox-deadletter-redriven.png)
 *图 6-2e：P3 死信队列幂等重推态——`OUTBOX-8839` 复用 `IDEM-CM-2026-8839` 完成重投并跃迁为绿色 `REDRIVEN → RECONCILED`，确保 ERP 零重复入账。*
 
+- **月末多单轧差批量结算与连续单号锁（`document_number_generators · GAP_FREE_LOCKED`）**：月末关账时，P3 点击 **「执行月末多单轧差批量结算」**，系统将 `3 笔贷项单 (+$4,820.00 CAD)` 与 `1 笔 RMA 借项扣回 (-$630.00 CAD)` 自动轧差汇总为净应付 **`+$4,190.00 CAD`**，并通过租户级 `document_number_generators` 锁定连续无跳号批次编号 `BAT-2026-12-0041 (SEQ#0041 · GAP_FREE_LOCKED)`，满足财务审计连续编号合规要求。
+
+![P3 月末多单轧差批量结算与无跳号连续单号锁定 BAT-2026-12-0041](./assets/128-desktop-p3-batch-netting-settlement.png)
+*图 6-2f：P3 月末批量轧差态——展示 `3× CREDIT_MEMO (+$4,820.00)` 与 `1× RMA DEBIT_CLAWBACK (-$630.00)` 净轧差 `+$4,190.00 CAD`，并锁定无跳号序列 `BAT-2026-12-0041`。*
+
 ## 6.2 P11 双向 RMA 验真与 `DEBIT_MEMO` 自动扣回
 
 FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经销商退回原厂 与 `VENDOR_RETURN` 原厂退回一级配套商）与 `ReturnItem` 建立双向 RMA 闭环（`/role/rma-inspector`）：

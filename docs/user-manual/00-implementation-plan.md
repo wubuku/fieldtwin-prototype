@@ -178,4 +178,5 @@
 - [x] **R10-3（P9 租户 IT 治理连接器健康探活 Happy Path · 图 `83`）**：在 `/role/it-admin` 点击「探活连接器」返回 `已探活 · 142ms`，展示 `NetSuite ERP` / `Azure Entra SSO` 健康连通与 `81/81 FORCE RLS` 基线，与图 `14` 外协熔断态形成完整双态。
 - [x] **R10-4（`/rebates` 实时 Schema `v1.1.0` 可执行规则 JSON 审计面板 · 图 `84`）**：点击「可执行规则 JSON」展开带 `source_document_sha256` 指纹的 Schema `v1.1.0` 完整规则 JSON 与 `AgreementProductAppl`（`G100-T4F` / `BF-4LTHB7P` / `DEMO_UNIT`）SKU 净价资格卡片。
 - [x] **R10-5（P8 脱敏证据 ZIP 一键导出 · 图 `85`）**：在 `/role/oem-subrogation` 点击「导出脱敏证据 ZIP」切换为绿色 `已导出证据 ZIP`，补齐 P8 `EXPORT_ZIP` / `RECOVERY_APPROVED` / `DISPUTED_REQUEST_CORE` 3 动作全态闭环。
-- [x] **R10-6（全量验收、85 图审阅版重编与远程推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（85/85 零断链零孤儿）全绿，本地重编 85 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`。
+- [x] **R10-6（全量验收、85 图审阅版重编与远程推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（85/85 零断链零孤儿）全绿，本地重编 85 图单文件离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，提交 `c0b51a2`。
+- [x] **R10-7（HTML & PDF 文首两级可点击目录与 PDF 书签大纲升级）**：升级 `scripts/build-user-manual.py` 与 `scripts/manual-review.css`，为全册 9 章与全部 `h2` 二级小节生成确定性 ASCII 锚点 ID，在封面后插入 **HTML 与 PDF 双端可见的两级可点击目录（`#doc-toc`）**，各章顶部增加「`↑ 返回目录`」跳转徽章，侧边栏升级为两级章节/小节导航，并开启 Chromium `outline=True / generateDocumentOutline=true` 原生 PDF 书签大纲与可点击内链自动校验。

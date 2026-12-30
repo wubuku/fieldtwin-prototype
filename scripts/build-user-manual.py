@@ -4,8 +4,8 @@ FieldTwin User Manual — Reproducible Single-File HTML & A4 PDF Builder.
 
 Compiles docs/user-manual/{README.md, 00..07-*.md} and all embedded screenshots
 in docs/user-manual/assets/ into:
-  - docs/user-manual/dist/FieldTwin-用户手册-审阅版.html  (offline single-file HTML)
-  - docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf   (A4 paginated print PDF)
+  - docs/user-manual/dist/FieldTwin-用户手册-审阅版.html  (offline single-file HTML with clickable TOC)
+  - docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf   (A4 paginated print PDF with clickable TOC & PDF outline)
 
 Usage:
   python3 scripts/build-user-manual.py                # Build HTML + PDF + run checks
@@ -18,7 +18,7 @@ Dependencies:
   - --check-only: standard library only
   - --html-only:  pip install markdown pillow
   - Full (PDF):   pip install markdown pillow playwright && python3 -m playwright install chromium
-                  (optional: pypdf for automatic PDF page-count verification)
+                  (optional: pypdf for automatic PDF page-count & link verification)
 """
 
 from __future__ import annotations
@@ -56,6 +56,9 @@ CHAPTERS: list[tuple[str, str, str]] = [
 FIG_WITH_CAPTION_RE = re.compile(r"!\[([^\]]*)\]\(\./assets/([^)]+)\)\r?\n\*([^\n]+)\*")
 ANY_ASSET_IMG_RE = re.compile(r"!\[([^\]]*)\]\(\./assets/([^)]+)\)")
 PLACEHOLDER_RE = re.compile(r"<p>\s*FTFIGPLACEHOLDER(\d+)\s*</p>")
+H2_TAG_RE = re.compile(r"<h2(?:\s+[^>]*)?>(.*?)</h2>", re.DOTALL)
+H1_OPEN_RE = re.compile(r"<h1(?:\s+[^>]*)?>")
+HTML_TAG_STRIP_RE = re.compile(r"<[^>]+>")
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 
@@ -135,7 +138,7 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
     style_css = CSS_PATH.read_text(encoding="utf-8")
     figures: list[str] = []
 
-    def convert_chapter(md_name: str) -> str:
+    def convert_chapter(sid: str, md_name: str) -> tuple[str, list[tuple[str, str]]]:
         text = (MANUAL_DIR / md_name).read_text(encoding="utf-8")
 
         def fig_repl(m: re.Match[str]) -> str:
@@ -173,9 +176,22 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
 
         body = markdown.markdown(
             text,
-            extensions=["tables", "fenced_code", "toc", "sane_lists"],
+            extensions=["tables", "fenced_code", "sane_lists"],
         )
         body = PLACEHOLDER_RE.sub(lambda m: figures[int(m.group(1))], body)
+
+        # Assign deterministic ASCII anchor IDs to every <h2> for reliable HTML & PDF jump links.
+        sub_headings: list[tuple[str, str]] = []
+
+        def h2_repl(m: re.Match[str]) -> str:
+            inner_html = m.group(1)
+            plain_title = html.unescape(HTML_TAG_STRIP_RE.sub("", inner_html)).strip()
+            sec_idx = len(sub_headings) + 1
+            sec_id = f"{sid}-s{sec_idx}"
+            sub_headings.append((sec_id, plain_title))
+            return f'<h2 id="{sec_id}">{inner_html}</h2>'
+
+        body = H2_TAG_RE.sub(h2_repl, body)
 
         def link_repl(m: re.Match[str]) -> str:
             href = m.group(1)
@@ -187,16 +203,70 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
             return 'href="#"'
 
         body = re.sub(r'href="([^"]+\.md)"', link_repl, body)
-        return body
+        return body, sub_headings
 
     chapter_sections: list[str] = []
-    for i, (sid, fname, _label) in enumerate(CHAPTERS):
-        body = convert_chapter(fname)
-        cls = "chapter" if i == 0 else "chapter chapter-break"
-        chapter_sections.append(f'<section id="{sid}" class="{cls}">\n{body}\n</section>')
+    toc_tree: list[tuple[str, str, list[tuple[str, str]]]] = []
+    for sid, fname, label in CHAPTERS:
+        body, sub_headings = convert_chapter(sid, fname)
+        toc_tree.append((sid, label, sub_headings))
+        back_link = (
+            '<div class="chapter-topbar">'
+            f'<span class="chapter-kicker">{html.escape(label)}</span>'
+            '<a class="back-to-toc" href="#doc-toc">↑ 返回目录</a>'
+            "</div>"
+        )
+        chapter_sections.append(
+            f'<section id="{sid}" class="chapter chapter-break">\n{back_link}\n{body}\n</section>'
+        )
 
     fig_count = len(figures)
-    toc_html = "".join(f'<li><a href="#{sid}">{label}</a></li>' for sid, _, label in CHAPTERS)
+
+    # 1. Sidebar navigation (HTML interactive view)
+    sidebar_items: list[str] = ['<li class="toc-top-link"><a href="#doc-toc">📑 完整目录 / Contents</a></li>']
+    for sid, label, sub_headings in toc_tree:
+        sub_ul = ""
+        if sub_headings:
+            sub_li = "".join(
+                f'<li><a href="#{sub_id}">{html.escape(sub_title)}</a></li>'
+                for sub_id, sub_title in sub_headings
+            )
+            sub_ul = f'<ul class="toc-sub">{sub_li}</ul>'
+        sidebar_items.append(
+            f'<li><a class="toc-ch-link" href="#{sid}">{html.escape(label)}</a>{sub_ul}</li>'
+        )
+    sidebar_toc_html = "".join(sidebar_items)
+
+    # 2. Front-matter clickable Table of Contents (visible in BOTH HTML and printed PDF)
+    doc_toc_blocks: list[str] = []
+    for idx, (sid, label, sub_headings) in enumerate(toc_tree, start=1):
+        sub_links_html = ""
+        if sub_headings:
+            sub_items = "".join(
+                f'<li><a href="#{sub_id}">{html.escape(sub_title)}</a></li>'
+                for sub_id, sub_title in sub_headings
+            )
+            sub_links_html = f'<ul class="doc-toc-sub">{sub_items}</ul>'
+        doc_toc_blocks.append(
+            '<div class="doc-toc-group">'
+            f'<div class="doc-toc-ch"><a href="#{sid}"><span class="doc-toc-idx">{idx:02d}</span>'
+            f'<span class="doc-toc-label">{html.escape(label)}</span></a></div>'
+            f"{sub_links_html}"
+            "</div>"
+        )
+    total_sections = sum(len(subs) for _, _, subs in toc_tree)
+    doc_toc_html = f"""<nav id="doc-toc" class="doc-toc" aria-label="文档目录">
+        <div class="doc-toc-header">
+          <div>
+            <div class="doc-toc-eyebrow">Table of Contents · 可点击跳转目录</div>
+            <h2 id="toc-heading">目录（{len(toc_tree)} 章 · {total_sections} 节 · {fig_count} 图）</h2>
+          </div>
+          <span class="doc-toc-hint">HTML 与 PDF 均支持点击任意章节或小节标题直达正文</span>
+        </div>
+        <div class="doc-toc-grid">
+          {"".join(doc_toc_blocks)}
+        </div>
+      </nav>"""
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -223,7 +293,7 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
         <span class="meta-pill">离线单文件</span>
       </div>
       <p class="toc-title">章节导航 / Contents</p>
-      <ul class="toc">{toc_html}</ul>
+      <ul class="toc">{sidebar_toc_html}</ul>
     </aside>
     <main class="content">
       <header class="cover">
@@ -239,6 +309,7 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
           <div class="stat"><div class="stat-v">28 / 28</div><div class="stat-k">零 LLM 规则与 MCP 测试</div></div>
         </div>
       </header>
+      {doc_toc_html}
       {"".join(chapter_sections)}
     </main>
   </div>
@@ -258,7 +329,10 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
         raise RuntimeError(f"Non-inlined image tags in compiled HTML: {external_imgs[:5]}")
 
     size_mib = HTML_OUT.stat().st_size / (1024 * 1024)
-    print(f"[OK] HTML written: {HTML_OUT.relative_to(ROOT)} ({size_mib:.2f} MiB, {fig_count} embedded figures)")
+    print(
+        f"[OK] HTML written: {HTML_OUT.relative_to(ROOT)} "
+        f"({size_mib:.2f} MiB, {fig_count} embedded figures, {len(toc_tree)} chapters / {total_sections} TOC links)"
+    )
     return HTML_OUT, fig_count
 
 
@@ -297,6 +371,8 @@ def build_pdf(html_path: Path, expected_figures: int) -> Path:
             path=str(PDF_OUT),
             format="A4",
             print_background=True,
+            outline=True,
+            tagged=True,
             display_header_footer=True,
             header_template="<span></span>",
             footer_template=footer_template,
@@ -311,13 +387,23 @@ def build_pdf(html_path: Path, expected_figures: int) -> Path:
 
         reader = pypdf.PdfReader(str(PDF_OUT))
         img_objs = sum(len(pg.images) for pg in reader.pages)
-        page_info = f", {len(reader.pages)} A4 pages, {img_objs} image objects"
+        link_annots = sum(
+            1
+            for pg in reader.pages
+            for annot in (pg.get("/Annots") or [])
+            if annot.get_object().get("/Subtype") == "/Link"
+        )
+        outline_count = len(reader.outline) if getattr(reader, "outline", None) else 0
+        page_info = (
+            f", {len(reader.pages)} A4 pages, {img_objs} image objects, "
+            f"{link_annots} clickable links, {outline_count} outline items"
+        )
         if img_objs != expected_figures:
             print(
                 f"[WARN] PDF image object count ({img_objs}) differs from HTML figures ({expected_figures})."
             )
     except ImportError:
-        page_info = " (install pypdf to auto-verify page/image counts)"
+        page_info = " (install pypdf to auto-verify page/image/link counts)"
 
     print(f"[OK] PDF written:  {PDF_OUT.relative_to(ROOT)} ({size_mib:.2f} MiB{page_info})")
     return PDF_OUT

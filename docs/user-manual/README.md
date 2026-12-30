@@ -25,8 +25,8 @@
 ## 2.1 离线单文件审阅版（HTML & PDF）与可重复构建
 
 面向管理层、业务评审与离线传阅，全册 9 篇文档与 85 张实机交互截图可通过仓库内置脚本一键编译为独立单文件审阅版（输出至 `.gitignore` 忽略的本地 `dist/` 目录，不入 Git 仓库）：
-- **交互式离线单文件 HTML（带侧边目录与打印样式）**：[`dist/FieldTwin-用户手册-审阅版.html`](dist/FieldTwin-用户手册-审阅版.html)
-- **A4 高清分页审阅版 PDF**：[`dist/FieldTwin-用户手册-审阅版.pdf`](dist/FieldTwin-用户手册-审阅版.pdf)
+- **交互式离线单文件 HTML（文首双栏可点击目录 + 侧边两级导航 + 返回目录锚点）**：[`dist/FieldTwin-用户手册-审阅版.html`](dist/FieldTwin-用户手册-审阅版.html)
+- **A4 高清分页审阅版 PDF（文首可点击跳转目录 + 原生 PDF 书签大纲 + 章节返回目录链接）**：[`dist/FieldTwin-用户手册-审阅版.pdf`](dist/FieldTwin-用户手册-审阅版.pdf)
 
 **可重复构建方式**（详细规范与避坑要点见 [`.agents/skills/build-user-manual/SKILL.md`](../../.agents/skills/build-user-manual/SKILL.md)）：
 - 构建脚本与样式源：[`scripts/build-user-manual.py`](../../scripts/build-user-manual.py)、[`scripts/manual-review.css`](../../scripts/manual-review.css)

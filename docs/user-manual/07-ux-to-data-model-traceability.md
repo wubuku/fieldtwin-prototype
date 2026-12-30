@@ -63,5 +63,5 @@
 
 - **TypeScript 静态检查**：`npm run typecheck` 通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **28 / 28 PASS**（零 LLM 依赖）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**85 张真实无头浏览器交互截图**（桌面端 70 张含 **17/17 全路由 100% 覆盖** 与 1 张北美英文双语验证图 + 移动端 15 张，覆盖全部 15 类主体、13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活健康基线/外协熔断双态、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、`INCREMENTAL` 与 `min_units` 双门控、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决与 OPS 默认零权限/提权双态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**87 张真实无头浏览器交互截图**（桌面端 70 张含 **17/17 全路由 100% 覆盖** 与北美英文双语验证图 + 移动端 17 张含 **移动端 EN 双语** 与 **新建离线草稿 `OF-2026-023` 入队闭环**，覆盖全部 15 类主体、13 大确定性异常/升级路径、AI 代做抽屉 **5/5 铁律全态**、P2 宽限期三态、P4 BOM 收件箱批准/驳回双态、P8 追偿 3 动作全态含脱敏 ZIP 导出、P9 连接器探活健康基线/外协熔断双态、`/rebates` 实时 Schema `v1.1.0` 规则 JSON 审计面板、AGT `PENDING_REVIEW / VERIFIED / HUMAN_OVERRIDDEN` 三态、`INCREMENTAL` 与 `min_units` 双门控、大客户直采 Carve-out、自持租赁池启保、ERP 发件箱幂等重试、小时表 409 冲突在线/离线双态裁决与 OPS 默认零权限/提权双态）已全部嵌入本手册并通过 0 断链、0 孤立资源校验。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

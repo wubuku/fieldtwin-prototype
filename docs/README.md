@@ -12,7 +12,7 @@
 | 查找本仓全部文档、PoC 与 3D 资产 | [文档索引](文档索引.md) |
 | 理解前后端分离 3D 包驱动 PoC 架构（`c8e2cc5`） | [Product Twin PoC README](drafts/product-twin-poc/README.md) |
 | 查找 BlueForce 4LTHB7+ 原始 PDF / 3D / BOM | [草稿与资产区导航](drafts/README.md) |
-| 查阅全角色中文用户手册（含 133 张双端真实截图、17/17 路由覆盖、55 项 UX→DDL 校验、82/82 全表映射及带可点击目录的 HTML/PDF 审阅版） | [用户手册总入口](user-manual/README.md) |
+| 查阅全角色中文用户手册（含 137 张双端真实截图、17/17 路由覆盖、58 项 UX→DDL 校验、82/82 全表映射及带可点击目录的 HTML/PDF 审阅版） | [用户手册总入口](user-manual/README.md) |
 | 从源码可重复重编译用户手册离线 HTML 与 A4 PDF 审阅版 | [手册构建技能](../.agents/skills/build-user-manual/SKILL.md) |
 | 查阅 PostgreSQL DDL / OFBiz 模型 / Archify | [架构与领域模型总入口](./architecture/README.md) |
 | 查看原型转正式产品开发的工程化注意事项（研发/Agent 交接必读） | [生产落地注意事项](生产落地注意事项.md) |

@@ -38,6 +38,9 @@ FieldTwin 采用 **单租户隔离（`tenant_id`）× 组织与角色矩阵（RB
 ![FieldTwin 桌面端总览首页](./assets/21-desktop-home-overview.png)
 *图 1-1：桌面端总览首页（`/`），汇总展示渠道配额与返利进度、理赔待办队列、BOM 成熟度分布与快捷业务入口。*
 
+![桌面端总览首页交互式 3D 热点选件与底部语义绑定联动视图](./assets/136-desktop-home-3d-hotspot-semantic-rail.png)
+*图 1-1a：首页实时 Three.js 3D 爆炸图（`85%`）交互选件与语义绑定联动——点选热点 `#04 Kohler 柴油发动机总成` 实时呈现 `KOHLER 原厂穿透`、`SRT 4.5 HRS`、`PG_BYTEA` 网格绑定与双维质保时钟（`6.2/12.0 MOS`、`486.0/1,500 HRS`），并联动底部 `SemanticBindingRail` 切换至 `02 · 统一 Product 与可选 BOM (L0→L3)`（`ST-4420-12V (L3) · LH-750K (L0 直报)`）。*
+
 在桌面端右上角点击 **「切换主体视角（三层 / 15）」** 下拉面板，可随时在不同主体之间切换体验对应的工作台与权限边界：
 
 ![桌面端三层 15 类主体视角切换器展开态](./assets/115-desktop-role-switcher-15-personas.png)

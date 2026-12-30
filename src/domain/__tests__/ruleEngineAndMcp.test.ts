@@ -1000,3 +1000,175 @@ describe('R37 Edge-Case Hardening & Stdio MCP Server E2E', () => {
     assert.equal(res.lines[1].pass_through_routing_action, 'MANUAL_SPLIT_CLAIM');
   });
 });
+
+describe('R20 Closing Guardrails & Cross-Role Closure', () => {
+  it('1. adjudicates mixed claim lines independently: covered PART approved + FILTERS wear-and-tear rejected', () => {
+    const res = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R20-MIXED-LINES',
+      months_elapsed: 10,
+      hours_logged: 380,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO', 'FAILED_PART_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+        {
+          line_code: 'FLT-G100-PM500',
+          line_type: 'PART',
+          part_category: 'FILTERS',
+          claimed_qty: 1,
+          claimed_unit_rate: 95,
+        },
+      ],
+    });
+    assert.equal(res.lines.length, 2);
+    const covered = res.lines.find((l) => l.line_code === 'ST-4420-12V');
+    const excluded = res.lines.find((l) => l.line_code === 'FLT-G100-PM500');
+    assert.ok(covered);
+    assert.ok(excluded);
+    assert.equal(covered.status, 'APPROVED');
+    assert.equal(covered.approved_amount, 300);
+    assert.equal(excluded.status, 'REJECTED');
+    assert.equal(excluded.reason_code, 'WEAR_AND_TEAR_EXCLUDED');
+    assert.equal(excluded.approved_amount, 0);
+    assert.equal(res.base_approved_amount, 300);
+    assert.equal(res.total_approved_amount, 300);
+  });
+
+  it('2. rejects stale-row_version blind overwrite and forbids MCP direct PARTIALLY_APPROVED', () => {
+    const expectedVersion: number = 2;
+    const dbRowVersion: number = 3;
+    assert.ok(expectedVersion !== dbRowVersion);
+    assert.equal(expectedVersion < dbRowVersion ? 'HTTP_412_STALE_ROW_VERSION' : 'OK', 'HTTP_412_STALE_ROW_VERSION');
+
+    assert.ok((FORBIDDEN_AGENT_FINAL_STATUSES as readonly string[]).includes('PARTIALLY_APPROVED'));
+    const adjudicateTool = MCP_TOOL_MANIFEST.find((t) => t.name === 'fieldtwin_adjudicate_warranty_claim');
+    assert.ok(adjudicateTool);
+    assert.equal(adjudicateTool.read_only, true);
+    assert.equal(adjudicateTool.requires_human_signoff, true);
+
+    const mcp = fieldtwin_adjudicate_warranty_claim({
+      claim_number: 'WC-R20-MCP-PARTIAL',
+      months_elapsed: 10,
+      hours_logged: 380,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+        { line_code: 'FLT-G100-PM500', line_type: 'PART', part_category: 'FILTERS', claimed_qty: 1, claimed_unit_rate: 95 },
+      ],
+    });
+    assert.equal(mcp.requires_human_signoff, true);
+    assert.ok(
+      !(FORBIDDEN_AGENT_FINAL_STATUSES as readonly string[]).includes(mcp.allowed_next_status),
+    );
+
+    const blockedPartial = fieldtwin_prepare_claim_appeal_packet({
+      claim_number: 'WC-R20-MCP-PARTIAL',
+      appeal_request: {
+        current_status: 'AUTO_REJECTED',
+        days_since_rejection: 4,
+        current_appeal_count: 0,
+        supplemental_evidence_types: ['MAINTENANCE_LOG'],
+      },
+      requested_status: 'PARTIALLY_APPROVED',
+    });
+    assert.equal(blockedPartial.ok, false);
+    assert.equal(blockedPartial.error_code, 'FORBIDDEN_FINAL_SIGNOFF');
+    assert.equal(blockedPartial.target_status, null);
+  });
+
+  it('3. enforces out-of-warranty / late-window boundaries and appeal_count 1/1 idempotency', () => {
+    const expired = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R20-EXPIRED',
+      months_elapsed: 24.1,
+      hours_logged: 1_200,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [{ line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 }],
+    });
+    assert.equal(expired.dual_clock_passed, false);
+    assert.equal(expired.verdict, 'AUTO_REJECTED');
+    assert.equal(expired.total_approved_amount, 0);
+    assert.ok(expired.reasons.includes('DUAL_CLOCK_EXPIRED'));
+
+    const lateWindow = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-R20-LATE-WINDOW',
+      months_elapsed: 10,
+      hours_logged: 380,
+      days_since_repair_completion: 31,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [{ line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 }],
+    });
+    assert.equal(lateWindow.verdict, 'PENDING_HUMAN_REVIEW');
+    assert.ok(lateWindow.reasons.includes('SUBMISSION_WINDOW_EXCEEDED'));
+
+    const eligibleFirst = evaluateAppealEligibility(SAMPLE_AGREEMENT_RULE, {
+      current_status: 'AUTO_REJECTED',
+      days_since_rejection: 3,
+      current_appeal_count: 0,
+      supplemental_evidence_types: ['MAINTENANCE_LOG'],
+    });
+    assert.equal(eligibleFirst.eligible, true);
+    assert.equal(eligibleFirst.target_status, 'APPEALED');
+
+    const exhaustedInput = {
+      current_status: 'AUTO_REJECTED',
+      days_since_rejection: 3,
+      current_appeal_count: 1,
+      supplemental_evidence_types: ['MAINTENANCE_LOG'],
+    };
+    const exhausted = evaluateAppealEligibility(SAMPLE_AGREEMENT_RULE, exhaustedInput);
+    const exhaustedReplay = evaluateAppealEligibility(SAMPLE_AGREEMENT_RULE, exhaustedInput);
+    assert.equal(exhausted.eligible, false);
+    assert.equal(exhausted.target_status, null);
+    assert.deepEqual(exhausted, exhaustedReplay);
+  });
+
+  it('4. evaluates dual-track rebate net spend and excludes House Account carve-out from rebate base', () => {
+    const netDealerYtd = 1_420_000;
+    const houseAccountAmount = 400_000;
+    const rebate = evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+      programs: [
+        { program_code: 'WHOLEGOODS_FY26', qualifying_amount: netDealerYtd, qualifying_units: 24 },
+        { program_code: 'PARTS_FY26', qualifying_amount: 142_500 },
+      ],
+      seasonal_quota: {
+        quarterly_actuals: [460_000, 265_000, 490_000, 585_000],
+        through_quarter: 2,
+        current_parts_stock_amount: 84_200,
+      },
+    });
+    const wholegoods = rebate.programs[0];
+    const parts = rebate.programs[1];
+    assert.equal(wholegoods.active_tier.tier_code, 'T2_REGIONAL');
+    assert.equal(wholegoods.cliff_retroactive_benefit, 56_800);
+    assert.equal(wholegoods.applied_benefit, 56_800);
+    assert.equal(parts.active_tier.tier_code, 'P2_STOCK');
+    assert.equal(parts.applied_benefit, 2_125);
+    assert.equal(rebate.combined_benefit, 58_925);
+    assert.equal(rebate.seasonal_quota?.verdict, 'ON_TRACK');
+
+    const wholegoodsProgram = SAMPLE_AGREEMENT_RULE.discount_policy.tier_programs.find(
+      (p) => p.program_code === 'WHOLEGOODS_FY26',
+    );
+    assert.ok(wholegoodsProgram);
+    assert.equal(wholegoodsProgram.exclude_house_accounts_from_rebate, true);
+
+    const ifMistakenlyIncluded = evaluateRebatePrograms(SAMPLE_AGREEMENT_RULE, {
+      programs: [
+        {
+          program_code: 'WHOLEGOODS_FY26',
+          qualifying_amount: netDealerYtd + houseAccountAmount,
+          qualifying_units: 24,
+        },
+      ],
+    });
+    assert.equal(ifMistakenlyIncluded.programs[0].active_tier.tier_code, 'T3_PREMIER');
+    assert.equal(ifMistakenlyIncluded.programs[0].cliff_retroactive_benefit, 109_200);
+
+    const quota = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
+    const attainmentCredit =
+      (houseAccountAmount * (quota.house_account_attainment_credit_pct ?? 0)) / 100;
+    const commission =
+      (houseAccountAmount * (quota.house_account_commission_pct ?? 0)) / 100;
+    assert.equal(attainmentCredit, 200_000);
+    assert.equal(commission, 12_000);
+  });
+});

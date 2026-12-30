@@ -1521,11 +1521,20 @@ const App: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-3 font-mono text-[11px]">
+                <div className="grid grid-cols-[1.7fr_1fr_0.85fr] gap-2 pt-3 font-mono text-[11px]">
                   <div>
-                    <span className="font-semibold text-orange-400">
-                      {pendingCount} {isZh ? '待同步' : 'Pending'}
-                    </span>
+                    {pendingCount === 0 ? (
+                      <span
+                        data-testid="queue-zero-synced-badge"
+                        className="whitespace-nowrap font-semibold text-emerald-300"
+                      >
+                        {isZh ? '0 待同步 · 全部已同步' : '0 Pending · All Synced'}
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-orange-400">
+                        {pendingCount} {isZh ? '待同步' : 'Pending'}
+                      </span>
+                    )}
                   </div>
                   <div className="border-x border-zinc-800 text-center text-zinc-200 tabular-nums">
                     {pendingSizeMb.toFixed(1)} MB

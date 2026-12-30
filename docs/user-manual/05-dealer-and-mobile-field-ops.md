@@ -44,6 +44,11 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 经销商门户在 15 天窗口内合法发起首次申诉 APPEALED](./assets/116-desktop-p5-15d-appeal-filed.png)
 *图 5-1f：P5 合法申诉 Happy Path——点击「发起 15 天申诉 (#WC-0874)」后，状态由 `REJECTED` 合法跃迁为 `APPEALED (1/1)`，只追加上传 `CLAIM_APPEAL_EVIDENCE` 暴雪封路通讯中断证明并自动推入 P10 仲裁队列。*
 
+- **PostgreSQL `BYTEA` 50 MiB 单对象硬上限拦截（`HTTP 413 PAYLOAD_TOO_LARGE` Exception Path）**：FieldTwin 严守零 S3 的 PostgreSQL-First 二进制存储架构（`data_resource_blobs`）。当经销商尝试上传超限原始 4K 井场视频（`pad14_4k_raw.mp4 · 68.4 MiB > 50 MiB`）时，门户立即返回红色 **`HTTP 413 PAYLOAD_TOO_LARGE`** 拦截，并自动提示走关键帧抽帧压缩与 `SHA256` 去重存储（`KEYFRAME_EXTRACT + SHA256_DEDUP`），保障数据库吞吐与存储可控。
+
+![P5 经销商门户上传 68.4 MiB 视频触发 PostgreSQL data_resource_blobs 50 MiB 上限 413 拦截](./assets/134-desktop-p5-blob-50mb-cap-blocked.png)
+*图 5-1g：P5 存储边界异常态——展示 `68.4 MiB > PG BYTEA single-object limit 50 MiB` 触发 `HTTP 413 PAYLOAD_TOO_LARGE` 硬拦截与 `KEYFRAME_EXTRACT + SHA256_DEDUP` 降载指引（严守零 S3 架构）。*
+
 ### 5.1.2 P7 经销商总经理：Q4 返利悬崖快速补货测算
 P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当前基线 / +2 台 / +4 台」** 一键补货模拟器验证 Q4 采购决策：
 - **基线态**：显示距第 3 档（`6.0%`）追溯悬崖仅差 `$80,000 CAD`（当前 YTD 净采购额 `$1.42M CAD`，进度 `94.7%`）。
@@ -169,6 +174,9 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P6 小时表 409 冲突裁决完成并转为绿色 SUBMITTED 终态](./assets/68-mobile-p6-conflict-resolved-submitted.png)
 *图 5-9b：在 `Wi-Fi` 在线态下确认裁决后，`OF-2026-018` 状态即时跃迁为绿色 `SUBMITTED / 已裁决同步`，顶部冲突计数归零（`0`），全程严守 `NO PRICING` 物理隔离。*
+
+![移动端 P6 Wi-Fi 全量同步与冲突裁决后的 0 待同步全部已同步清零态](./assets/137-mobile-p6-queue-all-synced-zero-pending.png)
+*图 5-9b2：移动端队列全清零终态——在 `Wi-Fi` 在线态下完成所有离线草稿同步并裁决 `OF-2026-018` 后，顶部状态栏切换为绿色 **`0 待同步 · 全部已同步 · 0.0 MB`** 与 `冲突 0`，全部 3 条队列记录均为绿色 `SUBMITTED`，严守 `NO PRICING` 隔离。*
 
 ![移动端 P6 离线态下完成小时表 409 冲突裁决并暂存为 DRAFT 就绪待传](./assets/74-mobile-p6-offline-conflict-queued-draft.png)
 *图 5-9c：在油田无网（`离线`）状态下完成裁决后，顶部冲突计数同样归零（`冲突 0`），但单据严格保持 `DRAFT / 就绪待传`（`已裁决·待联网上传`），绝不伪造已同步状态，待返回营地连上 Wi-Fi 后自动上行。*

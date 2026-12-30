@@ -1585,6 +1585,7 @@ export const DealerServiceView: React.FC = () => {
   const [rentalFleetTransferred, setRentalFleetTransferred] = React.useState(false);
   const [p5AppealGuard, setP5AppealGuard] = React.useState<'NONE' | 'APPEALED' | 'TAMPER_BLOCKED'>('NONE');
   const [resaleTransferred, setResaleTransferred] = React.useState(false);
+  const [blobCapBlocked, setBlobCapBlocked] = React.useState(false);
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -1707,6 +1708,17 @@ export const DealerServiceView: React.FC = () => {
                 ? isZh ? '撤销过户演示' : 'Reset Resale Transfer'
                 : isZh ? '模拟二手转售过户（终止质保）' : 'Simulate Resale Transfer (Void Warranty)'}
             </Button>
+            <Button
+              size="sm"
+              variant={blobCapBlocked ? 'primary' : 'secondary'}
+              onClick={() => setBlobCapBlocked((v) => !v)}
+              data-testid="p5-blob-cap-btn"
+            >
+              <UploadCloud className="h-3.5 w-3.5" />
+              {blobCapBlocked
+                ? isZh ? '撤销 50 MiB 拦截演示' : 'Reset 50 MiB Cap Demo'
+                : isZh ? '测试 50 MiB 附件上限拦截 (PG BYTEA)' : 'Test 50 MiB Blob Cap (PG BYTEA)'}
+            </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
               {isZh ? '查看工单 #WC-2026-0891 详情' : 'Inspect #WC-2026-0891'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1756,6 +1768,32 @@ export const DealerServiceView: React.FC = () => {
             </div>
             <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
               party_fixed_asset_assignments · PRTY_FXD_ASGN_RESALE · counterparty=Northern Basin Rentals · append-only audit
+            </div>
+          </div>
+        </div>
+      )}
+      {blobCapBlocked && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson"
+          data-testid="p5-blob-cap-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              {isZh ? 'PostgreSQL data_resource_blobs 50 MiB 单对象硬上限拦截' : 'PostgreSQL data_resource_blobs 50 MiB Single-Object Hard Cap Blocked'}
+            </span>
+            <Badge tone="crimson">HTTP 413 PAYLOAD_TOO_LARGE</Badge>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? '拦截经销商上传的 68.4 MiB 原始 4K 井场视频（超出 PostgreSQL data_resource_blobs 单对象 50 MiB 硬上限），已自动提示触发关键帧抽帧压缩与 SHA256 去重存储（严守零 S3 架构）。'
+              : 'Blocked 68.4 MiB raw 4K wellsite video upload (exceeds PostgreSQL data_resource_blobs 50 MiB single-object hard cap); auto-suggests keyframe extraction/compression and SHA256 dedup storage (zero-S3 architecture).'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] md:grid-cols-2">
+            <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
+              attempted_upload = pad14_4k_raw.mp4 · 68.4 MiB &gt; PG BYTEA single-object limit 50 MiB
+            </div>
+            <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
+              mitigation = KEYFRAME_EXTRACT + SHA256_DEDUP · data_resource_blobs (PG_BYTEA · ZERO S3)
             </div>
           </div>
         </div>
@@ -2828,6 +2866,7 @@ export const WarrantyDirectorView: React.FC = () => {
   const [decision, setDecision] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED_NEEDS_EVIDENCE'>('PENDING');
   const [selfApprovalBlocked, setSelfApprovalBlocked] = React.useState(false);
   const [appealVerdict, setAppealVerdict] = React.useState<'APPEALED' | 'UPHELD_REJECTED' | 'OVERTURNED_APPROVED'>('APPEALED');
+  const [recallEscalatedToP4, setRecallEscalatedToP4] = React.useState(false);
 
   return (
     <div>
@@ -2853,6 +2892,17 @@ export const WarrantyDirectorView: React.FC = () => {
                 ? isZh ? '恢复正常 P10 复核会话' : 'Restore P10 Session'
                 : isZh ? '测试 P1 自批越权拦截' : 'Test P1 Self-Sign Block'}
             </Button>
+            <Button
+              size="sm"
+              variant={recallEscalatedToP4 ? 'secondary' : 'amber'}
+              onClick={() => setRecallEscalatedToP4((v) => !v)}
+              data-testid="p10-recall-escalate-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {recallEscalatedToP4
+                ? isZh ? '撤销召回升级演示' : 'Reset Recall Escalation'
+                : isZh ? '质量波动升级推送 P4 召回 (FSB)' : 'Escalate Quality Spike to P4 Recall (FSB)'}
+            </Button>
             <Link to="/warranty" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
               {isZh ? '打开理赔工作台' : 'Open Claim Workbench'}
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -2868,6 +2918,34 @@ export const WarrantyDirectorView: React.FC = () => {
               : 'PostgreSQL CHECK violation (chk_override_four_eyes · SQLSTATE 23514 / HTTP 409): 1st approver elena.vance (P1) cannot co-sign own override.'}
           </span>
           <Badge tone="crimson">SQLSTATE 23514</Badge>
+        </div>
+      )}
+      {recallEscalatedToP4 && (
+        <div
+          className="mb-4 space-y-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-3 text-xs text-ink"
+          data-testid="p10-recall-escalation-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-amber-signal">
+                P10 → P4 · FSB-2026-014
+              </span>
+              <Badge tone="amber">RECALL ESCALATED TO P4</Badge>
+            </div>
+            <span className="font-mono text-[10px] text-slate-muted">
+              P10 → P4 → P5/P6
+            </span>
+          </div>
+          <p className="font-medium">
+            {isZh
+              ? 'KB-V3800-FR09（批次 LOT-KB-2026-Q3-088）近 90 天故障率达 14.2% > 5.0% 质量警戒线，已一键升级推送至 P4 售后工程发起批次召回通告 FSB-2026-014（覆盖 14 台受影响机组，形成 P10 → P4 → P5/P6 完整闭环）。'
+              : 'KB-V3800-FR09 (batch LOT-KB-2026-Q3-088) 90-day failure rate reached 14.2% > 5.0% quality threshold; escalated to P4 Service Engineering to issue recall FSB-2026-014 (14 affected units, closing the P10 → P4 → P5/P6 loop).'}
+          </p>
+          <div className="grid grid-cols-1 gap-2 font-mono text-[10px] md:grid-cols-3">
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-crimson">failure_rate_90d = 14.2% &gt; 5.0%</div>
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-ink">batch = LOT-KB-2026-Q3-088 · affected_units = 14</div>
+            <div className="rounded-[5px] border border-amber-signal/35 bg-paper px-2.5 py-1.5 text-moss">closed_loop = P10 → P4 → P5/P6</div>
+          </div>
         </div>
       )}
       <Card className="p-5">

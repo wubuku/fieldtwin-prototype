@@ -4,7 +4,7 @@
 - **类型**：多租户工业与油田设备经销资产孪生及自营双向贸易 SaaS（FieldTwin）双端原型 + 独立 3D 包驱动 PoC
 - **技术栈**：React 18 / Vite 6 / TypeScript 5.7 / Tailwind CSS 3 / 原生 Three.js `0.185.1`；独立 PoC 为零依赖 Node.js (`>= 18`) + 原生 Three.js `0.170.0`
 - **设计系统**：Industrial Swiss Edition（Warm Stone `#F5F4F0` / Graphite Rail `#141416` / Signal Amber `#C25E00`）
-- **状态**：**V6.0 基线**（`BlueForce` = 1 号种子总代租户、`MASTER_DISTRIBUTOR` / `DIRECT_OEM` / `DEALER_OPERATOR` 多租户、模块化 Core-4 + 4 品类预设、GPS 核心底座、平台原生双盲代理隔离、Phase D 自营双向贸易；**100 表 + 1 脱敏视图** = 84 核心 + 2 控制面 + 14 V6.0 `FORCE RLS` 表 + `v_oem_telemetry_sanitized`；**16 角色 / 20 桌面路由 / 4 移动角色**；`34/34 npm test`；`22/22 npm run test:ux-e2e`；10 章 187 图用户手册 HTML/PDF）
+- **状态**：**V6.0 基线**（`BlueForce` = 1 号种子总代租户、`MASTER_DISTRIBUTOR` / `DIRECT_OEM` / `DEALER_OPERATOR` 多租户、模块化 Core-4 + 4 品类预设、GPS 核心底座、平台原生双盲代理隔离、Phase D 自营双向贸易；**100 表 + 1 脱敏视图** = 84 核心 + 2 控制面 + 14 V6.0 `FORCE RLS` 表 + `v_oem_telemetry_sanitized`；**16 角色 / 20 桌面路由 / 4 移动角色**；`34/34 npm test`；`30/30 npm run test:ux-e2e`；10 章 225 图用户手册 HTML/PDF）
 
 ## 2. 文档索引（新人 / Agent 必读顺序）
 - [业务背景与系统分析（Big Picture）](docs/业务背景.md) — **首读**：需求原点 → V5.4 → V6.0 模块化/GPS/双盲隔离/双向贸易全景
@@ -13,13 +13,13 @@
 - [项目概览](docs/项目概览.md) — 双端架构、16 角色 20 路由、`TenantModuleBar` 与 100 表基线
 - [V6.0 架构演进规划](docs/architecture/44-v6-modular-agency-isolation-and-trade-evolution-plan.md) & [V6.0 增量 DDL](docs/architecture/04c-v6-modular-telemetry-agency-trade-ddl.sql)
 - [Archify 系统全景交互页](docs/architecture/archify/fieldtwin-big-picture.html) — V6.0 架构可视化全景
-- [全量文档索引](docs/文档索引.md) / [用户体验级 E2E 指南（22/22）](docs/UX_ACCEPTANCE_TEST.md) / [生产落地注意事项](docs/生产落地注意事项.md) / [缺口清单](docs/缺口清单.md)
+- [全量文档索引](docs/文档索引.md) / [用户体验级 E2E 指南（30/30）](docs/UX_ACCEPTANCE_TEST.md) / [生产落地注意事项](docs/生产落地注意事项.md) / [缺口清单](docs/缺口清单.md)
 - [用户手册离线版构建技能](.agents/skills/build-user-manual/SKILL.md) / [文档管理技能](.agents/skills/project-docs/SKILL.md)
 
 ## 3. 快速命令
 
 ```bash
-# 桌面端原型、规则引擎单测（34/34）与双端 UX E2E（22/22）
+# 桌面端原型、规则引擎单测（34/34）与双端 UX E2E（30/30）
 npm run typecheck && npm test && npm run build
 npm run test:ux-e2e
 npm run mcp:server   # 零依赖 Stdio JSON-RPC 2.0 MCP Server

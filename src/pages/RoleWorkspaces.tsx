@@ -73,6 +73,7 @@ const PageHeader: React.FC<{
 export const ChannelManagerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, setTenantId, modules } = useTenantModule();
   const [agreementState, setAgreementState] = React.useState<'DRAFT' | 'PROVENANCE_VERIFIED' | 'ACTIVE'>('DRAFT');
   const [cureStarted, setCureStarted] = React.useState(false);
   const [cureOutcome, setCureOutcome] = React.useState<'PENDING' | 'BUY_UP' | 'REVOKE'>('PENDING');
@@ -211,13 +212,45 @@ export const ChannelManagerView: React.FC = () => {
                 ? isZh ? '收起协议终止交接演练' : 'Hide Termination Handoff'
                 : isZh ? '发起经销商协议终止与设备交接' : 'Dealer Termination & Fleet Handoff'}
             </Button>
-            <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-              {isZh ? '打开 经销商A 返利推演' : 'Open Dealer A Simulator'}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            {modules.rebateQuota ? (
+              <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+                {isZh ? '打开 经销商A 返利推演' : 'Open Dealer A Simulator'}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <Badge tone="amber" data-testid="p2-rebates-disabled-badge">
+                {isZh ? '返利配额模块未开通 (rebateQuota=false)' : 'Rebate & Quota Module Disabled'}
+              </Badge>
+            )}
           </div>
         }
       />
+      {tenant.businessMode === 'DEALER_OPERATOR' && (
+        <div
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-amber-signal/45 bg-amber-tint/45 px-4 py-3 text-xs text-ink"
+          data-testid="p2-dealer-operator-notice"
+        >
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-amber-signal">DEALER_OPERATOR · SELF-USE MODE</span>
+              <Badge tone="amber">{isZh ? '无下级经销渠道 · 仅管理自有在管设备池' : 'No Downstream Dealer Network'}</Badge>
+            </div>
+            <p className="text-xs text-slate-muted">
+              {isZh
+                ? `当前租户「${tenant.nameZh}」为独立租赁商自用模式（DEALER_OPERATOR），不签发下级独家经销协议与返利配额；下方区域协议演示数据仅作总代模式参考。`
+                : `Current tenant "${tenant.nameEn}" runs in DEALER_OPERATOR self-use mode with no downstream dealer network or rebate quotas; switch to a Master Distributor tenant to manage channel exclusivity.`}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => setTenantId('blueforce')}
+            data-testid="p2-switch-master-dist-btn"
+          >
+            {isZh ? '切换至 BlueForce 总代视角' : 'Switch to BlueForce Master Dist.'}
+          </Button>
+        </div>
+      )}
       {geoConflictBlocked && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson">
           <span className="font-medium">
@@ -2144,8 +2177,8 @@ export const EngineeringBomView: React.FC = () => {
             </div>
             <p className="mt-3 text-xs text-slate-muted">
               {isZh
-                ? '提示：2025 批次切换为 Perkins 发动机时，无需复制整机目录，仅对 原厂B 边写入 thru_date 并新增 Perkins 的 from_date 生效区间即可。'
-                : 'Note: Switching 2025 units to Perkins requires only setting thru_date on the OEM B ProductAssoc edge and opening a new Perkins from_date window.'}
+                ? '提示：2025 批次切换为 原厂E 发动机时，无需复制整机目录，仅对 原厂B 边写入 thru_date 并新增 原厂E 的 from_date 生效区间即可。'
+                : 'Note: Switching 2025 units to OEM E requires only setting thru_date on the OEM B ProductAssoc edge and opening a new OEM E from_date window.'}
             </p>
           </Card>
 
@@ -3347,6 +3380,7 @@ export const FieldTechMobileView: React.FC = () => {
 export const DealerExecView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, modules, maskingPolicy } = useTenantModule();
   const [extraUnits, setExtraUnits] = React.useState<0 | 2 | 4>(0);
   const [renewalReviewOpen, setRenewalReviewOpen] = React.useState(false);
   const [renewalStatus, setRenewalStatus] = React.useState<'PENDING_DEALER_REVIEW' | 'DEALER_COUNTERSIGNED' | 'AMENDMENT_REQUESTED'>('PENDING_DEALER_REVIEW');
@@ -3388,13 +3422,32 @@ export const DealerExecView: React.FC = () => {
                 ? isZh ? '收起 FY27 续约审阅' : 'Hide FY27 Renewal Review'
                 : isZh ? '审阅 FY27 续约与毛利测算' : 'Review FY27 Renewal & Margin'}
             </Button>
-            <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
-              {isZh ? '打开 Q4 补单返利模拟器' : 'Open Q4 Restock Simulator'}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            {modules.rebateQuota ? (
+              <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] bg-rail px-3 text-xs font-medium text-white transition-colors hover:bg-ink">
+                {isZh ? '打开 Q4 补单返利模拟器' : 'Open Q4 Restock Simulator'}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <Badge tone="amber" data-testid="p7-rebates-disabled-badge">
+                {isZh ? '返利配额模块未开通 (rebateQuota=false)' : 'Rebate Module Disabled'}
+              </Badge>
+            )}
           </div>
         }
       />
+      {maskingPolicy.maskUpstreamToDownstream && (
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-cobalt/35 bg-cobalt-bg/40 px-4 py-2.5 text-xs text-ink"
+          data-testid="p7-double-blind-banner"
+        >
+          <span>
+            {isZh
+              ? `双盲代理隔离生效（maskUpstreamToDownstream=true）：本门户唯一供货与结算方为 ${tenant.nameZh}，上游整机厂与配套原厂身份已全程屏蔽。`
+              : `Double-Blind Agency Isolation Active (maskUpstreamToDownstream=true): ${tenant.nameEn} is your sole supplier & settlement counterparty; upstream factory identities are masked.`}
+          </span>
+          <Badge tone="rail">AGENCY_ISOLATION · SOLE SUPPLIER</Badge>
+        </div>
+      )}
       {renewalReviewOpen && (
         <div
           className="mb-5 space-y-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/45 px-4 py-3 text-xs text-ink"
@@ -3462,9 +3515,13 @@ export const DealerExecView: React.FC = () => {
               </Badge>
             </div>
             <p className="mt-1 text-xs text-slate-muted">
-              {isZh
-                ? '收到 OEM 批次召回通告：经销商A 在管设备池中共有 14 台受影响机组（原厂B 燃油导轨批次缺陷），其中 3 台已超保机组仍按 recall_bypass_warranty_expiry=true 纳入免费整改。'
-                : 'OEM recall bulletin received: 14 affected units in Dealer A in-custody equipment pool (OEM B fuel rail lot defect), including 3 out-of-warranty units still covered via recall_bypass_warranty_expiry=true.'}
+              {maskingPolicy.maskUpstreamToDownstream
+                ? isZh
+                  ? `收到供货方（${tenant.nameZh}）批次召回通告：经销商A 在管设备池中共有 14 台受影响机组（${tenant.nameZh} 授权燃油导轨配套总成批次缺陷，上游配套厂已脱敏），其中 3 台已超保机组仍按 recall_bypass_warranty_expiry=true 纳入免费整改。`
+                  : `Supplier (${tenant.nameEn}) recall bulletin received: 14 affected units in Dealer A in-custody equipment pool (${tenant.nameEn} authorized fuel rail assembly lot defect; upstream factory masked), including 3 out-of-warranty units still covered via recall_bypass_warranty_expiry=true.`
+                : isZh
+                  ? '收到 OEM 批次召回通告：经销商A 在管设备池中共有 14 台受影响机组（原厂B 燃油导轨批次缺陷），其中 3 台已超保机组仍按 recall_bypass_warranty_expiry=true 纳入免费整改。'
+                  : 'OEM recall bulletin received: 14 affected units in Dealer A in-custody equipment pool (OEM B fuel rail lot defect), including 3 out-of-warranty units still covered via recall_bypass_warranty_expiry=true.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -5314,6 +5371,7 @@ export const RmaInspectorView: React.FC = () => {
 export const DealerFinancePartsView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, modules, maskingPolicy } = useTenantModule();
   const [simulateShortfall, setSimulateShortfall] = React.useState(false);
   const [reconciledMemos, setReconciledMemos] = React.useState(false);
   const [transferPosted, setTransferPosted] = React.useState(false);
@@ -5352,7 +5410,9 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'KB-V3800-FR09',
-      name: isZh ? '原厂B V3800 高压燃油导轨' : 'OEM B V3800 High-Pressure Fuel Rail',
+      name: maskingPolicy.maskUpstreamToDownstream
+        ? isZh ? `${tenant.nameZh} 授权 V3800 高压燃油导轨` : `${tenant.nameEn} Authorized V3800 High-Pressure Fuel Rail`
+        : isZh ? '原厂B V3800 高压燃油导轨' : 'OEM B V3800 High-Pressure Fuel Rail',
       facility: 'FAC-AB-REDDEER-14',
       locationSeqId: 'B02-S01-L02',
       lotCode: 'LOT-2026-KB09',
@@ -5365,7 +5425,9 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'STM-AVR-MX341',
-      name: isZh ? '原厂C MX341 自动调压器' : 'OEM C MX341 Automatic Voltage Regulator',
+      name: maskingPolicy.maskUpstreamToDownstream
+        ? isZh ? `${tenant.nameZh} 授权 MX341 自动调压器` : `${tenant.nameEn} Authorized MX341 Automatic Voltage Regulator`
+        : isZh ? '原厂C MX341 自动调压器' : 'OEM C MX341 Automatic Voltage Regulator',
       facility: 'FAC-AB-CALGARY-YARD',
       locationSeqId: 'A03-S01-L01',
       lotCode: 'LOT-2026-MX34',
@@ -5457,13 +5519,32 @@ export const DealerFinancePartsView: React.FC = () => {
                 ? isZh ? '收起库存变动审计账' : 'Hide Inventory Audit Ledger'
                 : isZh ? '查看库存变动审计账 (inventory_item_details)' : 'View Inventory Item Details Ledger'}
             </Button>
-            <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-              {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            {modules.rebateQuota ? (
+              <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
+                {isZh ? '查看返利与配额台账' : 'Open Rebate & Quota Ledger'}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <Badge tone="amber" data-testid="p12-rebates-disabled-badge">
+                {isZh ? '返利配额模块未开通 (rebateQuota=false)' : 'Rebate Module Disabled'}
+              </Badge>
+            )}
           </div>
         }
       />
+      {maskingPolicy.maskUpstreamToDownstream && (
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-cobalt/35 bg-cobalt-bg/40 px-4 py-2.5 text-xs text-ink"
+          data-testid="p12-double-blind-banner"
+        >
+          <span>
+            {isZh
+              ? `双盲代理隔离生效（maskUpstreamToDownstream=true）：备件目录与应收贷项仅展示唯一供货方 ${tenant.nameZh} 授权料号，上游配套原厂名称已自动脱敏。`
+              : `Double-Blind Agency Isolation Active (maskUpstreamToDownstream=true): Parts catalog & credit memos show only ${tenant.nameEn} authorized assemblies; upstream component OEMs are masked.`}
+          </span>
+          <Badge tone="rail">AGENCY_ISOLATION · MASKED CATALOG</Badge>
+        </div>
+      )}
       <Card
         className={cn(
           'mb-4 p-4',

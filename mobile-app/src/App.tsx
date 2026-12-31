@@ -1843,7 +1843,58 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {tab === 'twin' && !asset.has3DModel && (
+          {tab === 'twin' && mobileProductLine === 'tire' && (
+            <div className="space-y-3.5" data-testid="mobile-tire-3d-disabled-fallback">
+              <section className="space-y-2.5 rounded-[12px] border border-amber-signal/40 bg-amber-tint/30 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-signal">
+                    parts3dTwin=false · NO GPS · NO PRICING
+                  </span>
+                  <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                    TIRE_MINIMAL
+                  </span>
+                </div>
+                <h2 className="font-display text-base font-semibold text-ink">
+                  {isZh ? '2D 轮胎结构与 DOT / 花纹核验模式' : '2D Tire Spec & DOT / Tread Inspection Mode'}
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-muted">
+                  {isZh
+                    ? '当前产品线为「轮胎极简（无电）」，3D 备件数字孪生（parts3dTwin）与 GPS 遥测模块均已关闭。系统自动跳过 WebGL 3D 渲染以节省现场电量与离线缓存，请直接核验胎侧 DOT 周号、花纹残余深度与受损区域。'
+                    : 'Current product line is Tire Minimal (non-powered) with parts3dTwin=false and gpsTelematics=false. WebGL 3D rendering is skipped to save battery/offline storage; verify DOT week code, tread depth, and damage zone directly.'}
+                </p>
+                <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                  <div className="rounded-[8px] border border-hairline bg-paper p-2.5">
+                    <div className="font-mono text-[10px] text-slate-muted">{isZh ? '序列号 / DOT' : 'Serial / DOT'}</div>
+                    <div className="mt-0.5 font-mono font-semibold text-ink">DOT-BF26-3425</div>
+                  </div>
+                  <div className="rounded-[8px] border border-hairline bg-paper p-2.5">
+                    <div className="font-mono text-[10px] text-slate-muted">{isZh ? '规格型号' : 'Tire Spec'}</div>
+                    <div className="mt-0.5 font-mono font-semibold text-ink">11R22.5 · 16PR</div>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab('capture')}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[8px] bg-rail text-xs font-semibold text-white"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    {isZh ? '返回 DOT / 花纹离线采集页' : 'Return to DOT / Tread Capture'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileProductLine('light_tower')}
+                    data-testid="mobile-switch-light-tower-btn"
+                    className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] border border-hairline bg-paper text-xs font-medium text-ink"
+                  >
+                    {isZh ? '切换回灯塔（含 3D 孪生与 GPS）' : 'Switch to Light Tower (3D + GPS)'}
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {tab === 'twin' && mobileProductLine !== 'tire' && !asset.has3DModel && (
             <div className="space-y-3.5">
               <section className="space-y-2.5 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">
@@ -1913,7 +1964,7 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {tab === 'twin' && asset.has3DModel && (
+          {tab === 'twin' && mobileProductLine !== 'tire' && asset.has3DModel && (
             <div className="space-y-3.5">
               {/* Native Three.js 3D Exploded Viewer (BF-4LTHB7P) or Static Cutaway (G100-T4F) */}
               {asset.hasLiveGlb ? (

@@ -180,7 +180,7 @@ export const MOBILE_ASSETS: readonly MobileAsset[] = [
     hoursMax: 2000,
     inWarranty: true,
     workEffortId: 'WE-2026-0912',
-    engineOem: 'Perkins 404J-E22TA',
+    engineOem: 'OEM E 404J-E22TA',
     engineSn: 'PK-404-778321',
   },
 ];

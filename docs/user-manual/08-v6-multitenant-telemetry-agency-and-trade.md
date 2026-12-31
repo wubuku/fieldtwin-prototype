@@ -234,3 +234,27 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![OPS 平台治理平面 V6.0 四租户开通与双盲策略矩阵](./assets/206-v6-ops-four-tenant-provisioning-matrix.png)
 *图 8-27：OPS 控制台新增 V6.0 四租户 SaaS 开通与双盲策略矩阵（纯控制面元数据，零业务明细与零价格暴露）。*
+
+---
+
+## 8.8 渠道自用守卫、下游双盲收口（P7/P12）与移动端无电 3D 降级
+
+为确保多租户商业模式与双盲隔离在每一个角色工作台和移动端标签页中均无死角落地，平台在 P2、P7、P12 与移动端 3D 标签页补齐了最后四处关键防线：
+
+1. **P2 渠道治理的 `DEALER_OPERATOR` 自用模式守卫（`/role/channel`）**：当租户切换为「独立租赁商C（自用）」模式时，P2 顶栏立即展示 `DEALER_OPERATOR · SELF-USE MODE` 提示卡片，明确该租户无下级经销渠道且返利配额模块未开通（`rebateQuota = false`），并提供一键切回 BlueForce 总代视角的快捷按钮。
+
+![P2 渠道治理在独立租赁商自用模式下的守卫与返利禁用态](./assets/207-v6-p2-dealer-operator-self-use-guard.png)
+*图 8-28：独立租赁商C（自用）租户下，P2 自动弹出 DEALER_OPERATOR 自用守卫并屏蔽返利模拟入口。*
+
+2. **P7 经销商老板与 P12 备件财务双盲脱敏及返利模块守卫（`/role/dealer-exec` & `/role/dealer-finance`）**：在总代双盲隔离（`maskUpstreamToDownstream = true`）下，P7 与 P12 顶部均宣告总代为唯一供货与结算方；P7 召回通告中的上游配套厂名称与 P12 备件目录中的「原厂B / 原厂C」名称均自动脱敏为「BlueForce 授权配套总成」，同时在 `rebateQuota = false` 预设下自动将 `/rebates` 跳转收敛为模块未开通标识。
+
+![P7 经销商老板门户双盲唯一供货方横幅、召回脱敏与返利守卫](./assets/208-v6-p7-downstream-double-blind-and-no-rebate.png)
+*图 8-29：P7 门户启用下游双盲脱敏（屏蔽原厂B）并在 rebateQuota=false 下锁定返利入口。*
+
+![P12 经销商备件与财务门户双盲目录脱敏与返利模块守卫](./assets/209-v6-p12-parts-double-blind-and-no-rebate.png)
+*图 8-30：P12 备件库存与财务对账台自动脱敏原厂B/原厂C 名称，仅呈现 BlueForce 授权料号与返利未开通标识。*
+
+3. **移动端轮胎无电模式的 3D 标签页 2D 回退（`parts3dTwin = false`）**：当移动端切换至「轮胎极简（无电）」产品线后，点击底部「3D 备件」标签页不再加载灯塔 WebGL 3D 画布，而是切换为 **2D 轮胎结构与 DOT / 花纹核验回退视图**（零 `<canvas>`、严格 `NO PRICING`），并支持一键切回灯塔 3D+GPS 模式。
+
+![移动端轮胎无电模式点击 3D 标签页的 2D DOT 核验回退视图](./assets/210-mobile-v6-tire-3d-disabled-fallback.png)
+*图 8-31：移动端在轮胎无电模式下进入 3D 标签页，自动降级为 2D DOT/花纹核验视图（零 WebGL 画布、零价格）。*

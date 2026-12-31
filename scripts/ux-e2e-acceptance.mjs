@@ -144,7 +144,7 @@ async function checkNoOverflow(page) {
   return Math.max(0, diff);
 }
 
-const FORBIDDEN_BRAND_REGEX = /久保田|ComAp|Leroy-Somer|Kohler|PowerHaus|Kubota|Suncor|斯坦福|Denso/i;
+const FORBIDDEN_BRAND_REGEX = /久保田|ComAp|Leroy-Somer|Kohler|PowerHaus|Kubota|Suncor|斯坦福|Denso|Perkins/i;
 async function assertNoRealBrandLeaks(page, label) {
   const text = await page.evaluate(() => document.body.innerText || '');
   const match = text.match(FORBIDDEN_BRAND_REGEX);
@@ -1112,6 +1112,53 @@ async function main() {
       };
     });
 
+    await runCheck('D20', 'V6.0 Round 34 P2 Dealer-Operator Guard, P7/P12 Downstream Double-Blind Masking & rebateQuota=false Guards', async () => {
+      // 1. Switch to DEALER_OPERATOR (独立租赁商C) & P2 -> assert self-use notice + rebateQuota=false badge (207)
+      await dPage.getByTestId('tenant-switch-dealer_operator').click();
+      await dPage.waitForTimeout(200);
+      await switchDesktopPersona(dPage, 'P2');
+      await dPage.getByTestId('p2-dealer-operator-notice').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p2-rebates-disabled-badge').waitFor({ state: 'visible', timeout: 5000 });
+      await assertNoRealBrandLeaks(dPage, 'D20 P2 Dealer-Operator Guard');
+      await saveManualShot(dPage, '207-v6-p2-dealer-operator-self-use-guard.png');
+
+      // 2. Click 1-click switch back to BlueForce, apply light_tower_mvp (rebateQuota=false, maskUpstreamToDownstream=true), switch to P7 (208)
+      await dPage.getByTestId('p2-switch-master-dist-btn').click();
+      await dPage.waitForTimeout(200);
+      await dPage.getByTestId('preset-btn-light_tower_mvp').click();
+      await dPage.waitForTimeout(200);
+      await switchDesktopPersona(dPage, 'P7');
+      await dPage.getByTestId('p7-double-blind-banner').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p7-rebates-disabled-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const p7Text = await dPage.evaluate(() => document.body.innerText || '');
+      if (/原厂B|OEM B/i.test(p7Text)) {
+        throw new Error('D20 P7 leaked upstream OEM B identity while maskUpstreamToDownstream=true');
+      }
+      await assertNoRealBrandLeaks(dPage, 'D20 P7 Double-Blind');
+      await saveManualShot(dPage, '208-v6-p7-downstream-double-blind-and-no-rebate.png');
+
+      // 3. Switch to P12 -> assert double-blind banner, rebateQuota=false badge & zero OEM B/OEM C leak (209)
+      await switchDesktopPersona(dPage, 'P12');
+      await dPage.getByTestId('p12-double-blind-banner').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p12-rebates-disabled-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const p12Text = await dPage.evaluate(() => document.body.innerText || '');
+      if (/原厂B|原厂C|OEM B|OEM C/i.test(p12Text)) {
+        throw new Error('D20 P12 leaked upstream OEM B/C identity while maskUpstreamToDownstream=true');
+      }
+      await assertNoRealBrandLeaks(dPage, 'D20 P12 Double-Blind');
+      await saveManualShot(dPage, '209-v6-p12-parts-double-blind-and-no-rebate.png');
+
+      // Restore default BlueForce + full_enterprise cleanly
+      await dPage.getByTestId('tenant-switch-blueforce').click();
+      await dPage.getByTestId('preset-btn-full_enterprise').click();
+      await dPage.waitForTimeout(200);
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: 'P2 DEALER_OPERATOR self-use guard, P7/P12 downstream double-blind masking & rebateQuota=false guards verified (207-209)',
+        overflowPx,
+      };
+    });
+
     await dCtx.close();
 
     // =========================================================================
@@ -1557,7 +1604,21 @@ async function main() {
       await checkNoPricing(mPage, 'Mobile V6.0 Tire DOT Capture');
       await assertNoRealBrandLeaks(mPage, 'M05 Mobile Tire Capture');
       await saveManualShot(mPage, '197-mobile-v6-tire-dot-tread-capture.png');
-      return { details: 'Mobile V6.0 Tire DOT/tread capture (GPS hidden), OEM redaction & strict NO PRICING verified (187, 197)', overflowPx };
+
+      // Round 34: Tap 3D Twin tab under Tire Minimal mode -> assert 2D DOT fallback (parts3dTwin=false) & zero WebGL canvas
+      await mPage.locator('nav button').nth(1).tap();
+      await mPage.waitForTimeout(250);
+      await mPage.getByTestId('mobile-tire-3d-disabled-fallback').waitFor({ state: 'visible', timeout: 5000 });
+      const tireCanvasCount = await mPage.locator('canvas').count();
+      if (tireCanvasCount !== 0) {
+        throw new Error(`Mobile Tire 3D tab must skip WebGL canvas when parts3dTwin=false, found canvas=${tireCanvasCount}`);
+      }
+      await checkNoPricing(mPage, 'Mobile V6.0 Tire 3D Fallback');
+      await assertNoRealBrandLeaks(mPage, 'M05 Mobile Tire 3D Fallback');
+      await saveManualShot(mPage, '210-mobile-v6-tire-3d-disabled-fallback.png');
+      await mPage.getByTestId('mobile-switch-light-tower-btn').tap();
+      await mPage.waitForTimeout(250);
+      return { details: 'Mobile V6.0 Tire DOT/tread capture, 3D tab 2D fallback (parts3dTwin=false), OEM redaction & strict NO PRICING verified (187, 197, 210)', overflowPx };
     });
 
     await mCtx.close();

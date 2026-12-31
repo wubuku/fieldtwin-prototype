@@ -331,3 +331,11 @@
   - **EU 终端扫码页双盲防绕行拦截**：总代隔离模式（`houseAccountsEnabled=false`）下顶部明确宣告总代唯一供货服务身份并隐藏上游原厂，触发大客户直采分支时弹出 `AGENCY_ISOLATION_GUARD` 红色硬拦截并禁用原厂直连派单（图 `205`）；
   - **OPS 平台治理平面 V6.0 四租户开通矩阵**：以纯控制面元数据（零业务明细、零价格）呈现 4 租户 × 3 商业模式 × 双盲策略 × 默认模块数并支持一键切换巡检（图 `206`）。
 - [x] **R33-2 · 全量零后门 UX E2E（24/24 PASS）、206/206 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 D19，验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 构建、`npm run test:ux-e2e`（24/24 PASS + 零品牌泄漏）、`npm run manual:check`（206/206 唯一 SHA256 截图）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。
+
+### 第 34 轮空杯深度防漏走查（P2 自用守卫、P7/P12 下游双盲收口、全仓库真实发动机品牌清零与移动端轮胎 3D 回退 · `206 → 210` 图 · `132/132` UX→DDL · `25/25` UX E2E · `34/34` 单测）
+- [x] **R34-1 · 4 项跨角色/移动端深层防漏收口（`207`–`210`）**：
+  - **P2 渠道治理 `DEALER_OPERATOR` 自用守卫与 `rebateQuota` 守卫**：切换至独立租赁商自用租户时展示自用守卫卡片与一键切回 BlueForce 按钮，并在 `rebateQuota=false` 时收敛 `/rebates` 入口（图 `207`）；
+  - **P7 与 P12 下游双盲脱敏与 `rebateQuota` 守卫**：在 `maskUpstreamToDownstream=true` 下置顶唯一供货方宣告横幅，将 P7 召回通告中的原厂B 与 P12 备件目录中的原厂B/原厂C 自动脱敏为总代授权配套总成，并在 `rebateQuota=false` 下收敛 `/rebates` 入口（图 `208`、`209`）；
+  - **全仓库真实发动机品牌清零与 E2E 正则加固**：替换 P4 工程 BOM 与移动端样例数据中的 `Perkins` 为 `原厂E` / `OEM E`，并将 `Perkins` 纳入 `FORBIDDEN_BRAND_REGEX` 自动化拦截门禁；
+  - **移动端轮胎无电模式 3D 标签 2D 回退**：当 `mobileProductLine === 'tire'` 时点击底部 3D 标签页不再挂载 WebGL 画布，改为呈现 2D 轮胎结构与 DOT/花纹核验视图及一键切回灯塔 3D+GPS 按钮（图 `210`）。
+- [x] **R34-2 · 全量零后门 UX E2E（25/25 PASS）、210/210 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 D20 与扩展 M05，验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 构建、`npm run test:ux-e2e`（25/25 PASS + 零品牌泄漏）、`npm run manual:check`（210/210 唯一 SHA256 截图）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。

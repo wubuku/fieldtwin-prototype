@@ -136,6 +136,10 @@
 | **126** | P6 技师离线 App 模块运行期守卫（`mobileOffline=false` 转 Web 提报，严格 `NO PRICING`） | `tenant_module_entitlements` (`mobileOffline`)、`product_line_module_profiles` | 第 08 章（图 8-25） |
 | **127** | EU 终端扫码页双盲唯一供货方宣告与大客户直采原厂绕行硬拦截（`AGENCY_ISOLATION_GUARD`） | `identity_masking_policies` (`mask_upstream_to_downstream`, `house_accounts_enabled`) | 第 08 章（图 8-26） |
 | **128** | OPS 平台治理平面 V6.0 四租户开通与双盲策略控制面矩阵（零业务明细、零价格） | `tenants`、`tenant_module_entitlements`、`identity_masking_policies` | 第 08 章（图 8-27） |
+| **129** | P2 渠道治理在 `DEALER_OPERATOR` 自用租户下的无下级渠道守卫与 `rebateQuota=false` 收敛 | `tenants` (`business_mode`)、`tenant_module_entitlements` (`rebateQuota`) | 第 08 章（图 8-28） |
+| **130** | P7 经销商老板门户下游双盲隔离（召回原厂脱敏）与 `rebateQuota=false` 守卫 | `identity_masking_policies` (`mask_upstream_to_downstream`)、`tenant_module_entitlements` | 第 08 章（图 8-29） |
+| **131** | P12 备件与财务门户下游双盲目录脱敏（屏蔽原厂B/C）与 `rebateQuota=false` 守卫 | `identity_masking_policies`、`supplier_products`、`tenant_module_entitlements` | 第 08 章（图 8-30） |
+| **132** | 移动端轮胎无电模式 3D 标签页 2D DOT/花纹回退（`parts3dTwin=false`、零 WebGL、严格 `NO PRICING`） | `product_line_module_profiles` (`parts3dTwin`, `gpsTelematics`)、`fixed_asset_idents` | 第 08 章（图 8-31） |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -152,11 +156,11 @@
 | **7. 财务凭证、二进制存储与审计集成** | 10+1 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权双护栏） |
 | **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 13+1视图 | `tenant_module_entitlements`、`product_line_module_profiles`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`identity_masking_policies`、`party_external_aliases`、`upstream_warranty_submissions`、`media_redaction_records`、`trade_rfqs`、`trade_order_pairs`、`order_payment_milestones`、`ocean_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏 4 租户/3 模式/4 预设切换、`/telemetry` GPS 与异常风控及原厂脱敏视图、`/warranty` 代报打码闸门、`/role/oem-factory` 原厂A 403 越权探针、P9 策略台、`/trade` Phase D 毛利红线与海关扣留、移动端脱敏与无电模式） |
 
-> 合计：`82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表（`04b`）+ `13` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **96 张表 + 1 安全视图**，实现 **128/128 项 100% 表级可追溯**。
+> 合计：`82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表（`04b`）+ `13` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **96 张表 + 1 安全视图**，实现 **132/132 项 100% 表级可追溯**。
 
 ## 7.3 工程验证基线结论
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **34 / 34 PASS**（零 LLM 依赖，覆盖 GPS 权威小时数直采、双盲代理脱敏、大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**206 张真实无头浏览器交互截图**（含 Round 30–33 全量 V6.0 租户/模块运行期守卫、UTV PDI 422/激活闭环、跨经销商 RLS、首页/P4 2D 降级、P6 离线 App 守卫、EU 扫码双盲防绕行拦截与 OPS 四租户开通矩阵）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，24/24 PASS，0 控制台/页面报错，0px 溢出）。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**210 张真实无头浏览器交互截图**（含 Round 30–34 全量 V6.0 租户/模块运行期守卫、UTV PDI 422/激活闭环、跨经销商 RLS、首页/P4/移动端轮胎 2D 降级、P6 离线 App 守卫、P2 自用模式守卫、P7/P12/EU 下游双盲脱敏与 OPS 四租户开通矩阵）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，25/25 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

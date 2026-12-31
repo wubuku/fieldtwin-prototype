@@ -69,7 +69,7 @@ python3 scripts/build-user-manual.py --html-only
    ![描述文本](./assets/88-desktop-p10-director-rejected-evidence.png)
    *图 3-11b：具体场景说明，支持行内 `code` 与 **加粗**。*
    ```
-2. **章节顺序与目录徽章**：如新增超过 `07` 的新章节文件，须同步在 `scripts/build-user-manual.py` 的 `CHAPTERS` 列表（含目录徽章编号）与 `link_repl` 正则中登记。
+2. **章节顺序与目录徽章**：如新增超过 `08` 的新章节文件，须同步在 `scripts/build-user-manual.py` 的 `CHAPTERS` 列表（含目录徽章编号）与 `link_repl` 正则中登记。
 3. **无孤儿图红线**：`docs/user-manual/assets/` 中每张截图必须在正文中被引用，否则构建脚本默认报错阻断（临时调试可加 `--allow-orphans`）。
 
 ## 6. 自动校验门禁与避坑要点

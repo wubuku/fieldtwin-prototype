@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { BlueForceThreeViewer } from '@/components/twin/BlueForceThreeViewer';
 import {
   ANNUAL_EXCLUSIVITY_QUOTA_CAD,
@@ -840,6 +840,7 @@ export const ChannelManagerView: React.FC = () => {
 export const FinanceLedgerView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, modules, toggleModule } = useTenantModule();
   const [outboxStage, setOutboxStage] = React.useState<'PENDING' | 'EXPORTED_CSV' | 'RECONCILED'>('PENDING');
   const [deadLetterRedriven, setDeadLetterRedriven] = React.useState(false);
   const [stagingFixed, setStagingFixed] = React.useState(false);
@@ -1057,6 +1058,30 @@ export const FinanceLedgerView: React.FC = () => {
           </div>
         }
       />
+
+      {!modules.erpIntegration && (
+        <div
+          data-testid="p3-erp-manual-fallback-banner"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/35 bg-amber-tint/50 px-3.5 py-2.5 text-xs"
+        >
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-signal" />
+            <span>
+              {isZh
+                ? `ERP 自动对接模块未在租户「${tenant.nameZh}」中开通（erpIntegration = false）· 已自动降级为手工 CSV 对账导出模式`
+                : `ERP Integration disabled for "${tenant.nameEn}" (erpIntegration = false) · Running in manual CSV reconciliation mode`}
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="p3-enable-erp-btn"
+            onClick={() => toggleModule('erpIntegration')}
+          >
+            {isZh ? '一键启用 ERP 对接' : 'Enable ERP Sync'}
+          </Button>
+        </div>
+      )}
       {ledgerGuardMode === 'MUTATION_BLOCKED' && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-2.5 text-xs text-crimson">
           <span className="font-medium">
@@ -2172,7 +2197,13 @@ export const EngineeringBomView: React.FC = () => {
 export const DealerServiceView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const { tenant, maskingPolicy } = useTenantModule();
+  const { tenant, modules, toggleModule, maskingPolicy } = useTenantModule();
+  const [pdiChecks, setPdiChecks] = React.useState<{ plate: boolean; drivetrain: boolean; handover: boolean }>({
+    plate: true,
+    drivetrain: false,
+    handover: true,
+  });
+  const [pdiStatus, setPdiStatus] = React.useState<'PENDING' | 'BLOCKED_422' | 'ACTIVATED'>('PENDING');
   const [rmaShipped, setRmaShipped] = React.useState(false);
   const [showNewClaim, setShowNewClaim] = React.useState(false);
   const [claimScope, setClaimScope] = React.useState<'COMPONENT' | 'WHOLE_UNIT'>('COMPONENT');
@@ -2272,24 +2303,6 @@ export const DealerServiceView: React.FC = () => {
               }}
             >
               <Wrench className="h-3.5 w-3.5" />
-      {maskingPolicy.maskUpstreamToDownstream && (
-        <div
-          data-testid="p5-double-blind-supplier-banner"
-          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-slate-300/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-900/70"
-        >
-          <div className="flex items-center gap-2 font-medium text-ink">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-signal" />
-            <span>
-              {isZh
-                ? `双盲代理隔离生效：您的唯一供货与理赔结算方为 ${tenant.nameZh}（上游原厂身份、出厂价与工厂直连已屏蔽）`
-                : `Double-Blind Isolation Active: Your sole supplier & warranty settlement counterparty is ${tenant.nameEn} (upstream factories & factory pricing masked)`}
-            </span>
-          </div>
-          <span className="font-mono text-[10px] text-slate-muted">
-            mask_upstream_to_downstream=true · SUPPLIER={tenant.code}
-          </span>
-        </div>
-      )}
               {showNewClaim
                 ? isZh ? '收起新建草稿' : 'Close Claim Draft'
                 : isZh ? '+ 新建索赔草稿（确定性预审）' : '+ New Claim Draft (Pre-Screen)'}
@@ -2352,6 +2365,149 @@ export const DealerServiceView: React.FC = () => {
           </div>
         }
       />
+      {maskingPolicy.maskUpstreamToDownstream && (
+        <div
+          data-testid="p5-double-blind-supplier-banner"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-slate-300/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-900/70"
+        >
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-signal" />
+            <span>
+              {isZh
+                ? `双盲代理隔离生效：您的唯一供货与理赔结算方为 ${tenant.nameZh}（上游原厂身份、出厂价与工厂直连已屏蔽）`
+                : `Double-Blind Isolation Active: Your sole supplier & warranty settlement counterparty is ${tenant.nameEn} (upstream factories & factory pricing masked)`}
+            </span>
+          </div>
+          <span className="font-mono text-[10px] text-slate-muted">
+            mask_upstream_to_downstream=true · SUPPLIER={tenant.code}
+          </span>
+        </div>
+      )}
+      {/* V6.0 UTV / Forklift PDI Commissioning & Warranty Clock Activation */}
+      <Card className="mb-4" data-testid="p5-pdi-commissioning-card">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-2">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-wider text-amber-signal">
+              {isZh ? '交车验收模块（PDI Commissioning · 适用 UTV / 叉车 / 经销网络）' : 'PDI Commissioning Module (UTV / Forklift / Dealer Network)'}
+            </div>
+            <h3 className="mt-0.5 text-sm font-semibold text-ink">
+              {isZh ? 'UTV-800 四驱作业车交车验收（PDI）与质保时钟激活' : 'UTV-800 4x4 Pre-Delivery Inspection (PDI) & Warranty Clock Activation'}
+            </h3>
+          </div>
+          <Badge tone={pdiStatus === 'ACTIVATED' ? 'moss' : pdiStatus === 'BLOCKED_422' ? 'crimson' : 'amber'}>
+            {pdiStatus === 'ACTIVATED'
+              ? 'PDI_COMPLETED · WARRANTY_CLOCK_ACTIVE'
+              : pdiStatus === 'BLOCKED_422'
+                ? 'HTTP 422 · PDI_CHECKLIST_INCOMPLETE'
+                : 'PENDING_PDI_SIGN_OFF'}
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          {!modules.pdiCommissioning ? (
+            <div
+              data-testid="p5-pdi-module-disabled"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/35 bg-amber-tint/40 p-3"
+            >
+              <span className="text-ink">
+                {isZh
+                  ? `MODULE_NOT_ENTITLED · 当前租户「${tenant.nameZh}」未启用交车验收模块（pdiCommissioning = false，如轮胎极简预设无需 PDI）`
+                  : `MODULE_NOT_ENTITLED · PDI Commissioning disabled for "${tenant.nameEn}" (pdiCommissioning = false)`}
+              </span>
+              <Button size="sm" data-testid="p5-enable-pdi-btn" onClick={() => toggleModule('pdiCommissioning')}>
+                {isZh ? '一键启用交车验收（PDI）' : 'Enable PDI Module'}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-hairline bg-canvas px-3 py-2 font-mono text-[11px] text-slate-muted">
+                <span>SN: BF-UTV800-2026-0318</span>
+                <span>·</span>
+                <span>{isZh ? '交付渠道：经销商A (DLR-001)' : 'Dealer: Dealer A (DLR-001)'}</span>
+                <span>·</span>
+                <span>{isZh ? '目标质保时钟：24 月 / 2,000 小时（交车即起算）' : 'Target Clock: 24m / 2,000h (Starts at PDI)'}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <label className="flex cursor-pointer items-start gap-2 rounded-[6px] border border-hairline bg-paper p-2.5">
+                  <input
+                    type="checkbox"
+                    data-testid="p5-pdi-check-1"
+                    checked={pdiChecks.plate}
+                    onChange={(e) => {
+                      setPdiChecks((prev) => ({ ...prev, plate: e.target.checked }));
+                      setPdiStatus('PENDING');
+                    }}
+                    className="mt-0.5 accent-amber-signal"
+                  />
+                  <span>{isZh ? '1. VIN / 整机铭牌 SN 与发货单一致' : '1. VIN / Serial Plate matches shipment'}</span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2 rounded-[6px] border border-hairline bg-paper p-2.5">
+                  <input
+                    type="checkbox"
+                    data-testid="p5-pdi-check-2"
+                    checked={pdiChecks.drivetrain}
+                    onChange={(e) => {
+                      setPdiChecks((prev) => ({ ...prev, drivetrain: e.target.checked }));
+                      setPdiStatus('PENDING');
+                    }}
+                    className="mt-0.5 accent-amber-signal"
+                  />
+                  <span>{isZh ? '2. 四驱传动、液压与制动安全测试通过' : '2. 4x4 drivetrain, hydraulics & brake safety test'}</span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2 rounded-[6px] border border-hairline bg-paper p-2.5">
+                  <input
+                    type="checkbox"
+                    data-testid="p5-pdi-check-3"
+                    checked={pdiChecks.handover}
+                    onChange={(e) => {
+                      setPdiChecks((prev) => ({ ...prev, handover: e.target.checked }));
+                      setPdiStatus('PENDING');
+                    }}
+                    className="mt-0.5 accent-amber-signal"
+                  />
+                  <span>{isZh ? '3. 终端客户交车签收与安全操作培训' : '3. End-user handover sign-off & safety briefing'}</span>
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  data-testid="p5-pdi-submit-btn"
+                  onClick={() => {
+                    if (!pdiChecks.plate || !pdiChecks.drivetrain || !pdiChecks.handover) {
+                      setPdiStatus('BLOCKED_422');
+                    } else {
+                      setPdiStatus('ACTIVATED');
+                    }
+                  }}
+                >
+                  {isZh ? '完成交车验收并激活质保时钟' : 'Complete PDI & Activate Warranty Clock'}
+                </Button>
+              </div>
+              {pdiStatus === 'BLOCKED_422' && (
+                <div
+                  data-testid="p5-pdi-blocked-alert"
+                  className="rounded-[6px] border border-crimson/35 bg-crimson-bg px-3 py-2 text-crimson"
+                >
+                  <strong>HTTP 422 PDI_CHECKLIST_INCOMPLETE：</strong>
+                  {isZh
+                    ? '存在未勾选的必检安全项（如四驱传动与制动测试），系统硬阻断交车签收与质保时钟起算，严禁带病交车。'
+                    : 'Mandatory PDI safety item unchecked (drivetrain/brake test). Handover sign-off and warranty clock activation hard-blocked.'}
+                </div>
+              )}
+              {pdiStatus === 'ACTIVATED' && (
+                <div
+                  data-testid="p5-pdi-activated-banner"
+                  className="rounded-[6px] border border-moss/35 bg-moss-bg px-3 py-2 text-moss"
+                >
+                  <strong>PDI_COMPLETED · WARRANTY_CLOCK_ACTIVE：</strong>
+                  {isZh
+                    ? '已写入 fixed_asset_registrations 与 asset_warranty_clocks（clock_start_basis = PDI_HANDOVER，24 月 / 2,000 小时质保时钟正式起算）。'
+                    : 'Recorded in fixed_asset_registrations & asset_warranty_clocks (clock_start_basis = PDI_HANDOVER, 24m / 2,000h clock active).'}
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
       {p5AppealGuard === 'APPEALED' && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2.5 text-xs text-ink">
           <span className="font-medium">
@@ -3417,12 +3573,52 @@ export const DealerExecView: React.FC = () => {
 export const EngineOemSubrogationView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const { tenant, maskingPolicy, formatDealerForViewer, formatSiteForViewer } = useTenantModule();
+  const { tenant, modules, toggleModule, maskingPolicy, formatDealerForViewer, formatSiteForViewer } = useTenantModule();
   const [exported, setExported] = React.useState(false);
   const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE' | 'PARTIAL_RECOVERY'>('AWAITING_RECOVERY');
   const [counterOfferOpen, setCounterOfferOpen] = React.useState(false);
   const [counterOfferStatus, setCounterOfferStatus] = React.useState<'NONE' | 'COUNTER_OFFER_50_50_PROPOSED' | 'INDEPENDENT_LAB_RETEST_REQUESTED'>('NONE');
   const [arbStatus, setArbStatus] = React.useState<'DEADLOCK_PENDING' | 'IN_ARBITRATION' | 'ARBITRATION_FINAL_LOCKED'>('DEADLOCK_PENDING');
+
+  if (!modules.oemSubrogation) {
+    return (
+      <div data-testid="subrogation-module-disabled-guard" className="mx-auto max-w-2xl py-10">
+        <Card className="border-amber-signal/40 bg-paper">
+          <CardContent className="space-y-4 p-6">
+            <div className="flex items-start gap-3">
+              <div className="rounded-[8px] border border-amber-signal/30 bg-amber-tint p-2.5 text-amber-signal">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center rounded border border-amber-signal/40 bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-signal">
+                  MODULE_NOT_ENTITLED · OEMSUBROGATION = FALSE
+                </div>
+                <h2 className="text-base font-bold text-ink">
+                  {isZh
+                    ? `配套原厂追偿模块未在租户「${tenant.nameZh}」中启用`
+                    : `Co-OEM Subrogation module is disabled for "${tenant.nameEn}"`}
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-muted">
+                  {isZh
+                    ? '运行时模块守卫已拦截访问（tenant_module_entitlements.enabled = false）。当前租户模式（如独立租赁商自用或极简质保套餐）未开通配套发动机/发电机原厂代位追偿协同。'
+                    : 'Runtime entitlement guard blocked access (tenant_module_entitlements.enabled = false). Co-OEM pass-through subrogation is not enabled for this tenant.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                size="sm"
+                data-testid="subrogation-enable-module-btn"
+                onClick={() => toggleModule('oemSubrogation')}
+              >
+                {isZh ? '一键启用配套原厂追偿模块 (oemSubrogation)' : 'Enable Co-OEM Subrogation (oemSubrogation)'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -4542,6 +4738,7 @@ type RmaVerdict = 'VERIFIED_DEFECTIVE' | 'INSPECTION_ON_HOLD' | 'NO_FAULT_FOUND'
 export const RmaInspectorView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, modules, toggleModule } = useTenantModule();
   const [verdicts, setVerdicts] = React.useState<Record<string, RmaVerdict>>({
     'RMA-2026-4418': 'VERIFIED_DEFECTIVE',
     'RMA-2026-4392': 'INSPECTION_ON_HOLD',
@@ -4550,6 +4747,46 @@ export const RmaInspectorView: React.FC = () => {
   const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
   const [shipmentRouteOpen, setShipmentRouteOpen] = React.useState(false);
   const [dockStatus, setDockStatus] = React.useState<'RECEIVING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('RECEIVING');
+
+  if (!modules.rmaInspection) {
+    return (
+      <div data-testid="rma-module-disabled-guard" className="mx-auto max-w-2xl py-10">
+        <Card className="border-amber-signal/40 bg-paper">
+          <CardContent className="space-y-4 p-6">
+            <div className="flex items-start gap-3">
+              <div className="rounded-[8px] border border-amber-signal/30 bg-amber-tint p-2.5 text-amber-signal">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center rounded border border-amber-signal/40 bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-signal">
+                  MODULE_NOT_ENTITLED · RMAINSPECTION = FALSE
+                </div>
+                <h2 className="text-base font-bold text-ink">
+                  {isZh
+                    ? `RMA 旧件验真与拆解模块未在租户「${tenant.nameZh}」中启用`
+                    : `RMA Core Return & Inspection module is disabled for "${tenant.nameEn}"`}
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-muted">
+                  {isZh
+                    ? '运行时模块守卫已拦截访问（tenant_module_entitlements.enabled = false）。当前租户按品类套餐关闭了 RMA 实物退件拆解检验。'
+                    : 'Runtime entitlement guard blocked access (tenant_module_entitlements.enabled = false). RMA dock inspection is disabled for this tenant preset.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                size="sm"
+                data-testid="rma-enable-module-btn"
+                onClick={() => toggleModule('rmaInspection')}
+              >
+                {isZh ? '一键启用 RMA 旧件验真模块 (rmaInspection)' : 'Enable RMA Inspection (rmaInspection)'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const cores = [
     {

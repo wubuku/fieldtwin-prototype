@@ -316,3 +316,10 @@
   - **移动端无电轮胎模式深度闭环**：切至轮胎模式时自动隐藏 GPS 围栏与换表控件，替换为 DOT 序列号 + 装车日历时钟 + 18/12/6 mm 花纹深度实测卡片，严格 `NO PRICING`（图 `197`）；
   - **全栈零真实品牌名残留清洗 + E2E 自动化守卫**：清洗桌面端、3D 清单（保留 `.glb` 网格绑定 `patterns` 中的 `"ComAp_"`）、双语词典、角色工作台与移动端全部历史真实品牌名（`Kohler`/`Leroy-Somer`/`Nidec`/`ComAp`/`Kubota`/`久保田`/`斯坦福`/`Denso`/`PowerHaus`），并在 `scripts/ux-e2e-acceptance.mjs` 内置 `assertNoRealBrandLeaks` 自动门禁。
 - [x] **R31-2 · 全量零后门 UX E2E（23/23 PASS）、197/197 手册重编与推送**：验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 生产构建、`npm run test:ux-e2e`（23/23）、`npm run manual:check`（197/197 唯一 SHA256 截图、0 断链/0 孤儿）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。
+
+### 第 32 轮空杯深度防漏走查（UTV 交车验收 PDI 闭环、跨经销商遥测行级 RLS 与全模块运行期守卫 · `197 → 201` 图 · `124/124` UX→DDL · `23/23` UX E2E · `34/34` 单测）
+- [x] **R32-1 · 4 项真实业务/安全/模块守卫缺口收口（`198`–`201`）**：
+  - **UTV / 叉车交车验收（PDI Commissioning）全闭环（`modules.pdiCommissioning`）**：在 P5 服务台落地交互式 UTV-800 三项强制 PDI 验收卡片，覆盖漏选安全项触发 `HTTP 422 PDI_CHECKLIST_INCOMPLETE` 硬阻断（图 `198`）与全项通过激活 `PDI_HANDOVER` 质保时钟（图 `199`）；关闭 `pdiCommissioning` 时自动呈现模块未开通守卫；
+  - **跨经销商遥测行级 RLS 隔离（`/telemetry`）**：P5/P7/P12 访问 `/telemetry` 时按 `dealerCode === 'DLR-001'` 严格行级过滤并置顶 `FORCE RLS` 横幅，彻底屏蔽跨经销商 `DLR-002` 与 `BF-UTV800-2026-0318` 设备及坐标（图 `200`）；
+  - **全量可开关模块运行期守卫补齐（P8 / P11 / P3）**：为 `/role/oem-subrogation`（`oemSubrogation`，图 `201`）与 `/role/rma-inspector`（`rmaInspection`）补齐 `MODULE_NOT_ENTITLED` 运行期守卫及一键启用恢复；为 `/role/finance`（`erpIntegration`）补齐未开通时自动降级为手工 CSV 对账模式提示横幅。
+- [x] **R32-2 · 全量零后门 UX E2E（23/23 PASS）、201/201 手册重编与推送**：验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 生产构建、`npm run test:ux-e2e`（23/23 PASS + 零品牌泄漏）、`npm run manual:check`（201/201 唯一 SHA256 截图、0 断链/0 孤儿）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。

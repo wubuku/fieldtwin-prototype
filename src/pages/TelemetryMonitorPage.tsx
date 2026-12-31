@@ -153,14 +153,18 @@ export const TelemetryMonitorPage: React.FC = () => {
   const [anomalyMode, setAnomalyMode] = React.useState<'NORMAL' | 'STALE_OFFLINE' | 'ROLLBACK_TAMPER'>('NORMAL');
 
   const isUpstreamOemViewer = persona.id === 'p8' || persona.id === 'oem_a';
+  const isDealerViewer = persona.id === 'p5' || persona.id === 'p7' || persona.id === 'p12';
   const locationMasked = isUpstreamOemViewer && maskingPolicy.maskGpsLocationToUpstream;
 
   const visibleAssets = React.useMemo(() => {
+    const dealerScoped = isDealerViewer
+      ? TELEMATICS_ASSETS.filter((a) => a.dealerCode === 'DLR-001')
+      : TELEMATICS_ASSETS;
     if (!modules.gpsTelemetry) {
-      return TELEMATICS_ASSETS.filter((a) => a.category === 'TIRE' || a.category === 'LIGHT_TOWER');
+      return dealerScoped.filter((a) => a.category === 'TIRE' || a.category === 'LIGHT_TOWER');
     }
-    return TELEMATICS_ASSETS;
-  }, [modules.gpsTelemetry]);
+    return dealerScoped;
+  }, [isDealerViewer, modules.gpsTelemetry]);
 
   const selected =
     visibleAssets.find((a) => a.sn === selectedSn) ?? visibleAssets[0];
@@ -205,6 +209,25 @@ export const TelemetryMonitorPage: React.FC = () => {
           </div>
         }
       />
+
+      {isDealerViewer && (
+        <div
+          data-testid="telemetry-dealer-rls-badge"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-moss/35 bg-moss-bg/60 px-3.5 py-2.5 text-xs"
+        >
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-moss" />
+            <span>
+              {isZh
+                ? `行级 RLS 隔离生效：仅展示本公司（DLR-001）名下在管设备，跨经销商资产与 GPS 坐标已硬隔离`
+                : `Row-Level RLS Active: Scoped strictly to your dealership (DLR-001) — cross-dealer assets & GPS coordinates isolated`}
+            </span>
+          </div>
+          <span className="font-mono text-[10px] text-slate-muted">
+            FORCE RLS · dealer_scope=DLR-001 · visible={visibleAssets.length}
+          </span>
+        </div>
+      )}
 
       {/* Non-powered product line banner (e.g. Tire Minimal preset) */}
       {!modules.gpsTelemetry && (
@@ -334,7 +357,11 @@ export const TelemetryMonitorPage: React.FC = () => {
             {isZh ? 'GPS 遥测在线 / 小时表直采' : 'GPS Online / Direct Hours'}
           </div>
           <div className="mt-1.5 font-display text-2xl font-bold text-teal-deep dark:text-teal-300">
-            {modules.gpsTelemetry ? '3 / 4' : isZh ? '已按品类关闭' : 'Off (Profile)'}
+            {modules.gpsTelemetry
+              ? `${visibleAssets.filter((a) => a.engineHours !== null).length} / ${visibleAssets.length}`
+              : isZh
+                ? '已按品类关闭'
+                : 'Off (Profile)'}
           </div>
           <div className="mt-1 text-[11px] text-slate-muted">
             {isZh ? '直连质保引擎 meter_source=GPS_TELEMETRY' : 'Direct warranty input: meter_source=GPS_TELEMETRY'}

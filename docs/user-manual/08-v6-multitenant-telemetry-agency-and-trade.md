@@ -63,6 +63,13 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 ![遥测小时表倒拨篡改硬冻结与 72h 离线降级风控栏](./assets/191-v6-telemetry-stale-and-rollback-anomalies.png)
 *图 8-5：/telemetry 遥测异常风控演练——模拟小时表倒拨篡改触发 METER_ROLLBACK_SUSPECTED 红色告警并硬锁一键质保发起；同时支持模拟 >72h 离线自动降级为 OCR_PHOTO。*
 
+### 行级数据隔离（`FORCE RLS`）：下游经销商访问 `/telemetry` 仅见本公司设备
+
+当下游经销商角色（P5 / P7 / P12，归属 `DLR-001`）访问 `/telemetry` 时，行级安全策略（`FORCE RLS`）自动将设备台账与实时地图收敛至本公司名下资产，彻底屏蔽跨经销商（如 `DLR-002` 及 `BF-UTV800-2026-0318`）的设备与位置信息：
+
+![P7 经销商访问 /telemetry 触发行级 RLS 隔离](./assets/200-v6-telemetry-p7-dealer-rls-isolated.png)
+*图 8-19：P7 经销商进入 /telemetry 时顶部显示 FORCE RLS 行级隔离横幅，仅展示 DLR-001 名下 3 台设备，跨经销商 DLR-002 资产零暴露。*
+
 ---
 
 ## 8.3 平台级「双盲代理隔离」与租户身份屏蔽策略台
@@ -109,6 +116,11 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![原厂B 动力配套厂双盲隔离追偿视图](./assets/183-v6-oem-b-subrogation-double-blind.png)
 *图 8-6：/role/oem-subrogation 原厂B（动力配套）视图接入双盲隔离横幅，明示当前委托总代、脱敏渠道/工地编号、GPS 硬屏蔽与打码去 EXIF 策略。*
+
+当租户按业务模式（如独立租赁商自用或轮胎极简套餐）关闭 `oemSubrogation` 模块后，访问 `/role/oem-subrogation` 即时触发运行期守卫（`MODULE_NOT_ENTITLED · OEMSUBROGATION = FALSE`），同步保护 `/role/rma-inspector`（`rmaInspection`）与 `/role/finance`（`erpIntegration` 手工 CSV 降级）：
+
+![关闭配套原厂追偿模块后触发 MODULE_NOT_ENTITLED 运行期守卫](./assets/201-v6-p8-subrogation-module-disabled-guard.png)
+*图 8-20：关闭 oemSubrogation 模块后，P8 配套原厂追偿视图进入 MODULE_NOT_ENTITLED 运行期守卫态并支持租户管理员一键启用恢复。*
 
 ### 租户级策略治理：P9 身份屏蔽策略配置台（`/role/it-admin`）
 
@@ -177,3 +189,19 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![移动端无电轮胎模式 DOT 码与花纹深度采集卡片](./assets/197-mobile-v6-tire-dot-tread-capture.png)
 *图 8-18：移动端切至轮胎无电模式后自动隐藏 GPS/工时控件，展示 DOT 序列号与花纹深度实测卡片（12 mm 选中态，严格 NO PRICING）。*
+
+---
+
+## 8.6 UTV / 叉车品类交车验收（PDI Commissioning）与质保时钟激活
+
+针对 UTV、叉车等高价值经销网络设备（受 `modules.pdiCommissioning` 开关控制，如轮胎极简预设自动关闭），经销商服务主管（P5）在向终端客户交车前须完成 3 项强制 PDI 核验（VIN/铭牌 SN 核验、四驱传动/液压与制动安全测试、客户交车签收与操作培训）：
+
+- **异常路径（`HTTP 422 PDI_CHECKLIST_INCOMPLETE`）**：若存在未勾选的必检安全项（如四驱传动与制动测试未勾选），系统硬阻断交车签收并禁止激活质保时钟，严防带病交车引发首月高额理赔：
+
+![P5 UTV 交车验收未勾选必检项触发 HTTP 422 硬阻断](./assets/198-v6-p5-utv-pdi-incomplete-422-blocked.png)
+*图 8-21：P5 在 UTV-800 交车验收卡片漏选安全测试项并提交，系统触发 HTTP 422 PDI_CHECKLIST_INCOMPLETE 阻断交车与质保时钟起算。*
+
+- **主路径（`PDI_COMPLETED · WARRANTY_CLOCK_ACTIVE`）**：补齐全部 3 项必检项并提交后，系统写入 `fixed_asset_registrations` 与 `asset_warranty_clocks`（`clock_start_basis = 'PDI_HANDOVER'`），正式起算 24 个月 / 2,000 小时质保时钟：
+
+![P5 UTV 交车验收通过并正式激活质保时钟](./assets/199-v6-p5-utv-pdi-warranty-activated.png)
+*图 8-22：P5 完成全部 3 项 PDI 核验后提交，系统将 UTV-800 状态推进至 PDI_COMPLETED 并正式激活 24 月 / 2,000 小时质保时钟。*

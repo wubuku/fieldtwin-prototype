@@ -450,6 +450,15 @@ async function main() {
       await switchDesktopPersona(dPage, 'P5');
       await dPage.getByTestId('p5-double-blind-supplier-banner').waitFor({ state: 'visible', timeout: 5000 });
       await assertNoRealBrandLeaks(dPage, 'D08 P5 Dealer Service');
+      // Round 32: UTV PDI Commissioning — HTTP 422 PDI_CHECKLIST_INCOMPLETE block (198) & Happy Path clock activation (199)
+      await dPage.getByTestId('p5-pdi-commissioning-card').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('p5-pdi-submit-btn').click();
+      await dPage.getByTestId('p5-pdi-blocked-alert').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '198-v6-p5-utv-pdi-incomplete-422-blocked.png');
+      await dPage.getByTestId('p5-pdi-check-2').check();
+      await dPage.getByTestId('p5-pdi-submit-btn').click();
+      await dPage.getByTestId('p5-pdi-activated-banner').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '199-v6-p5-utv-pdi-warranty-activated.png');
       await dPage.getByTestId('p5-new-claim-toggle').click();
       await dPage.getByTestId('p5-claim-mode-wholeunit').click();
       const submitBtn = dPage.getByTestId('p5-submit-claim-draft-btn');
@@ -883,8 +892,20 @@ async function main() {
       await dPage.getByTestId('telemetry-gps-masked-badge').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('telemetry-location-masked-box').waitFor({ state: 'visible', timeout: 3000 });
       await saveManualShot(dPage, '181-v6-gps-telemetry-oem-sanitized.png');
+
+      // Round 32: P7 Dealer Row-Level RLS Scoping on /telemetry (must hide cross-dealer DLR-002 & BF-UTV800-2026-0318)
+      await switchDesktopPersona(dPage, 'P7');
+      await clickSidebarLink(dPage, /GPS|远程监控|Telemetry/);
+      await dPage.getByTestId('telemetry-dealer-rls-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const p7TelText = await dPage.getByTestId('telemetry-monitor-page').innerText();
+      if (p7TelText.includes('DLR-002') || p7TelText.includes('BF-UTV800-2026-0318')) {
+        throw new Error('P7 /telemetry leaked cross-dealer DLR-002 equipment!');
+      }
+      await assertNoRealBrandLeaks(dPage, 'D14 P7 Telemetry RLS');
+      await saveManualShot(dPage, '200-v6-telemetry-p7-dealer-rls-isolated.png');
+
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'GPS live map, >72h OCR fallback, rollback freeze & OEM sanitized GPS hard-block verified (180, 181, 191)', overflowPx };
+      return { details: 'GPS live map, >72h OCR fallback, rollback freeze, OEM GPS hard-block & P7 Dealer RLS verified (180, 181, 191, 200)', overflowPx };
     });
 
     await runCheck('D15', 'V6.0 Double-Blind Isolation — OEM Factory A (`/role/oem-factory` + 403 Probe) & OEM B (`/role/oem-subrogation`)', async () => {
@@ -913,8 +934,19 @@ async function main() {
       await switchDesktopPersona(dPage, 'P8');
       await dPage.getByTestId('p8-double-blind-banner').waitFor({ state: 'visible', timeout: 5000 });
       await saveManualShot(dPage, '183-v6-oem-b-subrogation-double-blind.png');
+
+      // Round 32: Toggle oemSubrogation OFF -> runtime MODULE_NOT_ENTITLED guard (201) + 1-click enable restore
+      await dPage.getByTestId('toggle-module-config-btn').click();
+      await dPage.getByTestId('module-config-drawer').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('module-toggle-oemSubrogation').click();
+      await dPage.getByTestId('toggle-module-config-btn').click();
+      await dPage.getByTestId('subrogation-module-disabled-guard').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '201-v6-p8-subrogation-module-disabled-guard.png');
+      await dPage.getByTestId('subrogation-enable-module-btn').click();
+      await dPage.getByTestId('p8-double-blind-banner').waitFor({ state: 'visible', timeout: 3000 });
+
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'OEM Factory A (+ 403 unmasked probe block) & OEM B double-blind isolation views verified (182, 183, 192)', overflowPx };
+      return { details: 'OEM Factory A (403 probe + REQUEST_MORE_EVIDENCE) & OEM B (double-blind + MODULE_NOT_ENTITLED guard) verified (182, 183, 192, 194, 201)', overflowPx };
     });
 
     await runCheck('D16', 'V6.0 P9 Tenant Identity Masking Policy Matrix (`identity_masking_policies`)', async () => {

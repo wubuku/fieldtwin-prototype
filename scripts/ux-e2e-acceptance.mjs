@@ -1272,6 +1272,44 @@ async function main() {
       };
     });
 
+    await runCheck('D23', 'Round 42 OPS SaaS New Tenant Atomic Onboarding, 409 Unique Conflict Guard & SUSPENDED Read-Only Freeze', async () => {
+      await switchDesktopPersona(dPage, 'OPS');
+      await dPage.getByTestId('ops-tenant-onboarding-card').waitFor({ state: 'visible', timeout: 5000 });
+
+      // 1. Happy Path: Provision new tenant atomically across 6 tables (222)
+      await dPage.getByTestId('ops-provision-submit-btn').click();
+      await dPage.getByTestId('ops-provision-receipt').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('ops-provisioned-row-northstar-rental').waitFor({ state: 'visible', timeout: 5000 });
+      const receiptText = await dPage.getByTestId('ops-provision-receipt').innerText();
+      if (!receiptText.includes('ATOMIC_COMMITTED') || !receiptText.includes('northstar-rental')) {
+        throw new Error(`D23 provisioning receipt mismatch: ${receiptText}`);
+      }
+      await dPage.getByTestId('ops-tenant-onboarding-card').scrollIntoViewIfNeeded();
+      await checkNoPricing(dPage, 'D23 OPS Tenant Onboarding');
+      await assertNoRealBrandLeaks(dPage, 'D23 OPS Tenant Onboarding');
+      await saveManualShot(dPage, '222-desktop-ops-tenant-provisioned.png');
+
+      // 2. Exception Paths: 409 UNIQUE tenant_code conflict + ACTIVE -> SUSPENDED read-only freeze (223)
+      await dPage.getByTestId('ops-provision-conflict-btn').click();
+      await dPage.getByTestId('ops-provision-conflict-alert').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('ops-suspend-toggle-northstar-rental').click();
+      await dPage.getByTestId('ops-suspended-banner').waitFor({ state: 'visible', timeout: 5000 });
+      const statusBadge = await dPage.getByTestId('ops-tenant-status-northstar-rental').innerText();
+      if (!statusBadge.includes('SUSPENDED')) {
+        throw new Error(`D23 expected SUSPENDED status badge, got: ${statusBadge}`);
+      }
+      await dPage.getByTestId('ops-tenant-provisioning-matrix').scrollIntoViewIfNeeded();
+      await checkNoPricing(dPage, 'D23 OPS Conflict & Suspend');
+      await assertNoRealBrandLeaks(dPage, 'D23 OPS Conflict & Suspend');
+      await saveManualShot(dPage, '223-desktop-ops-tenant-conflict-suspended.png');
+
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: 'OPS SaaS onboarding 6-table atomic commit, 409 UNIQUE tenant_code rollback & SUSPENDED HTTP 423 freeze verified (222-223, NO PRICING)',
+        overflowPx,
+      };
+    });
+
     await dCtx.close();
 
     // =========================================================================

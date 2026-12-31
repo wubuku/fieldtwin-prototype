@@ -212,3 +212,12 @@ OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 
 
 ![OPS 控制面跨租户 SSO 登录路由与 PLATFORM_OPS 物理隔离视图](./assets/219-ops-cross-tenant-sso-bindings.png)
 *图 6-6f：OPS 平台控制面 `platform_user_tenant_bindings`（`04b` DDL）——展示 `PLATFORM_OPS` 唯一归属控制面（租户业务库 `tenant_db_rows=0`）及跨租户 SSO 会话重签 `app.tenant_id` / `app.scoped_party_id` 机制。*
+- **SaaS 新租户原子化开通、409 租户码冲突与 `ACTIVE` ↔ `SUSPENDED` 只读冻结（Round 42 · Control Plane Only）**：OPS 可通过「SaaS 新租户原子化开通向导」选择租户商业模式（`DEALER_OPERATOR` / `MASTER_DISTRIBUTOR` / `DIRECT_OEM`）与品类预设（`utv_dealer` / `light_tower_mvp` / `tire_minimal` / `full_enterprise`），在单事务内原子落库 `tenants` → `parties`/`party_roles` → 首个 P9 `user_logins`/`user_login_security_groups` → `platform_user_tenant_bindings` → `tenant_module_entitlements` → `tenant_partner_masking_policies`（严格 `NO PRICING` 且零业务明细）。两条异常路径同样内置可交互验证：
+  1. **租户码冲突拦截（`HTTP 409 CONFLICT`）**：提交已存在的 `tenant_code`（如 `blueforce`）时，唯一约束 `UNIQUE (tenants.tenant_code)` 立即回滚整笔 6 表开通事务（`0 partial rows created`）。
+  2. **租户欠费/合规只读冻结（`tenants.status = SUSPENDED`）**：OPS 点击「只读冻结」将目标租户切至 `SUSPENDED` 状态，拦截该租户全部 `INSERT/UPDATE/DELETE` 写事务（`HTTP 423 LOCKED`），同时保留只读合规审计导出，支持随时点击「恢复激活」回到 `ACTIVE`。
+
+![OPS SaaS 新租户原子化开通成功回执与活跃租户矩阵](./assets/222-desktop-ops-tenant-provisioned.png)
+*图 6-6g：OPS 平台控制面 SaaS 新租户原子化开通（Happy Path）——单事务落库 `northstar-rental`（`DEALER_OPERATOR` × `utv_dealer`）6 张控制面与初始化表，并实时追加至活跃租户矩阵（全程 `NO PRICING`）。*
+
+![OPS 租户编码 409 唯一约束拦截与 SUSPENDED 只读冻结态](./assets/223-desktop-ops-tenant-conflict-suspended.png)
+*图 6-6h：OPS 平台控制面双异常路径——提交重复 `tenant_code = 'blueforce'` 触发 `HTTP 409 CONFLICT` 零写入回滚，同时将 `northstar-rental` 置为 `SUSPENDED`（`HTTP 423 LOCKED` 只读冻结）以阻止欠费或合规冻结期间的业务写入。*

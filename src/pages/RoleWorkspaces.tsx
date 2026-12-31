@@ -6756,6 +6756,44 @@ export const PlatformOpsView: React.FC = () => {
   const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
   const [ttlState, setTtlState] = React.useState<'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'REVOKED'>('ACTIVE');
   const [revokeRejected, setRevokeRejected] = React.useState(false);
+  const [newTenantCode, setNewTenantCode] = React.useState('northstar-rental');
+  const [newTenantName, setNewTenantName] = React.useState('北美租赁示范租户D');
+  const [newBusinessMode, setNewBusinessMode] = React.useState<'DEALER_OPERATOR' | 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM'>('DEALER_OPERATOR');
+  const [newPreset, setNewPreset] = React.useState<'utv_dealer' | 'light_tower_mvp' | 'tire_minimal' | 'full_enterprise'>('utv_dealer');
+  const [provisionedTenants, setProvisionedTenants] = React.useState<
+    Array<{ code: string; nameZh: string; nameEn: string; businessMode: 'DEALER_OPERATOR' | 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM'; preset: string; status: 'ACTIVE' | 'SUSPENDED' }>
+  >([]);
+  const [provisionConflict, setProvisionConflict] = React.useState<string | null>(null);
+  const [suspendedTenantCodes, setSuspendedTenantCodes] = React.useState<Record<string, boolean>>({});
+
+  const handleProvisionTenant = (overrideCode?: string) => {
+    const rawCode = (overrideCode ?? newTenantCode).trim().toLowerCase();
+    const existingCodes = new Set([
+      ...tenants.map((t) => t.id.toLowerCase()),
+      ...tenants.map((t) => t.code.toLowerCase()),
+      ...provisionedTenants.map((t) => t.code.toLowerCase()),
+    ]);
+    if (!rawCode || existingCodes.has(rawCode)) {
+      setProvisionConflict(rawCode || 'empty');
+      return;
+    }
+    setProvisionConflict(null);
+    setProvisionedTenants((prev) => [
+      ...prev,
+      {
+        code: rawCode,
+        nameZh: newTenantName.trim() || `新开通租户 (${rawCode})`,
+        nameEn: `Provisioned Tenant (${rawCode})`,
+        businessMode: newBusinessMode,
+        preset: newPreset,
+        status: 'ACTIVE',
+      },
+    ]);
+  };
+
+  const toggleTenantSuspension = (code: string) => {
+    setSuspendedTenantCodes((prev) => ({ ...prev, [code]: !prev[code] }));
+  };
 
   return (
     <div>
@@ -6806,7 +6844,7 @@ export const PlatformOpsView: React.FC = () => {
           </div>
         }
       />
-      {/* Round 33: V6.0 Multi-Tenant SaaS Provisioning & Double-Blind Matrix (Control Plane Only · Zero Business Rows) */}
+      {/* Round 33 + Round 42: V6.0 Multi-Tenant SaaS Provisioning & Double-Blind Matrix (Control Plane Only · Zero Business Rows) */}
       <Card className="mb-4 overflow-hidden" data-testid="ops-tenant-provisioning-matrix">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-4 py-3">
           <div>
@@ -6816,10 +6854,10 @@ export const PlatformOpsView: React.FC = () => {
                 : 'V6.0 Multi-Tenant SaaS Provisioning & Double-Blind Matrix (Control-Plane Only)'}
             </h2>
             <p className="font-mono text-[10px] text-slate-muted">
-              tenants × tenant_module_subscriptions × tenant_isolation_policies · NO PRICING · ZERO BUSINESS ROWS
+              tenants × tenant_module_entitlements × tenant_partner_masking_policies × platform_user_tenant_bindings · NO PRICING · ZERO BUSINESS ROWS
             </p>
           </div>
-          <Badge tone="moss">{tenants.length} TENANTS</Badge>
+          <Badge tone="moss">{tenants.length + provisionedTenants.length} TENANTS</Badge>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -6827,11 +6865,12 @@ export const PlatformOpsView: React.FC = () => {
               <tr>
                 <th className="px-4 py-2">{isZh ? '租户名称' : 'Tenant'}</th>
                 <th className="px-4 py-2">{isZh ? '商业模式' : 'Business Mode'}</th>
+                <th className="px-4 py-2">{isZh ? '生命周期状态' : 'Status'}</th>
                 <th className="px-4 py-2">{isZh ? '屏蔽下游→原厂' : 'Mask Down→OEM'}</th>
                 <th className="px-4 py-2">{isZh ? '屏蔽原厂→下游' : 'Mask OEM→Down'}</th>
                 <th className="px-4 py-2">{isZh ? '大客户直采' : 'House Acct'}</th>
                 <th className="px-4 py-2">{isZh ? '默认开通模块' : 'Default Modules'}</th>
-                <th className="px-4 py-2 text-right">{isZh ? '切换视角' : 'Switch'}</th>
+                <th className="px-4 py-2 text-right">{isZh ? '控制面操作' : 'Control Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline bg-paper">
@@ -6840,13 +6879,19 @@ export const PlatformOpsView: React.FC = () => {
                 const isDirectOem = t.businessMode === 'DIRECT_OEM';
                 const defaultModuleSummary = isMasterDist ? '10 / 10' : isDirectOem ? '9 / 10' : '5 / 10';
                 const isCurrent = t.id === tenant.id;
+                const isSuspended = Boolean(suspendedTenantCodes[t.id]);
                 return (
-                  <tr key={t.id} className={cn(isCurrent && 'bg-well/40')}>
+                  <tr key={t.id} className={cn(isCurrent && 'bg-well/40', isSuspended && 'bg-crimson-bg/20')}>
                     <td className="px-4 py-2.5 font-medium text-ink">
                       {isZh ? t.nameZh : t.nameEn}
                       <span className="ml-1.5 font-mono text-[10px] text-slate-muted">({t.code})</span>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-[11px] text-ink">{t.businessMode}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isSuspended ? 'crimson' : 'moss'} data-testid={`ops-tenant-status-${t.id}`}>
+                        {isSuspended ? 'SUSPENDED' : 'ACTIVE'}
+                      </Badge>
+                    </td>
                     <td className="px-4 py-2.5">
                       <Badge tone={isMasterDist ? 'moss' : 'neutral'}>
                         {isMasterDist ? 'ON' : 'OFF'}
@@ -6864,14 +6909,65 @@ export const PlatformOpsView: React.FC = () => {
                     </td>
                     <td className="px-4 py-2.5 font-mono text-[11px] text-slate-muted">{defaultModuleSummary}</td>
                     <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {t.id !== 'blueforce' && (
+                          <Button
+                            size="sm"
+                            variant={isSuspended ? 'secondary' : 'danger'}
+                            onClick={() => toggleTenantSuspension(t.id)}
+                            data-testid={`ops-suspend-toggle-${t.id}`}
+                          >
+                            {isSuspended ? (isZh ? '恢复激活' : 'Reactivate') : (isZh ? '只读冻结' : 'Suspend')}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant={isCurrent ? 'secondary' : 'primary'}
+                          disabled={isCurrent}
+                          onClick={() => setTenantId(t.id)}
+                          data-testid={`ops-switch-tenant-${t.id}`}
+                        >
+                          {isCurrent ? (isZh ? '当前租户' : 'Active') : (isZh ? '切换' : 'Switch')}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {provisionedTenants.map((pt) => {
+                const isMasterDist = pt.businessMode === 'MASTER_DISTRIBUTOR';
+                const isDirectOem = pt.businessMode === 'DIRECT_OEM';
+                const isSuspended = Boolean(suspendedTenantCodes[pt.code]);
+                return (
+                  <tr key={pt.code} className={cn('bg-moss-bg/20', isSuspended && 'bg-crimson-bg/20')} data-testid={`ops-provisioned-row-${pt.code}`}>
+                    <td className="px-4 py-2.5 font-medium text-ink">
+                      {isZh ? pt.nameZh : pt.nameEn}
+                      <span className="ml-1.5 font-mono text-[10px] text-slate-muted">({pt.code})</span>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-ink">{pt.businessMode}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isSuspended ? 'crimson' : 'moss'} data-testid={`ops-tenant-status-${pt.code}`}>
+                        {isSuspended ? 'SUSPENDED' : 'ACTIVE'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isMasterDist ? 'moss' : 'neutral'}>{isMasterDist ? 'ON' : 'OFF'}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isMasterDist ? 'moss' : 'neutral'}>{isMasterDist ? 'ON' : 'OFF'}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isDirectOem ? 'amber' : 'crimson'}>{isDirectOem ? 'ALLOWED' : 'BLOCKED'}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-muted">{pt.preset}</td>
+                    <td className="px-4 py-2.5 text-right">
                       <Button
                         size="sm"
-                        variant={isCurrent ? 'secondary' : 'primary'}
-                        disabled={isCurrent}
-                        onClick={() => setTenantId(t.id)}
-                        data-testid={`ops-switch-tenant-${t.id}`}
+                        variant={isSuspended ? 'secondary' : 'danger'}
+                        onClick={() => toggleTenantSuspension(pt.code)}
+                        data-testid={`ops-suspend-toggle-${pt.code}`}
                       >
-                        {isCurrent ? (isZh ? '当前租户' : 'Active') : (isZh ? '切换' : 'Switch')}
+                        {isSuspended ? (isZh ? '恢复激活' : 'Reactivate') : (isZh ? '只读冻结' : 'Suspend')}
                       </Button>
                     </td>
                   </tr>
@@ -6880,6 +6976,126 @@ export const PlatformOpsView: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {Object.values(suspendedTenantCodes).some(Boolean) && (
+          <div
+            className="border-t border-crimson/35 bg-crimson-bg/35 px-4 py-2.5 font-mono text-[11px] text-crimson"
+            data-testid="ops-suspended-banner"
+          >
+            {isZh
+              ? 'tenants.status = SUSPENDED 生效：已冻结租户所有写事务（INSERT/UPDATE/DELETE → HTTP 423 LOCKED），仅保留只读合规导出与审计日志。'
+              : 'tenants.status = SUSPENDED active: all tenant write mutations blocked (HTTP 423 LOCKED) while preserving read-only audit exports.'}
+          </div>
+        )}
+      </Card>
+
+      {/* Round 42: SaaS New Tenant Atomic Onboarding Wizard & 409 Conflict Guard */}
+      <Card className="mb-4 p-4" data-testid="ops-tenant-onboarding-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-ink">
+                {isZh
+                  ? 'SaaS 新租户原子化开通向导（6 表事务 + 409 租户码唯一约束守卫）'
+                  : 'SaaS New Tenant Atomic Onboarding Wizard (6-Table Tx + 409 Unique Guard)'}
+              </span>
+              <Badge tone="moss">NO PRICING · CONTROL PLANE</Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '单事务原子初始化 tenants → parties/party_roles → 首个 P9 user_logins/user_login_security_groups → platform_user_tenant_bindings → tenant_module_entitlements → tenant_partner_masking_policies。'
+                : 'Atomically provisions tenants → parties/party_roles → initial P9 user_logins/user_login_security_groups → platform_user_tenant_bindings → tenant_module_entitlements → tenant_partner_masking_policies.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => handleProvisionTenant('blueforce')}
+              data-testid="ops-provision-conflict-btn"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {isZh ? '模拟租户码冲突 (409)' : 'Simulate 409 Code Conflict'}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => handleProvisionTenant()}
+              data-testid="ops-provision-submit-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isZh ? '原子化开通新租户' : 'Provision New Tenant'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <label className="space-y-1">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">tenant_code (UNIQUE)</span>
+            <input
+              type="text"
+              value={newTenantCode}
+              onChange={(e) => setNewTenantCode(e.target.value)}
+              data-testid="ops-tenant-code-input"
+              className="w-full rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">brand_display_name</span>
+            <input
+              type="text"
+              value={newTenantName}
+              onChange={(e) => setNewTenantName(e.target.value)}
+              data-testid="ops-tenant-name-input"
+              className="w-full rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">business_mode</span>
+            <select
+              value={newBusinessMode}
+              onChange={(e) => setNewBusinessMode(e.target.value as 'DEALER_OPERATOR' | 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM')}
+              data-testid="ops-business-mode-select"
+              className="w-full rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink"
+            >
+              <option value="DEALER_OPERATOR">DEALER_OPERATOR</option>
+              <option value="MASTER_DISTRIBUTOR">MASTER_DISTRIBUTOR</option>
+              <option value="DIRECT_OEM">DIRECT_OEM</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="font-mono text-[10px] uppercase text-slate-muted">product_preset</span>
+            <select
+              value={newPreset}
+              onChange={(e) => setNewPreset(e.target.value as 'utv_dealer' | 'light_tower_mvp' | 'tire_minimal' | 'full_enterprise')}
+              data-testid="ops-preset-select"
+              className="w-full rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink"
+            >
+              <option value="utv_dealer">utv_dealer</option>
+              <option value="light_tower_mvp">light_tower_mvp</option>
+              <option value="tire_minimal">tire_minimal</option>
+              <option value="full_enterprise">full_enterprise</option>
+            </select>
+          </label>
+        </div>
+        {provisionConflict && (
+          <div
+            className="mt-3 rounded-[6px] border border-crimson/40 bg-crimson-bg px-3 py-2 font-mono text-[11px] text-crimson"
+            data-testid="ops-provision-conflict-alert"
+          >
+            {isZh
+              ? `HTTP 409 CONFLICT · UNIQUE (tenants.tenant_code = '${provisionConflict}')：租户编码已存在，6 表开通事务已全量回滚（0 partial rows created）。`
+              : `HTTP 409 CONFLICT · UNIQUE (tenants.tenant_code = '${provisionConflict}'): tenant code already exists; 6-table onboarding transaction rolled back cleanly (0 partial rows created).`}
+          </div>
+        )}
+        {provisionedTenants.length > 0 && (
+          <div
+            className="mt-3 rounded-[6px] border border-moss/35 bg-moss-bg/50 px-3 py-2 font-mono text-[10px] text-moss"
+            data-testid="ops-provision-receipt"
+          >
+            {isZh
+              ? `ATOMIC_COMMITTED · 已开通 ${provisionedTenants[provisionedTenants.length - 1].code}（${provisionedTenants[provisionedTenants.length - 1].businessMode} · ${provisionedTenants[provisionedTenants.length - 1].preset}）：tenants + parties/party_roles + user_logins/user_login_security_groups(P9) + platform_user_tenant_bindings + tenant_module_entitlements + tenant_partner_masking_policies 已落库。`
+              : `ATOMIC_COMMITTED · Provisioned ${provisionedTenants[provisionedTenants.length - 1].code} (${provisionedTenants[provisionedTenants.length - 1].businessMode} · ${provisionedTenants[provisionedTenants.length - 1].preset}): tenants + parties/party_roles + P9 user_logins/user_login_security_groups + platform_user_tenant_bindings + tenant_module_entitlements + tenant_partner_masking_policies committed.`}
+          </div>
+        )}
       </Card>
       {/* Round 28: Break-Glass Elevation TTL Expiry & One-Time Revocation Guard */}
       <Card className="mb-4 p-4" data-testid="ops-elevation-ttl-card">

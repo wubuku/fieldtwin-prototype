@@ -12,6 +12,7 @@
     "mcp:server": "node src/domain/mcp/server.ts",
     "manual:check": "python3 scripts/build-user-manual.py --check-only",
     "manual:build": "python3 scripts/build-user-manual.py",
+    "docs:lint": "python3 scripts/docs-lint.py",
     "test:ux-e2e": "node scripts/ux-e2e-acceptance.mjs"
   },
   "dependencies": {

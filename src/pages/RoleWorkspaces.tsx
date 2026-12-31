@@ -93,11 +93,11 @@ export const ChannelManagerView: React.FC = () => {
   const prairieQuotaCad = 1_200_000;
   const prairieShortfallCad = prairieQuotaCad - prairieYtdCad;
   const buyUpAmountCad = (prairieShortfallCad * buyUpPenaltyPct) / 100;
-  const powerHausNetCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
-  const powerHausQuotaPct = Number(((powerHausNetCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100).toFixed(1));
-  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > powerHausNetCad);
-  const nextTierGapCad = nextTier ? Math.max(0, nextTier.minCad - powerHausNetCad) : 0;
-  const territoryNetCad = powerHausNetCad + 1_910_000 + 640_000;
+  const dealerANetCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const dealerAQuotaPct = Number(((dealerANetCad / ANNUAL_EXCLUSIVITY_QUOTA_CAD) * 100).toFixed(1));
+  const nextTier = REBATE_TIERS.find((tier) => tier.minCad > dealerANetCad);
+  const nextTierGapCad = nextTier ? Math.max(0, nextTier.minCad - dealerANetCad) : 0;
+  const territoryNetCad = dealerANetCad + 1_910_000 + 640_000;
 
   const dealers = [
     {
@@ -105,9 +105,9 @@ export const ChannelManagerView: React.FC = () => {
       region: 'AB / NE BC',
       geoCode: 'CA-AB-NEBC → CA-AB + CA-BC-NE',
       version: agreementState === 'ACTIVE' ? `${DEALER_CONTEXT.agreementId} v2.2 (ACTIVE)` : `${DEALER_CONTEXT.agreementId} v2.1`,
-      ytdNet: formatCadWhole(powerHausNetCad, false),
+      ytdNet: formatCadWhole(dealerANetCad, false),
       quota: formatCadWhole(ANNUAL_EXCLUSIVITY_QUOTA_CAD, false),
-      pct: powerHausQuotaPct,
+      pct: dealerAQuotaPct,
       gap: nextTier
         ? isZh
           ? `${formatCadWhole(nextTierGapCad, false)} → ${nextTier.shortZh} (${nextTier.badge})`

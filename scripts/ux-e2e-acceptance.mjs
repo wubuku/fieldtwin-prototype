@@ -834,7 +834,7 @@ async function main() {
         }
       }
       await switchDesktopPersona(dPage, 'P1');
-      for (const navPattern of [/GPS|Telemetry/, /Trade/, /Rebate/]) {
+      for (const navPattern of [/Command Overview|3D|Overview/, /GPS|Telemetry/, /Trade/, /Rebate/]) {
         await clickSidebarLink(dPage, navPattern);
         const enText = await dPage.evaluate(() => document.body.innerText);
         const hits = enText.match(/[\u4e00-\u9fff]+/g) || [];
@@ -1611,8 +1611,24 @@ async function main() {
       await checkNoPricing(mPage, 'Mobile EU QR EN');
       await checkNoOverflow(mPage);
 
+      // Round 38: Verify EN 0-CJK & strict NO PRICING on Mobile p6_inhouse & p6_sub as well
+      for (const roleId of ['p6_inhouse', 'p6_sub']) {
+        await mPage.getByTestId(`mobile-role-${roleId}`).tap();
+        await mPage.waitForTimeout(250);
+        const rEnText = await mPage.evaluate(() => document.body.innerText);
+        const rCjk = rEnText.match(/[\u4e00-\u9fff]+/g) || [];
+        if (rCjk.length > 0) {
+          throw new Error(`Mobile ${roleId} EN leaked CJK characters: ${rCjk.slice(0, 5).join(', ')}`);
+        }
+        if (rEnText.includes('$')) {
+          throw new Error(`Mobile ${roleId} EN contains forbidden $ symbol`);
+        }
+        await checkNoPricing(mPage, `Mobile ${roleId} EN`);
+        await checkNoOverflow(mPage);
+      }
+
       return {
-        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308) + ticket offline sync, Mobile P11 dock SN/hazmat parity + P11/EU EN 0 CJK + role h1 + strict NO PRICING (0 $)',
+        details: 'P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308) + ticket offline sync, Mobile P11 dock SN/hazmat parity + ALL 4 mobile roles (P6/P6 Sub/P11/EU) EN 0 CJK + strict NO PRICING (0 $)',
         shot,
         overflowPx,
       };

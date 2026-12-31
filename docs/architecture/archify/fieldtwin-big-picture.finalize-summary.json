@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "57ad3715ed315f72c49cb12276c35e100a89d60fa1d7f1175c951b5322e36a30",
-    "bytes": 20670
+    "sha256": "519110b2598e6a46d8d8598b640d6194ebe90bfedbb41370ecddda6617030059",
+    "bytes": 16117
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "229cfcbdbe7cef7f7ae7f05c606c7546b77d5e806fb7ee48a5d8707b74c8681b",
-    "bytes": 1707168
+    "sha256": "d23823b0b5a2633190456771b0e2cc0781d777599046cc05a72b48ba805fe8ef",
+    "bytes": 1689963
   },
   "gates": {
     "validate": "pass",
@@ -32,7 +32,7 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 1029,
+  "durationMs": 1015,
   "browserCheck": {
     "requested": false,
     "ran": false

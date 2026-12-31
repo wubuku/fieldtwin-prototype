@@ -1,43 +1,43 @@
 {
   "schemaVersion": 1,
-  "receiptId": "a0adc5da-78eb-4e0b-a97d-ebb52faf056d",
+  "receiptId": "a51a3071-9691-4a77-9954-5abbab31d0f5",
   "status": "current",
   "command": "deliver",
   "type": "explainer",
   "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
   "output": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
   "specification": {
-    "sha256": "57ad3715ed315f72c49cb12276c35e100a89d60fa1d7f1175c951b5322e36a30",
-    "bytes": 20670
+    "sha256": "519110b2598e6a46d8d8598b640d6194ebe90bfedbb41370ecddda6617030059",
+    "bytes": 16117
   },
   "artifact": {
-    "sha256": "229cfcbdbe7cef7f7ae7f05c606c7546b77d5e806fb7ee48a5d8707b74c8681b",
-    "bytes": 1707168
+    "sha256": "d23823b0b5a2633190456771b0e2cc0781d777599046cc05a72b48ba805fe8ef",
+    "bytes": 1689963
   },
   "explainer": {
-    "preparedSha256": "06a38e3e90cd7534c1ea305dc8c349a5f8def936d98e09c154fcfdd83753f92f",
+    "preparedSha256": "ca434891ba034af22ac7ca75e7b9e463a54a86c6c10e35f7b1317e3e7e4ca3e8",
     "dependencies": [
       {
         "kind": "diagram-spec",
         "id": "fieldtwin-arch",
         "inline": true,
-        "sha256": "65fbbf797b5e42726bac957ebbd8efda2602ea9a59141d9e1795e27925f32957",
-        "bytes": 2153
+        "sha256": "2fc05052d235939b8fbb17842fc8a36f7f43f3b09a957e6f58c7dd98906e4434",
+        "bytes": 2700
       },
       {
         "kind": "diagram-spec",
         "id": "domain-erd",
         "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-domain-model.erd.json",
         "relativePath": "fieldtwin-domain-model.erd.json",
-        "sha256": "76911cfe1dc8874431d0a54d08c6233b7c610bf0271faa4b983efb4aba81ffeb",
-        "bytes": 16136
+        "sha256": "ff07fad329e4e8f95cd3d3af02dc87880089dbc8a69792b979f8d858fbef6847",
+        "bytes": 16300
       },
       {
         "kind": "diagram-spec",
         "id": "warranty-flow",
         "inline": true,
-        "sha256": "9e87c665992565a27b1d57d3828f21535b6f577b543ca8a3be366058795cb6a9",
-        "bytes": 1564
+        "sha256": "aa036af50a6a41b97fdef03ce46c9490d59ebcb0b2bb8d41c56652ca05fd1289",
+        "bytes": 1569
       }
     ]
   }

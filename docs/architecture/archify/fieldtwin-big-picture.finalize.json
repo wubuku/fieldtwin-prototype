@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "explainer",
   "quality": "showcase",
-  "startedAt": "2026-12-29T17:04:27.640Z",
+  "startedAt": "2026-12-31T06:44:51.811Z",
   "specification": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
-    "sha256": "57ad3715ed315f72c49cb12276c35e100a89d60fa1d7f1175c951b5322e36a30",
-    "bytes": 20670
+    "sha256": "519110b2598e6a46d8d8598b640d6194ebe90bfedbb41370ecddda6617030059",
+    "bytes": 16117
   },
   "artifact": {
     "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
-    "sha256": "229cfcbdbe7cef7f7ae7f05c606c7546b77d5e806fb7ee48a5d8707b74c8681b",
-    "bytes": 1707168
+    "sha256": "d23823b0b5a2633190456771b0e2cc0781d777599046cc05a72b48ba805fe8ef",
+    "bytes": 1689963
   },
   "stages": {
     "browser-check": {
@@ -44,8 +44,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "57ad3715ed315f72c49cb12276c35e100a89d60fa1d7f1175c951b5322e36a30",
-          "bytes": 20670
+          "sha256": "519110b2598e6a46d8d8598b640d6194ebe90bfedbb41370ecddda6617030059",
+          "bytes": 16117
         },
         "validation": {
           "checksPassed": 4,
@@ -60,7 +60,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 619,
+      "durationMs": 615,
       "command": [
         "/Users/yangjiefeng/.nvm/versions/node/v24.21.0/bin/node",
         "/Users/yangjiefeng/.agents/skills/archify/bin/archify.mjs",
@@ -76,46 +76,46 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "a0adc5da-78eb-4e0b-a97d-ebb52faf056d",
+        "receiptId": "a51a3071-9691-4a77-9954-5abbab31d0f5",
         "ok": true,
         "command": "deliver",
         "type": "explainer",
         "input": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/candidate.archify.md",
         "output": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
         "explainer": {
-          "preparedSha256": "06a38e3e90cd7534c1ea305dc8c349a5f8def936d98e09c154fcfdd83753f92f",
+          "preparedSha256": "ca434891ba034af22ac7ca75e7b9e463a54a86c6c10e35f7b1317e3e7e4ca3e8",
           "dependencies": [
             {
               "kind": "diagram-spec",
               "id": "fieldtwin-arch",
               "inline": true,
-              "sha256": "65fbbf797b5e42726bac957ebbd8efda2602ea9a59141d9e1795e27925f32957",
-              "bytes": 2153
+              "sha256": "2fc05052d235939b8fbb17842fc8a36f7f43f3b09a957e6f58c7dd98906e4434",
+              "bytes": 2700
             },
             {
               "kind": "diagram-spec",
               "id": "domain-erd",
               "path": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-domain-model.erd.json",
               "relativePath": "fieldtwin-domain-model.erd.json",
-              "sha256": "76911cfe1dc8874431d0a54d08c6233b7c610bf0271faa4b983efb4aba81ffeb",
-              "bytes": 16136
+              "sha256": "ff07fad329e4e8f95cd3d3af02dc87880089dbc8a69792b979f8d858fbef6847",
+              "bytes": 16300
             },
             {
               "kind": "diagram-spec",
               "id": "warranty-flow",
               "inline": true,
-              "sha256": "9e87c665992565a27b1d57d3828f21535b6f577b543ca8a3be366058795cb6a9",
-              "bytes": 1564
+              "sha256": "aa036af50a6a41b97fdef03ce46c9490d59ebcb0b2bb8d41c56652ca05fd1289",
+              "bytes": 1569
             }
           ]
         },
         "specification": {
-          "sha256": "57ad3715ed315f72c49cb12276c35e100a89d60fa1d7f1175c951b5322e36a30",
-          "bytes": 20670
+          "sha256": "519110b2598e6a46d8d8598b640d6194ebe90bfedbb41370ecddda6617030059",
+          "bytes": 16117
         },
         "artifact": {
-          "sha256": "229cfcbdbe7cef7f7ae7f05c606c7546b77d5e806fb7ee48a5d8707b74c8681b",
-          "bytes": 1707168
+          "sha256": "d23823b0b5a2633190456771b0e2cc0781d777599046cc05a72b48ba805fe8ef",
+          "bytes": 1689963
         },
         "validation": {
           "checksPassed": 4,
@@ -141,7 +141,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 303,
+      "durationMs": 298,
       "command": [
         "/Users/yangjiefeng/.nvm/versions/node/v24.21.0/bin/node",
         "/Users/yangjiefeng/.agents/skills/archify/bin/archify.mjs",
@@ -154,15 +154,15 @@
         "file": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.html",
         "family": "explainer",
         "artifact": {
-          "sha256": "229cfcbdbe7cef7f7ae7f05c606c7546b77d5e806fb7ee48a5d8707b74c8681b",
-          "bytes": 1707168
+          "sha256": "d23823b0b5a2633190456771b0e2cc0781d777599046cc05a72b48ba805fe8ef",
+          "bytes": 1689963
         },
         "checks": [
           {
             "name": "explainer_structure",
             "ok": true,
             "details": [
-              "145 unique DOM IDs"
+              "125 unique DOM IDs"
             ]
           },
           {
@@ -201,10 +201,10 @@
               "id": "fieldtwin-arch",
               "receipt": {
                 "ok": true,
-                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-4g783b/child.html",
+                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-VGtBUg/child.html",
                 "artifact": {
-                  "sha256": "54be5de1433a11bccbf91d3b182931c9cfe8ea7c604c5c2db17ef3dad658abea",
-                  "bytes": 845127
+                  "sha256": "2b839164eb814a7ba9793d8c3db53e0b0f60b68f16eb9380bdfbce364adb6904",
+                  "bytes": 846736
                 },
                 "checks": [
                   {
@@ -265,22 +265,22 @@
                   },
                   "metrics": {
                     "properCrossings": 0,
-                    "resolvedCrossovers": 1,
+                    "resolvedCrossovers": 4,
                     "ambiguousCorridors": 0,
                     "arrowheadCollisions": 0,
                     "containerBorderRuns": 0,
                     "labelRouteClearanceIssues": 0,
                     "labelCanvasOverflowIssues": 0,
-                    "minLabelRouteClearance": 13.3,
+                    "minLabelRouteClearance": 19.2,
                     "desktopReadabilityIssues": 0,
                     "viewportHeightIssues": 0,
-                    "minProjectedNodeTextPx": 7.5,
-                    "maxBends": 4,
-                    "routesOverSuggestedBends": 1,
-                    "maxStretch": 1.19,
+                    "minProjectedNodeTextPx": 6.032492997198879,
+                    "maxBends": 3,
+                    "routesOverSuggestedBends": 4,
+                    "maxStretch": 1.048,
                     "routesOverSuggestedStretch": 0,
-                    "minSegmentPx": 16,
-                    "minInteriorSegmentPx": 16,
+                    "minSegmentPx": 24,
+                    "minInteriorSegmentPx": 54,
                     "shortSegmentCount": 0,
                     "shortEndpointSegmentCount": 0,
                     "shortInteriorSegmentCount": 0,
@@ -296,83 +296,219 @@
                     "crossings": [
                       {
                         "left": {
-                          "id": "oem_web-to-claim_svc-1",
-                          "from": "oem_web",
-                          "to": "claim_svc",
-                          "label": "审批覆写",
-                          "collectionIndex": 3,
-                          "artifactIndex": 4
+                          "id": "trade_svc-to-pg_rls-1",
+                          "from": "trade_svc",
+                          "to": "pg_rls",
+                          "label": "海运清关生成 SN 台账",
+                          "collectionIndex": 0,
+                          "artifactIndex": 1
                         },
                         "right": {
                           "id": "rule_svc-to-settle_svc-1",
                           "from": "rule_svc",
                           "to": "settle_svc",
-                          "label": "算阶梯返利",
+                          "label": "确定性核赔与返利试算",
+                          "collectionIndex": 6,
+                          "artifactIndex": 7
+                        },
+                        "point": [
+                          1139,
+                          242
+                        ]
+                      },
+                      {
+                        "left": {
+                          "id": "dealer_web-to-settle_svc-1",
+                          "from": "dealer_web",
+                          "to": "settle_svc",
+                          "label": "提交理赔与查进度",
+                          "collectionIndex": 2,
+                          "artifactIndex": 3
+                        },
+                        "right": {
+                          "id": "tenant_web-to-trade_svc-1",
+                          "from": "tenant_web",
+                          "to": "trade_svc",
+                          "label": "背靠背 PO/SO 与清关",
+                          "collectionIndex": 3,
+                          "artifactIndex": 4
+                        },
+                        "point": [
+                          377,
+                          350
+                        ]
+                      },
+                      {
+                        "left": {
+                          "id": "dealer_web-to-settle_svc-1",
+                          "from": "dealer_web",
+                          "to": "settle_svc",
+                          "label": "提交理赔与查进度",
+                          "collectionIndex": 2,
+                          "artifactIndex": 3
+                        },
+                        "right": {
+                          "id": "isolation_svc-to-oem_portal-1",
+                          "from": "isolation_svc",
+                          "to": "oem_portal",
+                          "label": "仅透传总代+编号+打码照+小时数/DTC",
                           "collectionIndex": 7,
                           "artifactIndex": 8
                         },
                         "point": [
-                          652,
+                          778,
                           350
                         ]
-                      }
-                    ],
-                    "crowdedSides": [
+                      },
                       {
-                        "node": "claim_svc",
-                        "label": "理赔与 RMA 服务",
-                        "side": "left",
-                        "relationships": 4,
-                        "sidePx": 60,
-                        "neededPx": 74
+                        "left": {
+                          "id": "rule_svc-to-settle_svc-1",
+                          "from": "rule_svc",
+                          "to": "settle_svc",
+                          "label": "确定性核赔与返利试算",
+                          "collectionIndex": 6,
+                          "artifactIndex": 7
+                        },
+                        "right": {
+                          "id": "telematics_svc-to-pg_rls-1",
+                          "from": "telematics_svc",
+                          "to": "pg_rls",
+                          "label": "遥测快照与脱敏视图",
+                          "collectionIndex": 8,
+                          "artifactIndex": 9
+                        },
+                        "point": [
+                          1139,
+                          211.49999999999997
+                        ]
                       }
                     ],
                     "detours": [
                       {
                         "relationship": {
-                          "id": "rule_svc-to-claim_svc-1",
-                          "from": "rule_svc",
-                          "to": "claim_svc",
-                          "label": "算 SRT 上限",
-                          "collectionIndex": 5,
-                          "artifactIndex": 6
+                          "id": "trade_svc-to-pg_rls-1",
+                          "from": "trade_svc",
+                          "to": "pg_rls",
+                          "label": "海运清关生成 SN 台账",
+                          "collectionIndex": 0,
+                          "artifactIndex": 1
                         },
-                        "bends": 4,
-                        "stretch": 1.19
+                        "bends": 3,
+                        "stretch": 1.046,
+                        "directCorridorBlockers": [
+                          {
+                            "id": "oem_portal",
+                            "label": "上游原厂A/B 只读门户 (双盲脱敏)",
+                            "box": [
+                              762,
+                              266,
+                              221,
+                              60
+                            ]
+                          },
+                          {
+                            "id": "settle_svc",
+                            "label": "理赔 / RMA / 返利结算账本",
+                            "box": [
+                              1123,
+                              266,
+                              181,
+                              60
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "relationship": {
+                          "id": "dealer_web-to-settle_svc-1",
+                          "from": "dealer_web",
+                          "to": "settle_svc",
+                          "label": "提交理赔与查进度",
+                          "collectionIndex": 2,
+                          "artifactIndex": 3
+                        },
+                        "bends": 3,
+                        "stretch": 1.048,
+                        "directCorridorBlockers": [
+                          {
+                            "id": "oem_portal",
+                            "label": "上游原厂A/B 只读门户 (双盲脱敏)",
+                            "box": [
+                              762,
+                              266,
+                              221,
+                              60
+                            ]
+                          },
+                          {
+                            "id": "trade_svc",
+                            "label": "自营双向贸易服务 (/trade)",
+                            "box": [
+                              401,
+                              266,
+                              181,
+                              60
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "relationship": {
+                          "id": "tenant_web-to-trade_svc-1",
+                          "from": "tenant_web",
+                          "to": "trade_svc",
+                          "label": "背靠背 PO/SO 与清关",
+                          "collectionIndex": 3,
+                          "artifactIndex": 4
+                        },
+                        "bends": 3,
+                        "stretch": 1
+                      },
+                      {
+                        "relationship": {
+                          "id": "telematics_svc-to-pg_rls-1",
+                          "from": "telematics_svc",
+                          "to": "pg_rls",
+                          "label": "遥测快照与脱敏视图",
+                          "collectionIndex": 8,
+                          "artifactIndex": 9
+                        },
+                        "bends": 3,
+                        "stretch": 1
                       }
                     ]
                   },
                   "leadingSpace": {
                     "measured": true,
                     "emptyTopPx": 80,
-                    "emptyTopRatio": 0.132,
+                    "emptyTopRatio": 0.138,
                     "occupiedTop": 80,
                     "viewBoxTop": 0,
-                    "canvasHeight": 604,
+                    "canvasHeight": 580,
                     "typicalNodeHeight": 60,
                     "reviewSuggested": false
                   },
                   "desktopReadability": {
                     "budgetBasis": "recognized-declared-wide",
                     "readerContract": "declared-wide-v1",
-                    "availableDiagramWidth": 1222.5,
-                    "actualBudgetPx": 1222.5,
-                    "actualReaderWidth": 1252.5,
-                    "desiredReaderWidth": 1252.5,
+                    "availableDiagramWidth": 1346,
+                    "actualBudgetPx": 1346,
+                    "actualReaderWidth": 1376,
+                    "desiredReaderWidth": 1703.4375,
                     "viewportCap": 1376,
-                    "limit": "source-size",
+                    "limit": "viewport-cap",
                     "requestedTargetPx": 7.5,
-                    "requestedTargetMet": true,
+                    "requestedTargetMet": false,
                     "hardFloorPx": 6,
                     "hardFloorMet": true,
                     "minimumOwner": {
                       "kind": "edge",
-                      "id": "field_app-to-twin_svc-1",
-                      "from": "field_app",
-                      "to": "twin_svc"
+                      "id": "trade_svc-to-pg_rls-1",
+                      "from": "trade_svc",
+                      "to": "pg_rls"
                     },
                     "minimumSourceTextPx": 8,
-                    "minimumProjectedTextPx": 7.5,
+                    "minimumProjectedTextPx": 6.032492997198879,
                     "semanticTextCount": 20
                   },
                   "issues": []
@@ -383,10 +519,10 @@
               "id": "domain-erd",
               "receipt": {
                 "ok": true,
-                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-SkRRjc/child.html",
+                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-YFeNtQ/child.html",
                 "artifact": {
-                  "sha256": "cc559953e951dcecde270dbc7fdc44dc689c60664f25ce42abf55476be224b61",
-                  "bytes": 905953
+                  "sha256": "06193da97764c51681086cbdc821314a4bb55f65e8365b38c0d406b7be12a49d",
+                  "bytes": 907657
                 },
                 "checks": [
                   {
@@ -453,15 +589,15 @@
                     "containerBorderRuns": 0,
                     "labelRouteClearanceIssues": 0,
                     "labelCanvasOverflowIssues": 0,
-                    "minLabelRouteClearance": 7.9,
+                    "minLabelRouteClearance": 21.7,
                     "desktopReadabilityIssues": 0,
                     "viewportHeightIssues": 0,
-                    "minProjectedNodeTextPx": 6.052060737527116,
-                    "maxBends": 2,
-                    "routesOverSuggestedBends": 0,
+                    "minProjectedNodeTextPx": 7.134275618374558,
+                    "maxBends": 4,
+                    "routesOverSuggestedBends": 1,
                     "maxStretch": 1,
                     "routesOverSuggestedStretch": 0,
-                    "minSegmentPx": 20,
+                    "minSegmentPx": 16,
                     "minInteriorSegmentPx": 20,
                     "shortSegmentCount": 0,
                     "shortEndpointSegmentCount": 0,
@@ -476,18 +612,34 @@
                   },
                   "routeReview": {
                     "crossings": [],
-                    "detours": []
+                    "detours": [
+                      {
+                        "relationship": {
+                          "id": "isolation_claim",
+                          "from": "agency_isolation",
+                          "to": "claim",
+                          "label": "打码代理转报",
+                          "collectionIndex": 11,
+                          "artifactIndex": 12
+                        },
+                        "bends": 4,
+                        "stretch": 1
+                      }
+                    ]
                   },
                   "leadingSpace": {
                     "measured": false,
                     "reviewSuggested": false
                   },
                   "desktopReadability": {
-                    "budgetBasis": "legacy-930",
+                    "budgetBasis": "recognized-declared-wide",
                     "readerContract": "declared-wide-v1",
-                    "availableDiagramWidth": 930,
-                    "actualBudgetPx": 930,
-                    "limit": "legacy",
+                    "availableDiagramWidth": 1346,
+                    "actualBudgetPx": 1346,
+                    "actualReaderWidth": 1376,
+                    "desiredReaderWidth": 1445,
+                    "viewportCap": 1376,
+                    "limit": "viewport-cap",
                     "requestedTargetPx": 7.5,
                     "requestedTargetMet": false,
                     "hardFloorPx": 6,
@@ -497,8 +649,8 @@
                       "id": "tenant"
                     },
                     "minimumSourceTextPx": 9,
-                    "minimumProjectedTextPx": 6.052060737527116,
-                    "semanticTextCount": 190
+                    "minimumProjectedTextPx": 7.134275618374558,
+                    "semanticTextCount": 180
                   },
                   "issues": []
                 }
@@ -508,10 +660,10 @@
               "id": "warranty-flow",
               "receipt": {
                 "ok": true,
-                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-Wb2MQH/child.html",
+                "file": "/var/folders/17/x4gfsdmj74355x331tbfjts80000gn/T/archify-explainer-check-KU4bTL/child.html",
                 "artifact": {
-                  "sha256": "5517508462756d120c670199c3e2a8c4bf435f40aa5c1882cb839c58e76b6c2d",
-                  "bytes": 835784
+                  "sha256": "699cd51c89c92502e093a9d74fb0fd3acb69497a4c0ed5c7f74ab7e060c27254",
+                  "bytes": 834969
                 },
                 "checks": [
                   {
@@ -578,18 +730,18 @@
                     "containerBorderRuns": 0,
                     "labelRouteClearanceIssues": 0,
                     "labelCanvasOverflowIssues": 0,
-                    "minLabelRouteClearance": 27,
+                    "minLabelRouteClearance": 62.7,
                     "desktopReadabilityIssues": 0,
                     "viewportHeightIssues": 0,
-                    "minProjectedNodeTextPx": 8,
+                    "minProjectedNodeTextPx": 6.97282099343955,
                     "maxBends": 0,
                     "routesOverSuggestedBends": 0,
                     "maxStretch": 1,
                     "routesOverSuggestedStretch": 0,
-                    "minSegmentPx": 8,
+                    "minSegmentPx": 66,
                     "minInteriorSegmentPx": null,
-                    "shortSegmentCount": 5,
-                    "shortEndpointSegmentCount": 5,
+                    "shortSegmentCount": 0,
+                    "shortEndpointSegmentCount": 0,
                     "shortInteriorSegmentCount": 0,
                     "microSegmentCount": 0
                   },
@@ -619,13 +771,13 @@
                     "hardFloorMet": true,
                     "minimumOwner": {
                       "kind": "edge",
-                      "id": "bom-to-clock-1",
-                      "from": "bom",
-                      "to": "clock"
+                      "id": "alarm-to-repair-1",
+                      "from": "alarm",
+                      "to": "repair"
                     },
                     "minimumSourceTextPx": 8,
-                    "minimumProjectedTextPx": 8,
-                    "semanticTextCount": 13
+                    "minimumProjectedTextPx": 6.97282099343955,
+                    "semanticTextCount": 11
                   },
                   "issues": []
                 }
@@ -635,7 +787,7 @@
         },
         "diagnostics": [],
         "provenance": "current",
-        "deliveryReceiptId": "a0adc5da-78eb-4e0b-a97d-ebb52faf056d"
+        "deliveryReceiptId": "a51a3071-9691-4a77-9954-5abbab31d0f5"
       }
     }
   },
@@ -649,8 +801,8 @@
     "summaryReceipt": "/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype/docs/architecture/archify/fieldtwin-big-picture.finalize-summary.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-29T17:04:28.670Z",
-  "durationMs": 1029,
+  "finishedAt": "2026-12-31T06:44:52.827Z",
+  "durationMs": 1015,
   "update": {
     "status": "unavailable",
     "installedVersion": null,

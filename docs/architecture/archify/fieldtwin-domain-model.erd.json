@@ -2,47 +2,46 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin 概念层级领域模型（V5.4 · OFBiz × FFV × R41 82 表闭环）",
+    "title": "FieldTwin V6.0 概念层级领域模型（96 表 + 1 安全视图 · 全量 FORCE RLS）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
       {
-        "id": "identity_contract",
-        "label": "身份、协议版本与 SKU 净价",
+        "id": "multitenant_modular",
+        "label": "多租户模式、模块权益与品类装配",
         "focus": [
           "tenant",
           "dealer",
           "agreement",
           "agreement_ver"
         ],
-        "note": "原厂租户签约经销商，协议版本挂载 AgreementProductAppl 锁定 SKU 净价与返利资格，由 Geo/GeoAssoc 与 FacilityParty 限定区域与场所授权。"
+        "note": "BlueForce 为 1 号种子总代租户（business_mode = MASTER_DISTRIBUTOR）；按 tenant_module_entitlements 与 product_line_module_profiles 灵活开关模块（如轮胎关闭 GPS 小时表）。"
       },
       {
-        "id": "quota_ledger",
-        "label": "交易流水与年度配额",
+        "id": "telemetry_isolation",
+        "label": "GPS 遥测核心与双盲代理隔离",
         "focus": [
-          "agreement",
-          "agreement_ver",
-          "sales_tx",
-          "annual_quota"
-        ],
-        "note": "追加式销售与退货流水自动汇总为年度配额净额，驱动阶梯返利。"
-      },
-      {
-        "id": "asset_twin",
-        "label": "产品特性、维保工单、工时与盘点领料",
-        "focus": [
-          "product",
           "asset",
-          "warranty_cov",
-          "product_price",
-          "item_issuance"
+          "telematics_core",
+          "agency_isolation",
+          "claim"
         ],
-        "note": "统一 Product 联动 ProductFeature 特性规格、WorkEffort × TimeEntry 现场工单工时、FacilityAssoc 工程车拓扑、Lot 批次、盘点差异与领料。"
+        "note": "GPS 账号归属总代，权威小时数直连质保规则引擎；上游原厂A/原厂B 通过 v_oem_telemetry_sanitized 仅见小时数与 DTC，彻底屏蔽经纬度与下游真名。"
+      },
+      {
+        "id": "trade_upstream",
+        "label": "Phase D 自营双向贸易前半段",
+        "focus": [
+          "tenant",
+          "trade_upstream",
+          "product",
+          "asset"
+        ],
+        "note": "总代作为自营主交易主体承接双边询报价、背靠背 PO/SO 付款节点与海运清关，清关放行后一键批量生成 FixedAsset 序列号台账（非撮合市场）。"
       },
       {
         "id": "warranty_settlement",
-        "label": "核赔、双向物流发运验真与财务结算",
+        "label": "确定性核赔、双向发运与不可变结算",
         "focus": [
           "asset",
           "warranty_cov",
@@ -50,7 +49,7 @@
           "claim_override",
           "settlement"
         ],
-        "note": "理赔绑定 WorkEffort 工单、Shipment 物流闭环与质保快照，全库 12 个守卫触发器（11 只追加账本 + 经销商越权改写守卫）保驾护航。"
+        "note": "理赔绑定双维时钟、照片打码去 EXIF 代理转报与 12 个守卫触发器（11 只追加账本 + 申诉守卫），保障财务审计 100% 可回放。"
       }
     ]
   },
@@ -62,11 +61,11 @@
   "entities": [
     {
       "id": "tenant",
-      "label": "Tenant 原厂租户",
-      "tag": "身份与组织",
+      "label": "Tenant 多租户主体 (V6.0)",
+      "tag": "多租户与模块化",
       "row": 0,
       "col": 0,
-      "width": 245,
+      "width": 330,
       "attributes": [
         {
           "name": "tenant_id",
@@ -74,18 +73,22 @@
           "key": "pk"
         },
         {
-          "name": "legal_name",
+          "name": "business_mode",
+          "type": "MASTER/OEM/DLR"
+        },
+        {
+          "name": "principal_party_id",
           "type": "varchar"
         },
         {
-          "name": "default_currency",
-          "type": "char(3)"
+          "name": "module_entitlements / profiles",
+          "type": "v6_modular"
         }
       ]
     },
     {
       "id": "dealer",
-      "label": "Party 统一主体 (OFBiz)",
+      "label": "Party 统一参与方 (OFBiz)",
       "tag": "身份与组织",
       "row": 0,
       "col": 1,
@@ -105,8 +108,8 @@
           "type": "temporal"
         },
         {
-          "name": "user_logins",
-          "type": "auth_ref"
+          "name": "external_aliases",
+          "type": "DLR-001/OEM-A"
         },
         {
           "name": "idents / contact_mechs",
@@ -116,11 +119,11 @@
     },
     {
       "id": "product",
-      "label": "Product 统一产品",
-      "tag": "产品与3D",
+      "label": "Product 统一产品与 3D",
+      "tag": "产品与可选 BOM",
       "row": 0,
       "col": 2,
-      "width": 280,
+      "width": 310,
       "attributes": [
         {
           "name": "product_id",
@@ -133,12 +136,39 @@
           "key": "uk"
         },
         {
-          "name": "features / suppliers",
-          "type": "ofbiz_feat"
+          "name": "assocs / features / suppliers",
+          "type": "L0_to_L3"
         },
         {
-          "name": "data_resources / contents",
+          "name": "data_resources / blobs",
           "type": "pg_bytea"
+        }
+      ]
+    },
+    {
+      "id": "trade_upstream",
+      "label": "TradeOrderPair · 海运清关",
+      "tag": "V6.0 Phase D 自营贸易",
+      "row": 0,
+      "col": 3,
+      "width": 325,
+      "attributes": [
+        {
+          "name": "pair_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "upstream_po / downstream_so",
+          "type": "back_to_back"
+        },
+        {
+          "name": "trade_rfqs / milestones",
+          "type": "principal_led"
+        },
+        {
+          "name": "ocean_shipments",
+          "type": "mint_assets"
         }
       ]
     },
@@ -148,7 +178,7 @@
       "tag": "交易与配额",
       "row": 1,
       "col": 0,
-      "width": 245,
+      "width": 258,
       "attributes": [
         {
           "name": "tx_id",
@@ -173,7 +203,7 @@
       "tag": "协议与规则",
       "row": 1,
       "col": 1,
-      "width": 265,
+      "width": 285,
       "attributes": [
         {
           "name": "agreement_id",
@@ -187,18 +217,18 @@
           "references": "dealer.party_id"
         },
         {
-          "name": "agreement_terms",
+          "name": "agreement_terms / appls",
           "type": "normalized"
         }
       ]
     },
     {
       "id": "asset",
-      "label": "FixedAsset 序列号设备 (OFBiz)",
-      "tag": "资产与维保",
+      "label": "FixedAsset 序列号设备台账",
+      "tag": "核心台账与维保",
       "row": 1,
       "col": 2,
-      "width": 312,
+      "width": 325,
       "attributes": [
         {
           "name": "fixed_asset_id",
@@ -212,16 +242,41 @@
           "references": "product.product_id"
         },
         {
-          "name": "facility / parties",
-          "type": "ofbiz_geo"
-        },
-        {
-          "name": "work_efforts / time_entries",
+          "name": "facility / work_efforts",
           "type": "assetmaint"
         },
         {
-          "name": "lots / xfers / gps",
-          "type": "Lot/Xfer"
+          "name": "meters / lots / registrations",
+          "type": "ofbiz_core"
+        }
+      ]
+    },
+    {
+      "id": "telematics_core",
+      "label": "Telematics GPS 核心 (V6.0)",
+      "tag": "Core 2 遥测与脱敏视图",
+      "row": 1,
+      "col": 3,
+      "width": 305,
+      "attributes": [
+        {
+          "name": "telematics_device_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "fixed_asset_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "asset.fixed_asset_id"
+        },
+        {
+          "name": "snapshots / alarms (DTC)",
+          "type": "engine_hours"
+        },
+        {
+          "name": "v_oem_telemetry_sanitized",
+          "type": "no_gps_view"
         }
       ]
     },
@@ -231,7 +286,7 @@
       "tag": "交易与配额",
       "row": 2,
       "col": 0,
-      "width": 245,
+      "width": 258,
       "attributes": [
         {
           "name": "quota_id",
@@ -256,7 +311,7 @@
       "tag": "协议与规则",
       "row": 2,
       "col": 1,
-      "width": 265,
+      "width": 280,
       "attributes": [
         {
           "name": "version_id",
@@ -271,21 +326,21 @@
         },
         {
           "name": "compiled_rule_json",
-          "type": "jsonb"
+          "type": "schema_v1.1"
         },
         {
-          "name": "activated_by_user_login_id",
-          "type": "uuid"
+          "name": "clause_provenance_json",
+          "type": "hitl_audit"
         }
       ]
     },
     {
       "id": "warranty_cov",
       "label": "AssetWarrantyCoverage 快照",
-      "tag": "资产孪生",
+      "tag": "双维质保时钟",
       "row": 2,
       "col": 2,
-      "width": 294,
+      "width": 280,
       "attributes": [
         {
           "name": "coverage_id",
@@ -300,17 +355,44 @@
         },
         {
           "name": "coverage_scope",
-          "type": "varchar"
+          "type": "OEM/COMP"
+        }
+      ]
+    },
+    {
+      "id": "agency_isolation",
+      "label": "AgencyIsolation 双盲引擎",
+      "tag": "V6.0 核心隔离卖点",
+      "row": 2,
+      "col": 3,
+      "width": 330,
+      "attributes": [
+        {
+          "name": "policy_id / submission_id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "identity_masking_policies",
+          "type": "5_controls"
+        },
+        {
+          "name": "upstream_warranty_submissions",
+          "type": "proxy_claim"
+        },
+        {
+          "name": "media_redaction_records",
+          "type": "exif_stripped"
         }
       ]
     },
     {
       "id": "settlement",
       "label": "SettlementDocument 结算单",
-      "tag": "财务结算",
+      "tag": "财务结算与 ERP",
       "row": 3,
       "col": 0,
-      "width": 245,
+      "width": 280,
       "attributes": [
         {
           "name": "doc_id",
@@ -318,36 +400,27 @@
           "key": "pk"
         },
         {
-          "name": "source_type",
-          "type": "varchar"
+          "name": "source_type / fx_rate",
+          "type": "append_only"
         },
         {
-          "name": "source_ref_id",
-          "type": "uuid"
-        },
-        {
-          "name": "fx_rate_snapshot",
-          "type": "numeric"
+          "name": "erp_sync_outbox",
+          "type": "opt_lock"
         }
       ]
     },
     {
       "id": "claim",
       "label": "WarrantyClaim 质保理赔",
-      "tag": "质保与覆写",
+      "tag": "Core 3 理赔与覆写",
       "row": 3,
       "col": 1,
-      "width": 265,
+      "width": 280,
       "attributes": [
         {
           "name": "claim_id",
           "type": "uuid",
           "key": "pk"
-        },
-        {
-          "name": "client_submission_id",
-          "type": "uuid",
-          "key": "uk"
         },
         {
           "name": "fixed_asset_id",
@@ -356,34 +429,28 @@
           "references": "asset.fixed_asset_id"
         },
         {
+          "name": "meter_source",
+          "type": "GPS/OCR"
+        },
+        {
           "name": "applied_coverage_id",
           "type": "uuid",
           "key": "fk",
           "references": "warranty_cov.coverage_id"
         },
         {
-          "name": "applied_version_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "agreement_ver.version_id"
-        },
-        {
-          "name": "parties / statuses",
-          "type": "append_only"
-        },
-        {
-          "name": "row_version",
-          "type": "opt_lock"
+          "name": "row_version / appealed",
+          "type": "guard_trig"
         }
       ]
     },
     {
       "id": "claim_override",
       "label": "ClaimOverride · Shipment",
-      "tag": "质保与双向发运",
+      "tag": "四眼覆写与双向 RMA",
       "row": 3,
       "col": 2,
-      "width": 280,
+      "width": 292,
       "attributes": [
         {
           "name": "override_id",
@@ -397,7 +464,7 @@
           "references": "claim.claim_id"
         },
         {
-          "name": "shipments / route_segs",
+          "name": "return_headers / shipments",
           "type": "opt_lock"
         },
         {
@@ -407,120 +474,29 @@
       ]
     },
     {
-      "id": "product_price",
-      "label": "ProductPrice 时态定价 (OFBiz)",
-      "tag": "V4.8 OFBiz 规范收口",
-      "row": 4,
-      "col": 0,
-      "width": 248,
-      "attributes": [
-        {
-          "name": "product_price_id",
-          "type": "uuid",
-          "key": "pk"
-        },
-        {
-          "name": "product_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "product.product_id"
-        },
-        {
-          "name": "price_type_id",
-          "type": "rls_filter"
-        },
-        {
-          "name": "currency / from_date",
-          "type": "temporal"
-        }
-      ]
-    },
-    {
-      "id": "supplier_product",
-      "label": "SupplierProduct 一级配套",
-      "tag": "V4.8 OFBiz 规范收口",
-      "row": 4,
-      "col": 1,
-      "width": 248,
-      "attributes": [
-        {
-          "name": "supplier_pk",
-          "type": "5-tuple_uk",
-          "key": "pk"
-        },
-        {
-          "name": "product_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "product.product_id"
-        },
-        {
-          "name": "party_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "dealer.party_id"
-        },
-        {
-          "name": "sku / last_price",
-          "type": "subrogation"
-        }
-      ]
-    },
-    {
-      "id": "item_issuance",
-      "label": "WorkEffort · 派工/备件",
-      "tag": "V5.2 OFBiz 规范收口",
-      "row": 4,
-      "col": 2,
-      "width": 284,
-      "attributes": [
-        {
-          "name": "work_effort_id",
-          "type": "uuid",
-          "key": "pk"
-        },
-        {
-          "name": "fixed_asset_id",
-          "type": "uuid",
-          "key": "fk",
-          "references": "asset.fixed_asset_id"
-        },
-        {
-          "name": "party / status / parts",
-          "type": "assetmaint"
-        },
-        {
-          "name": "time_entry / row_ver",
-          "type": "opt_lock"
-        }
-      ]
-    },
-    {
-      "id": "comm_event",
-      "label": "CommunicationEvent (OFBiz)",
-      "tag": "V4.5–V5.2 告警与状态",
-      "row": 4,
+      "id": "agent_governance",
+      "label": "AgentRun · CommEvent",
+      "tag": "AI 审计与告警",
+      "row": 3,
       "col": 3,
-      "width": 248,
+      "width": 292,
       "attributes": [
         {
-          "name": "comm_event_id",
+          "name": "agent_run_id",
           "type": "uuid",
           "key": "pk"
         },
         {
-          "name": "status_id",
-          "type": "id"
+          "name": "reviewed_by_user_login_id",
+          "type": "hitl_gate"
         },
         {
-          "name": "party_id_to",
-          "type": "uuid",
-          "key": "fk",
-          "references": "dealer.party_id"
+          "name": "communication_events",
+          "type": "ofbiz_alert"
         },
         {
-          "name": "datetime_started",
-          "type": "date-time"
+          "name": "breakglass_grants",
+          "type": "ops_30m_ttl"
         }
       ]
     }
@@ -530,7 +506,7 @@
       "id": "dealer_tenant",
       "from": "dealer",
       "to": "tenant",
-      "label": "签约归属",
+      "label": "租户归属",
       "fromCardinality": "many",
       "toCardinality": "one"
     },
@@ -578,7 +554,23 @@
       "id": "asset_dealer",
       "from": "asset",
       "to": "dealer",
-      "label": "销售归属",
+      "label": "渠道归属",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "trade_asset",
+      "from": "trade_upstream",
+      "to": "asset",
+      "label": "清关入台账",
+      "fromCardinality": "one",
+      "toCardinality": "many"
+    },
+    {
+      "id": "telematics_asset",
+      "from": "telematics_core",
+      "to": "asset",
+      "label": "遥测绑定",
       "fromCardinality": "many",
       "toCardinality": "one"
     },
@@ -599,10 +591,10 @@
       "toCardinality": "one"
     },
     {
-      "id": "claim_cov",
-      "from": "claim",
-      "to": "warranty_cov",
-      "label": "核验快照",
+      "id": "isolation_claim",
+      "from": "agency_isolation",
+      "to": "claim",
+      "label": "打码代理转报",
       "fromCardinality": "many",
       "fromOptional": true,
       "toCardinality": "one",
@@ -612,7 +604,7 @@
       "id": "override_claim",
       "from": "claim_override",
       "to": "claim",
-      "label": "工时覆写",
+      "label": "工时覆写与RMA",
       "fromCardinality": "many",
       "fromOptional": true,
       "toCardinality": "one",
@@ -632,7 +624,7 @@
       "id": "settlement_quota",
       "from": "settlement",
       "to": "annual_quota",
-      "label": "返利/分佣/扣回",
+      "label": "返利与扣回",
       "fromCardinality": "many",
       "fromOptional": true,
       "toCardinality": "one",
@@ -642,29 +634,29 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "协议溯源、规则 v1.1.0 与 12 守卫触发器",
+      "title": "V6.0 多租户模块化与 GPS 核心底座",
       "items": [
-        "clause_provenance_json + agent_runs（HITL 复核列）保障 AI 提取草稿经人工签批生效。",
-        "ProductPrice 按价格类型 RLS 过滤，data_resources 新增 OEM_INTERNAL 隔离原厂导入文件。",
-        "12 个守卫触发器：11 张只追加账本防篡改 + warranty_claims 阻断经销商申诉越权改写。"
+        "tenants 扩展 business_mode 与 principal_party_id，BlueForce 为 1 号种子总代租户。",
+        "tenant_module_entitlements + product_line_module_profiles 支持轮胎关闭 GPS 小时表。",
+        "telematics_* 3 表直连零 LLM 规则引擎（34/34 npm test），优先采用 GPS_TELEMETRY 小时数。"
       ]
     },
     {
       "dot": "amber",
-      "title": "全面对齐 OFBiz × FFV × R41：82 表 81/81 RLS + 零 LLM 引擎",
+      "title": "平台原生双盲代理隔离（核心 SaaS 卖点）",
       "items": [
-        "WorkEffort × TimeEntry 贯通 FixedAssetMaint、ItemIssuance 领料与 WarrantyClaim 核赔。",
-        "零 LLM 确定性规则引擎与 Stdio JSON-RPC 2.0 MCP Server（npm test 28/28）防越权激活/放行。",
-        "81/81 租户表统一 app.tenant_id / app.dealer_id 契约（324 条离散策略，零 FOR ALL）。"
+        "identity_masking_policies + party_external_aliases 实现下游 DLR-001/SITE-014B 匿名映射。",
+        "v_oem_telemetry_sanitized 视图列级剔除经纬度，上游原厂A/B 仅见小时数与 DTC。",
+        "media_redaction_records 强制打码并剥离 EXIF，以总代名义生成独立上游转报单。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "OFBiz Return 验真与 12 表乐观锁写契约",
+      "title": "96 表全量 FORCE RLS 与 Phase D 自营双向贸易",
       "items": [
-        "12 张核心可变聚合表（含 WorkEffort / Shipment / erp_sync_outbox）内置 row_version（412 vs 409）。",
-        "APPEALED 窗口拆分 RLS：允许追加证据，禁止修改 claim_line_items 明细行。",
-        "SettlementDocument 联动 UomConversionDated 与 CommunicationEvent 跨角色告警。"
+        "保留 V5.4 82 核心表 + 1 控制面表（324 策略 / 12 守卫触发器 / 12 表乐观锁）零破坏。",
+        "trade_rfqs / trade_order_pairs / order_payment_milestones / ocean_shipments 打通交付前贸易。",
+        "110/110 UX→DDL 双向追踪与 22/22 零后门真实浏览器 E2E 全量通过。"
       ]
     }
   ]

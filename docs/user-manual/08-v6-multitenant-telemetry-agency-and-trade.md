@@ -290,3 +290,9 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![移动端 EU 扫码门户大客户直服总代双盲隔离拦截（AGENCY_ISOLATION_GUARD）](./assets/215-mobile-v6-eu-house-account-agency-guard.png)
 *图 8-36：移动端 EU 扫码门户在默认 MASTER_DISTRIBUTOR 模式下硬拦截大客户原厂直连绕行，与桌面端双盲护栏 100% 齐平且严守 NO PRICING。*
+
+
+7. **第三人称对称贸易订单与多对多关联拓扑（`trade_orders` + `trade_order_links`）**：在 `/trade` 订单与付款里程碑页签内，新增第三人称 M:N 订单关联拓扑切换面板，支持在 `1:1 背靠背（BACK_TO_BACK）`、`1:N 拆单分配（SPLIT_ALLOCATION）`、`N:1 集采拼单（CONSOLIDATED_SOURCING）` 与 `厂直发（DROPSHIP）` 间实时切换验证，彻底消除第一人称“我方采购/销售”视角硬编码。
+
+![/trade 第三人称对称贸易订单与 1:N 拆单分配 M:N 关联拓扑视图](./assets/216-v6-trade-mn-order-links.png)
+*图 8-37：`/trade` 订单页签的 `trade_orders + trade_order_links` 1:N 拆单分配态（`SPLIT_ALLOCATION`），展示 `PO-2026-CN-041 (qty=4) → SO-2026-CA-088 (2) + SO-2026-CA-091 (2)` 及对称主客体隐私边界。*

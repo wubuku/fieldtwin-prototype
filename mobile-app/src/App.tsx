@@ -61,6 +61,8 @@ const App: React.FC = () => {
   const [euDispatched, setEuDispatched] = React.useState(false);
   const [euTicketStatus, setEuTicketStatus] = React.useState<'DISPATCHED' | 'EN_ROUTE' | 'ON_SITE' | 'QUEUED_OFFLINE' | 'SYNCED_DISPATCHED'>('DISPATCHED');
   const [euOfflineMode, setEuOfflineMode] = React.useState(false);
+  const [euGuestMerged, setEuGuestMerged] = React.useState(false);
+  const [p6ZeroLoginProxy, setP6ZeroLoginProxy] = React.useState(false);
   const [rmaVerdict, setRmaVerdict] = React.useState<MobileRmaVerdict>('VERIFIED_DEFECTIVE');
   const [tab, setTab] = React.useState<TabId>('capture');
   const [networkMode, setNetworkMode] = React.useState<'offline' | 'lte' | 'wifi'>('offline');
@@ -841,6 +843,55 @@ const App: React.FC = () => {
                   NO PRICING · {isZh ? '仅显示工单状态、时间线与离线队列状态，不出现任何金额。' : 'ticket status, timeline & offline queue state only — zero monetary amounts.'}
                 </p>
               </section>
+
+              {/* Third-Person Identity: Guest QR Session → Formal Account Merge (user_logins.status_id = MERGED) */}
+              <section
+                className="space-y-2.5 rounded-[12px] border border-hairline bg-paper p-4"
+                data-testid="mobile-eu-guest-merge-card"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink">
+                    {isZh ? '游客扫码账号升级合并（user_logins）' : 'Guest QR → Corporate Account Merge'}
+                  </span>
+                  <span
+                    data-testid="mobile-eu-guest-merge-badge"
+                    className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold ${
+                      euGuestMerged
+                        ? 'bg-moss/15 text-moss'
+                        : 'bg-amber-signal/15 text-amber-signal'
+                    }`}
+                  >
+                    {euGuestMerged ? 'MERGED' : 'GUEST_QR_ACTIVE'}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-muted">
+                  {isZh
+                    ? '免登录扫码报修创建的临时身份（guest_qr_88412）可一键绑定至企业正式账号，原账号标记为 MERGED 并写入 superseded_by_user_login_id，完整保留历史报修记录。'
+                    : 'Bind anonymous QR session (guest_qr_88412) into a formal corporate account; sets status_id=MERGED and superseded_by_user_login_id while preserving full ticket history.'}
+                </p>
+                <div className="rounded-[6px] border border-hairline bg-canvas px-2.5 py-2 font-mono text-[9.5px] text-ink">
+                  {euGuestMerged
+                    ? 'user_logins · guest_qr_88412 (status_id=MERGED) → superseded_by_user_login_id=fleet_ops_01 · history_preserved=true'
+                    : 'user_logins · guest_qr_88412 (status_id=ACTIVE, guest_qr=true) · tickets=2 · awaiting corporate SSO link'}
+                </div>
+                <button
+                  type="button"
+                  data-testid="mobile-eu-guest-merge-btn"
+                  onClick={() => setEuGuestMerged((v) => !v)}
+                  className="flex min-h-[42px] w-full items-center justify-center rounded-[8px] border border-rail bg-rail px-3 font-mono text-[10.5px] font-semibold text-white transition-colors"
+                >
+                  {euGuestMerged
+                    ? isZh
+                      ? '重置为匿名游客扫码态'
+                      : 'Reset to Guest QR Session'
+                    : isZh
+                      ? '升级绑定正式企业账号（MERGED）'
+                      : 'Upgrade & Merge Corporate Login (MERGED)'}
+                </button>
+                <p className="font-mono text-[9.5px] text-slate-muted">
+                  NO PRICING · {isZh ? '仅迁移身份与历史工单归属，移动端零价格展示。' : 'identity & ticket lineage only — strict NO PRICING.'}
+                </p>
+              </section>
             </div>
           ) : mobileRole === 'p11_rma' ? (
             <div className="space-y-3.5" data-testid="mobile-p11-rma-view">
@@ -1578,6 +1629,50 @@ const App: React.FC = () => {
                   </p>
                 </div>
               )}
+
+              {/* Third-Person Party Attribution: Zero-Login External Contractor Proxy (performed_by_party_id != recorded_by_user_login_id) */}
+              <section
+                data-testid="mobile-p6-proxy-card"
+                className="space-y-2.5 rounded-[12px] border border-hairline bg-paper p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink">
+                    {isZh ? '现场执行主体归属（performed_by_party_id）' : 'Field Performer Attribution (performed_by_party_id)'}
+                  </span>
+                  <span
+                    data-testid="mobile-p6-proxy-badge"
+                    className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold ${
+                      p6ZeroLoginProxy
+                        ? 'bg-amber-signal/15 text-amber-signal'
+                        : 'bg-moss/15 text-moss'
+                    }`}
+                  >
+                    {p6ZeroLoginProxy ? 'ZERO_LOGIN_CONTRACTOR' : 'SELF_TECH'}
+                  </span>
+                </div>
+                <div className="rounded-[6px] border border-hairline bg-canvas px-2.5 py-2 font-mono text-[9.5px] text-ink">
+                  {p6ZeroLoginProxy
+                    ? 'performed_by_party_id=PARTY_EXT_ELEC_409 (zero user_login) · recorded_by_user_login_id=tech_a_07'
+                    : 'performed_by_party_id=PARTY_TECH_A_07 · recorded_by_user_login_id=tech_a_07 (direct)'}
+                </div>
+                <button
+                  type="button"
+                  data-testid="mobile-p6-proxy-toggle-btn"
+                  onClick={() => setP6ZeroLoginProxy((v) => !v)}
+                  className="flex min-h-[40px] w-full items-center justify-center rounded-[8px] border border-hairline bg-canvas px-3 font-mono text-[10px] font-semibold text-ink transition-colors"
+                >
+                  {p6ZeroLoginProxy
+                    ? isZh
+                      ? '切回：本人直录（SELF_TECH）'
+                      : 'Switch: Self Direct Entry (SELF_TECH)'
+                    : isZh
+                      ? '切换：无账号外协技师代录（ZERO_LOGIN_CONTRACTOR）'
+                      : 'Switch: Zero-Login Contractor Proxy'}
+                </button>
+                <p className="font-mono text-[9.5px] text-slate-muted">
+                  NO PRICING · {isZh ? '解耦物理维修人与系统录入人，全程零价格展示。' : 'separates physical performer from system operator — strict NO PRICING.'}
+                </p>
+              </section>
 
               {/* Hour Meter & Photos (Light Tower) vs Tire DOT & Tread Depth (Non-Powered Tire Mode) */}
               {mobileProductLine === 'tire' ? (

@@ -2,7 +2,7 @@
 
 > **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `04` / `04b` / `04c` 三脚本全量 PostgreSQL DDL（**100 张表 + 1 脱敏视图**：`04` 核心 84 表含 83/83 `FORCE RLS` 与 332 条离散策略、`04b` 控制面 2 表、`04c` V6 14 表 14/14 `FORCE RLS` + 1 脱敏视图、12 守卫触发器、12 张 `row_version` 表），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（141 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（143 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -145,10 +145,12 @@
 | **135** | 移动端 P6 3D 备件与资产列表上游配套厂双盲脱敏与 `NO PRICING` 徽标 | `identity_masking_policies`、`product_assocs`、`fixed_assets` | 第 08 章（图 8-34） |
 | **136** | 全局 `AgentAssistDrawer` 租户双盲越权 `HTTP 403 AGENCY_ISOLATION_DENIED` 拦截与零价格掩码 | `identity_masking_policies`、`agent_runs`、`rule_evaluation_logs` | 第 08 章（图 8-35） |
 | **137** | 移动端 EU 扫码门户大客户直采总代双盲隔离拦截（`AGENCY_ISOLATION_GUARD`）与 `DIRECT_OEM` 解锁齐平（严守 `NO PRICING`） | `identity_masking_policies`、`tenants`（`business_mode`） | 第 08 章（图 8-36） |
-| **138** | `/trade` 第三人称对称贸易订单与 M:N 关联模式切换（`BACK_TO_BACK` / `SPLIT_ALLOCATION` / `CONSOLIDATED_SOURCING` / `DROPSHIP`） | `trade_orders`（`buyer_party_id`/`seller_party_id`）、`trade_order_links` | 第 08 章（`trade-order-links-panel`） |
-| **139** | P5 服务台无账号外部技师代录（`performed_by_party_id ≠ recorded_by_user_login_id`）与多级转嫁索赔链（`PROXY_UPSTREAM_OF` / `SUBROGATION_FOR`） | `work_efforts`（`performed_by_party_id`）、`claim_assocs` | 第 05 章（`p5-third-person-party-card`） |
-| **140** | P9 解耦授权矩阵（`user_login_security_groups`）、5 态账号生命周期与游客合并（`MERGED`）及时效性证照核验（严守 `NO PRICING`） | `user_login_security_groups`、`user_logins`（5 态 + `superseded_by_user_login_id`）、`party_identifications` | 第 06 章（`p9-rbac-identity-governance-card`） |
-| **141** | OPS 平台控制面跨租户 SSO 登录路由与 `PLATFORM_OPS` 物理隔离（租户库零污染） | `platform_user_tenant_bindings`（`04b` 控制面） | 第 06 章（`ops-tenant-bindings-card`） |
+| **138** | `/trade` 第三人称对称贸易订单与 M:N 关联模式切换（`BACK_TO_BACK` / `SPLIT_ALLOCATION` / `CONSOLIDATED_SOURCING` / `DROPSHIP`） | `trade_orders`（`buyer_party_id`/`seller_party_id`）、`trade_order_links` | 第 08 章（图 8-37） |
+| **139** | P5 服务台无账号外部技师代录（`performed_by_party_id ≠ recorded_by_user_login_id`）与多级转嫁索赔链（`PROXY_UPSTREAM_OF` / `SUBROGATION_FOR`） | `work_efforts`（`performed_by_party_id`）、`claim_assocs` | 第 05 章（图 5-13a） |
+| **140** | P9 解耦授权矩阵（`user_login_security_groups`）、5 态账号生命周期与游客合并（`MERGED`）及时效性证照核验（严守 `NO PRICING`） | `user_login_security_groups`、`user_logins`（5 态 + `superseded_by_user_login_id`）、`party_identifications` | 第 06 章（图 6-4e2） |
+| **141** | OPS 平台控制面跨租户 SSO 登录路由与 `PLATFORM_OPS` 物理隔离（租户库零污染） | `platform_user_tenant_bindings`（`04b` 控制面） | 第 06 章（图 6-6f） |
+| **142** | 移动端 P6 无账号外协技师代录归属切换（`performed_by_party_id ≠ recorded_by_user_login_id`，严守 `NO PRICING`） | `work_efforts`（`performed_by_party_id`） | 第 05 章（图 5-13b） |
+| **143** | 移动端 EU 游客扫码身份一键升级合并至企业正式账号（`status_id = 'MERGED'` + `superseded_by_user_login_id`，严守 `NO PRICING`） | `user_logins`（5 态 + `superseded_by_user_login_id`） | 第 05 章（图 5-13c） |
 
 ## 7.2 全量 100 张 PostgreSQL 表 + 1 脱敏视图按领域映射总览（100% 覆盖）
 
@@ -165,11 +167,11 @@
 | **7. 财务凭证、二进制存储与平台控制面** | 10+2 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`、`platform_user_tenant_bindings`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权与跨租户 SSO 路由） |
 | **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 14+1视图 | `tenant_module_entitlements`、`product_line_module_profiles`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`identity_masking_policies`、`party_external_aliases`、`upstream_warranty_submissions`、`media_redaction_records`、`trade_rfqs`、`trade_orders`、`trade_order_links`、`order_payment_milestones`、`ocean_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏 4 租户/3 模式/4 预设切换、`/telemetry` GPS 与异常风控及原厂脱敏视图、`/warranty` 代报打码闸门、`/role/oem-factory` 原厂A 403 越权探针、P9 策略台、`/trade` Phase D 第三人称 M:N 贸易订单与毛利红线、移动端脱敏与无电模式） |
 
-> 合计：`84` 张核心表（`04`）+ `2` 张平台控制面表（`04b`）+ `14` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **100 张表 + 1 安全视图**，实现 **141/141 项 100% 表级可追溯**。
+> 合计：`84` 张核心表（`04`）+ `2` 张平台控制面表（`04b`）+ `14` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **100 张表 + 1 安全视图**，实现 **143/143 项 100% 表级可追溯**。
 
 ## 7.3 工程验证基线结论
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **34 / 34 PASS**（零 LLM 依赖，覆盖 GPS 权威小时数直采、双盲代理脱敏、大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**215 张真实无头浏览器交互截图**（含 Round 30–40 全量 V6.0 租户/模块运行期守卫、14/14 桌面角色与全局 AI 抽屉 100% 租户双盲对齐、移动端 EU 大客户直服双盲隔离齐平、UTV PDI 422/激活闭环、跨经销商 RLS、首页/P4/移动端轮胎 2D 降级、P6/P7/P10/P12/EU/AGT 双盲护栏与 OPS 四租户开通矩阵）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，26/26 PASS，0 控制台/页面报错，0px 溢出）。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**221 张真实无头浏览器交互截图**（含 Round 30–40 全量 V6.0 租户/模块运行期守卫、14/14 桌面角色与全局 AI 抽屉 100% 租户双盲对齐、移动端 EU 大客户直服双盲隔离齐平、UTV PDI 422/激活闭环、跨经销商 RLS、首页/P4/移动端轮胎 2D 降级、P6/P7/P10/P12/EU/AGT 双盲护栏与 OPS 四租户开通矩阵）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，28/28 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

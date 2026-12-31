@@ -320,3 +320,21 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 ![移动端 P11 收货码头序列号不符拦截与危废隔离仓 BIN-HAZ-04 齐平态](./assets/177-mobile-p11-dock-sn-hazmat-parity.png)
 *图 5-12g：移动端 P11 收货码头危废隔离齐平态——展示 `DOCK-SCAN-2026-0419` 的 `quantity_accepted=0 / quantity_rejected=1` 拒收记账与 `BIN-HAZ-04 (QR-2026-0118 · HAZMAT_QUARANTINE)` 隔离处置，全程零金额泄露。*
+
+
+## 5.13 第三人称 Party 治理：无账号外协代录、多级转嫁索赔链与移动端游客扫码账号合并（Round 41）
+
+- **P5 服务台无账号外部技师代录与多级转嫁索赔链（`performed_by_party_id ≠ recorded_by_user_login_id` × `claim_assocs`）**：遵循第三人称 `Party` 建模原则，系统严格分离物理维修执行人（`performed_by_party_id`）与系统录入人（`recorded_by_user_login_id`），支持服务主管为无账号外部电工代录工单；同时通过 `claim_assocs` 显式串联客户→经销商→租户→上游原厂的多级代理转提（`PROXY_UPSTREAM_OF`）与追偿（`SUBROGATION_FOR`）链条。
+
+![P5 服务台无账号外部技师代录与多级转嫁索赔链 SUBROGATION_FOR 视图](./assets/217-p5-zero-login-proxy-and-claim-assocs.png)
+*图 5-13a：P5 第三人称主体治理卡片——展示无账号外部技师 `PARTY_EXT_ELEC_409` 由 `dealer_svc_mgr_a` 代录以及 `claim_assocs` 多级追偿链（`SUBROGATION_FOR`）。*
+
+- **移动端 P6 无账号外协技师代录齐平（`performed_by_party_id` · 严守 `NO PRICING`）**：移动端 P6 采证页同步支持在本人直录（`SELF_TECH`）与无账号外协代录（`ZERO_LOGIN_CONTRACTOR`）间一键切换，确保现场真实维修归属不丢失且全程零价格暴露。
+
+![移动端 P6 现场无账号外协技师代录归属切换（严守 NO PRICING）](./assets/220-mobile-p6-zero-login-contractor-proxy.png)
+*图 5-13b：移动端 P6 无账号外协代录态——展示 `performed_by_party_id=PARTY_EXT_ELEC_409 (zero user_login)` 与 `recorded_by_user_login_id=tech_a_07` 解耦记录，全程严格 NO PRICING。*
+
+- **移动端 EU 游客扫码账号升级合并至企业正式账号（`user_logins.status_id = 'MERGED'`）**：终端用户免登录扫码报修生成的临时身份（`guest_qr_88412`）可一键绑定升级至企业正式账号（`fleet_ops_01`），原账号置为 `MERGED` 并写入 `superseded_by_user_login_id`，完整保留历史报修记录且严守 `NO PRICING`。
+
+![移动端 EU 游客扫码身份一键升级合并至企业正式账号 MERGED 视图](./assets/221-mobile-eu-guest-qr-login-merged.png)
+*图 5-13c：移动端 EU 游客扫码账号合并态——展示 `guest_qr_88412 (status_id=MERGED) → superseded_by_user_login_id=fleet_ops_01` 与历史工单完整保留，严守 NO PRICING。*

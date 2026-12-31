@@ -1207,6 +1207,71 @@ async function main() {
       };
     });
 
+    await runCheck('D22', 'Round 41 Third-Person Party Governance: M:N Trade Links, P5 Proxy/ClaimAssocs, P9 Decoupled RBAC/5-State/IDs & OPS SSO Bindings', async () => {
+      // 1. /trade M:N trade_order_links interactive topology (216)
+      await dPage.getByTestId('tenant-switch-blueforce').click();
+      await dPage.getByTestId('preset-btn-full_enterprise').click();
+      await dPage.waitForTimeout(200);
+      await switchDesktopPersona(dPage, 'P2');
+      await clickSidebarLink(dPage, /双向贸易|Trade/);
+      await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('trade-tab-orders').click();
+      await dPage.getByTestId('trade-order-links-panel').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('trade-link-mode-split_allocation').click();
+      const splitBadge = await dPage.getByTestId('trade-order-link-badge').innerText();
+      if (!splitBadge.includes('SPLIT_ALLOCATION')) {
+        throw new Error(`D22 /trade link badge expected SPLIT_ALLOCATION, got: ${splitBadge}`);
+      }
+      await dPage.getByTestId('trade-order-links-panel').scrollIntoViewIfNeeded();
+      await assertNoRealBrandLeaks(dPage, 'D22 Trade M:N Order Links');
+      await saveManualShot(dPage, '216-v6-trade-mn-order-links.png');
+
+      // 2. P5 Zero-Login Contractor Proxy & claim_assocs multi-tier chain (217)
+      await switchDesktopPersona(dPage, 'P5');
+      await dPage.getByTestId('p5-third-person-party-card').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p5-toggle-claim-assoc-btn').click();
+      const assocBadge = await dPage.getByTestId('p5-claim-assoc-badge').innerText();
+      if (!assocBadge.includes('SUBROGATION_FOR')) {
+        throw new Error(`D22 P5 claim_assocs expected SUBROGATION_FOR, got: ${assocBadge}`);
+      }
+      await dPage.getByTestId('p5-third-person-party-card').scrollIntoViewIfNeeded();
+      await assertNoRealBrandLeaks(dPage, 'D22 P5 Third-Person Party Card');
+      await saveManualShot(dPage, '217-p5-zero-login-proxy-and-claim-assocs.png');
+
+      // 3. P9 Decoupled RBAC, 5-State MERGED login & temporal party_identifications (STRICT NO PRICING) (218)
+      await switchDesktopPersona(dPage, 'P9');
+      await dPage.getByTestId('p9-rbac-identity-governance-card').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p9-login-state-merged').click();
+      await dPage.getByTestId('p9-toggle-party-id-btn').click();
+      const p9LoginBadge = await dPage.getByTestId('p9-login-status-badge').innerText();
+      const p9IdBadge = await dPage.getByTestId('p9-party-id-badge').innerText();
+      if (!p9LoginBadge.includes('MERGED') || !p9IdBadge.includes('EXPIRED')) {
+        throw new Error(`D22 P9 governance badges mismatch: ${p9LoginBadge} / ${p9IdBadge}`);
+      }
+      await dPage.getByTestId('p9-rbac-identity-governance-card').scrollIntoViewIfNeeded();
+      await checkNoPricing(dPage, 'D22 P9 Decoupled RBAC Governance');
+      await assertNoRealBrandLeaks(dPage, 'D22 P9 Governance');
+      await saveManualShot(dPage, '218-p9-decoupled-rbac-5state-and-party-ids.png');
+
+      // 4. OPS Cross-Tenant SSO Bindings & PLATFORM_OPS Control-Plane Isolation (219)
+      await switchDesktopPersona(dPage, 'OPS');
+      await dPage.getByTestId('ops-tenant-bindings-card').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('ops-sso-mode-platform').click();
+      const opsCardText = await dPage.getByTestId('ops-tenant-bindings-card').innerText();
+      if (!opsCardText.includes('tenant_db_rows=0')) {
+        throw new Error('D22 OPS platform isolation card did not display tenant_db_rows=0');
+      }
+      await dPage.getByTestId('ops-tenant-bindings-card').scrollIntoViewIfNeeded();
+      await assertNoRealBrandLeaks(dPage, 'D22 OPS SSO Bindings');
+      await saveManualShot(dPage, '219-ops-cross-tenant-sso-bindings.png');
+
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: 'Third-person Party desktop governance verified: M:N trade_order_links, P5 proxy/claim_assocs, P9 decoupled RBAC/5-state/IDs (NO PRICING) & OPS 04b SSO bindings (216-219)',
+        overflowPx,
+      };
+    });
+
     await dCtx.close();
 
     // =========================================================================
@@ -1701,6 +1766,46 @@ async function main() {
       await assertNoRealBrandLeaks(mPage, 'M05 Mobile Double-Blind 3D');
       await saveManualShot(mPage, '213-mobile-v6-p6-double-blind-parts-and-assets.png');
       return { details: 'Mobile V6.0 Tire DOT/tread capture, 3D tab 2D fallback, P6 double-blind upstream masking, OEM redaction & strict NO PRICING verified (187, 197, 210, 213)', overflowPx };
+    });
+
+    await runCheck('M06', 'Round 41 Mobile Third-Person Party Parity: P6 Zero-Login Contractor Proxy & EU Guest QR MERGED Account Upgrade (NO PRICING)', async () => {
+      // 1. Mobile P6 Capture: Zero-Login External Contractor Proxy Attribution (220)
+      await mPage.getByTestId('mobile-role-p6_inhouse').tap();
+      await mPage.waitForTimeout(200);
+      await mPage.locator('nav button').first().tap();
+      await mPage.waitForTimeout(200);
+      await mPage.getByTestId('mobile-p6-proxy-card').waitFor({ state: 'visible', timeout: 5000 });
+      await mPage.getByTestId('mobile-p6-proxy-toggle-btn').scrollIntoViewIfNeeded();
+      await mPage.getByTestId('mobile-p6-proxy-toggle-btn').tap();
+      const proxyBadge = await mPage.getByTestId('mobile-p6-proxy-badge').innerText();
+      if (!proxyBadge.includes('ZERO_LOGIN_CONTRACTOR')) {
+        throw new Error(`M06 Mobile P6 proxy badge expected ZERO_LOGIN_CONTRACTOR, got: ${proxyBadge}`);
+      }
+      await mPage.getByTestId('mobile-p6-proxy-card').scrollIntoViewIfNeeded();
+      await checkNoPricing(mPage, 'M06 Mobile P6 Zero-Login Proxy');
+      await assertNoRealBrandLeaks(mPage, 'M06 Mobile P6 Zero-Login Proxy');
+      await saveManualShot(mPage, '220-mobile-p6-zero-login-contractor-proxy.png');
+
+      // 2. Mobile EU QR Portal: Guest QR Session → Corporate Account MERGED Upgrade (221)
+      await mPage.getByTestId('mobile-role-eu_qr').tap();
+      await mPage.waitForTimeout(200);
+      await mPage.getByTestId('mobile-eu-guest-merge-card').waitFor({ state: 'visible', timeout: 5000 });
+      await mPage.getByTestId('mobile-eu-guest-merge-btn').scrollIntoViewIfNeeded();
+      await mPage.getByTestId('mobile-eu-guest-merge-btn').tap();
+      const mergeBadge = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
+      if (!mergeBadge.includes('MERGED')) {
+        throw new Error(`M06 Mobile EU guest merge badge expected MERGED, got: ${mergeBadge}`);
+      }
+      await mPage.getByTestId('mobile-eu-guest-merge-card').scrollIntoViewIfNeeded();
+      await checkNoPricing(mPage, 'M06 Mobile EU Guest QR Merge');
+      await assertNoRealBrandLeaks(mPage, 'M06 Mobile EU Guest QR Merge');
+      await saveManualShot(mPage, '221-mobile-eu-guest-qr-login-merged.png');
+
+      const overflowPx = await checkNoOverflow(mPage);
+      return {
+        details: 'Mobile third-person Party parity verified: P6 zero-login contractor proxy & EU guest QR MERGED upgrade with strict NO PRICING (220-221)',
+        overflowPx,
+      };
     });
 
     await mCtx.close();

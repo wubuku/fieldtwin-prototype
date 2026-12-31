@@ -143,6 +143,9 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 ![P9 运行跨租户 FORCE RLS 隔离与乐观锁探针自检通过](./assets/102-p9-rls-isolation-probe.png)
 *图 6-4e：P9 跨租户 RLS 隔离与乐观锁探针结果——确认 `83 / 83 CORE + 14 / 14 V6 VERIFIED`、`0 rows leaked` 与 `HTTP 412 Precondition Failed` 乐观锁防并发覆写均正常工作。*
 
+![P9 解耦授权矩阵、5 态账号 MERGED 生命周期与 WCB/COR 证照到期阻断（严守 NO PRICING）](./assets/218-p9-decoupled-rbac-5state-and-party-ids.png)
+*图 6-4e2：P9 第三人称身份与解耦授权治理卡片——展示 `user_login_security_groups`（`scope_party_id=DEALER_A` / `TIER_L1_CAP`）、5 态账号（`MERGED` 游客合并留痕）与 `party_identifications`（WCB/COR 到期触发 `HOLD_PENDING_RENEWAL`），全程严格 NO PRICING。*
+
 5. **Phase-2 IoT CAN-Bus 遥测小时表接入与倒拨防舞弊校验（`fixed_asset_meters`）**：P9 点击 **「模拟 IoT CAN-Bus 遥测倒拨检测」**，可验证当权威 CAN-Bus 遥测（`source_type = 'IOT_CANBUS'`）已上报 `1,842.4 HRS` 时，任何人工提交的异常低读数（`1,210.0 HRS · MANUAL_OCR · -632.4 HRS`）都会立即触发红色 **`METER_ROLLBACK_BLOCKED`** 硬拦截并推送 P1 异常审计队列（严守 P9 `NO PRICING`）。
 
 ![P9 Phase-2 IoT CAN-Bus 遥测小时表与人工低读数倒拨拦截告警](./assets/131-desktop-p9-iot-canbus-rollback-alert.png)
@@ -205,3 +208,7 @@ OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 
 
 ![OPS 工单提权 TTL 倒计时到期与一次性撤销重复触发 HTTP 409 拦截视图](./assets/173-desktop-ops-elevation-ttl-revocation.png)
 *图 6-6e：OPS 提权 TTL 与一次性撤销护栏——展示 `TICKET-2026-0412` 撤销留痕（`REVOKED`）及二次重复撤销触发 `guard_platform_support_elevation_mutation(): Only one-time revocation allowed — HTTP 409` 硬拦截。*
+
+
+![OPS 控制面跨租户 SSO 登录路由与 PLATFORM_OPS 物理隔离视图](./assets/219-ops-cross-tenant-sso-bindings.png)
+*图 6-6f：OPS 平台控制面 `platform_user_tenant_bindings`（`04b` DDL）——展示 `PLATFORM_OPS` 唯一归属控制面（租户业务库 `tenant_db_rows=0`）及跨租户 SSO 会话重签 `app.tenant_id` / `app.scoped_party_id` 机制。*

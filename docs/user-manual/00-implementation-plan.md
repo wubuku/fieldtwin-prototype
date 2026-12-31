@@ -350,3 +350,8 @@
 ### 第 36 轮空杯深度防漏走查（全局 AI 抽屉双盲 403 拦截 + NO PRICING 修复 + 验收指南/缺口清单同步 · `213 → 214` 图 · `136/136` UX→DDL · `26/26` UX E2E · `34/34` 单测）
 - [x] **R36-1 · 全局 `AgentAssistDrawer` 双盲 403 与零 `$` 隔离修复（图 `214`）**：修复非价格角色在动作 #3 中残留 `override_delta=$0` 的边界问题，接入 `useTenantModule()` 展示租户双盲状态，新增第 6 项「双盲越权测试（`HTTP 403 AGENCY_ISOLATION_DENIED`）」并扩展 `D02` 断言。
 - [x] **R36-2 · 全仓文档基线一致性收口**：将 `docs/UX_ACCEPTANCE_TEST.md`（原滞后于 23/23）与 `docs/缺口清单.md`（原滞后于 22/22）同步至 **26/26** 全量验收基线，重编 214 图离线 HTML + A4 PDF 并推送 `origin/main`。
+
+
+### 第 41 轮第三人称 `Party` 100 表重构、双端治理交互与实机截图闭环（R41：`215 → 221` 图 · `143/143` UX→DDL · `28/28` UX E2E · `34/34` 单测）
+- [x] **R41-1 · 第三人称 `Party` 100 表 + 1 视图全量落地**：完成 `04`（84 表 / 83/83 `FORCE RLS` / 332 策略）、`04b`（2 表含 `platform_user_tenant_bindings`）、`04c`（14 表 `FORCE RLS` + `v_oem_telemetry_sanitized`，以对称 `trade_orders` + M:N `trade_order_links` 取代 `trade_order_pairs`），落地 `45-third-person-party-modeling-principles-and-reflection.md` 并同步 Archify 全景资产。
+- [x] **R41-2 · 双端 6 项新增交互与实机截图嵌入（`216`–`221`）**：桌面端 `/trade` M:N 订单拓扑（图 8-37）、P5 无账号外协代录与 `claim_assocs` 多级索赔链（图 5-13a）、P9 解耦授权 `user_login_security_groups` + 5 态账号 `MERGED` + `party_identifications`（图 6-4e2，严守 `NO PRICING`）、OPS 跨租户 SSO 路由 `platform_user_tenant_bindings`（图 6-6f），以及移动端 P6 无账号外协代录（图 5-13b）与 EU 游客扫码账号合并 `MERGED`（图 5-13c），并纳入 `scripts/ux-e2e-acceptance.mjs`（`D22` + `M06`，`28/28 PASS`）。

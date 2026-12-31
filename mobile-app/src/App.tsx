@@ -82,6 +82,18 @@ const App: React.FC = () => {
   const [staleVersionStatus, setStaleVersionStatus] = React.useState<'STALE_CONFLICT_412' | 'REBASED_SYNCED'>('STALE_CONFLICT_412');
   const [mobileDockStatus, setMobileDockStatus] = React.useState<'DOCK_SCAN_PENDING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('DOCK_SCAN_PENDING');
   const [mobileProductLine, setMobileProductLine] = React.useState<'light_tower' | 'tire'>('light_tower');
+  const maskMobileUpstream = React.useCallback(
+    (text: string): string =>
+      text
+        .replace(/原厂[A-E]\s*原厂穿透/g, 'BlueForce 授权保修通道')
+        .replace(/触发\s*原厂[A-E]\s*加拿大原厂穿透追偿/g, '提交至 BlueForce 核赔中心（上游配套厂已脱敏）')
+        .replace(/Route to OEM [A-E] Canada pass-through/gi, 'Route to BlueForce Claims Center (upstream OEM masked)')
+        .replace(/OEM [A-E] Tier-4F|OEM [A-E] Pass-Through|Host OEM Direct/gi, 'BlueForce Authorized')
+        .replace(/整机原厂直保/g, 'BlueForce 总代直保')
+        .replace(/原厂[A-E]/g, 'BlueForce 授权')
+        .replace(/OEM [A-E]/gi, 'BlueForce Authorized'),
+    [],
+  );
   const [tireTreadMm, setTireTreadMm] = React.useState<18 | 12 | 6>(18);
   const [photoRedactionEnabled, setPhotoRedactionEnabled] = React.useState(true);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
@@ -1677,7 +1689,7 @@ const App: React.FC = () => {
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-crimson" />
                       <div className="min-w-0">
                         <div className="truncate text-[13px] font-semibold text-ink">
-                          #{part.id} {isZh ? part.nameZh : part.nameEn}
+                          #{part.id} {maskMobileUpstream(isZh ? part.nameZh : part.nameEn)}
                         </div>
                         <div className="truncate font-mono text-[10px] text-crimson">
                           {part.code} · SRT {part.srtHours}h
@@ -1940,10 +1952,10 @@ const App: React.FC = () => {
                     >
                       <div>
                         <div className="text-xs font-semibold text-ink">
-                          {isZh ? p.nameZh : p.nameEn}
+                          {maskMobileUpstream(isZh ? p.nameZh : p.nameEn)}
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                          {p.code} · {isZh ? p.ownerZh : p.owner} · SRT {p.srtHours}h
+                          {p.code} · {maskMobileUpstream(isZh ? p.ownerZh : p.owner)} · SRT {p.srtHours}h
                           {p.supplierSku ? ` · ${p.supplierSku}` : ''}
                         </div>
                       </div>
@@ -2065,13 +2077,20 @@ const App: React.FC = () => {
 
               {/* Selected Part Detail */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+                <div
+                  className="flex items-center justify-between rounded-[6px] border border-hairline bg-well/70 px-2.5 py-1 font-mono text-[10px] text-slate-muted"
+                  data-testid="mobile-double-blind-badge"
+                >
+                  <span>{isZh ? '双盲隔离 · 唯一供货方 BlueForce' : 'AGENCY ISOLATION · SOLE SUPPLIER: BLUEFORCE'}</span>
+                  <span className="font-semibold text-ink">NO PRICING</span>
+                </div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="font-display text-base font-semibold text-ink">
-                      #{part.id} {isZh ? part.nameZh : part.nameEn}
+                      #{part.id} {maskMobileUpstream(isZh ? part.nameZh : part.nameEn)}
                     </h2>
                     <p className="font-mono text-[11px] text-slate-muted">
-                      {part.code} · {isZh ? part.ownerZh : part.owner}
+                      {part.code} · {maskMobileUpstream(isZh ? part.ownerZh : part.owner)}
                     </p>
                   </div>
                   {part.isFault && (
@@ -2139,7 +2158,7 @@ const App: React.FC = () => {
                         : isZh
                           ? '免退'
                           : 'Not Required'}{' '}
-                      · {isZh ? part.rmaNoteZh : part.rmaNoteEn}
+                      · {maskMobileUpstream(isZh ? part.rmaNoteZh : part.rmaNoteEn)}
                     </span>
                   </div>
                   <div className="flex items-start gap-1.5">
@@ -2163,7 +2182,7 @@ const App: React.FC = () => {
                           : 'border-hairline bg-well text-ink'
                       }`}
                     >
-                      #{p.id} {isZh ? p.nameZh.slice(0, 5) : p.nameEn.split(' ')[0]}
+                      #{p.id} {maskMobileUpstream(isZh ? p.nameZh : p.nameEn).slice(0, isZh ? 7 : 10)}
                     </button>
                   ))}
                 </div>
@@ -2174,7 +2193,7 @@ const App: React.FC = () => {
                     setTab('capture');
                     showToast(
                       isZh
-                        ? `已选中 #${part.id} ${part.nameZh}`
+                        ? `已选中 #${part.id} ${maskMobileUpstream(part.nameZh)}`
                         : `Selected #${part.id} for claim`,
                     );
                   }}
@@ -2577,7 +2596,7 @@ const App: React.FC = () => {
                       {a.facilityCode} · {isZh ? a.siteZh : a.site} · {a.tempC}°C
                     </p>
                     <p className="mt-0.5 font-mono text-[10px] text-slate-muted">
-                      {a.engineOem} · {isZh ? a.dispatchRadioZh : a.dispatchRadioEn}
+                      {maskMobileUpstream(a.engineOem)} · {isZh ? a.dispatchRadioZh : a.dispatchRadioEn}
                     </p>
                     <div className="mt-2.5 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10px] text-slate-muted tabular-nums">
                       <span>

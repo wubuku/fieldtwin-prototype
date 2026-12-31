@@ -339,3 +339,10 @@
   - **全仓库真实发动机品牌清零与 E2E 正则加固**：替换 P4 工程 BOM 与移动端样例数据中的 `Perkins` 为 `原厂E` / `OEM E`，并将 `Perkins` 纳入 `FORBIDDEN_BRAND_REGEX` 自动化拦截门禁；
   - **移动端轮胎无电模式 3D 标签 2D 回退**：当 `mobileProductLine === 'tire'` 时点击底部 3D 标签页不再挂载 WebGL 画布，改为呈现 2D 轮胎结构与 DOT/花纹核验视图及一键切回灯塔 3D+GPS 按钮（图 `210`）。
 - [x] **R34-2 · 全量零后门 UX E2E（25/25 PASS）、210/210 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 D20 与扩展 M05，验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 构建、`npm run test:ux-e2e`（25/25 PASS + 零品牌泄漏）、`npm run manual:check`（210/210 唯一 SHA256 截图）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。
+
+### 第 35 轮空杯深度防漏走查（14/14 桌面角色 100% 租户双盲收口 + 移动端上游工厂全链路脱敏 · `210 → 213` 图 · `135/135` UX→DDL · `26/26` UX E2E · `34/34` 单测）
+- [x] **R35-1 · 3 项最终全链路双盲一致性收口（`211`–`213`）**：
+  - **P5 经销商服务台双盲话术一致化**：在 `maskUpstreamToDownstream=true` 下，提报按钮与审理/申诉状态统一指向 `${tenant.nameZh} 核赔中心`，消除对下游残留「提交至原厂」措辞；
+  - **P10 售后总监与 AGT 系统 AI 流水线接入 `useTenantModule()`（14/14 桌面视图 100% 租户感知）**：P10 增加总代超额四眼代报打码闸门（图 `211`），AGT 增加只读 MCP 双盲策略执行器卡片（图 `212`）；
+  - **移动端 P6 3D 备件与资产列表上游配套厂脱敏**：隐藏「原厂B / OEM B / 原厂穿透追偿」等上游配套厂信息，统一展示唯一供货方 BlueForce 授权与 `NO PRICING` 徽标（图 `213`）。
+- [x] **R35-2 · 全量零后门 UX E2E（26/26 PASS）、213/213 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 D21 与扩展 M05，验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 构建、`npm run test:ux-e2e`（26/26 PASS + 零品牌泄漏）、`npm run manual:check`（213/213 唯一 SHA256 截图）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。

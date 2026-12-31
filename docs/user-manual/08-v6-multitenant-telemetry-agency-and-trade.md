@@ -258,3 +258,25 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![移动端轮胎无电模式点击 3D 标签页的 2D DOT 核验回退视图](./assets/210-mobile-v6-tire-3d-disabled-fallback.png)
 *图 8-31：移动端在轮胎无电模式下进入 3D 标签页，自动降级为 2D DOT/花纹核验视图（零 WebGL 画布、零价格）。*
+
+---
+
+## 8.9 14/14 桌面全角色租户双盲对齐（P5/P10/AGT）与移动端上游工厂全链路脱敏
+
+经过第 35 轮全量走查，桌面端 14 类角色视图与移动端现场 App 全部实现 100% 租户感知与双盲隔离一致性：
+
+1. **P5 经销商服务台双盲话术一致化（`/role/dealer-service`）**：在总代双盲隔离（`maskUpstreamToDownstream = true`）下，工单提报按钮、复核进度与争议申诉文案自动指向总代核赔中心（如「提交至 BlueForce 核赔预审」），彻底消除对下游暴露「提交至原厂」的措辞残留。
+2. **P10 售后总监四眼代报上游审批闸门（`/role/director`）**：在 `MASTER_DISTRIBUTOR` 模式下，P10 顶部呈现总代四眼代报护栏，明确超过 \$250 CAD 的特批覆写必须完成照片打码（`EXIF_STRIPPED + LOGO_BLURRED`）且仅透传 `DLR-001/SITE-014B` 代号方可向原厂A发起上游代报。
+
+![P10 售后总监四眼原则与总代上游代报打码闸门](./assets/211-v6-p10-four-eyes-upstream-proxy-guard.png)
+*图 8-32：P10 四眼复核队列接入总代双盲代报闸门，确保超额特批后仍经脱敏打码才推送上游原厂。*
+
+3. **AGT 系统 AI 流水线 MCP 双盲策略强制执行器（`/role/system-agent`）**：AGT 审计控制台实时读取并展示当前租户的 5 项 `identity_masking_policies` 脱敏开关，保证只读 MCP 工具边界零跨端身份与 GPS 坐标泄露。
+
+![AGT 系统 AI 流水线与只读 MCP 双盲脱敏策略执行器](./assets/212-v6-agt-mcp-double-blind-policy-guard.png)
+*图 8-33：AGT 视图实时呈现租户级 MCP 双盲策略执行状态（ZERO_CROSS_SIDE_LEAK），防止 LLM 提示词或工具返回越权。*
+
+4. **移动端 P6 技师 3D 备件与资产列表上游配套厂双盲脱敏**：移动端在 3D 选件详情卡与设备台账中自动将上游配套原厂名称与穿透追偿路由脱敏为「BlueForce 授权 / BlueForce 核赔通道」，并置顶「双盲隔离 · 唯一供货方 BlueForce · NO PRICING」徽标。
+
+![移动端 P6 3D 备件详情卡双盲隔离与上游配套厂脱敏态](./assets/213-mobile-v6-p6-double-blind-parts-and-assets.png)
+*图 8-34：移动端 P6 3D 备件详情卡自动隐藏上游配套厂名称与穿透路径，全程仅展示唯一供货方 BlueForce 与严格 NO PRICING。*

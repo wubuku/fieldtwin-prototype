@@ -2790,9 +2790,13 @@ export const DealerServiceView: React.FC = () => {
                     ? isZh
                       ? '硬拦截（WHOLE_UNIT_CLAIM_FORBIDDEN）：协议规定 allow_whole_unit_claim = false，严禁整机级质保报修，请拆分为具体故障部件 SKU 重提。'
                       : 'Hard Block (WHOLE_UNIT_CLAIM_FORBIDDEN): allow_whole_unit_claim = false. Split into component-level SKUs.'
-                    : isZh
-                      ? '双时钟在保、500h 保养达标、30d 窗口内提交，可提交进入原厂审理（严守 NO OEM_INTERNAL）。'
-                      : 'Dual clocks, 500h PM, and 30d window passed. Ready for OEM submission.'}
+                    : maskingPolicy.maskUpstreamToDownstream
+                      ? isZh
+                        ? `双时钟在保、500h 保养达标、30d 窗口内提交，可提交进入 ${tenant.nameZh} 核赔中心审理（双盲隔离 · 严守 NO OEM_INTERNAL）。`
+                        : `Dual clocks, 500h PM, and 30d window passed. Ready for ${tenant.nameEn} Claims Center submission.`
+                      : isZh
+                        ? '双时钟在保、500h 保养达标、30d 窗口内提交，可提交进入原厂审理（严守 NO OEM_INTERNAL）。'
+                        : 'Dual clocks, 500h PM, and 30d window passed. Ready for OEM submission.'}
                 </p>
               </div>
               <div className="mt-3 flex items-center justify-end">
@@ -2806,7 +2810,9 @@ export const DealerServiceView: React.FC = () => {
                     ? isZh ? '已拦截 · 禁止提交' : 'Blocked · Cannot Submit'
                     : draftSubmitted
                       ? isZh ? '已提交草稿 #WC-2026-0935' : 'Submitted #WC-2026-0935'
-                      : isZh ? '提交至原厂预审' : 'Submit for OEM Pre-Screen'}
+                      : maskingPolicy.maskUpstreamToDownstream
+                        ? isZh ? `提交至 ${tenant.nameZh} 核赔预审` : `Submit to ${tenant.nameEn} Pre-Screen`
+                        : isZh ? '提交至原厂预审' : 'Submit for OEM Pre-Screen'}
                 </Button>
               </div>
             </div>
@@ -2983,7 +2989,9 @@ export const DealerServiceView: React.FC = () => {
           {
             title: isZh ? '#WC-2026-0891 · 启动马达总成' : '#WC-2026-0891 · Starter Motor',
             asset: 'PH-G100-2024-88412',
-            meta: isZh ? '原厂正在复核 -28°C 人工覆写（+$142.50）' : 'OEM reviewing -28°C override (+$142.50)',
+            meta: maskingPolicy.maskUpstreamToDownstream
+              ? isZh ? `${tenant.nameZh} 核赔中心正在复核 -28°C 人工覆写（+$142.50）` : `${tenant.nameEn} Claims Center reviewing -28°C override (+$142.50)`
+              : isZh ? '原厂正在复核 -28°C 人工覆写（+$142.50）' : 'OEM reviewing -28°C override (+$142.50)',
             badge: isZh ? '待终审 · 预估 $630.00' : 'Pending · Est. $630.00',
             variant: 'amber' as const,
             rma: rmaShipped
@@ -3005,7 +3013,9 @@ export const DealerServiceView: React.FC = () => {
             meta: isZh ? '15 天申诉窗口内已补充现场冰堵照片（appeal_count: 1/1），仅允许追加证据，禁止修改明细行' : 'Ice-blockage evidence appended within 15d appeal window (appeal_count: 1/1); evidence append-only',
             badge: isZh ? 'APPEALED · 申诉 1/1' : 'APPEALED · 1/1',
             variant: 'crimson' as const,
-            rma: isZh ? '等待原厂复核裁决' : 'Awaiting OEM appeal review',
+            rma: maskingPolicy.maskUpstreamToDownstream
+              ? isZh ? `等待 ${tenant.nameZh} 核赔中心复核裁决` : `Awaiting ${tenant.nameEn} appeal review`
+              : isZh ? '等待原厂复核裁决' : 'Awaiting OEM appeal review',
             href: '/warranty?scenario=filter',
           },
         ].map((c) => (
@@ -4582,6 +4592,7 @@ export const ItAdminConsoleView: React.FC = () => {
 export const WarrantyDirectorView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, maskingPolicy } = useTenantModule();
   const [decision, setDecision] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED_NEEDS_EVIDENCE'>('PENDING');
   const [selfApprovalBlocked, setSelfApprovalBlocked] = React.useState(false);
   const [appealVerdict, setAppealVerdict] = React.useState<'APPEALED' | 'UPHELD_REJECTED' | 'OVERTURNED_APPROVED'>('APPEALED');
@@ -4642,6 +4653,23 @@ export const WarrantyDirectorView: React.FC = () => {
           </div>
         }
       />
+      <div
+        className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hairline bg-well/60 px-4 py-2.5 text-xs text-ink"
+        data-testid="p10-upstream-proxy-guard"
+      >
+        <span>
+          {tenant.businessMode === 'MASTER_DISTRIBUTOR'
+            ? isZh
+              ? `总代四眼代报闸门（${tenant.nameZh} · ${tenant.businessMode}）：超 $250 CAD 特批后，必须经照片打码（EXIF_STRIPPED + LOGO_BLURRED）且仅透传 DLR-001/SITE-014B 代号方可向原厂A发起上游代报。`
+              : `Master Distributor Four-Eyes Proxy Gate (${tenant.nameEn} · ${tenant.businessMode}): Overrides >$250 CAD require EXIF_STRIPPED + LOGO_BLURRED redaction and DLR-001/SITE-014B aliases before forwarding to Factory A.`
+            : isZh
+              ? `当前租户模式（${tenant.nameZh} · ${tenant.businessMode}）：超额复核仅作用于本租户内部四眼签批链（双盲脱敏=${maskingPolicy.requirePhotoRedactionForUpstream ? 'ON' : 'OFF'}）。`
+              : `Current tenant mode (${tenant.nameEn} · ${tenant.businessMode}): Four-eyes sign-off applies within internal tenant approval chain (redaction=${maskingPolicy.requirePhotoRedactionForUpstream ? 'ON' : 'OFF'}).`}
+        </span>
+        <Badge tone={tenant.businessMode === 'MASTER_DISTRIBUTOR' ? 'rail' : 'moss'}>
+          {tenant.businessMode === 'MASTER_DISTRIBUTOR' ? 'PROXY_REDACTION_REQUIRED' : tenant.businessMode}
+        </Badge>
+      </div>
       <Card
         className={cn(
           'mb-4 p-4',
@@ -6262,6 +6290,7 @@ export const EndUserQrView: React.FC = () => {
 export const SystemAgentPipelineView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, maskingPolicy } = useTenantModule();
   const [clauseStatus, setClauseStatus] = React.useState<'PENDING_REVIEW' | 'VERIFIED' | 'HUMAN_OVERRIDDEN'>('PENDING_REVIEW');
   const [guardrailBlocked, setGuardrailBlocked] = React.useState(false);
 
@@ -6346,6 +6375,22 @@ export const SystemAgentPipelineView: React.FC = () => {
           </Button>
         }
       />
+      <div
+        className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hairline bg-well/60 px-4 py-2.5 text-xs text-ink"
+        data-testid="agt-v6-double-blind-guard"
+      >
+        <div className="space-y-0.5">
+          <div className="font-mono text-[11px] font-semibold text-ink">
+            MCP_DOUBLE_BLIND_POLICY_ENFORCER · {tenant.nameZh} ({tenant.businessMode})
+          </div>
+          <div className="text-xs text-slate-muted">
+            {isZh
+              ? `AI 流水线与只读 MCP 工具已自动加载当前租户 5 项脱敏策略：对上游蔽下游真名=${maskingPolicy.maskDownstreamToUpstream ? 'ON' : 'OFF'} · 对下游蔽上游原厂=${maskingPolicy.maskUpstreamToDownstream ? 'ON' : 'OFF'} · 上游蔽 GPS 坐标=${maskingPolicy.maskGpsLocationToUpstream ? 'ON' : 'OFF'} · 强制照片打码=${maskingPolicy.requirePhotoRedactionForUpstream ? 'ON' : 'OFF'}。`
+              : `Read-only MCP tool sandbox enforces active tenant identity_masking_policies: maskDownstream=${maskingPolicy.maskDownstreamToUpstream ? 'ON' : 'OFF'} · maskUpstream=${maskingPolicy.maskUpstreamToDownstream ? 'ON' : 'OFF'} · maskGps=${maskingPolicy.maskGpsLocationToUpstream ? 'ON' : 'OFF'} · requireRedaction=${maskingPolicy.requirePhotoRedactionForUpstream ? 'ON' : 'OFF'}.`}
+          </div>
+        </div>
+        <Badge tone="rail">ZERO_CROSS_SIDE_LEAK</Badge>
+      </div>
       {guardrailBlocked && (
         <div
           className="mb-4 space-y-2 rounded-[8px] border border-crimson/45 bg-crimson-bg px-4 py-3 text-xs text-crimson"

@@ -1159,6 +1159,38 @@ async function main() {
       };
     });
 
+    await runCheck('D21', 'V6.0 Round 35 P5 Double-Blind Wording, P10 Four-Eyes Proxy Guard & AGT MCP Double-Blind Enforcer', async () => {
+      // 1. P5 Dealer Service under BlueForce (maskUpstreamToDownstream=true) -> verify BlueForce Claims Center wording
+      await dPage.getByTestId('tenant-switch-blueforce').click();
+      await dPage.getByTestId('preset-btn-full_enterprise').click();
+      await dPage.waitForTimeout(200);
+      await switchDesktopPersona(dPage, 'P5');
+      await dPage.waitForTimeout(200);
+      const p5BodyText = await dPage.evaluate(() => document.body.innerText || '');
+      if (!p5BodyText.includes('BlueForce 核赔中心') || p5BodyText.includes('原厂正在复核') || p5BodyText.includes('等待原厂复核')) {
+        throw new Error('D21 P5 leaked OEM wording under double-blind mode instead of BlueForce Claims Center');
+      }
+      await assertNoRealBrandLeaks(dPage, 'D21 P5 Double-Blind Wording');
+
+      // 2. P10 Warranty Director -> verify Four-Eyes Upstream Proxy Guard (211)
+      await switchDesktopPersona(dPage, 'P10');
+      await dPage.getByTestId('p10-upstream-proxy-guard').waitFor({ state: 'visible', timeout: 5000 });
+      await assertNoRealBrandLeaks(dPage, 'D21 P10 Upstream Proxy Guard');
+      await saveManualShot(dPage, '211-v6-p10-four-eyes-upstream-proxy-guard.png');
+
+      // 3. AGT System Agent Pipeline -> verify MCP Double-Blind Policy Enforcer (212)
+      await switchDesktopPersona(dPage, 'AGT');
+      await dPage.getByTestId('agt-v6-double-blind-guard').waitFor({ state: 'visible', timeout: 5000 });
+      await assertNoRealBrandLeaks(dPage, 'D21 AGT MCP Double-Blind Guard');
+      await saveManualShot(dPage, '212-v6-agt-mcp-double-blind-policy-guard.png');
+
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: 'P5 BlueForce claims-center wording, P10 Four-Eyes proxy redaction guard & AGT MCP double-blind policy enforcer verified (211-212)',
+        overflowPx,
+      };
+    });
+
     await dCtx.close();
 
     // =========================================================================
@@ -1617,8 +1649,17 @@ async function main() {
       await assertNoRealBrandLeaks(mPage, 'M05 Mobile Tire 3D Fallback');
       await saveManualShot(mPage, '210-mobile-v6-tire-3d-disabled-fallback.png');
       await mPage.getByTestId('mobile-switch-light-tower-btn').tap();
-      await mPage.waitForTimeout(250);
-      return { details: 'Mobile V6.0 Tire DOT/tread capture, 3D tab 2D fallback (parts3dTwin=false), OEM redaction & strict NO PRICING verified (187, 197, 210)', overflowPx };
+      await mPage.waitForTimeout(300);
+      // Round 35: Verify Mobile P6 3D tab masks upstream factory names (zero 原厂B / OEM B / 原厂穿透 leak)
+      await mPage.getByTestId('mobile-double-blind-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const mobileTwinText = await mPage.evaluate(() => document.body.innerText || '');
+      if (/原厂B|原厂E|OEM B|OEM E|原厂穿透/i.test(mobileTwinText)) {
+        throw new Error('M05 Mobile 3D tab leaked upstream component OEM name under double-blind mode');
+      }
+      await checkNoPricing(mPage, 'Mobile V6.0 Double-Blind 3D');
+      await assertNoRealBrandLeaks(mPage, 'M05 Mobile Double-Blind 3D');
+      await saveManualShot(mPage, '213-mobile-v6-p6-double-blind-parts-and-assets.png');
+      return { details: 'Mobile V6.0 Tire DOT/tread capture, 3D tab 2D fallback, P6 double-blind upstream masking, OEM redaction & strict NO PRICING verified (187, 197, 210, 213)', overflowPx };
     });
 
     await mCtx.close();

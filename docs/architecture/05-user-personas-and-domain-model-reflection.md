@@ -24,7 +24,7 @@
 | **P4** | **售后工程与 BOM 管理员** (`Service Engineering Admin`) | `OEM_SERVICE_ENG_ADMIN` | 维护统一 `Product` 目录、多对多时态 `ProductAssoc`（可选 BOM / 3D 热点）、SRT 标准工时与理赔沉淀候选 | Web 桌面端 | 变更按时态 `ProductAssoc.[from_date, thru_date]` 生效，L0→L3 渐进增强且不污染历史理赔基线 |
 | **P11** | **仓库 / RMA 质检员** (`OEM RMA Inspector`) | `OEM_RMA_INSPECTOR` | 收货验真旧件并给出结论（`VERIFIED_DEFECTIVE` / `NO_FAULT_FOUND` / `NON_OEM_PART`），触发超期/假件扣回 | Web 桌面端（仓储质检视图） | 无权直接修改赔付金额，仅提交质检结论联动财务 Debit Memo |
 
-#### 1B. 区域经销商 / 设备租赁商侧（Dealer / Rental House — 如 PowerHaus，按 `party_id` / `app.dealer_id` RLS 隔离）
+#### 1B. 区域经销商 / 设备租赁商侧（Dealer / Rental House — 如经销商A，按 `party_id` / `app.scoped_party_id` RLS 隔离）
 
 | 编码 | 角色 | `security_group_code`（DDL） | 核心工作流 | 主要端形态 | 权限边界与关键约束 |
 | :--- | :--- | :--- | :--- | :--- | :--- |

@@ -252,7 +252,7 @@ stateDiagram-v2
 ### 协议无关的写契约纪律（FFV Agent-Friendly API 规范对齐）
 1. **乐观并发锁（`row_version`）**：12 张可变核心聚合表（`agreements`、`agreement_versions`、`fixed_assets`、`inventory_items`、`work_efforts`、`fixed_asset_maints`、`inventory_transfers`、`warranty_claims`、`return_headers`、`return_items`、`shipments`、`erp_sync_outbox`）均带有 `row_version INTEGER NOT NULL DEFAULT 0`。REST 写接口通过 `If-Match` 头、MCP 工具通过 `expectedVersion` 参数传递版本期望。
 2. **`412 Precondition Failed` vs. `409 Conflict` 严格分离**：版本陈旧（`row_version` 不匹配）固定返回 **`412 Precondition Failed`**（提示调用方重新读取最新状态再重试）；业务状态非法跃迁或 `client_submission_id` 幂等冲突固定返回 **`409 Conflict`**。
-3. **零信任租户边界**：`app.tenant_id` 与 `app.dealer_id` 必须严格从已验签 JWT / 会话凭证推导，**严禁信任客户端透传的 `X-TenantID` 请求头**。
+3. **零信任租户边界**：`app.tenant_id` 与 `app.scoped_party_id` 必须严格从已验签 JWT / 会话凭证推导，**严禁信任客户端透传的 `X-TenantID` 请求头**。
 
 ## 六、`product-twin-poc` `.zip` 孪生资产包 → OFBiz 标准表落库映射
 

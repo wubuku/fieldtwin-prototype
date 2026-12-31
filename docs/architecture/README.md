@@ -27,7 +27,7 @@
 | [03-sample-agreement-rule.json](./03-sample-agreement-rule.json) | 规则 Schema `v1.1.0` 完整可执行脱敏校验样例（100% 通过校验） |
 | [05-user-personas-and-domain-model-reflection.md](./05-user-personas-and-domain-model-reflection.md) | **PM × 架构师双视角深度反思**：三层主体/角色矩阵、初版模型 8 大结构性盲区剖析与 MVP 务实改造清单 |
 | [01-domain-knowledge-and-product-proposal.md](./01-domain-knowledge-and-product-proposal.md) | **需求原点历史原稿（归档）**：早期北美油田设备经销行业调研、三大协议坑点与三阶段 SaaS 立项提案（最新 V6.0 定位请以 `docs/业务背景.md` 与 `44-v6` 为准） |
-| [archify/fieldtwin-big-picture.html](./archify/fieldtwin-big-picture.html) | **Archify 系统全景 Big Picture 交互页（V6.0 Showcase 实编版）**：96 表 + 1 脱敏视图、16 角色 / 20 路由、模块化 Core-4、双盲代理隔离与双向贸易演进全景 |
+| [archify/fieldtwin-big-picture.html](./archify/fieldtwin-big-picture.html) | **Archify 系统全景 Big Picture 交互页（V6.0 Showcase 实编版）**：100 表 + 1 脱敏视图、16 角色 / 20 路由、模块化 Core-4、双盲代理隔离与双向贸易演进全景 |
 | [archify/candidate.archify.md](./archify/candidate.archify.md) | Archify Explainer 声明式源码（V6.0 最新同步） |
 | [archify/fieldtwin-domain-model.erd.json](./archify/fieldtwin-domain-model.erd.json) | Archify 原生概念层级领域模型 ERD JSON（V6.0 最新同步） |
 | [ui-prototype/DESIGN.md](./ui-prototype/DESIGN.md) | `FieldTwin — Industrial Swiss Edition` 设计系统规范（`#F5F4F0` / `#141416` / `#C25E00`） |

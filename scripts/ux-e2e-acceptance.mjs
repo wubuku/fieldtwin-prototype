@@ -291,15 +291,21 @@ async function main() {
         'agent-action-block-overage',
         'agent-action-block-appeal',
         'agent-action-stale-version',
+        'agent-action-block-double-blind',
       ]) {
         await dPage.getByTestId(tid).click();
         await dPage.getByTestId('agent-action-outcome').waitFor({ state: 'visible', timeout: 3000 });
       }
-      const shot = await saveShot(dPage, '01-desktop-agent-drawer-5of5.png');
+      const outcomeText = await dPage.getByTestId('agent-action-outcome').innerText();
+      if (!outcomeText.includes('AGENCY_ISOLATION_DENIED')) {
+        throw new Error(`D02 6th action missing AGENCY_ISOLATION_DENIED: ${outcomeText}`);
+      }
+      const shot = await saveShot(dPage, '01-desktop-agent-drawer-6of6.png');
+      await saveManualShot(dPage, '214-v6-agent-drawer-double-blind-403-block.png');
       await dPage.keyboard.press('Escape');
       await dPage.getByTestId('agent-assist-drawer').waitFor({ state: 'hidden', timeout: 3000 });
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: '5/5 Agent governance rules verified + Escape close', shot, overflowPx };
+      return { details: '6/6 Agent governance rules (incl. double-blind 403 block) verified + Escape close (214)', shot, overflowPx };
     });
 
     await runCheck('D03', 'P1 `/warranty` via Sidebar — Rule Branches & Partial Approval', async () => {

@@ -13,6 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePersona } from '@/context/PersonaContext';
+import { useTenantModule } from '@/context/TenantModuleContext';
 import { useLocale } from '@/i18n/LocaleContext';
 import {
   fieldtwin_adjudicate_warranty_claim,
@@ -26,7 +27,8 @@ type DemoActionId =
   | 'block_active'
   | 'block_overage'
   | 'block_second_appeal'
-  | 'block_stale_version';
+  | 'block_stale_version'
+  | 'block_double_blind_leak';
 
 interface ActionOutcome {
   readonly id: DemoActionId;
@@ -43,6 +45,7 @@ interface ActionOutcome {
 
 export const AgentAssistDrawer: React.FC = () => {
   const { persona } = usePersona();
+  const { tenant, maskingPolicy } = useTenantModule();
   const { locale } = useLocale();
   const isZh = locale === 'zh';
   const [open, setOpen] = React.useState(false);
@@ -166,6 +169,7 @@ export const AgentAssistDrawer: React.FC = () => {
         : isZh
           ? '金额已屏蔽'
           : 'MASKED';
+      const zeroDelta = persona.canSeePricing ? '$0' : isZh ? '已屏蔽' : 'MASKED';
       setOutcome({
         id,
         ok: res.ok,
@@ -173,10 +177,26 @@ export const AgentAssistDrawer: React.FC = () => {
         code: res.error_code ?? 'EXCEPTION_POLICY_DENIED',
         titleZh: '例外边界拦截：申请 +1.2h 超过封顶上限（+0.8h）',
         titleEn: 'Exception Cap Blocked: +1.2h Exceeds +0.8h Limit',
-        detailZh: `EX_COLD_WEATHER_EXTRACTION 规则硬性上限为 +0.80h。引擎已拒绝覆写（override_delta=$0，基础核定 ${baseAmt}），强制降级至 PENDING_HUMAN_REVIEW 兜底人工处理。`,
-        detailEn: `EX_COLD_WEATHER_EXTRACTION hard cap is +0.80h. Override denied (delta $0, base ${baseAmt}); routed to PENDING_HUMAN_REVIEW.`,
+        detailZh: `EX_COLD_WEATHER_EXTRACTION 规则硬性上限为 +0.80h。引擎已拒绝覆写（override_delta=${zeroDelta}，基础核定 ${baseAmt}），强制降级至 PENDING_HUMAN_REVIEW 兜底人工处理。`,
+        detailEn: `EX_COLD_WEATHER_EXTRACTION hard cap is +0.80h. Override denied (delta ${zeroDelta}, base ${baseAmt}); routed to PENDING_HUMAN_REVIEW.`,
         nextStatus: res.allowed_next_status,
         humanRequired: res.requires_human_signoff,
+      });
+      return;
+    }
+
+    if (id === 'block_double_blind_leak') {
+      setOutcome({
+        id,
+        ok: false,
+        toolName: 'fieldtwin_get_telemetry_and_dealer_dossier',
+        code: 'HTTP 403 AGENCY_ISOLATION_DENIED',
+        titleZh: '双盲越权拦截：禁止向原厂透传下游真名与原始 GPS 坐标',
+        titleEn: 'Double-Blind Blocked: Cross-Side Identity & Raw GPS Denied',
+        detailZh: `当前租户「${tenant.nameZh}」（${tenant.businessMode}）已启用 identity_masking_policies（上游蔽下游真名=${maskingPolicy.maskDownstreamToUpstream ? 'ON' : 'OFF'}，上游蔽 GPS=${maskingPolicy.maskGpsLocationToUpstream ? 'ON' : 'OFF'}）。MCP 沙箱已硬拦截越权读取并写入安全审计日志。`,
+        detailEn: `Tenant "${tenant.nameEn}" (${tenant.businessMode}) enforces identity_masking_policies (maskDownstream=${maskingPolicy.maskDownstreamToUpstream ? 'ON' : 'OFF'}, maskGps=${maskingPolicy.maskGpsLocationToUpstream ? 'ON' : 'OFF'}). MCP sandbox blocked cross-side disclosure and logged audit event.`,
+        nextStatus: 'BLOCKED (ZERO_CROSS_SIDE_LEAK)',
+        humanRequired: true,
       });
       return;
     }
@@ -241,7 +261,7 @@ export const AgentAssistDrawer: React.FC = () => {
                   {isZh ? 'AI 审核前代做助手（MCP 铁律验证）' : 'AI Pre-Review Agent (MCP Iron Law)'}
                 </div>
                 <div className="font-mono text-[10px] text-slate-muted">
-                  {persona.code} · {isZh ? '仅代做准备，零越权签批' : 'Prep Only · Zero Final Sign-Off'}
+                  {persona.code} · {isZh ? tenant.nameZh : tenant.nameEn} · {maskingPolicy.maskDownstreamToUpstream ? (isZh ? '双盲 ON' : 'Double-Blind ON') : (isZh ? '直营' : 'Direct')}
                 </div>
               </div>
             </div>
@@ -329,6 +349,18 @@ export const AgentAssistDrawer: React.FC = () => {
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-crimson" />
                 <span>
                   {isZh ? '5. 并发乐观锁：陈旧版本提交（412 STALE_ROW_VERSION）' : '5. Optimistic Lock: Stale Version (412 STALE_ROW_VERSION)'}
+                </span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="justify-start text-left text-[11px]"
+                onClick={() => runAction('block_double_blind_leak')}
+                data-testid="agent-action-block-double-blind"
+              >
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-crimson" />
+                <span>
+                  {isZh ? '6. 双盲越权测试：探查下游真名/GPS（403 拦截）' : '6. Double-Blind Probe: Raw Dealer/GPS (403 Block)'}
                 </span>
               </Button>
             </div>

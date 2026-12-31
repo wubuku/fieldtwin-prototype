@@ -280,3 +280,8 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![移动端 P6 3D 备件详情卡双盲隔离与上游配套厂脱敏态](./assets/213-mobile-v6-p6-double-blind-parts-and-assets.png)
 *图 8-34：移动端 P6 3D 备件详情卡自动隐藏上游配套厂名称与穿透路径，全程仅展示唯一供货方 BlueForce 与严格 NO PRICING。*
+
+5. **全局 AI 代做助手抽屉（`AgentAssistDrawer`）双盲越权 403 拦截与零价格隔离**：全局浮窗抽屉同步接入当前租户 `identity_masking_policies` 与 `NO PRICING` 掩码，新增第 6 项「双盲越权测试（探查下游真名/GPS）」按钮，点击即触发 `HTTP 403 AGENCY_ISOLATION_DENIED` 硬拦截并写入不可变安全审计日志。
+
+![全局 AI 助手抽屉第 6 项双盲越权 403 硬拦截与零跨端泄露验证](./assets/214-v6-agent-drawer-double-blind-403-block.png)
+*图 8-35：全局 AI 代做助手抽屉接入租户级双盲策略，拦截跨端真名/原始 GPS 探测并返回 HTTP 403 AGENCY_ISOLATION_DENIED。*

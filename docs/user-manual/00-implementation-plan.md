@@ -346,3 +346,7 @@
   - **P10 售后总监与 AGT 系统 AI 流水线接入 `useTenantModule()`（14/14 桌面视图 100% 租户感知）**：P10 增加总代超额四眼代报打码闸门（图 `211`），AGT 增加只读 MCP 双盲策略执行器卡片（图 `212`）；
   - **移动端 P6 3D 备件与资产列表上游配套厂脱敏**：隐藏「原厂B / OEM B / 原厂穿透追偿」等上游配套厂信息，统一展示唯一供货方 BlueForce 授权与 `NO PRICING` 徽标（图 `213`）。
 - [x] **R35-2 · 全量零后门 UX E2E（26/26 PASS）、213/213 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 D21 与扩展 M05，验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 构建、`npm run test:ux-e2e`（26/26 PASS + 零品牌泄漏）、`npm run manual:check`（213/213 唯一 SHA256 截图）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。
+
+### 第 36 轮空杯深度防漏走查（全局 AI 抽屉双盲 403 拦截 + NO PRICING 修复 + 验收指南/缺口清单同步 · `213 → 214` 图 · `136/136` UX→DDL · `26/26` UX E2E · `34/34` 单测）
+- [x] **R36-1 · 全局 `AgentAssistDrawer` 双盲 403 与零 `$` 隔离修复（图 `214`）**：修复非价格角色在动作 #3 中残留 `override_delta=$0` 的边界问题，接入 `useTenantModule()` 展示租户双盲状态，新增第 6 项「双盲越权测试（`HTTP 403 AGENCY_ISOLATION_DENIED`）」并扩展 `D02` 断言。
+- [x] **R36-2 · 全仓文档基线一致性收口**：将 `docs/UX_ACCEPTANCE_TEST.md`（原滞后于 23/23）与 `docs/缺口清单.md`（原滞后于 22/22）同步至 **26/26** 全量验收基线，重编 214 图离线 HTML + A4 PDF 并推送 `origin/main`。

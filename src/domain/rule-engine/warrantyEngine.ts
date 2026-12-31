@@ -646,8 +646,19 @@ export function evaluateWarrantyAdjudication(
 
   const totalApprovedAmount = round2(baseApprovedAmount + overrideDeltaAmount);
 
-  // OCR confidence gate
+  // OCR confidence gate (bypassed when authoritative GPS_TELEMETRY hour reading is provided)
+  const isGpsTelemetrySource = input.meter_source === 'GPS_TELEMETRY';
+  if (isGpsTelemetrySource) {
+    trace.push({
+      rule_id: 'WARRANTY_GPS_TELEMETRY_HOURS',
+      clause_ref: 'telematics_snapshots.engine_hours',
+      passed: true,
+      verdict: 'GPS_TELEMETRY_VERIFIED',
+      detail: `Authoritative GPS/CAN-Bus telemetry reading (${input.hours_logged}h) used directly for warranty clock; OCR photo gate bypassed.`,
+    });
+  }
   const ocrLow =
+    !isGpsTelemetrySource &&
     input.ocr_min_confidence !== undefined &&
     input.ocr_min_confidence < thresholds.min_ocr_confidence;
   if (ocrLow) {

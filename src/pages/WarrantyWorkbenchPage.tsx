@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft, Eye, Radio, Lock, EyeOff, Send, CheckCircle2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldEvidencePanel } from '@/components/warranty/FieldEvidencePanel';
@@ -10,6 +10,7 @@ import { useWarrantyAdjudication } from '@/hooks/useWarrantyAdjudication';
 import { DEALER_CONTEXT } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
+import { useTenantModule } from '@/context/TenantModuleContext';
 
 export interface WarrantyWorkbenchPageProps {
   readonly className?: string;
@@ -20,8 +21,12 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
+  const { tenant, modules, maskingPolicy } = useTenantModule();
   const isZh = locale === 'zh';
   const isReadOnlyRole = !persona.canApproveOverride;
+  const [photoRedacted, setPhotoRedacted] = React.useState(true);
+  const [proxySubmitted, setProxySubmitted] = React.useState(false);
+
   const backLabel =
     persona.id === 'p1'
       ? t.warranty.backToHome
@@ -99,7 +104,7 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             {t.warranty.pageTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-muted">
-            {DEALER_CONTEXT.dealerName} ·{' '}
+            {isZh ? '经销商A（设备租赁 · DLR-001）' : 'Dealer A (Equipment Rentals · DLR-001)'} ·{' '}
             {isZh ? scenario.assetModelZh : scenario.assetModelEn}
           </p>
         </div>
@@ -109,7 +114,16 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             {scenario.claimNumber} · {scenario.maturityLevel}
           </Badge>
           <Badge tone="neutral">{DEALER_CONTEXT.agreementId}</Badge>
-          <Badge tone="moss">{t.warranty.dualClockVerified}</Badge>
+          <Badge tone="moss">
+            <Radio className="h-3 w-3" />
+            {modules.requiresGpsHours
+              ? isZh
+                ? 'GPS 实时小时表直连 (1,842.4 HRS)'
+                : 'GPS Live Hours (1,842.4 HRS)'
+              : isZh
+                ? '无电品类 · 日历/里程质保'
+                : 'Non-Powered · Calendar Warranty'}
+          </Badge>
         </div>
       </header>
 
@@ -136,8 +150,8 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 ? '当前为仓库 / RMA 质检员（P11）只读联查视图：可核对返厂配件与工单依据，无权修改赔付金额或签发贷项单。'
                 : 'Viewing as RMA Core Inspector (P11): inspect linked part lines and claim evidence. Payout overrides and Credit Memo issuance are locked.'
               : isZh
-                ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，支持对自动拒赔单发起申诉并补传 500h 保养日志；最终签发贷项单与人工覆写由主机厂 P1 审批。'
-                : 'Viewing as Dealer Service Manager (P5): inspect rule citations, file appeals with supplemental 500h PM logs on rejected claims; final Credit Memo issuance & overrides require OEM P1 sign-off.'}
+                ? '当前为经销商服务经理（P5）协作视图：可核对规则依据与 SRT 核定明细，支持对自动拒赔单发起申诉并补传 500h 保养日志；最终签发贷项单与人工覆写由当前租户服务台 P1 审批。'
+                : 'Viewing as Dealer Service Manager (P5): inspect rule citations, file appeals with supplemental 500h PM logs on rejected claims; final Credit Memo issuance & overrides require P1 sign-off.'}
           </span>
         </div>
       )}
@@ -221,6 +235,84 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                   : 'BATCH_SETTLED · #WC-2026-0920 batch auto-approved · append-only audit appended'}
               </span>
               <Badge tone="moss">0 {isZh ? '可自动核准' : 'eligible'}</Badge>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* V6.0 Double-Blind Agency Proxy Claim & Photo Redaction Panel */}
+      {(persona.id === 'p1' || persona.id === 'p10') && tenant.businessMode === 'MASTER_DISTRIBUTOR' && (
+        <section
+          data-testid="warranty-agency-proxy-panel"
+          className="rounded-[8px] border border-amber-signal/40 bg-amber-signal/5 p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="amber">
+                  <Lock className="h-3 w-3" />
+                  {isZh
+                    ? `总代双盲代理转报 · 申报主体：${tenant.nameZh}`
+                    : `Master Distributor Proxy Filing · Principal: ${tenant.nameEn}`}
+                </Badge>
+                <Badge tone="neutral">
+                  {isZh ? '下游脱敏：经销商A → DLR-001 · 工地-14B → SITE-014B' : 'Masked: Dealer A → DLR-001 · Site-14B → SITE-014B'}
+                </Badge>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-muted">
+                {isZh
+                  ? `以「${tenant.nameZh}」名义向上游原厂A/原厂B 转报质保理赔；发送前自动对现场照片打码（遮盖经销商车贴/工地标识）并剥离 GPS EXIF 经纬度，仅透传小时数与故障码。`
+                  : `Proxy-submit claim to OEM Factory A/B in "${tenant.nameEn}"'s name. Blurs dealer logos/site plates and strips GPS EXIF before upstream transmission; hours & DTC only.`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant={photoRedacted ? 'secondary' : 'primary'}
+                data-testid="warranty-toggle-redaction-btn"
+                onClick={() => setPhotoRedacted((v) => !v)}
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                {photoRedacted
+                  ? isZh
+                    ? '当前：已打码去 EXIF（点此对比原图）'
+                    : 'Preview: Redacted + EXIF Stripped'
+                  : isZh
+                    ? '当前：原始现场照（点此打码脱敏）'
+                    : 'Preview: Original Photo (Click to Redact)'}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                data-testid="warranty-proxy-submit-btn"
+                disabled={maskingPolicy.requirePhotoRedactionForUpstream && !photoRedacted}
+                onClick={() => setProxySubmitted(true)}
+              >
+                <Send className="h-3.5 w-3.5" />
+                {proxySubmitted
+                  ? isZh
+                    ? `已以 ${tenant.nameZh} 名义转报原厂`
+                    : `Proxy Filed as ${tenant.nameEn}`
+                  : isZh
+                    ? `以 ${tenant.nameZh} 名义脱敏转报原厂`
+                    : `Proxy-Submit to OEM as ${tenant.nameEn}`}
+              </Button>
+            </div>
+          </div>
+          {proxySubmitted && (
+            <div
+              data-testid="warranty-proxy-submitted-banner"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300"
+            >
+              <span className="flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {isZh
+                  ? `已生成上游代理理赔单 #UP-WC-2026-0891（upstream_warranty_submissions · principal=${tenant.nameZh} · DLR-001 · SITE-014B · media_redacted=true · GPS 经纬度已剥离）。`
+                  : `Created Upstream Proxy Claim #UP-WC-2026-0891 (principal=${tenant.nameEn} · DLR-001 · SITE-014B · media_redacted=true · GPS stripped).`}
+              </span>
+              <Link to="/role/oem-factory" className="font-mono underline">
+                {isZh ? '切换原厂A 核验脱敏效果 →' : 'Verify in OEM A View →'}
+              </Link>
             </div>
           )}
         </section>

@@ -137,8 +137,8 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                       ? selectedGroup.title
                       : selectedGroup.title_en
                     : isZh
-                      ? '左侧机罩与 ComAp IL4-AMF25 控制柜'
-                      : 'Left Canopy & ComAp IL4-AMF25 Control Cabinet'}
+                      ? '左侧机罩与 原厂D IL4-AMF25 控制柜'
+                      : 'Left Canopy & OEM D IL4-AMF25 Control Cabinet'}
                 </span>
               </div>
               <div className="flex items-center gap-2 font-mono text-[10px] text-slate-muted">
@@ -149,7 +149,7 @@ export const FieldEvidencePanel: React.FC<FieldEvidencePanelProps> = ({
                 <span className="text-amber-signal">
                   {selectedGroup
                     ? (selectedGroup.pass_through_oem_name ?? (isZh ? '主机厂直保' : 'Host OEM'))
-                    : 'ComAp OEM'}
+                    : 'OEM D OEM'}
                 </span>
               </div>
             </div>

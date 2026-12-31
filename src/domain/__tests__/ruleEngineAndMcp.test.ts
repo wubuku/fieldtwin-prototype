@@ -1171,4 +1171,43 @@ describe('R20 Closing Guardrails & Cross-Role Closure', () => {
     assert.equal(attainmentCredit, 200_000);
     assert.equal(commission, 12_000);
   });
+
+  it('33. V6.0 GPS_TELEMETRY meter_source bypasses low OCR confidence gate and records WARRANTY_GPS_TELEMETRY_HOURS', () => {
+    const res = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-V6-GPS-001',
+      months_elapsed: 6.2,
+      hours_logged: 1_185,
+      has_maintenance_log: true,
+      meter_source: 'GPS_TELEMETRY',
+      ocr_min_confidence: 0.42, // would normally trigger PENDING_HUMAN_REVIEW if OCR_PHOTO
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+        { line_code: 'LBR-SRT-442', line_type: 'LABOR', claimed_qty: 1.5, claimed_unit_rate: 125, srt_standard_hours: 1.5 },
+      ],
+    });
+    assert.equal(res.verdict, 'AUTO_APPROVED');
+    const gpsTrace = res.trace.find((t) => t.rule_id === 'WARRANTY_GPS_TELEMETRY_HOURS');
+    assert.ok(gpsTrace, 'Expected WARRANTY_GPS_TELEMETRY_HOURS trace entry');
+    assert.equal(gpsTrace.passed, true);
+    assert.equal(gpsTrace.verdict, 'GPS_TELEMETRY_VERIFIED');
+  });
+
+  it('34. V6.0 OCR_PHOTO meter_source with low OCR confidence still routes to PENDING_HUMAN_REVIEW', () => {
+    const res = evaluateWarrantyAdjudication(SAMPLE_AGREEMENT_RULE, {
+      claim_number: 'WC-V6-OCR-002',
+      months_elapsed: 6.2,
+      hours_logged: 1_185,
+      has_maintenance_log: true,
+      meter_source: 'OCR_PHOTO',
+      ocr_min_confidence: 0.42,
+      attached_evidence_types: ['WORK_ORDER_PDF', 'HOUR_METER_PHOTO'],
+      lines: [
+        { line_code: 'ST-4420-12V', line_type: 'PART', claimed_qty: 1, claimed_unit_rate: 300 },
+      ],
+    });
+    assert.equal(res.verdict, 'PENDING_HUMAN_REVIEW');
+    const gpsTrace = res.trace.find((t) => t.rule_id === 'WARRANTY_GPS_TELEMETRY_HOURS');
+    assert.equal(gpsTrace, undefined);
+  });
 });

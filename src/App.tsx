@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { LocaleProvider, useLocale } from '@/i18n/LocaleContext';
 import { PersonaProvider, usePersona } from '@/context/PersonaContext';
+import { TenantModuleProvider } from '@/context/TenantModuleContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +11,9 @@ import { Button } from '@/components/ui/button';
 import { HomePage } from '@/pages/HomePage';
 import { WarrantyWorkbenchPage } from '@/pages/WarrantyWorkbenchPage';
 import { RebatesQuotaPage } from '@/pages/RebatesQuotaPage';
+import { TelemetryMonitorPage } from '@/pages/TelemetryMonitorPage';
+import { TradeUpstreamPage } from '@/pages/TradeUpstreamPage';
+import { OemFactoryPortalPage } from '@/pages/OemFactoryPortalPage';
 import type { PersonaId } from '@/data/personas';
 import {
   ChannelManagerView,
@@ -30,6 +34,8 @@ import {
 
 const ALLOWED_ROUTES: Record<string, readonly PersonaId[]> = {
   '/': ['p1', 'p2', 'p4'],
+  '/telemetry': ['p1', 'p2', 'p4', 'p5', 'p7', 'p8', 'p9', 'p10', 'p12', 'oem_a'],
+  '/trade': ['p1', 'p2', 'p3', 'p7', 'p9', 'p10', 'p12'],
   '/warranty': ['p1', 'p10', 'p5', 'p11'],
   '/rebates': ['p1', 'p2', 'p3', 'p7', 'p12'],
   '/role/channel': ['p2'],
@@ -38,6 +44,7 @@ const ALLOWED_ROUTES: Record<string, readonly PersonaId[]> = {
   '/role/dealer-service': ['p5'],
   '/role/field-mobile': ['p6'],
   '/role/dealer-exec': ['p7'],
+  '/role/oem-factory': ['oem_a'],
   '/role/oem-subrogation': ['p8'],
   '/role/it-admin': ['p9'],
   '/role/director': ['p10'],
@@ -103,53 +110,72 @@ export interface AppProps {
 export const App: React.FC<AppProps> = ({ basename }) => {
   return (
     <LocaleProvider>
-      <PersonaProvider>
-        <BrowserRouter basename={basename}>
-          <AppLayout>
-            <Routes>
-              <Route
-                path="/"
-                element={
-                  <RouteGuard routeKey="/">
-                    <HomePage />
-                  </RouteGuard>
-                }
-              />
-              <Route
-                path="/warranty"
-                element={
-                  <RouteGuard routeKey="/warranty">
-                    <WarrantyWorkbenchPage />
-                  </RouteGuard>
-                }
-              />
-              <Route
-                path="/rebates"
-                element={
-                  <RouteGuard routeKey="/rebates">
-                    <RebatesQuotaPage />
-                  </RouteGuard>
-                }
-              />
-              <Route path="/role/channel" element={<RouteGuard routeKey="/role/channel"><ChannelManagerView /></RouteGuard>} />
-              <Route path="/role/finance" element={<RouteGuard routeKey="/role/finance"><FinanceLedgerView /></RouteGuard>} />
-              <Route path="/role/engineering" element={<RouteGuard routeKey="/role/engineering"><EngineeringBomView /></RouteGuard>} />
-              <Route path="/role/dealer-service" element={<RouteGuard routeKey="/role/dealer-service"><DealerServiceView /></RouteGuard>} />
-              <Route path="/role/field-mobile" element={<RouteGuard routeKey="/role/field-mobile"><FieldTechMobileView /></RouteGuard>} />
-              <Route path="/role/dealer-exec" element={<RouteGuard routeKey="/role/dealer-exec"><DealerExecView /></RouteGuard>} />
-              <Route path="/role/oem-subrogation" element={<RouteGuard routeKey="/role/oem-subrogation"><EngineOemSubrogationView /></RouteGuard>} />
-              <Route path="/role/it-admin" element={<RouteGuard routeKey="/role/it-admin"><ItAdminConsoleView /></RouteGuard>} />
-              <Route path="/role/director" element={<RouteGuard routeKey="/role/director"><WarrantyDirectorView /></RouteGuard>} />
-              <Route path="/role/rma-inspector" element={<RouteGuard routeKey="/role/rma-inspector"><RmaInspectorView /></RouteGuard>} />
-              <Route path="/role/dealer-finance" element={<RouteGuard routeKey="/role/dealer-finance"><DealerFinancePartsView /></RouteGuard>} />
-              <Route path="/role/end-user-qr" element={<RouteGuard routeKey="/role/end-user-qr"><EndUserQrView /></RouteGuard>} />
-              <Route path="/role/system-agent" element={<RouteGuard routeKey="/role/system-agent"><SystemAgentPipelineView /></RouteGuard>} />
-              <Route path="/role/platform-ops" element={<RouteGuard routeKey="/role/platform-ops"><PlatformOpsView /></RouteGuard>} />
-              <Route path="*" element={<FallbackRedirect />} />
-            </Routes>
-          </AppLayout>
-        </BrowserRouter>
-      </PersonaProvider>
+      <TenantModuleProvider>
+        <PersonaProvider>
+          <BrowserRouter basename={basename}>
+            <AppLayout>
+              <Routes>
+                <Route
+                  path="/"
+                  element={
+                    <RouteGuard routeKey="/">
+                      <HomePage />
+                    </RouteGuard>
+                  }
+                />
+                <Route
+                  path="/telemetry"
+                  element={
+                    <RouteGuard routeKey="/telemetry">
+                      <TelemetryMonitorPage />
+                    </RouteGuard>
+                  }
+                />
+                <Route
+                  path="/trade"
+                  element={
+                    <RouteGuard routeKey="/trade">
+                      <TradeUpstreamPage />
+                    </RouteGuard>
+                  }
+                />
+                <Route
+                  path="/warranty"
+                  element={
+                    <RouteGuard routeKey="/warranty">
+                      <WarrantyWorkbenchPage />
+                    </RouteGuard>
+                  }
+                />
+                <Route
+                  path="/rebates"
+                  element={
+                    <RouteGuard routeKey="/rebates">
+                      <RebatesQuotaPage />
+                    </RouteGuard>
+                  }
+                />
+                <Route path="/role/channel" element={<RouteGuard routeKey="/role/channel"><ChannelManagerView /></RouteGuard>} />
+                <Route path="/role/finance" element={<RouteGuard routeKey="/role/finance"><FinanceLedgerView /></RouteGuard>} />
+                <Route path="/role/engineering" element={<RouteGuard routeKey="/role/engineering"><EngineeringBomView /></RouteGuard>} />
+                <Route path="/role/dealer-service" element={<RouteGuard routeKey="/role/dealer-service"><DealerServiceView /></RouteGuard>} />
+                <Route path="/role/field-mobile" element={<RouteGuard routeKey="/role/field-mobile"><FieldTechMobileView /></RouteGuard>} />
+                <Route path="/role/dealer-exec" element={<RouteGuard routeKey="/role/dealer-exec"><DealerExecView /></RouteGuard>} />
+                <Route path="/role/oem-factory" element={<RouteGuard routeKey="/role/oem-factory"><OemFactoryPortalPage /></RouteGuard>} />
+                <Route path="/role/oem-subrogation" element={<RouteGuard routeKey="/role/oem-subrogation"><EngineOemSubrogationView /></RouteGuard>} />
+                <Route path="/role/it-admin" element={<RouteGuard routeKey="/role/it-admin"><ItAdminConsoleView /></RouteGuard>} />
+                <Route path="/role/director" element={<RouteGuard routeKey="/role/director"><WarrantyDirectorView /></RouteGuard>} />
+                <Route path="/role/rma-inspector" element={<RouteGuard routeKey="/role/rma-inspector"><RmaInspectorView /></RouteGuard>} />
+                <Route path="/role/dealer-finance" element={<RouteGuard routeKey="/role/dealer-finance"><DealerFinancePartsView /></RouteGuard>} />
+                <Route path="/role/end-user-qr" element={<RouteGuard routeKey="/role/end-user-qr"><EndUserQrView /></RouteGuard>} />
+                <Route path="/role/system-agent" element={<RouteGuard routeKey="/role/system-agent"><SystemAgentPipelineView /></RouteGuard>} />
+                <Route path="/role/platform-ops" element={<RouteGuard routeKey="/role/platform-ops"><PlatformOpsView /></RouteGuard>} />
+                <Route path="*" element={<FallbackRedirect />} />
+              </Routes>
+            </AppLayout>
+          </BrowserRouter>
+        </PersonaProvider>
+      </TenantModuleProvider>
     </LocaleProvider>
   );
 };

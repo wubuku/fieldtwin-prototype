@@ -162,7 +162,7 @@ export const OPERATOR_PROFILE = {
 } as const;
 
 export const DEALER_CONTEXT = {
-  dealerName: 'PowerHaus Equipment Rentals',
+  dealerName: 'Dealer A Equipment Rentals',
   agreementId: 'AGR-CA-2026-PH01',
   territory: 'Alberta & Northeastern BC',
   activeFleetUnits: 184,
@@ -211,14 +211,14 @@ export const TWIN_HOTSPOTS: readonly TwinHotspot[] = [
   },
   {
     id: 'engine',
-    label: 'Kubota V3800 Tier-4F Block',
+    label: 'OEM B V3800 Tier-4F Block',
     componentCode: 'OEM-KB-V3800',
     xPercent: 46,
     yPercent: 42,
     status: 'OEM_PASSTHROUGH',
     badgeText: 'OEM SUBROGATION',
     summary:
-      'Covered directly under Kubota Canada 36-month / 3,000-hour pass-through engine warranty. FieldTwin auto-generates OEM subrogation packet without hitting dealer margin.',
+      'Covered directly under OEM B Canada 36-month / 3,000-hour pass-through engine warranty. FieldTwin auto-generates OEM subrogation packet without hitting dealer margin.',
     metricLabel: 'Pass-Through Coverage',
     metricValue: '36 Mo / 3,000 Hr',
     ruleRef: 'rule://warranty/oem-passthrough/kubota-ca',
@@ -243,14 +243,14 @@ export const TWIN_HOTSPOTS: readonly TwinHotspot[] = [
   },
   {
     id: 'alternator',
-    label: 'Stamford Brushless Alternator',
+    label: 'OEM C Brushless Alternator',
     componentCode: 'BOM-ALT-100KW',
     xPercent: 64,
     yPercent: 45,
     status: 'COVERED',
     badgeText: 'NOMINAL · IN-WARRANTY',
     summary:
-      '480/277V 3-phase prime power head operating within thermal tolerance. Tied to PowerHaus FY26 Tiered Distribution Agreement qualifying volume.',
+      '480/277V 3-phase prime power head operating within thermal tolerance. Tied to Dealer A FY26 Tiered Distribution Agreement qualifying volume.',
     metricLabel: 'Unit Qualifying Value',
     metricValue: '$68,500 CAD',
     ruleRef: 'rule://rebate/fy26-qualifying-sku',
@@ -322,7 +322,7 @@ export const ACTION_QUEUE: readonly ActionQueueItem[] = [
     id: 'q-2',
     tag: 'QUOTA CLIFF · $80K AWAY',
     tone: 'moss',
-    title: 'PowerHaus FY26 Tier-3 Retroactive Rebate Threshold',
+    title: 'Dealer A FY26 Tier-3 Retroactive Rebate Threshold',
     location: 'Western Canada Exclusive Agreement · $1.42M / $1.50M CAD',
     timestamp: 'Q4 Window Active',
     financialImpact: '+$33,200 CAD',
@@ -333,7 +333,7 @@ export const ACTION_QUEUE: readonly ActionQueueItem[] = [
     id: 'q-3',
     tag: 'OEM SUBROGATION',
     tone: 'crimson',
-    title: 'Kubota V3800 Injector Rail — Pass-Through Routing',
+    title: 'OEM B V3800 Injector Rail — Pass-Through Routing',
     location: 'Fort McMurray Staging Yard · 1,842.4 HRS Logged',
     timestamp: '2 hrs ago',
     financialImpact: '$2,180.00 CAD',
@@ -477,9 +477,9 @@ const LIGHTTOWER_3D_ASSET_CONTEXT = {
   evidencePhotos: [
     {
       id: 'hourmeter',
-      title: 'ComAp IL4-AMF25 Runtime Log',
-      titleEn: 'ComAp IL4-AMF25 Runtime Log',
-      titleZh: 'ComAp IL4-AMF25 控制屏工时读数',
+      title: 'OEM D IL4-AMF25 Runtime Log',
+      titleEn: 'OEM D IL4-AMF25 Runtime Log',
+      titleZh: '原厂D IL4-AMF25 控制屏工时读数',
       subtitle: 'Control Cabinet Display · -26°C Night Shift',
       subtitleEn: 'Control Cabinet Display · -26°C Night Shift',
       subtitleZh: '左侧控制柜显示屏 · -26°C 夜班照明现场',
@@ -515,9 +515,9 @@ const LIGHTTOWER_3D_ASSET_CONTEXT = {
     ambientTempZh: '-26°C (-15°F) 极寒夜班',
     timestamp: 'Dec 25, 2026 · 04:15 MST',
     quoteEn:
-      'Tower BF-4LTHB7P tripped ComAp IL4-AMF25 CAN-bus alarm during 10kW anti-wet-stacking load bank cycle at -26°C. Located #07 Control Cabinet & #06 Load Bank directly on the live 3D exploded GLB model; replaced welded contactor and logged ComAp module for pass-through recovery.',
+      'Tower BF-4LTHB7P tripped OEM D IL4-AMF25 CAN-bus alarm during 10kW anti-wet-stacking load bank cycle at -26°C. Located #07 Control Cabinet & #06 Load Bank directly on the live 3D exploded GLB model; replaced welded contactor and logged OEM D module for pass-through recovery.',
     quoteZh:
-      '灯塔 BF-4LTHB7P 在 -26°C 夜间运行 10kW 假负载防湿堆循环时触发 ComAp IL4-AMF25 通信告警。现场直接在 Three.js 3D 爆炸模型中点选 #07 控制柜与 #06 假负载，更换粘连接触器并将 ComAp 主控模块标记原厂穿透追偿。',
+      '灯塔 BF-4LTHB7P 在 -26°C 夜间运行 10kW 假负载防湿堆循环时触发 原厂D IL4-AMF25 通信告警。现场直接在 Three.js 3D 爆炸模型中点选 #07 控制柜与 #06 假负载，更换粘连接触器并将 原厂D 主控模块标记原厂穿透追偿。',
   },
 } as const;
 
@@ -534,19 +534,19 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     claimNumber: 'WC-2026-0925',
     pinX: 50,
     pinY: 50,
-    partTitle: 'BlueForce 4LTHB7+ ComAp Control & 10kW Load Bank',
+    partTitle: 'BlueForce 4LTHB7+ OEM D Control & 10kW Load Bank',
     partNumber: 'BF-4LTHB7P-ASM07 / ASM06',
     faultCode: 'COMAP-CAN-07 (Contactor Weld & Controller Alarm)',
     verdictTone: 'moss',
     verdictLabel: 'LIVE 3D BOM MATCHED · SPLIT PAYOUT',
     verdictSummary:
-      '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; ComAp IL4-AMF25 controller (#07) auto-routed to ComAp pass-through subrogation.',
+      '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; OEM D IL4-AMF25 controller (#07) auto-routed to OEM D pass-through subrogation.',
     supportsColdWeatherOverride: false,
     overrideDelta: 0,
     overrideReason: '',
     standardPayout: 427.5,
-    actionLabel: 'Issue Credit Memo & ComAp Packet',
-    settledMessage: 'Credit Memo CM-2026-4431 ($427.50 CAD) issued; ComAp packet SUB-CA-3108 queued.',
+    actionLabel: 'Issue Credit Memo & OEM D Packet',
+    settledMessage: 'Credit Memo CM-2026-4431 ($427.50 CAD) issued; OEM D packet SUB-CA-3108 queued.',
     lineItems: [
       {
         code: 'BF-4LTHB7P-ASM06',
@@ -572,13 +572,13 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       },
       {
         code: 'BF-4LTHB7P-ASM07',
-        description: 'ComAp IL4-AMF25 Controller Module (Callout #07)',
+        description: 'OEM D IL4-AMF25 Controller Module (Callout #07)',
         claimedQty: '1 EA',
         approvedQty: 'OEM DIRECT',
         unitRate: 680,
         claimedAmount: 680,
         approvedAmount: 0,
-        ruleNote: 'Routed to ComAp Pass-Through Subrogation',
+        ruleNote: 'Routed to OEM D Pass-Through Subrogation',
         status: 'OEM_PASSTHROUGH',
       },
     ],
@@ -592,7 +592,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       {
         ruleId: 'CHK-02',
         label: 'Engine Hour Clock (1,500 Hours)',
-        detail: '486.0 HRS verified via ComAp IL4-AMF25 display OCR (99.6%)',
+        detail: '486.0 HRS verified via OEM D IL4-AMF25 display OCR (99.6%)',
         passed: true,
       },
       {
@@ -603,8 +603,8 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       },
       {
         ruleId: 'CHK-04',
-        label: 'Mixed OEM Split Routing (Host OEM + ComAp)',
-        detail: 'Host OEM contactor paid ($427.50); ComAp controller split to subrogation',
+        label: 'Mixed OEM Split Routing (Host OEM + OEM D)',
+        detail: 'Host OEM contactor paid ($427.50); OEM D controller split to subrogation',
         passed: true,
       },
     ],
@@ -640,7 +640,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       'Authorized +0.75 hr rusted-bolt extraction & +$48.75 winter expedite freight under Western Canada Severe Cold Policy (<-25°C).',
     standardPayout: 487.5,
     actionLabel: 'Issue Credit Memo',
-    settledMessage: 'Credit Memo CM-2026-4418 issued to PowerHaus ERP Ledger.',
+    settledMessage: 'Credit Memo CM-2026-4418 issued to Dealer A ERP Ledger.',
     lineItems: [
       {
         code: 'ST-4420-12V',
@@ -721,29 +721,29 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     claimNumber: 'WC-2026-0894',
     pinX: 46,
     pinY: 42,
-    partTitle: 'Kubota V3800 High-Pressure Fuel Rail',
+    partTitle: 'OEM B V3800 High-Pressure Fuel Rail',
     partNumber: 'KB-V3800-FR09',
     faultCode: 'SPN-157 FMI-18 (Rail Pressure Low)',
     verdictTone: 'amber',
     verdictLabel: 'OEM PASS-THROUGH SUBROGATION',
     verdictSummary:
-      'Powertrain component belongs to Tier-1 Component OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
+      'Powertrain component belongs to Tier-1 Component OEM (OEM B Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for OEM B Warranty Portal recovery.',
     supportsColdWeatherOverride: false,
     overrideDelta: 0,
     overrideReason: '',
     standardPayout: 0,
-    actionLabel: 'Dispatch Kubota OEM Packet',
-    settledMessage: 'Subrogation Packet SUB-KB-9921 transmitted to Kubota Canada.',
+    actionLabel: 'Dispatch OEM B OEM Packet',
+    settledMessage: 'Subrogation Packet SUB-KB-9921 transmitted to OEM B Canada.',
     lineItems: [
       {
         code: 'KB-V3800-FR09',
-        description: 'Kubota V3800 Common Rail Assembly',
+        description: 'OEM B V3800 Common Rail Assembly',
         claimedQty: '1 EA',
         approvedQty: 'OEM DIRECT',
         unitRate: 1680,
         claimedAmount: 1680,
         approvedAmount: 0,
-        ruleNote: 'Routed to Kubota 36m/3000h Pass-Through',
+        ruleNote: 'Routed to OEM B 36m/3000h Pass-Through',
         status: 'OEM_PASSTHROUGH',
       },
       {
@@ -754,7 +754,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
         unitRate: 125,
         claimedAmount: 500,
         approvedAmount: 0,
-        ruleNote: 'Billed to Kubota OEM Portal ($500)',
+        ruleNote: 'Billed to OEM B OEM Portal ($500)',
         status: 'OEM_PASSTHROUGH',
       },
     ],
@@ -762,7 +762,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       {
         ruleId: 'CHK-01',
         label: 'Tier-1 Component OEM Coverage (36m / 3,000h)',
-        detail: '18.3 months & 1,842.4 HRS — eligible for Kubota direct recovery',
+        detail: '18.3 months & 1,842.4 HRS — eligible for OEM B direct recovery',
         passed: true,
       },
       {
@@ -778,8 +778,8 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       { statusId: 'RULE_EVALUATED', actor: 'AGT Engine', timestamp: '12-21 15:11' },
       { statusId: 'PENDING_HUMAN_REVIEW', actor: 'P1 / P8', timestamp: '12-21 15:12' },
     ],
-    priceBasisEn: 'ProductPrice (WARRANTY_REIMB / CAD): Kubota upstream cost isolated in supplier_products',
-    priceBasisZh: 'ProductPrice（WARRANTY_REIMB / CAD）：Kubota 上游追偿成本隔离于 supplier_products',
+    priceBasisEn: 'ProductPrice (WARRANTY_REIMB / CAD): OEM B upstream cost isolated in supplier_products',
+    priceBasisZh: 'ProductPrice（WARRANTY_REIMB / CAD）：原厂B 上游追偿成本隔离于 supplier_products',
   },
   filter: {
     ...G100_ASSET_CONTEXT,
@@ -803,7 +803,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     overrideReason: '',
     standardPayout: 0,
     actionLabel: 'Send Clause C§4.2 Rejection',
-    settledMessage: 'Rejection notice with Schedule C §4.2 citation logged to PowerHaus.',
+    settledMessage: 'Rejection notice with Schedule C §4.2 citation logged to Dealer A.',
     lineItems: [
       {
         code: 'FLT-G100-PM500',

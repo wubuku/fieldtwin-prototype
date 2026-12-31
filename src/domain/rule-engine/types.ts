@@ -289,6 +289,7 @@ export interface WarrantyClaimInput {
   readonly claim_number: string;
   readonly months_elapsed: number;
   readonly hours_logged: number;
+  readonly meter_source?: 'GPS_TELEMETRY' | 'OCR_PHOTO' | 'MANUAL_ENTRY';
   readonly stock_wait_months?: number;
   readonly days_since_repair_completion?: number;
   readonly has_maintenance_log?: boolean;

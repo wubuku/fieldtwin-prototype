@@ -14,11 +14,14 @@ import {
   Lock,
   Database,
   Layers,
+  Gauge,
+  Ship,
+  Factory,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { DEALER_CONTEXT } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
+import { useTenantModule } from '@/context/TenantModuleContext';
 
 export interface SidebarRailProps {
   readonly className?: string;
@@ -36,64 +39,114 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
   const location = useLocation();
   const { locale, setLocale, t } = useLocale();
   const { persona } = usePersona();
+  const { tenant, modules } = useTenantModule();
   const isZh = locale === 'zh';
 
+  const telemetryEntry: NavEntry = {
+    to: '/telemetry',
+    label: isZh ? '设备台账与 GPS 监控' : 'SN Registry & GPS',
+    sublabel: modules.gpsTelemetry
+      ? isZh
+        ? '位置 / 小时表 / DTC 报警'
+        : 'Location / Hours / DTC'
+      : isZh
+        ? '纯序列号台账（无电品类）'
+        : 'SN Registry Only (No GPS)',
+    icon: Gauge,
+    badge: modules.gpsTelemetry ? '2' : undefined,
+  };
+
+  const tradeEntry: NavEntry = {
+    to: '/trade',
+    label: isZh ? '双向贸易前半段' : 'Two-Way Trade Hub',
+    sublabel: isZh ? '目录 / 询报价 / 海运清关' : 'Catalog / RFQ / Ocean',
+    icon: Ship,
+  };
+
   const navItems: readonly NavEntry[] = React.useMemo(() => {
+    const list: NavEntry[] = [];
     switch (persona.id) {
       case 'p1':
-        return [
-          { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
-          { to: '/warranty', label: t.nav.warrantyWorkbench, sublabel: t.nav.warrantySub, icon: ShieldCheck, badge: '1' },
-          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
-        ];
+        list.push(telemetryEntry);
+        if (modules.parts3dTwin) {
+          list.push({ to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass });
+        }
+        list.push({ to: '/warranty', label: t.nav.warrantyWorkbench, sublabel: t.nav.warrantySub, icon: ShieldCheck, badge: '1' });
+        if (modules.rebateQuota) {
+          list.push({ to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 });
+        }
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        return list;
       case 'p2':
-        return [
-          { to: '/role/channel', label: isZh ? '渠道配额预警' : 'Channel Watchlist', sublabel: isZh ? 'AB/BC/SK 管辖区' : 'AB/BC/SK Dealers', icon: Users, badge: '2' },
-          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
-          { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
-        ];
+        list.push({ to: '/role/channel', label: isZh ? '渠道配额预警' : 'Channel Watchlist', sublabel: isZh ? 'AB/BC/SK 管辖区' : 'AB/BC/SK Dealers', icon: Users, badge: '2' });
+        list.push(telemetryEntry);
+        if (modules.rebateQuota) {
+          list.push({ to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 });
+        }
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        if (modules.parts3dTwin) {
+          list.push({ to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass });
+        }
+        return list;
       case 'p3':
-        return [
-          { to: '/role/finance', label: isZh ? '结算账本与 ERP' : 'Settlement Ledger', sublabel: isZh ? '贷项/借项/应计' : 'Credit/Debit/Accrual', icon: FileSpreadsheet, badge: '1' },
-          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
-        ];
+        list.push({ to: '/role/finance', label: isZh ? '结算账本与 ERP' : 'Settlement Ledger', sublabel: isZh ? '贷项/借项/应计' : 'Credit/Debit/Accrual', icon: FileSpreadsheet, badge: '1' });
+        if (modules.rebateQuota) {
+          list.push({ to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 });
+        }
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        return list;
       case 'p4':
-        return [
-          { to: '/role/engineering', label: isZh ? '产品 BOM 与 SRT 基线' : 'Product BOM & SRT', sublabel: isZh ? 'L0→L3 时态渐进演进' : 'L0→L3 Temporal BOM', icon: Layers },
-          { to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass },
-        ];
+        list.push({ to: '/role/engineering', label: isZh ? '产品 BOM 与 SRT 基线' : 'Product BOM & SRT', sublabel: isZh ? 'L0→L3 时态渐进演进' : 'L0→L3 Temporal BOM', icon: Layers });
+        list.push(telemetryEntry);
+        if (modules.parts3dTwin) {
+          list.push({ to: '/', label: t.nav.commandOverview, sublabel: t.nav.commandSub, icon: Compass });
+        }
+        return list;
       case 'p5':
-        return [
-          { to: '/role/dealer-service', label: isZh ? '本店索赔与 RMA' : 'Claims & RMA', sublabel: isZh ? '仅 PowerHaus 可见' : 'PowerHaus Only', icon: Wrench, badge: '2' },
-          { to: '/warranty', label: isZh ? '工单 #0891 详情' : 'Claim #0891', sublabel: isZh ? '查看核定依据' : 'View Breakdown', icon: ShieldCheck },
-        ];
+        list.push({ to: '/role/dealer-service', label: isZh ? '本店索赔与 RMA' : 'Claims & RMA', sublabel: isZh ? '仅经销商A 可见 (DLR-001)' : 'Dealer A Only (DLR-001)', icon: Wrench, badge: '2' });
+        list.push(telemetryEntry);
+        list.push({ to: '/warranty', label: isZh ? '工单 #0891 详情' : 'Claim #0891', sublabel: isZh ? '查看核定依据' : 'View Breakdown', icon: ShieldCheck });
+        return list;
       case 'p6':
         return [
-          { to: '/role/field-mobile', label: isZh ? '移动端离线采集' : 'Mobile Offline App', sublabel: isZh ? '红鹿 14号井 · -28°C' : 'Red Deer · -28°C', icon: Smartphone, badge: '3' },
+          { to: '/role/field-mobile', label: isZh ? '移动端离线采集' : 'Mobile Offline App', sublabel: isZh ? '工地-14B · -28°C' : 'Site-14B · -28°C', icon: Smartphone, badge: '3' },
         ];
       case 'p7':
-        return [
-          { to: '/role/dealer-exec', label: isZh ? '本公司返利简报' : 'Executive Brief', sublabel: isZh ? 'PowerHaus 年度配额' : 'PowerHaus Quota', icon: Compass },
-          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
-        ];
+        list.push({ to: '/role/dealer-exec', label: isZh ? '本公司返利简报' : 'Executive Brief', sublabel: isZh ? '经销商A 年度配额' : 'Dealer A Quota', icon: Compass });
+        list.push(telemetryEntry);
+        if (modules.rebateQuota) {
+          list.push({ to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 });
+        }
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        return list;
       case 'p10':
-        return [
-          { to: '/role/director', label: isZh ? '四眼复核审批' : '2nd Sign-Off Queue', sublabel: isZh ? '超 $250 CAD 特批' : 'Overrides > $250', icon: ShieldCheck, badge: '1' },
-          { to: '/warranty', label: t.nav.warrantyWorkbench, sublabel: t.nav.warrantySub, icon: Compass },
-        ];
+        list.push({ to: '/role/director', label: isZh ? '四眼复核审批' : '2nd Sign-Off Queue', sublabel: isZh ? '超 $250 CAD 特批' : 'Overrides > $250', icon: ShieldCheck, badge: '1' });
+        list.push(telemetryEntry);
+        list.push({ to: '/warranty', label: t.nav.warrantyWorkbench, sublabel: t.nav.warrantySub, icon: Compass });
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        return list;
       case 'p11':
         return [
           { to: '/role/rma-inspector', label: isZh ? 'RMA 旧件质检' : 'RMA Core Dock', sublabel: isZh ? '四态验真与扣回' : '4-State Inspect & Clawback', icon: Wrench, badge: '2' },
           { to: '/warranty', label: isZh ? '关联理赔 #0891' : 'Linked Claim #0891', sublabel: isZh ? '查看返厂清单' : 'View Part Lines', icon: ShieldCheck },
         ];
       case 'p12':
+        list.push({ to: '/role/dealer-finance', label: isZh ? '财务对账与备件' : 'AR & Parts Stock', sublabel: isZh ? '最低库存 $75K' : 'Min Stock $75K', icon: FileSpreadsheet });
+        list.push(telemetryEntry);
+        if (modules.rebateQuota) {
+          list.push({ to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 });
+        }
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        return list;
+      case 'oem_a':
         return [
-          { to: '/role/dealer-finance', label: isZh ? '财务对账与备件' : 'AR & Parts Stock', sublabel: isZh ? '最低库存 $75K' : 'Min Stock $75K', icon: FileSpreadsheet },
-          { to: '/rebates', label: t.nav.rebatesQuota, sublabel: t.nav.rebatesSub, icon: BarChart3 },
+          { to: '/role/oem-factory', label: isZh ? '原厂A 双盲质保台' : 'OEM A Warranty Desk', sublabel: isZh ? `仅见 ${tenant.nameZh} + 编号` : `${tenant.nameEn} + Aliases Only`, icon: Factory, badge: '1' },
+          { to: '/telemetry', label: isZh ? '脱敏小时表与故障码' : 'Sanitized Hours & DTC', sublabel: isZh ? 'GPS 位置硬屏蔽' : 'GPS Location Blocked', icon: Lock },
         ];
       case 'p8':
         return [
-          { to: '/role/oem-subrogation', label: isZh ? '核心件追偿证据包' : 'Subrogation Packets', sublabel: isZh ? 'Kubota 只读授权' : 'Kubota Read-Only', icon: Lock, badge: '1' },
+          { to: '/role/oem-subrogation', label: isZh ? '原厂B 追偿证据包' : 'OEM B Subrogation', sublabel: isZh ? '原厂B 双盲只读授权' : 'OEM B Double-Blind RO', icon: Lock, badge: '1' },
+          { to: '/telemetry', label: isZh ? '脱敏小时表与故障码' : 'Sanitized Hours & DTC', sublabel: isZh ? 'GPS 位置硬屏蔽' : 'GPS Location Blocked', icon: Gauge },
         ];
       case 'eu':
         return [
@@ -104,9 +157,10 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
           { to: '/role/system-agent', label: isZh ? 'AI 预审流水线' : 'Agent Pipeline Log', sublabel: isZh ? 'OCR / 规则草稿' : 'OCR / Rule Drafts', icon: Layers },
         ];
       case 'p9':
-        return [
-          { to: '/role/it-admin', label: isZh ? '单租户 RLS 与 SSO' : 'RLS & Connectors', sublabel: isZh ? '三层主体 / 15视角' : '3-Tier Principals', icon: Database },
-        ];
+        list.push({ to: '/role/it-admin', label: isZh ? '租户 RLS 与代理隔离' : 'RLS & Agency Isolation', sublabel: isZh ? '模块开关 / 身份屏蔽' : 'Modules / Masking', icon: Database });
+        list.push(telemetryEntry);
+        if (modules.tradeUpstream) list.push(tradeEntry);
+        return list;
       case 'ops':
         return [
           { to: '/role/platform-ops', label: isZh ? 'SaaS 平台运维台' : 'Platform Ops Plane', sublabel: isZh ? '跨租户工单授权' : 'Ticket-Scoped Ops', icon: Lock },
@@ -114,7 +168,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
       default:
         return [];
     }
-  }, [persona.id, isZh, t]);
+  }, [persona.id, isZh, t, modules, tenant.nameZh, tenant.nameEn]);
 
   return (
     <aside
@@ -137,7 +191,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
                 FieldTwin
               </span>
               <span className="block font-mono text-[10px] uppercase tracking-widest text-zinc-400">
-                {t.nav.subtitle}
+                {isZh ? `${tenant.nameZh} · SaaS` : `${tenant.nameEn} · SaaS`}
               </span>
             </div>
           </Link>
@@ -189,7 +243,13 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({ className }) => {
             <span>{isZh ? persona.scopeTagZh : persona.scopeTagEn}</span>
           </div>
           <p className="mt-1 truncate text-xs font-medium text-zinc-100">
-            {persona.orgGroup === 'dealer' ? DEALER_CONTEXT.dealerName : isZh ? persona.orgLabelZh : persona.orgLabelEn}
+            {persona.orgGroup === 'oem'
+              ? isZh
+                ? `${tenant.nameZh}（当前租户）`
+                : `${tenant.nameEn} (Active Tenant)`
+              : isZh
+                ? persona.orgLabelZh
+                : persona.orgLabelEn}
           </p>
           <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-zinc-400">
             <MapPin className="h-3 w-3 shrink-0 text-amber-signal" />

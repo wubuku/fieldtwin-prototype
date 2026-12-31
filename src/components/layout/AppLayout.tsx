@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { SidebarRail } from './SidebarRail';
+import { TenantModuleBar } from './TenantModuleBar';
 import { PersonaSwitcher } from './PersonaSwitcher';
 import { AgentAssistDrawer } from './AgentAssistDrawer';
 
@@ -13,6 +14,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       <SidebarRail />
       <main className="min-w-0 flex-1 overflow-x-hidden">
         <div className="mx-auto max-w-[1380px] px-5 pb-24 pt-5 sm:px-8 sm:pb-24 sm:pt-6">
+          <TenantModuleBar />
           <PersonaSwitcher />
           {children}
         </div>

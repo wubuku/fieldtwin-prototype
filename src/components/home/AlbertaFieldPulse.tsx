@@ -119,7 +119,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
         </div>
       </Card>
 
-      {/* 38% Right: PowerHaus FY26 Contract Pulse (Masked for roles without commercial rebate rights) */}
+      {/* 38% Right: Dealer A FY26 Contract Pulse (Masked for roles without commercial rebate rights) */}
       <Card className="flex flex-col justify-between p-6 lg:col-span-5">
         {!persona.canSeeRebates ? (
           <div className="flex h-full flex-col justify-between space-y-5">

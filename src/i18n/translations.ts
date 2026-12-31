@@ -193,7 +193,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       coldAdvisory: 'SEVERE COLD ADVISORY · -28°C',
       dispatchQueueTitle: 'Field Dispatch & Adjudication Queue',
       dispatchQueueSub:
-        '3 live events linking field service reports directly to PowerHaus warranty reserves and FY26 rebate tiers.',
+        '3 live events linking field service reports directly to Dealer A warranty reserves and FY26 rebate tiers.',
       contractPulseLabel: 'FY26 Dealer Contract Pulse',
       activeExclusive: 'ACTIVE EXCLUSIVE',
       ytdNetPurchases: 'YTD Net Purchases',
@@ -219,7 +219,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       faultLocalization: '3D BOM Fault Localization',
       tabLightTower3D: 'BF-4LTHB7P (Live 3D)',
       tabStarter: 'Starter Motor',
-      tabEngine: 'Kubota OEM',
+      tabEngine: 'OEM B OEM',
       tabFilter: 'Air Filter',
       tabHeaterL0: 'LH-750K (L0 No BOM)',
       calendarClock: 'Calendar Clock',
@@ -279,10 +279,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         ctaLabel: 'Open Claim Workbench',
       },
       engine: {
-        label: 'Kubota V3800 Tier-4F Block',
+        label: 'OEM B V3800 Tier-4F Block',
         badgeText: 'OEM SUBROGATION',
         summary:
-          'Covered directly under Kubota Canada 36-month / 3,000-hour pass-through engine warranty. FieldTwin auto-generates OEM subrogation packet without hitting dealer margin.',
+          'Covered directly under OEM B Canada 36-month / 3,000-hour pass-through engine warranty. FieldTwin auto-generates OEM subrogation packet without hitting dealer margin.',
         metricLabel: 'Pass-Through Coverage',
         ctaLabel: 'Inspect OEM Routing',
       },
@@ -295,10 +295,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         ctaLabel: 'Inspect Field Evidence',
       },
       alternator: {
-        label: 'Stamford Brushless Alternator',
+        label: 'OEM C Brushless Alternator',
         badgeText: 'NOMINAL · IN-WARRANTY',
         summary:
-          '480/277V 3-phase prime power head operating within thermal tolerance. Tied to PowerHaus FY26 Tiered Distribution Agreement qualifying volume.',
+          '480/277V 3-phase prime power head operating within thermal tolerance. Tied to Dealer A FY26 Tiered Distribution Agreement qualifying volume.',
         metricLabel: 'Unit Qualifying Value',
         ctaLabel: 'View FY26 Rebate Ledger',
       },
@@ -333,7 +333,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         subtitle: 'Turns PDF dealer agreements into deterministic rebate, quota & warranty math',
         badge: 'DETERMINISTIC',
         field1Label: 'Active Agreement',
-        field1Value: 'PowerHaus FY26 · AGR-CA-2026-PH01',
+        field1Value: 'Dealer A FY26 · AGR-CA-2026-PH01',
         field2Label: 'Live Triggered Clauses',
         field2Value: 'Dual-Clock PASS + Tier-3 Cliff ($80K away)',
         outcomeLabel: 'Why It Matters',
@@ -363,14 +363,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       },
       'q-2': {
         tag: 'QUOTA CLIFF · $80K AWAY',
-        title: 'PowerHaus FY26 Tier-3 Retroactive Rebate Threshold',
+        title: 'Dealer A FY26 Tier-3 Retroactive Rebate Threshold',
         location: 'Western Canada Exclusive Agreement · $1.42M / $1.50M CAD',
         timestamp: 'Q4 Window Active',
         ctaLabel: 'Simulate Cliff',
       },
       'q-3': {
         tag: 'OEM SUBROGATION',
-        title: 'Kubota V3800 Injector Rail — Pass-Through Routing',
+        title: 'OEM B V3800 Injector Rail — Pass-Through Routing',
         location: 'Fort McMurray Staging Yard · 1,842.4 HRS Logged',
         timestamp: '2 hrs ago',
         ctaLabel: 'Review Route',
@@ -403,17 +403,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         overrideReason:
           'Authorized +0.75 hr rusted-bolt extraction & +$48.75 winter expedite freight under Western Canada Severe Cold Policy (<-25°C).',
         actionLabel: 'Issue Credit Memo',
-        settledMessage: 'Credit Memo CM-2026-4418 issued to PowerHaus ERP Ledger.',
+        settledMessage: 'Credit Memo CM-2026-4418 issued to Dealer A ERP Ledger.',
       },
       engine: {
-        partTitle: 'Kubota V3800 High-Pressure Fuel Rail',
+        partTitle: 'OEM B V3800 High-Pressure Fuel Rail',
         faultCode: 'SPN-157 FMI-18 (Rail Pressure Low)',
         verdictLabel: 'OEM PASS-THROUGH SUBROGATION',
         verdictSummary:
-          'Powertrain component belongs to Tier-1 Component OEM (Kubota Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for Kubota Warranty Portal recovery.',
+          'Powertrain component belongs to Tier-1 Component OEM (OEM B Canada). Dealer payout is $0.00 from distributor reserve; FieldTwin packages claim packet directly for OEM B Warranty Portal recovery.',
         overrideReason: '',
-        actionLabel: 'Dispatch Kubota OEM Packet',
-        settledMessage: 'Subrogation Packet SUB-KB-9921 transmitted to Kubota Canada.',
+        actionLabel: 'Dispatch OEM B OEM Packet',
+        settledMessage: 'Subrogation Packet SUB-KB-9921 transmitted to OEM B Canada.',
       },
       filter: {
         partTitle: 'Primary Air Intake & Diesel Filter Kit',
@@ -423,7 +423,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           'Filters, belts, and routine 500-hour PM consumables are explicitly excluded under Agreement Schedule C §4.2. Zero payout authorized; dealer notified with clause citation.',
         overrideReason: '',
         actionLabel: 'Send Clause C§4.2 Rejection',
-        settledMessage: 'Rejection notice with Schedule C §4.2 citation logged to PowerHaus.',
+        settledMessage: 'Rejection notice with Schedule C §4.2 citation logged to Dealer A.',
       },
       heater_l0: {
         partTitle: 'LH-750K Direct Product Claim (No 3D / No BOM)',
@@ -437,15 +437,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           'Credit Memo CM-2026-4425 ($460.00 CAD) issued; IGN-MOD-750 queued for P4 BOM enrichment.',
       },
       lighttower_3d: {
-        partTitle: 'BlueForce 4LTHB7+ ComAp Control & 10kW Load Bank',
+        partTitle: 'BlueForce 4LTHB7+ OEM D Control & 10kW Load Bank',
         faultCode: 'COMAP-CAN-07 (Contactor Weld & Controller Alarm)',
         verdictLabel: 'LIVE 3D BOM MATCHED · SPLIT PAYOUT',
         verdictSummary:
-          '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; ComAp IL4-AMF25 controller (#07) auto-routed to ComAp pass-through subrogation.',
+          '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; OEM D IL4-AMF25 controller (#07) auto-routed to OEM D pass-through subrogation.',
         overrideReason: '',
-        actionLabel: 'Issue Credit Memo & ComAp Packet',
+        actionLabel: 'Issue Credit Memo & OEM D Packet',
         settledMessage:
-          'Credit Memo CM-2026-4431 ($427.50 CAD) issued; ComAp packet SUB-CA-3108 queued.',
+          'Credit Memo CM-2026-4431 ($427.50 CAD) issued; OEM D packet SUB-CA-3108 queued.',
       },
     },
   },
@@ -478,7 +478,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       coldAdvisory: '极寒预警 · -28°C',
       dispatchQueueTitle: '现场调度与待办核定队列',
       dispatchQueueSub:
-        '3 条实时油田事件，直接关联 PowerHaus 质保准备金与 FY26 阶梯返利门槛。',
+        '3 条实时油田事件，直接关联 经销商A 质保准备金与 FY26 阶梯返利门槛。',
       contractPulseLabel: 'FY26 经销商合同脉动',
       activeExclusive: '独家代理生效中',
       ytdNetPurchases: '本财年净采购额',
@@ -583,7 +583,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         label: '斯坦福无刷交流发电机头',
         badgeText: '工况正常 · 在保',
         summary:
-          '480/277V 三相主用发电机组热工况正常，整机货值已自动计入 PowerHaus FY26 阶梯经销协议合格采购池。',
+          '480/277V 三相主用发电机组热工况正常，整机货值已自动计入 经销商A FY26 阶梯经销协议合格采购池。',
         metricLabel: '整机合格计档货值',
         ctaLabel: '查看 FY26 返利台账',
       },
@@ -618,7 +618,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         subtitle: '把静态 PDF 经销合同转化为确定性阶梯返利、独家配额与免责算账逻辑',
         badge: '确定性算账',
         field1Label: '当前生效协议',
-        field1Value: 'PowerHaus FY26 · AGR-CA-2026-PH01',
+        field1Value: 'Dealer A FY26 · AGR-CA-2026-PH01',
         field2Label: '实时命中条款',
         field2Value: '双时钟通过 + 距第 3 档追溯跃迁仅差 $80K',
         outcomeLabel: '解决什么痛点',
@@ -648,7 +648,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       },
       'q-2': {
         tag: '返利跃迁 · 仅差 $80K',
-        title: 'PowerHaus FY26 第 3 档全额追溯返利临界预警',
+        title: '经销商A FY26 第 3 档全额追溯返利临界预警',
         location: '加拿大西部独家协议 · $1.42M / $1.50M CAD',
         timestamp: 'Q4 结算窗口',
         ctaLabel: '推演跃迁',
@@ -688,17 +688,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         overrideReason:
           '依据加拿大西部极寒工况政策（<-25°C），批准追加 +0.75 小时锈死螺栓拆装工时及 +$48.75 冬季加急件运费。',
         actionLabel: '签发贷项凭证 (Credit Memo)',
-        settledMessage: '贷项凭证 CM-2026-4418 已签发并同步至 PowerHaus ERP 台账。',
+        settledMessage: '贷项凭证 CM-2026-4418 已签发并同步至 经销商A ERP 台账。',
       },
       engine: {
         partTitle: '久保田 V3800 高压共轨油轨',
         faultCode: 'SPN-157 FMI-18（油轨压力偏低）',
         verdictLabel: 'OEM 穿透转嫁（不扣经销储备金）',
         verdictSummary:
-          '该部件属于核心外购件原厂（Kubota Canada）穿透质保范围。经销商准备金支出 $0.00，FieldTwin 自动打包证据链直推对应外购件原厂质保门户完成代位追偿。',
+          '该部件属于核心外购件原厂（原厂B Canada）穿透质保范围。经销商准备金支出 $0.00，FieldTwin 自动打包证据链直推对应外购件原厂质保门户完成代位追偿。',
         overrideReason: '',
         actionLabel: '发送久保田 OEM 追偿包',
-        settledMessage: '代位追偿数据包 SUB-KB-9921 已发送至 Kubota Canada 质保门户。',
+        settledMessage: '代位追偿数据包 SUB-KB-9921 已发送至 原厂B Canada 质保门户。',
       },
       filter: {
         partTitle: '主空滤与柴油油水分离滤芯套装',
@@ -708,7 +708,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           '滤芯、皮带及例行 500 小时保养耗材在《经销协议附件 C §4.2》中明确列为非保修易损件。核定金额 $0.00，已自动附带条款引用通知经销商。',
         overrideReason: '',
         actionLabel: '发送附件 C§4.2 拒赔通知',
-        settledMessage: '已向 PowerHaus 发送附带条款附件 C §4.2 引用的正式拒赔通知。',
+        settledMessage: '已向 经销商A 发送附带条款附件 C §4.2 引用的正式拒赔通知。',
       },
       heater_l0: {
         partTitle: 'LH-750K 单品直接报修（无 3D / 无 BOM）',
@@ -722,15 +722,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
           '贷项凭证 CM-2026-4425（$460.00 CAD）已签发，并将 IGN-MOD-750 推送给 P4 沉淀为 ProductAssoc / SRT 候选。',
       },
       lighttower_3d: {
-        partTitle: 'BlueForce 4LTHB7+ ComAp 控制柜与 10kW 假负载',
+        partTitle: 'BlueForce 4LTHB7+ 原厂D 控制柜与 10kW 假负载',
         faultCode: 'COMAP-CAN-07（接触器粘连与主控通信告警）',
         verdictLabel: '实时 3D BOM 命中 · 混合拆单核定',
         verdictSummary:
-          '1 年 / 1,500 小时双维质保时钟全部通过（6.2 月 / 486 小时）。假负载接触器（#06）与 1.5h SRT 工时核准赔付 $427.50 CAD；ComAp IL4-AMF25 主控模块（#07）自动拆分路由 ComAp 原厂穿透追偿。',
+          '1 年 / 1,500 小时双维质保时钟全部通过（6.2 月 / 486 小时）。假负载接触器（#06）与 1.5h SRT 工时核准赔付 $427.50 CAD；原厂D IL4-AMF25 主控模块（#07）自动拆分路由 原厂D 原厂穿透追偿。',
         overrideReason: '',
-        actionLabel: '签发贷项单并生成 ComAp 追偿包',
+        actionLabel: '签发贷项单并生成 原厂D 追偿包',
         settledMessage:
-          '贷项凭证 CM-2026-4431（$427.50 CAD）已签发，ComAp 追偿包 SUB-CA-3108 已入队。',
+          '贷项凭证 CM-2026-4431（$427.50 CAD）已签发，原厂D 追偿包 SUB-CA-3108 已入队。',
       },
     },
   },

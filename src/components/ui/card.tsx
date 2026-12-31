@@ -23,3 +23,13 @@ export const Card: React.FC<CardProps> = ({
     />
   );
 };
+
+export const CardHeader: React.FC<Readonly<React.HTMLAttributes<HTMLDivElement>>> = ({
+  className,
+  ...props
+}) => <div className={cn('px-5 pt-4 pb-2', className)} {...props} />;
+
+export const CardContent: React.FC<Readonly<React.HTMLAttributes<HTMLDivElement>>> = ({
+  className,
+  ...props
+}) => <div className={cn('px-5 pb-4', className)} {...props} />;

@@ -530,14 +530,14 @@ const App: React.FC = () => {
                       {euScenario === 'OUT_OF_WARRANTY'
                         ? 'PH-G100-2022-51009'
                         : euScenario === 'HOUSE_ACCOUNT'
-                          ? 'CNRL-G250-2025-00412'
+                          ? 'Key Account Y-G250-2025-00412'
                           : 'PH-G100-2024-88412'}
                     </div>
                     <p className="text-xs text-slate-muted">
                       {euScenario === 'HOUSE_ACCOUNT'
                         ? isZh
-                          ? 'G250-T4F · CNRL Horizon 油砂矿区'
-                          : 'G250-T4F · CNRL Horizon Oil Sands'
+                          ? 'G250-T4F · 终端大客户Y Horizon 油砂矿区'
+                          : 'G250-T4F · Key Account Y Horizon Oil Sands'
                         : isZh
                           ? 'G100-T4F · 100kW 拖车式柴油发电机'
                           : 'G100-T4F · 100kW Towed Diesel Generator'}
@@ -604,7 +604,7 @@ const App: React.FC = () => {
                           ? isZh ? '已生成付费维修报价 #SQ-2026-4108' : 'Created Paid Quote #SQ-2026-4108'
                           : euScenario === 'HOUSE_ACCOUNT'
                             ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM Direct #WO-OEM-2026-308'
-                            : isZh ? '已向 PowerHaus 发起停机派单 #WO-2026-9914' : 'Dispatched #WO-2026-9914',
+                            : isZh ? '已向 经销商A 发起停机派单 #WO-2026-9914' : 'Dispatched #WO-2026-9914',
                       );
                     }}
                     className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold text-white ${
@@ -617,7 +617,7 @@ const App: React.FC = () => {
                         ? isZh ? '已生成付费报价 #SQ-2026-4108' : 'Paid Quote #SQ-2026-4108'
                         : euScenario === 'HOUSE_ACCOUNT'
                           ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM #WO-OEM-2026-308'
-                          : isZh ? '已派单 #WO-2026-9914（PowerHaus 响应中）' : 'Dispatched #WO-2026-9914'
+                          : isZh ? '已派单 #WO-2026-9914（经销商A 响应中）' : 'Dispatched #WO-2026-9914'
                       : euScenario === 'OUT_OF_WARRANTY'
                         ? isZh ? '申请超保付费维保报价（免登录）' : 'Request Paid Service Quote'
                         : euScenario === 'HOUSE_ACCOUNT'
@@ -674,8 +674,8 @@ const App: React.FC = () => {
                 <p className="rounded-[6px] bg-well px-3 py-2 font-mono text-[10px] text-slate-muted">
                   {euScenario === 'HOUSE_ACCOUNT'
                     ? isZh
-                      ? '服务归口：Apex Power OEM 直服中心（豁免经销商独家区）· NO PRICING：零商业价格暴露。'
-                      : 'Servicing: Apex Power OEM Direct (House Account Carve-out). NO PRICING enforced.'
+                      ? '服务归口：示范总代B OEM 直服中心（豁免经销商独家区）· NO PRICING：零商业价格暴露。'
+                      : 'Servicing: Demo Distributor B OEM Direct (House Account Carve-out). NO PRICING enforced.'
                     : isZh
                       ? 'NO PRICING：仅暴露在保时钟与维保履历，不展示任何经销采购价、返利阶梯或内部核赔规则。'
                       : 'NO PRICING: warranty clock & PM history only; zero commercial pricing exposed.'}
@@ -800,7 +800,7 @@ const App: React.FC = () => {
                     </span>
                     <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">RMA-2026-4418</div>
                     <p className="text-xs text-slate-muted">
-                      ST-4420-12V · {isZh ? '启动马达总成' : 'Starter Motor Assembly'} · PowerHaus
+                      ST-4420-12V · {isZh ? '启动马达总成' : 'Starter Motor Assembly'} · 经销商A
                     </p>
                   </div>
                   <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
@@ -972,7 +972,7 @@ const App: React.FC = () => {
                   <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-signal" />
                   <span>
                     {isZh
-                      ? '外协技师最小权限（is_subcontractor=true）：仅可见已派发给本人的 1 台设备（PH-G100-2024-88412 / WE-2026-0891），禁止浏览 PowerHaus 其他在管设备。'
+                      ? '外协技师最小权限（is_subcontractor=true）：仅可见已派发给本人的 1 台设备（PH-G100-2024-88412 / WE-2026-0891），禁止浏览 经销商A 其他在管设备。'
                       : 'Subcontractor least-privilege (is_subcontractor=true): scoped strictly to 1 assigned WorkEffort (PH-G100-2024-88412); fleet browsing blocked.'}
                   </span>
                 </div>

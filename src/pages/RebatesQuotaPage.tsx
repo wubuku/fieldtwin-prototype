@@ -33,6 +33,7 @@ import {
 import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
+import { useTenantModule } from '@/context/TenantModuleContext';
 
 export interface RebatesQuotaPageProps {
   readonly className?: string;
@@ -43,6 +44,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
+  const { tenant, maskingPolicy, setTenantId } = useTenantModule();
   const isZh = locale === 'zh';
   const backLabel =
     persona.id === 'p1'
@@ -196,8 +198,8 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                 ? '当前为财务结算与对账经理（P3）返利预提审计视图：用于核对 FY26 返利计提基数、退货冲销 DEBIT_MEMO 与 ERP Outbox 入账口径。'
                 : 'Viewing as OEM Finance Controller (P3): audit FY26 rebate accrual base, return DEBIT_MEMO clawbacks, and ERP Outbox posting alignment.'
               : isZh
-                ? `当前为${persona.roleZh}（${persona.code}）经销商本组织 RLS 只读沙盒：仅可见 PowerHaus 签约条款与自有采购台账，可进行补单/退货试算，无权修改协议规则或签发贷项单。`
-                : `Viewing as ${persona.roleEn} (${persona.code}) — Dealer-Scoped RLS Sandbox: restricted to PowerHaus contractual terms & own purchase ledger; simulation only, rule edits & Credit Memo issuance locked.`}
+                ? `当前为${persona.roleZh}（${persona.code}）经销商本组织 RLS 只读沙盒：仅可见 经销商A 签约条款与自有采购台账，可进行补单/退货试算，无权修改协议规则或签发贷项单。`
+                : `Viewing as ${persona.roleEn} (${persona.code}) — Dealer-Scoped RLS Sandbox: restricted to Dealer A contractual terms & own purchase ledger; simulation only, rule edits & Credit Memo issuance locked.`}
           </span>
           <Badge tone="amber">
             {persona.id === 'p3' ? 'FINANCE AUDIT' : 'DEALER RLS · READ-ONLY'}
@@ -547,8 +549,40 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
         </Card>
       </div>
 
-      {/* Round 6: Interactive House Account Carve-out Simulator (Suncor Direct $400k CAD) */}
+      {/* Round 6 / V6.0: House Account Carve-out (Locked in Master Distributor mode, active in Direct OEM mode) */}
       <Card className="p-5" data-testid="house-account-card">
+        {maskingPolicy.disableHouseAccountCarveout ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-signal" />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                    {isZh
+                      ? '原厂直采大客户开关（House Account Carve-out）· 总代模式已锁定禁用'
+                      : 'House Account Carve-out · Locked in Master Distributor Mode'}
+                  </h2>
+                  <Badge tone="amber">AGENCY ISOLATION LOCK</Badge>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-muted">
+                  {isZh
+                    ? `当前租户「${tenant.nameZh}」为总代模式（MASTER_DISTRIBUTOR），已强制关闭原厂直采大客户通道，防止上游工厂绕过总代直接触达终端大客户X与下游渠道。若需演示原厂直营模式下的大客户直采折算，可一键切换至「示范原厂（直营）」租户。`
+                    : `Tenant "${tenant.nameEn}" is in MASTER_DISTRIBUTOR mode. Direct OEM House Account Carve-out is locked to protect channel ownership. Switch to "Demo OEM (Direct)" tenant to preview direct-sale carve-out rules.`}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setTenantId('oem_direct')}
+              className="shrink-0"
+              data-testid="switch-to-oem-direct-btn"
+            >
+              {isZh ? '切换至示范原厂（直营）演示' : 'Switch to Direct OEM Tenant'}
+            </Button>
+          </div>
+        ) : (
+        <>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-amber-signal" />
@@ -559,7 +593,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                   : 'House Account Carve-out Simulator'}
               </h2>
               <p className="font-mono text-[10px] text-slate-muted">
-                Suncor Energy {isZh ? '直采' : 'direct purchase'} {formatCad(houseAccountAmountCad)} · exclusivity_quota × tier_programs[0]
+                {isZh ? '终端大客户X 直采' : 'Key Account X direct purchase'} {formatCad(houseAccountAmountCad)} · exclusivity_quota × tier_programs[0]
               </p>
             </div>
           </div>
@@ -673,16 +707,18 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               </p>
               <div className="flex items-center gap-1.5 rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-mono text-[11px] text-ink dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
                 <Handshake className="h-3.5 w-3.5 shrink-0 text-amber-signal" />
-                <span>Suncor Energy · House Account Settlement</span>
+                <span>{isZh ? '终端大客户X · 直采结算' : 'Key Account X · House Account Settlement'}</span>
               </div>
             </div>
           </div>
         ) : (
           <p className="mt-3 text-xs leading-relaxed text-slate-muted">
             {isZh
-              ? `开启后模拟 Suncor Energy 直采 ${formatCad(houseAccountAmountCad)}，实时演示三大协议口径：${houseAccountAttainmentCreditPct}% 配额折算、返利基数严格排除、${houseAccountCommissionPct.toFixed(1)}% 区域售后分佣。`
-              : `Toggle on to simulate a ${formatCad(houseAccountAmountCad)} Suncor Energy direct purchase and inspect three contractual treatments: ${houseAccountAttainmentCreditPct}% quota credit, strict rebate-base exclusion, and ${houseAccountCommissionPct.toFixed(1)}% regional service commission.`}
+              ? `开启后模拟 终端大客户X 直采 ${formatCad(houseAccountAmountCad)}，实时演示三大协议口径：${houseAccountAttainmentCreditPct}% 配额折算、返利基数严格排除、${houseAccountCommissionPct.toFixed(1)}% 区域售后分佣。`
+              : `Toggle on to simulate a ${formatCad(houseAccountAmountCad)} Key Account X direct purchase and inspect three contractual treatments: ${houseAccountAttainmentCreditPct}% quota credit, strict rebate-base exclusion, and ${houseAccountCommissionPct.toFixed(1)}% regional service commission.`}
           </p>
+        )}
+          </>
         )}
       </Card>
 

@@ -38,6 +38,7 @@ import {
 import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
 import { FORBIDDEN_AGENT_FINAL_STATUSES, MCP_TOOL_MANIFEST, fieldtwin_adjudicate_warranty_claim } from '@/domain/mcp/tools';
 import { useLocale } from '@/i18n/LocaleContext';
+import { useTenantModule } from '@/context/TenantModuleContext';
 import { cn, formatCad, formatCadCompact, formatCadWhole } from '@/lib/utils';
 
 const PageHeader: React.FC<{
@@ -116,7 +117,7 @@ export const ChannelManagerView: React.FC = () => {
       variant: 'amber' as const,
     },
     {
-      name: 'Northern Ridge Fleet Services',
+      name: 'Dealer C Fleet Services',
       region: isZh ? '阿省麦克默里堡' : 'Fort McMurray, AB',
       geoCode: 'CA-AB-FMM',
       version: 'AGR-CA-2026-NR04 v1.0',
@@ -210,7 +211,7 @@ export const ChannelManagerView: React.FC = () => {
                 : isZh ? '发起经销商协议终止与设备交接' : 'Dealer Termination & Fleet Handoff'}
             </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-              {isZh ? '打开 PowerHaus 返利推演' : 'Open PowerHaus Simulator'}
+              {isZh ? '打开 经销商A 返利推演' : 'Open 经销商A Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -220,8 +221,8 @@ export const ChannelManagerView: React.FC = () => {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-crimson/40 bg-crimson-bg px-4 py-3 text-xs text-crimson">
           <span className="font-medium">
             {isZh
-              ? 'PostgreSQL EXCLUDE USING gist 排他约束硬拦截（SQLSTATE 23P01 · agreements × agreement_geographical_appls）：尝试为竞品经销商 NorthStar Oilfield Rentals 激活 CA-AB（2026-07-01 ~ 2026-12-31）独家协议失败——与 PowerHaus 生效中独家协议 AGR-CA-2026-PH01 时间/区域重叠！'
-              : 'PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01 · agreements × agreement_geographical_appls): Cannot activate competing EXCLUSIVE agreement for NorthStar on CA-AB (2026-07-01..2026-12-31) — overlaps active PowerHaus AGR-CA-2026-PH01.'}
+              ? 'PostgreSQL EXCLUDE USING gist 排他约束硬拦截（SQLSTATE 23P01 · agreements × agreement_geographical_appls）：尝试为竞品经销商 经销商B Oilfield Rentals 激活 CA-AB（2026-07-01 ~ 2026-12-31）独家协议失败——与 经销商A 生效中独家协议 AGR-CA-2026-PH01 时间/区域重叠！'
+              : 'PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01 · agreements × agreement_geographical_appls): Cannot activate competing EXCLUSIVE agreement for Dealer B on CA-AB (2026-07-01..2026-12-31) — overlaps active Dealer A AGR-CA-2026-PH01.'}
           </span>
           <Badge tone="crimson">EXCLUDE USING gist · 23P01</Badge>
         </div>
@@ -679,7 +680,7 @@ export const ChannelManagerView: React.FC = () => {
             {([
               {
                 id: 'NORTHERN_RIDGE' as const,
-                name: 'Northern Ridge Fleet Services',
+                name: 'Dealer C Fleet Services',
                 zhDesc: '区域继任经销商接管在管设备池与在读未结工单，保持原质保时钟与责任边界。',
                 enDesc: 'Successor regional dealer takes over the active in-warranty fleet, open claims & RMAs with unchanged warranty clocks.',
               },
@@ -720,7 +721,7 @@ export const ChannelManagerView: React.FC = () => {
                   {isZh ? '孤儿在管设备池交接已完成（Append-Only 审计已追加）' : 'Orphan In-Warranty Fleet Handoff Completed (Append-Only Audit Appended)'}
                 </span>
                 <Badge tone="moss">
-                  {successorCustodian === 'NORTHERN_RIDGE' ? 'Northern Ridge Fleet Services' : 'OEM Direct Warranty Desk'}
+                  {successorCustodian === 'NORTHERN_RIDGE' ? 'Dealer C Fleet Services' : 'OEM Direct Warranty Desk'}
                 </Badge>
               </div>
               <div className="grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
@@ -858,7 +859,7 @@ export const FinanceLedgerView: React.FC = () => {
     {
       docNo: 'CM-2026-4418',
       type: 'CREDIT_MEMO',
-      dealer: 'PowerHaus Rentals',
+      dealer: 'Dealer A',
       ref: 'Claim #WC-2026-0891',
       amount: '+$630.00 CAD',
       fx: 'CAD→CAD 1.0000',
@@ -869,7 +870,7 @@ export const FinanceLedgerView: React.FC = () => {
     {
       docNo: 'DM-2026-0087',
       type: 'DEBIT_MEMO',
-      dealer: 'PowerHaus Rentals',
+      dealer: 'Dealer A',
       ref: 'Return #CR-2026-0087',
       amount: '-$68,500.00 CAD',
       fx: 'CAD→CAD 1.0000',
@@ -880,7 +881,7 @@ export const FinanceLedgerView: React.FC = () => {
     {
       docNo: 'RA-2026-Q4-PH',
       type: 'REBATE_ACCRUAL',
-      dealer: 'PowerHaus Rentals',
+      dealer: 'Dealer A',
       ref: 'Tier-2 (4.0% Accrual)',
       amount: '$56,800.00 CAD',
       fx: 'USD→CAD 1.3845',
@@ -893,7 +894,7 @@ export const FinanceLedgerView: React.FC = () => {
           {
             docNo: 'REV-2026-4418',
             type: 'DEBIT_MEMO',
-            dealer: 'PowerHaus Rentals',
+            dealer: 'Dealer A',
             ref: 'Reversal of CM-2026-4418',
             amount: '-$630.00 CAD',
             fx: 'CAD→CAD 1.0000',
@@ -904,7 +905,7 @@ export const FinanceLedgerView: React.FC = () => {
           {
             docNo: 'CM-2026-4418-R1',
             type: 'CREDIT_MEMO',
-            dealer: 'PowerHaus Rentals',
+            dealer: 'Dealer A',
             ref: 'Corrected #WC-2026-0891',
             amount: '+$580.00 CAD',
             fx: 'CAD→CAD 1.0000',
@@ -1114,8 +1115,8 @@ export const FinanceLedgerView: React.FC = () => {
           </div>
           <p className="font-medium">
             {isZh
-              ? 'Kubota USD 追偿单 $1,420.00 USD 按 BOC 2026-12-30 即期汇率 1.3850 折算入账 $1,966.70 CAD，并与原预估汇率 1.3950 对比自动生成只追加汇兑差异分录 FX_REALIZED_VARIANCE (-$14.20 CAD)。'
-              : 'Kubota USD recovery $1,420.00 USD converted at BOC 2026-12-30 spot rate 1.3850 to $1,966.70 CAD; vs original estimated rate 1.3950, auto-appends FX_REALIZED_VARIANCE (-$14.20 CAD).'}
+              ? '原厂B USD 追偿单 $1,420.00 USD 按 BOC 2026-12-30 即期汇率 1.3850 折算入账 $1,966.70 CAD，并与原预估汇率 1.3950 对比自动生成只追加汇兑差异分录 FX_REALIZED_VARIANCE (-$14.20 CAD)。'
+              : 'OEM B USD recovery $1,420.00 USD converted at BOC 2026-12-30 spot rate 1.3850 to $1,966.70 CAD; vs original estimated rate 1.3950, auto-appends FX_REALIZED_VARIANCE (-$14.20 CAD).'}
           </p>
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-ink">SUB-KB-9921 · $1,420.00 USD</div>
@@ -1502,7 +1503,7 @@ export const EngineeringBomView: React.FC = () => {
     { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? 'Kohler KDI1903TCR 柴油发动机 (37 kW)' : 'Kohler KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h', supplierMeta: 'SUPP: KDI1903-TCR · 14d' },
     { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? 'Leroy-Somer 无刷发电机 (23 kW)' : 'Nidec Leroy-Somer Alternator (23 kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '3.0h', supplierMeta: 'SUPP: LS-LSA42.3 · 21d' },
     { callout: '#06', code: 'BF-4LTHB7P-ASM06', name: isZh ? '10 kW 内置智能防湿堆假负载' : '10 kW Built-In Smart Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h', supplierMeta: null },
-    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 ComAp IL4-AMF25 控制柜' : 'Left Canopy & ComAp IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · ComAp_ · IP44_', owner: 'ComAp Pass-Through', srt: '1.5h', supplierMeta: 'SUPP: CMP-IL4-AMF25 · 10d' },
+    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 原厂D IL4-AMF25 控制柜' : 'Left Canopy & 原厂D IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · 原厂D_ · IP44_', owner: '原厂D Pass-Through', srt: '1.5h', supplierMeta: 'SUPP: CMP-IL4-AMF25 · 10d' },
     { callout: '#08', code: 'BF-4LTHB7P-ASM08', name: isZh ? '右侧机罩与高通流散热方格网' : 'Right Canopy & Cooling Louver Mesh', prefixes: 'Canopy_Right_ · Right_ · Radiator_', owner: 'Host OEM Direct', srt: '1.0h', supplierMeta: null },
     { callout: '#09', code: 'BF-4LTHB7P-ASM09', name: isZh ? '前部三段式快拆机罩面板与锁扣' : 'Front Canopy Panel & T-Latches', prefixes: 'Front_', owner: 'Host OEM Direct', srt: '0.8h', supplierMeta: null },
     { callout: '#10', code: 'BF-4LTHB7P-ASM10', name: isZh ? '后部铰链检修门与 DOT 公路尾灯' : 'Rear Hinged Access Door & Tail Lamps', prefixes: 'Rear_', owner: 'Host OEM Direct', srt: '0.8h', supplierMeta: null },
@@ -1511,7 +1512,7 @@ export const EngineeringBomView: React.FC = () => {
   ];
 
   const g100Parts = [
-    { pin: '01', code: 'OEM-KB-V3800', name: isZh ? 'Kubota V3800 柴油发动机本体' : 'Kubota V3800 Engine Block', owner: 'Kubota Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞', supplierMeta: 'SUPP: KB-V3800-TIE4 · 14d' },
+    { pin: '01', code: 'OEM-KB-V3800', name: isZh ? '原厂B V3800 柴油发动机本体' : '原厂B V3800 Engine Block', owner: '原厂B Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞', supplierMeta: 'SUPP: KB-V3800-TIE4 · 14d' },
     { pin: '02', code: 'FT-ECU-402', name: isZh ? '数字控制面板与 ECU 模块' : 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', window: '2024-01-01 → ∞', supplierMeta: null },
     { pin: '03', code: 'ST-4420-12V', name: isZh ? '12V 重载启动马达总成' : 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', window: '2024-01-01 → ∞', supplierMeta: null },
     { pin: '04', code: 'FT-BH-1500', name: isZh ? '极寒缸体预热加热器套件' : 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', window: '2024-01-01 → ∞', supplierMeta: null },
@@ -1521,8 +1522,8 @@ export const EngineeringBomView: React.FC = () => {
     if (!isZh) return owner;
     if (owner === 'Host OEM Direct') return '主机厂直保';
     if (owner === 'Kohler Pass-Through') return 'Kohler 穿透';
-    if (owner === 'ComAp Pass-Through') return 'ComAp 穿透';
-    if (owner === 'Kubota Tier-4F') return 'Kubota 穿透';
+    if (owner === '原厂D Pass-Through') return '原厂D 穿透';
+    if (owner === '原厂B Tier-4F') return '原厂B 穿透';
     return owner;
   };
 
@@ -1634,8 +1635,8 @@ export const EngineeringBomView: React.FC = () => {
           </div>
           <p className="mt-2 font-medium text-ink">
             {isZh
-              ? '批次质量召回看板：Kubota 燃油导轨冶金批次缺陷，自动命中在管设备池 14 台受影响机组（含 3 台已超保豁免 · RECALL_BYPASS_WARRANTY_EXPIRY = true）。'
-              : 'Lot Quality Recall Board: Kubota fuel rail metallurgical batch defect auto-matches 14 affected units in the active fleet (3 warranty-expired bypass · RECALL_BYPASS_WARRANTY_EXPIRY = true).'}
+              ? '批次质量召回看板：原厂B 燃油导轨冶金批次缺陷，自动命中在管设备池 14 台受影响机组（含 3 台已超保豁免 · RECALL_BYPASS_WARRANTY_EXPIRY = true）。'
+              : 'Lot Quality Recall Board: OEM B fuel rail metallurgical batch defect auto-matches 14 affected units in the active fleet (3 warranty-expired bypass · RECALL_BYPASS_WARRANTY_EXPIRY = true).'}
           </p>
           <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-3">
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
@@ -1669,7 +1670,7 @@ export const EngineeringBomView: React.FC = () => {
               <thead className="border-b border-hairline bg-well/70 font-mono text-[10px] uppercase tracking-wider text-slate-muted">
                 <tr>
                   <th className="px-3 py-1.5">OEM good_identifications</th>
-                  <th className="px-3 py-1.5">Kubota supplier_products</th>
+                  <th className="px-3 py-1.5">OEM B supplier_products</th>
                   <th className="px-3 py-1.5">Denso supplier_products</th>
                 </tr>
               </thead>
@@ -2080,8 +2081,8 @@ export const EngineeringBomView: React.FC = () => {
             </div>
             <p className="mt-3 text-xs text-slate-muted">
               {isZh
-                ? '提示：2025 批次切换为 Perkins 发动机时，无需复制整机目录，仅对 Kubota 边写入 thru_date 并新增 Perkins 的 from_date 生效区间即可。'
-                : 'Note: Switching 2025 units to Perkins requires only setting thru_date on the Kubota ProductAssoc edge and opening a new Perkins from_date window.'}
+                ? '提示：2025 批次切换为 Perkins 发动机时，无需复制整机目录，仅对 原厂B 边写入 thru_date 并新增 Perkins 的 from_date 生效区间即可。'
+                : 'Note: Switching 2025 units to Perkins requires only setting thru_date on the OEM B ProductAssoc edge and opening a new Perkins from_date window.'}
             </p>
           </Card>
 
@@ -2114,7 +2115,7 @@ export const EngineeringBomView: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={p.owner.includes('Kubota') ? 'amber' : 'neutral'}>{formatOwnerBadge(p.owner)}</Badge>
+                    <Badge tone={p.owner.includes('OEM B') ? 'amber' : 'neutral'}>{formatOwnerBadge(p.owner)}</Badge>
                     <span className="rounded-[4px] bg-well px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">
                       SRT {p.srt}
                     </span>
@@ -2248,14 +2249,14 @@ export const DealerServiceView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P5 · PowerHaus 经销商门户（Web）' : 'P5 · PowerHaus Dealer Portal (Web)'}
-        title={isZh ? '本店质保索赔、RMA 退件与工时申诉' : 'PowerHaus Claims, RMA & SRT Disputes'}
+        eyebrow={isZh ? 'P5 · 经销商A 经销商门户（Web）' : 'P5 · 经销商A Dealer Portal (Web)'}
+        title={isZh ? '本店质保索赔、RMA 退件与工时申诉' : '经销商A Claims, RMA & SRT Disputes'}
         desc={
           isZh
-            ? '严格隔离在 PowerHaus 组织边界内。提交前即可预估核定额与条款依据，对截断工时支持举证申诉。'
-            : 'Strictly isolated to PowerHaus via PostgreSQL RLS. Preview estimated payouts before submitting, track RMA cores, and dispute capped labor.'
+            ? '严格隔离在 经销商A 组织边界内。提交前即可预估核定额与条款依据，对截断工时支持举证申诉。'
+            : 'Strictly isolated to Dealer A via PostgreSQL RLS. Preview estimated payouts before submitting, track RMA cores, and dispute capped labor.'
         }
-        badge={isZh ? '仅 PowerHaus 可见' : 'RLS: PowerHaus Only'}
+        badge={isZh ? '仅 经销商A 可见' : 'RLS: 经销商A Only'}
         badgeVariant="moss"
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -2686,8 +2687,8 @@ export const DealerServiceView: React.FC = () => {
               </div>
               <p className="mt-1 text-xs text-slate-muted">
                 {isZh
-                  ? '外协技师 sub_tech_09 (NorthStar Field Contractors) · 仅授权单台设备 PH-G100-2024-88412 / 工单 WE-2026-0891；禁止从中心仓库领料，48 小时 TTL 到期自动回收。'
-                  : 'Subcontractor sub_tech_09 (NorthStar Field Contractors) · scoped strictly to PH-G100-2024-88412 / WE-2026-0891; warehouse draw forbidden; 48h TTL auto-expires.'}
+                  ? '外协技师 sub_tech_09 (经销商B Field Contractors) · 仅授权单台设备 PH-G100-2024-88412 / 工单 WE-2026-0891；禁止从中心仓库领料，48 小时 TTL 到期自动回收。'
+                  : 'Subcontractor sub_tech_09 (Dealer B Field Contractors) · scoped strictly to PH-G100-2024-88412 / WE-2026-0891; warehouse draw forbidden; 48h TTL auto-expires.'}
               </p>
             </div>
           </div>
@@ -3111,12 +3112,12 @@ export const DealerExecView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P7 · PowerHaus 经销商老板 / 采购总监' : 'P7 · PowerHaus Principal / Procurement VP'}
-        title={isZh ? '本公司年度净采购与阶梯返利冲刺简报' : 'PowerHaus FY26 Rebate & Quota Brief'}
+        eyebrow={isZh ? 'P7 · 经销商A 经销商老板 / 采购总监' : 'P7 · 经销商A Principal / Procurement VP'}
+        title={isZh ? '本公司年度净采购与阶梯返利冲刺简报' : '经销商A FY26 Rebate & Quota Brief'}
         desc={
           isZh
-            ? '仅展示 PowerHaus 自身的采购净额、距第 3 档全额追溯返利差额与应收贷项单，绝对不可见其他经销商数据。'
-            : 'Shows only PowerHaus YTD net spend, retroactive Tier-3 cliff gap, and AR Credit Memos. Blind to other dealers.'
+            ? '仅展示 经销商A 自身的采购净额、距第 3 档全额追溯返利差额与应收贷项单，绝对不可见其他经销商数据。'
+            : 'Shows only Dealer A YTD net spend, retroactive Tier-3 cliff gap, and AR Credit Memos. Blind to other dealers.'
         }
         badge={isZh ? 'RLS 隔离 · 商业机密保护' : 'RLS Isolated'}
         badgeVariant="moss"
@@ -3189,7 +3190,7 @@ export const DealerExecView: React.FC = () => {
             </Button>
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
-            RLS · {isZh ? 'P7 仅可见 PowerHaus 自身续约条款与 DEALER_NET 净价，不可见其他经销商或 OEM 内部成本。' : 'P7 sees only PowerHaus terms & DEALER_NET pricing — no other dealers or OEM internal costs.'}
+            RLS · {isZh ? 'P7 仅可见 经销商A 自身续约条款与 DEALER_NET 净价，不可见其他经销商或 OEM 内部成本。' : 'P7 sees only 经销商A terms & DEALER_NET pricing — no other dealers or OEM internal costs.'}
           </p>
         </div>
       )}
@@ -3208,8 +3209,8 @@ export const DealerExecView: React.FC = () => {
             </div>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh
-                ? '收到 OEM 批次召回通告：PowerHaus 在管设备池中共有 14 台受影响机组（Kubota 燃油导轨批次缺陷），其中 3 台已超保机组仍按 recall_bypass_warranty_expiry=true 纳入免费整改。'
-                : 'OEM recall bulletin received: 14 affected units in PowerHaus in-custody equipment pool (Kubota fuel rail lot defect), including 3 out-of-warranty units still covered via recall_bypass_warranty_expiry=true.'}
+                ? '收到 OEM 批次召回通告：经销商A 在管设备池中共有 14 台受影响机组（原厂B 燃油导轨批次缺陷），其中 3 台已超保机组仍按 recall_bypass_warranty_expiry=true 纳入免费整改。'
+                : 'OEM recall bulletin received: 14 affected units in Dealer A in-custody equipment pool (OEM B fuel rail lot defect), including 3 out-of-warranty units still covered via recall_bypass_warranty_expiry=true.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -3396,6 +3397,7 @@ export const DealerExecView: React.FC = () => {
 export const EngineOemSubrogationView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, maskingPolicy, formatDealerForViewer, formatSiteForViewer } = useTenantModule();
   const [exported, setExported] = React.useState(false);
   const [subState, setSubState] = React.useState<'AWAITING_RECOVERY' | 'RECOVERY_APPROVED' | 'DISPUTED_REQUEST_CORE' | 'PARTIAL_RECOVERY'>('AWAITING_RECOVERY');
   const [counterOfferOpen, setCounterOfferOpen] = React.useState(false);
@@ -3405,12 +3407,12 @@ export const EngineOemSubrogationView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P8 · 核心外购件原厂（Kubota）· 追偿协同' : 'P8 · Tier-1 Component OEM (Kubota) · Subrogation'}
+        eyebrow={isZh ? 'P8 · 核心外购件原厂（原厂B）· 追偿协同' : 'P8 · Tier-1 Component OEM (原厂B) · Subrogation'}
         title={isZh ? '授权代位追偿证据包（只读视图）' : 'Authorized Pass-Through Subrogation Packets'}
         desc={
           isZh
-            ? '仅展示标记为 Kubota 责任件的理赔行与小时表证据，不暴露主机厂定价、人工覆写政策或经销商返利信息。'
-            : 'Read-only access restricted to Kubota-tagged claim lines and meter OCR evidence. Commercial pricing and dealer rebates are hidden.'
+            ? '仅展示标记为 原厂B 责任件的理赔行与小时表证据，不暴露主机厂定价、人工覆写政策或经销商返利信息。'
+            : 'Read-only access restricted to OEM B-tagged claim lines and meter OCR evidence. Commercial pricing and dealer rebates are hidden.'
         }
         badge={isZh ? '只读授权 · 外发脱敏' : 'Read-Only · Redacted'}
         badgeVariant="neutral"
@@ -3437,7 +3439,7 @@ export const EngineOemSubrogationView: React.FC = () => {
               data-testid="p8-partial-btn"
             >
               <Layers className="h-3.5 w-3.5" />
-              {isZh ? 'Kubota 70% 折让分摊' : 'Accept 70% Partial Split'}
+              {isZh ? '原厂B 70% 折让分摊' : 'Accept 70% Partial Split'}
             </Button>
             <Button size="sm" variant="danger" onClick={() => setSubState('DISPUTED_REQUEST_CORE')} data-testid="p8-dispute-btn">
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -3446,6 +3448,49 @@ export const EngineOemSubrogationView: React.FC = () => {
           </div>
         }
       />
+
+      <div
+        className="mb-4 rounded-[8px] border border-amber-signal/40 bg-amber-tint/45 px-4 py-3 text-xs dark:border-amber-500/30 dark:bg-amber-950/20"
+        data-testid="p8-double-blind-banner"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-semibold text-ink dark:text-zinc-100">
+            <Lock className="h-4 w-4 text-amber-signal" />
+            <span>
+              {isZh
+                ? `双盲代理隔离生效 · 当前委托方：${tenant.nameZh}`
+                : `Double-Blind Agency Isolation Active · Claiming Principal: ${tenant.nameEn}`}
+            </span>
+          </div>
+          <Badge tone={maskingPolicy.maskGpsLocationToUpstream ? 'moss' : 'amber'}>
+            {maskingPolicy.maskGpsLocationToUpstream
+              ? isZh ? 'GPS 位置硬屏蔽 · 仅放行小时数/故障码' : 'GPS Masked · Hours + DTC Only'
+              : isZh ? '直营透明模式' : 'Direct OEM Transparent'}
+          </Badge>
+        </div>
+        <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-muted sm:grid-cols-3">
+          <div>
+            {isZh ? '下游渠道（脱敏）：' : 'Downstream Channel: '}
+            <span className="font-semibold text-ink dark:text-zinc-100">
+              {formatDealerForViewer('p8', isZh, 'DLR-001')}
+            </span>
+          </div>
+          <div>
+            {isZh ? '作业工地（脱敏）：' : 'Jobsite: '}
+            <span className="font-semibold text-ink dark:text-zinc-100">
+              {formatSiteForViewer('p8', isZh, 'SITE-014B')}
+            </span>
+          </div>
+          <div>
+            {isZh ? '现场照片策略：' : 'Photo Policy: '}
+            <span className="font-semibold text-ink dark:text-zinc-100">
+              {maskingPolicy.requirePhotoRedactionForUpstream
+                ? isZh ? '已打码 + 清除 GPS EXIF' : 'Blurred + EXIF Stripped'
+                : isZh ? '原始直传' : 'Raw Pass-Through'}
+            </span>
+          </div>
+        </div>
+      </div>
 
       {subState !== 'AWAITING_RECOVERY' && (
         <div
@@ -3462,15 +3507,15 @@ export const EngineOemSubrogationView: React.FC = () => {
           <span className="font-medium">
             {subState === 'RECOVERY_APPROVED'
               ? isZh
-                ? 'Kubota 已确认代位追偿赔付（SUB-KB-9921）：自动通知主机厂财务（P3）核销应收追偿单。'
-                : 'Kubota confirmed subrogation recovery (SUB-KB-9921): Finance (P3) notified to clear AR.'
+                ? '原厂B 已确认代位追偿赔付（SUB-KB-9921）：自动通知主机厂财务（P3）核销应收追偿单。'
+                : 'OEM B confirmed subrogation recovery (SUB-KB-9921): Finance (P3) notified to clear AR.'
               : subState === 'PARTIAL_RECOVERY'
                 ? isZh
-                  ? 'Kubota 反报价 70% 折让分摊（SUB-KB-9921）：索赔原额 $1,420.00 → Kubota 认赔 70% = $994.00 CAD 记入 SUBROGATION_RECOVERY_CREDIT，厂商吸收 30% = $426.00 CAD 记入 MANUFACTURER_ABSORBED_VARIANCE。'
-                  : 'Kubota counter-offer 70% partial split (SUB-KB-9921): claimed $1,420.00 → Kubota pays 70% = $994.00 CAD as SUBROGATION_RECOVERY_CREDIT; manufacturer absorbs 30% = $426.00 CAD as MANUFACTURER_ABSORBED_VARIANCE.'
+                  ? '原厂B 反报价 70% 折让分摊（SUB-KB-9921）：索赔原额 $1,420.00 → 原厂B 认赔 70% = $994.00 CAD 记入 SUBROGATION_RECOVERY_CREDIT，厂商吸收 30% = $426.00 CAD 记入 MANUFACTURER_ABSORBED_VARIANCE。'
+                  : 'OEM B counter-offer 70% partial split (SUB-KB-9921): claimed $1,420.00 → OEM B pays 70% = $994.00 CAD as SUBROGATION_RECOVERY_CREDIT; manufacturer absorbs 30% = $426.00 CAD as MANUFACTURER_ABSORBED_VARIANCE.'
                 : isZh
-                  ? 'Kubota 发起技术争议并要求寄回旧件拆解（VENDOR_RETURN · RMA-2026-4392）：已自动联动 P11 仓库生成发往 FAC-COEM-KB-ON 的退件单。'
-                  : 'Kubota disputed & requested core teardown (VENDOR_RETURN · RMA-2026-4392): auto-linked to P11 warehouse dock FAC-COEM-KB-ON.'}
+                  ? '原厂B 发起技术争议并要求寄回旧件拆解（VENDOR_RETURN · RMA-2026-4392）：已自动联动 P11 仓库生成发往 FAC-COEM-KB-ON 的退件单。'
+                  : 'OEM B disputed & requested core teardown (VENDOR_RETURN · RMA-2026-4392): auto-linked to P11 warehouse dock FAC-COEM-KB-ON.'}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'PARTIAL_RECOVERY' ? 'amber' : 'crimson'}>{subState}</Badge>
@@ -3490,16 +3535,16 @@ export const EngineOemSubrogationView: React.FC = () => {
               <span className="font-mono text-sm font-semibold text-ink">SUB-KB-9921</span>
               <Badge tone={subState === 'RECOVERY_APPROVED' ? 'moss' : subState === 'PARTIAL_RECOVERY' ? 'amber' : subState === 'DISPUTED_REQUEST_CORE' ? 'crimson' : 'amber'}>
                 {subState === 'RECOVERY_APPROVED'
-                  ? isZh ? 'Kubota 已确认赔付' : 'Recovery Approved'
+                  ? isZh ? '原厂B 已确认赔付' : 'Recovery Approved'
                   : subState === 'PARTIAL_RECOVERY'
                     ? isZh ? '70% 折让分摊' : '70% Partial Split'
                     : subState === 'DISPUTED_REQUEST_CORE'
                       ? isZh ? '争议 · 需寄回 VENDOR_RETURN' : 'Disputed · Core Requested'
-                      : isZh ? '待 Kubota 确认回款' : 'Awaiting Recovery'}
+                      : isZh ? '待 原厂B 确认回款' : 'Awaiting Recovery'}
               </Badge>
             </div>
             <p className="mt-1 text-xs text-slate-muted">
-              Kubota V3800 Tier-4F · Engine SN: <span className="font-mono">KB-V38-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>
+              OEM B V3800 Tier-4F · Engine SN: <span className="font-mono">KB-V38-992014</span> · Host Asset: <span className="font-mono">PH-G100-2024-88412</span>
             </p>
           </div>
           <span className="font-mono text-xs text-slate-muted">1,842.4 HRS · OCR 99.4%</span>
@@ -3573,7 +3618,7 @@ export const EngineOemSubrogationView: React.FC = () => {
               </div>
               <div className="rounded-[8px] border border-amber-signal/40 bg-amber-tint/45 p-3.5 text-xs">
                 <span className="font-mono text-[10px] uppercase tracking-wider text-amber-signal">
-                  {isZh ? 'Kubota 认赔 70%' : 'Kubota 70% Share'}
+                  {isZh ? '原厂B 认赔 70%' : '原厂B 70% Share'}
                 </span>
                 <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-amber-signal">$994.00 CAD</p>
                 <p className="mt-1 font-mono text-[10px] text-ink">SUBROGATION_RECOVERY_CREDIT</p>
@@ -3599,7 +3644,7 @@ export const EngineOemSubrogationView: React.FC = () => {
                 </div>
                 <div className="mt-2 space-y-1.5 font-mono text-[11px]">
                   <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
-                    COMM-2026-0918 · 2026-12-30 09:40 · {isZh ? 'Kubota 反报价 70/30 折让分摊，豁免旧件寄回复检' : 'Kubota counter-offer 70/30 split; core teardown waived'}
+                    COMM-2026-0918 · 2026-12-30 09:40 · {isZh ? '原厂B 反报价 70/30 折让分摊，豁免旧件寄回复检' : '原厂B counter-offer 70/30 split; core teardown waived'}
                   </div>
                   <div className="rounded-[5px] border border-moss/35 bg-moss-bg/50 px-2.5 py-1.5 text-moss">
                     COMM-2026-0919 · 2026-12-30 10:15 · {isZh ? '主机厂接受 70/30 部分追偿结案，无需 VENDOR_RETURN' : 'Host OEM accepted 70/30 partial settlement; no VENDOR_RETURN'}
@@ -3731,8 +3776,8 @@ export const EngineOemSubrogationView: React.FC = () => {
             </div>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh
-                ? '僵局升级：3 笔关联 Kubota 启动马达理赔，追偿分摊基准合计 $3,840.00 CAD；绑定仲裁裁决 60% Co-OEM（$2,304.00 CAD）/ 40% OEM（$1,536.00 CAD），终局锁定只追加 settlement_documents 批次。'
-                : 'Impasse escalation: 3 linked Kubota starter claims totaling $3,840.00 CAD subrogation split basis; binding arbitration awards 60% Co-OEM ($2,304.00 CAD) / 40% OEM ($1,536.00 CAD), locking an append-only settlement_documents batch.'}
+                ? '僵局升级：3 笔关联 原厂B 启动马达理赔，追偿分摊基准合计 $3,840.00 CAD；绑定仲裁裁决 60% Co-OEM（$2,304.00 CAD）/ 40% OEM（$1,536.00 CAD），终局锁定只追加 settlement_documents 批次。'
+                : 'Impasse escalation: 3 linked OEM B starter claims totaling $3,840.00 CAD subrogation split basis; binding arbitration awards 60% Co-OEM ($2,304.00 CAD) / 40% OEM ($1,536.00 CAD), locking an append-only settlement_documents batch.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -3798,6 +3843,7 @@ export const EngineOemSubrogationView: React.FC = () => {
 export const ItAdminConsoleView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, maskingPolicy, toggleMasking } = useTenantModule();
   const [dealerSuspended, setDealerSuspended] = React.useState(false);
   const [connectorPinged, setConnectorPinged] = React.useState(false);
   const [rlsProbeRun, setRlsProbeRun] = React.useState(false);
@@ -3867,6 +3913,100 @@ export const ItAdminConsoleView: React.FC = () => {
           </div>
         }
       />
+      <Card className="mb-4 p-4" data-testid="p9-identity-masking-policy-card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-wider text-amber-signal">
+              {isZh ? 'V6.0 平台级卖点 · identity_masking_policies' : 'V6.0 Platform Native · identity_masking_policies'}
+            </div>
+            <h3 className="mt-0.5 font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? `租户级「对方身份屏蔽」策略配置台（当前租户：${tenant.nameZh}）`
+                : `Tenant Identity Masking Policy Matrix (${tenant.nameEn})`}
+            </h3>
+          </div>
+          <Badge tone={tenant.businessMode === 'MASTER_DISTRIBUTOR' ? 'moss' : 'amber'}>
+            {tenant.businessMode === 'MASTER_DISTRIBUTOR'
+              ? isZh ? '总代双盲隔离模式 (MASTER_DISTRIBUTOR)' : 'MASTER_DISTRIBUTOR Mode'
+              : isZh ? '原厂直营模式 (DIRECT_OEM)' : 'DIRECT_OEM Mode'}
+          </Badge>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {(
+            [
+              {
+                key: 'maskDownstreamToUpstream' as const,
+                zh: '对上游原厂屏蔽经销商/工地真名',
+                en: 'Mask Dealer/Site to OEM',
+                subZh: '仅暴露 DLR-001 / SITE-014B + SN',
+                subEn: 'Show DLR-001 / SITE-014B + SN only',
+              },
+              {
+                key: 'maskUpstreamToDownstream' as const,
+                zh: '对下游经销商屏蔽上游制造工厂',
+                en: 'Mask Upstream Factory to Dealer',
+                subZh: '下游仅见当前总代为唯一供货方',
+                subEn: 'Downstream sees Tenant only',
+              },
+              {
+                key: 'maskGpsLocationToUpstream' as const,
+                zh: '对上游原厂硬屏蔽 GPS 经纬度与地图',
+                en: 'Hard-Block GPS Coords to OEM',
+                subZh: '视图 v_oem_telemetry_sanitized 仅传小时数+故障码',
+                subEn: 'Pass engine hours + DTC only',
+              },
+              {
+                key: 'requirePhotoRedactionForUpstream' as const,
+                zh: '代报原厂前强制照片打码与 EXIF 擦除',
+                en: 'Mandatory Photo Redaction & EXIF Strip',
+                subZh: '遮盖客户 Logo/车牌并擦除 GPS 坐标',
+                subEn: 'Blur logos/plates & strip GPS EXIF',
+              },
+              {
+                key: 'disableHouseAccountCarveout' as const,
+                zh: '锁定关闭「原厂大客户直采」通道',
+                en: 'Lock & Disable House Account Carve-Out',
+                subZh: '防止原厂绕开总代直采终端大客户',
+                subEn: 'Block OEM direct sales bypass',
+              },
+            ] as const
+          ).map((item) => {
+            const active = maskingPolicy[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => toggleMasking(item.key)}
+                data-testid={`p9-mask-toggle-${item.key}`}
+                className={cn(
+                  'flex flex-col items-start justify-between rounded-[6px] border p-2.5 text-left transition-colors',
+                  active
+                    ? 'border-moss/45 bg-moss-bg/45 text-ink dark:border-moss/40 dark:bg-moss-bg/20 dark:text-zinc-100'
+                    : 'border-hairline bg-canvas text-slate-muted hover:border-slate-400 dark:border-zinc-700 dark:bg-zinc-900',
+                )}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
+                  <span className="text-[11px] font-semibold leading-snug">
+                    {isZh ? item.zh : item.en}
+                  </span>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold',
+                      active ? 'bg-moss text-white' : 'bg-well text-slate-muted',
+                    )}
+                  >
+                    {active ? 'ON' : 'OFF'}
+                  </span>
+                </div>
+                <span className="mt-1.5 text-[10px] leading-relaxed text-slate-muted">
+                  {isZh ? item.subZh : item.subEn}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
       {rlsProbeRun && (
         <div className="mb-4 rounded-[8px] border border-moss/35 bg-moss-bg/60 px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3882,7 +4022,7 @@ export const ItAdminConsoleView: React.FC = () => {
               SET LOCAL app.current_tenant_id = &apos;APEX&apos; → SELECT * FROM agreements WHERE tenant_id=&apos;RIVAL_02&apos; → <span className="font-semibold text-moss">0 rows</span>
             </div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
-              Dealer P5 (PowerHaus) → SELECT * FROM warranty_claims WHERE party_id=&apos;NORTHSTAR&apos; → <span className="font-semibold text-moss">0 rows</span>
+              Dealer P5 (Dealer A) → SELECT * FROM warranty_claims WHERE party_id=&apos;NORTHSTAR&apos; → <span className="font-semibold text-moss">0 rows</span>
             </div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
               PATCH /claims/0891 (If-Match: v3 vs v4) → <span className="font-semibold text-amber-signal">HTTP 412 Precondition Failed</span>
@@ -3931,8 +4071,8 @@ export const ItAdminConsoleView: React.FC = () => {
             <Badge tone="neutral">TENANT TOPOLOGY · NO PRICING</Badge>
           </div>
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-4">
-            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">Apex Power OEM (tenant_id=APEX)</div>
-            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">→ PowerHaus HQ</div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">Demo Distributor B OEM (tenant_id=APEX)</div>
+            <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">→ Dealer A HQ</div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
               → {isZh ? 'Red Deer 中心库' : 'Red Deer Central Warehouse'} (BIN-A3)
             </div>
@@ -3999,7 +4139,7 @@ export const ItAdminConsoleView: React.FC = () => {
             <div className="rounded-[6px] border border-hairline bg-paper p-3">
               <div className="font-mono text-[10px] font-semibold text-ink">FAC-COEM-KB-ON</div>
               <div className="mt-1 text-[11px] font-medium text-ink">
-                {isZh ? 'Kubota 加拿大退件口' : 'Kubota Canada Return Dock'}
+                {isZh ? '原厂B 加拿大退件口' : '原厂B Canada Return Dock'}
               </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
                 <div>EMAIL subrogation@kubota.ca</div>
@@ -4060,7 +4200,7 @@ export const ItAdminConsoleView: React.FC = () => {
             {[
               { name: 'NetSuite ERP (AR / Credit Memo)', status: isZh ? '在线 · 延迟 180ms' : 'Online · 180ms', ok: true },
               { name: 'Azure Entra SSO (SAML 2.0)', status: isZh ? '已连接' : 'Connected', ok: true },
-              { name: 'Kubota Subrogation EDI (Phase 2)', status: isZh ? '暂用 ZIP 导出' : 'ZIP Export Fallback', ok: false },
+              { name: '原厂B Subrogation EDI (Phase 2)', status: isZh ? '暂用 ZIP 导出' : 'ZIP Export Fallback', ok: false },
               { name: 'Generator Telematics IoT (Phase 2)', status: isZh ? '规划中（暂走 OCR）' : 'Planned (OCR Active)', ok: false },
             ].map((conn) => (
               <div key={conn.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
@@ -4349,8 +4489,8 @@ export const WarrantyDirectorView: React.FC = () => {
             </div>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh
-                ? '申诉方：PowerHaus (P5) · 原驳回原因：超 30 天提交窗口（第 34 天提交）；已只追加补充暴雪封路卫星通讯中断证明（CLAIM_APPEAL_EVIDENCE），原 claim_line_items 已锁定不可篡改。'
-                : 'Appellant: PowerHaus (P5) · Original reject: >30d window (day 34); appended blizzard road-closure outage proof while claim_line_items stay locked.'}
+                ? '申诉方：经销商A (P5) · 原驳回原因：超 30 天提交窗口（第 34 天提交）；已只追加补充暴雪封路卫星通讯中断证明（CLAIM_APPEAL_EVIDENCE），原 claim_line_items 已锁定不可篡改。'
+                : 'Appellant: Dealer A (P5) · Original reject: >30d window (day 34); appended blizzard road-closure outage proof while claim_line_items stay locked.'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -4396,7 +4536,7 @@ export const RmaInspectorView: React.FC = () => {
       rma: 'RMA-2026-4418',
       returnType: 'CUSTOMER_RETURN' as const,
       part: isZh ? 'ST-4420-12V · 启动马达总成' : 'ST-4420-12V · Starter Motor Assembly',
-      dealer: isZh ? 'PowerHaus 经销商' : 'PowerHaus Rentals',
+      dealer: isZh ? '经销商A 经销商' : '经销商A',
       facility: isZh ? 'FAC-OEM-RMA-EDM · 埃德蒙顿 RMA 检验中心' : 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       shipmentNo: 'SHP-2026-4418',
       routeSeg: 'GROUND_FREIGHT · TRK#1Z999AA101 · SHIPMENT_DELIVERED',
@@ -4408,9 +4548,9 @@ export const RmaInspectorView: React.FC = () => {
     {
       rma: 'RMA-2026-4392',
       returnType: 'VENDOR_RETURN' as const,
-      part: isZh ? 'KB-V3800-FR09 · Kubota 燃油导轨（追偿）' : 'KB-V3800-FR09 · Kubota Fuel Rail (Subrogation)',
-      dealer: isZh ? 'Kubota Canada（一级配套原厂）' : 'Kubota Canada (Tier-1 OEM)',
-      facility: isZh ? 'FAC-COEM-KB-ON · Kubota 加拿大退件口' : 'FAC-COEM-KB-ON · Kubota Canada Return Dock',
+      part: isZh ? 'KB-V3800-FR09 · 原厂B 燃油导轨（追偿）' : 'KB-V3800-FR09 · 原厂B Fuel Rail (Subrogation)',
+      dealer: isZh ? '原厂B Canada（一级配套原厂）' : '原厂B Canada (Tier-1 OEM)',
+      facility: isZh ? 'FAC-COEM-KB-ON · 原厂B 加拿大退件口' : 'FAC-COEM-KB-ON · 原厂B Canada Return Dock',
       shipmentNo: 'SHP-2026-4392',
       routeSeg: 'VENDOR_RETURN_FREIGHT · TRK#9400111899 · SHIPMENT_DELIVERED',
       receiptNo: 'RCPT-2026-8795',
@@ -4644,7 +4784,7 @@ export const RmaInspectorView: React.FC = () => {
             </div>
             <div className="rounded-[6px] border border-hairline bg-paper px-3 py-2">
               <div className="font-mono text-[10px] font-semibold text-ink">Leg 3 · VENDOR_RETURN · READY</div>
-              <div className="mt-1 font-medium text-ink">Apex QA Lab → Kubota Ontario Co-OEM</div>
+              <div className="mt-1 font-medium text-ink">Apex QA Lab → OEM B Ontario Co-OEM</div>
               <div className="mt-0.5 font-mono text-[10px] text-slate-muted">SHP-2026-4392-LEG3 · 1 pc · 18.4 kg</div>
             </div>
           </div>
@@ -4694,7 +4834,7 @@ export const RmaInspectorView: React.FC = () => {
                     ? '实验室复检判定无故障（NO_FAULT_FOUND）：已写入 inspected_by_user_login_id=P11_LAB_EDM、追加 return_statuses 审计流，并自动向财务（P3）排队生成 DEBIT_MEMO 扣回单（NO PRICING：质检端不显示金额）。'
                     : 'Lab teardown ruled NO_FAULT_FOUND: logged inspected_by_user_login_id=P11_LAB_EDM, appended return_statuses, and queued DEBIT_MEMO clawback to P3 (NO PRICING: amount hidden on warehouse view).'
                   : isZh
-                    ? '实验室复检确认制造缺陷（VERIFIED_DEFECTIVE）：解除挂起，return_statuses 闭环为 RETURN_COMPLETED，放行 Kubota 代位追偿（SUB-KB-9921）结案。'
+                    ? '实验室复检确认制造缺陷（VERIFIED_DEFECTIVE）：解除挂起，return_statuses 闭环为 RETURN_COMPLETED，放行 原厂B 代位追偿（SUB-KB-9921）结案。'
                     : 'Lab teardown confirmed VERIFIED_DEFECTIVE: hold cleared, return_statuses closed as RETURN_COMPLETED, releasing SUB-KB-9921 recovery.'}
             </p>
             <p className="font-mono text-[10px] text-slate-muted">
@@ -4877,7 +5017,7 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'KB-V3800-FR09',
-      name: isZh ? 'Kubota V3800 高压燃油导轨' : 'Kubota V3800 High-Pressure Fuel Rail',
+      name: isZh ? '原厂B V3800 高压燃油导轨' : '原厂B V3800 High-Pressure Fuel Rail',
       facility: 'FAC-AB-REDDEER-14',
       locationSeqId: 'B02-S01-L02',
       lotCode: 'LOT-2026-KB09',
@@ -4890,7 +5030,7 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'STM-AVR-MX341',
-      name: isZh ? 'Stamford MX341 自动调压器' : 'Stamford MX341 Automatic Voltage Regulator',
+      name: isZh ? '原厂C MX341 自动调压器' : '原厂C MX341 Automatic Voltage Regulator',
       facility: 'FAC-AB-CALGARY-YARD',
       locationSeqId: 'A03-S01-L01',
       lotCode: 'LOT-2026-MX34',
@@ -4916,7 +5056,7 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'CMP-CTRL-IG200',
-      name: isZh ? 'ComAp InteliGen 200 控制模块' : 'ComAp InteliGen 200 Controller',
+      name: isZh ? '原厂D InteliGen 200 控制模块' : '原厂D InteliGen 200 Controller',
       facility: 'FAC-AB-CALGARY-YARD',
       locationSeqId: 'A01-S01-L03',
       lotCode: 'LOT-2025-CM20',
@@ -4933,7 +5073,7 @@ export const DealerFinancePartsView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P12 · PowerHaus 经销商 · 财务与配件主管' : 'P12 · PowerHaus · Finance & Parts Mgr'}
+        eyebrow={isZh ? 'P12 · 经销商A 经销商 · 财务与配件主管' : 'P12 · 经销商A · Finance & Parts Mgr'}
         title={isZh ? '贷项单对账与最低备件库存考核' : `AR Memo Reconciliation & ${formatCadCompact(DEALER_CONTEXT.partsStockRequiredCad)} Parts Stock`}
         desc={
           isZh
@@ -5456,13 +5596,13 @@ export const EndUserQrView: React.FC = () => {
         <div className="flex items-center justify-between border-b border-hairline pb-4">
           <div>
             <p className="font-mono text-xs font-semibold text-ink">
-              {isExpired ? 'PH-G100-2022-51009' : isHouseAccount ? 'CNRL-G250-2025-00412' : DEALER_CONTEXT.assetSerial}
+              {isExpired ? 'PH-G100-2022-51009' : isHouseAccount ? 'Key Account Y-G250-2025-00412' : DEALER_CONTEXT.assetSerial}
             </p>
             <p className="text-xs text-slate-muted">
               {isExpired
                 ? isZh ? 'Apex G100T4F 100kW 静音发电机 · 格兰德普雷里 07 号井场' : 'Apex G100T4F 100kW Generator · Grande Prairie Pad #07'
                 : isHouseAccount
-                  ? isZh ? 'Apex G250T4F 250kW 主力电站 · CNRL Horizon 油砂矿区' : 'Apex G250T4F 250kW Prime Power · CNRL Horizon Oil Sands'
+                  ? isZh ? 'Apex G250T4F 250kW 主力电站 · 终端大客户Y Horizon 油砂矿区' : 'Apex G250T4F 250kW Prime Power · 终端大客户Y Horizon Oil Sands'
                   : isZh
                     ? `${DEALER_CONTEXT.assetModelZh} · 红鹿 14 号井场`
                     : `${DEALER_CONTEXT.assetModel} · Red Deer Pad #14`}
@@ -5544,15 +5684,15 @@ export const EndUserQrView: React.FC = () => {
         <p className="mt-4 rounded-[6px] bg-well px-3 py-2 text-[11px] text-slate-muted">
           {isHouseAccount
             ? isZh
-              ? '服务归口：Apex Power OEM 直服中心（HOUSE_ACCOUNT_CARVEOUT 豁免经销商区域独家条款）· NO PRICING：不展示经销底价、返利或内部核赔规则。'
-              : 'Servicing contact: Apex Power OEM Direct (HOUSE_ACCOUNT_CARVEOUT bypasses dealer exclusivity). NO PRICING enforced.'
+              ? '服务归口：示范总代B OEM 直服中心（HOUSE_ACCOUNT_CARVEOUT 豁免经销商区域独家条款）· NO PRICING：不展示经销底价、返利或内部核赔规则。'
+              : 'Servicing contact: Demo Distributor B OEM Direct (HOUSE_ACCOUNT_CARVEOUT bypasses dealer exclusivity). NO PRICING enforced.'
             : isExpired
               ? isZh
-                ? '服务归口：PowerHaus Equipment Rentals（付费维保通道）· NO PRICING：不展示经销商进价、返利阶梯或内部工时成本。'
-                : 'Servicing contact: PowerHaus Equipment Rentals (Paid Service). NO PRICING: dealer net, rebates, and internal labor costs remain hidden.'
+                ? '服务归口：经销商A Equipment Rentals（付费维保通道）· NO PRICING：不展示经销商进价、返利阶梯或内部工时成本。'
+                : 'Servicing contact: Dealer A Equipment Rentals (Paid Service). NO PRICING: dealer net, rebates, and internal labor costs remain hidden.'
               : isZh
-                ? '服务归口：PowerHaus Equipment Rentals（销售方兼租赁商）· NO PRICING：不展示采购价格、返利或内部核赔规则。'
-                : 'Servicing contact: PowerHaus Equipment Rentals. NO PRICING: commercial pricing, rebates, and internal claim rules are never exposed.'}
+                ? '服务归口：经销商A Equipment Rentals（销售方兼租赁商）· NO PRICING：不展示采购价格、返利或内部核赔规则。'
+                : 'Servicing contact: Dealer A Equipment Rentals. NO PRICING: commercial pricing, rebates, and internal claim rules are never exposed.'}
         </p>
       </Card>
       {/* Round 28: Wellpad Custody Transfer & PDI Commissioning Dossier */}
@@ -5572,8 +5712,8 @@ export const EndUserQrView: React.FC = () => {
             </div>
             <p className="mt-1 text-xs text-slate-muted">
               {isZh
-                ? '井场托管转移：Pad-14B (Clearwater Operating) → Pad-22N (Northern Ridge Operating)；双签交接并归档 PDI 调试证据（PG BYTEA）。'
-                : 'Wellpad custody transfer: Pad-14B (Clearwater Operating) → Pad-22N (Northern Ridge Operating); dual sign-off and archive PDI commissioning evidence (PG BYTEA).'}
+                ? '井场托管转移：Pad-14B (工地-14B Operating) → Pad-22N (经销商C Operating)；双签交接并归档 PDI 调试证据（PG BYTEA）。'
+                : 'Wellpad custody transfer: Pad-14B (Site-14B Operating) → Pad-22N (Dealer C Operating); dual sign-off and archive PDI commissioning evidence (PG BYTEA).'}
             </p>
           </div>
         </div>
@@ -5635,7 +5775,7 @@ export const EndUserQrView: React.FC = () => {
         </div>
         {custodyStatus === 'CUSTODY_TRANSFERRED' && (
           <div className="mt-3 rounded-[6px] border border-amber-signal/40 bg-amber-tint/45 px-3 py-2 font-mono text-[10px] text-ink">
-            CUSTODY_TRANSFERRED · dual_signoff=Clearwater Operating + Northern Ridge Operating · party_fixed_asset_assignments append-only · work_effort=WE-PDI-2026-0419
+            CUSTODY_TRANSFERRED · dual_signoff=Site-14B Operating + Dealer C Operating · party_fixed_asset_assignments append-only · work_effort=WE-PDI-2026-0419
           </div>
         )}
         {custodyStatus === 'DOSSIER_ARCHIVED' && (
@@ -6095,8 +6235,8 @@ export const PlatformOpsView: React.FC = () => {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-signal/45 bg-amber-tint/55 px-4 py-2.5 text-xs text-ink">
           <span className="font-medium">
             {isZh
-              ? '已开启 30 分钟审计提权会话（TICKET-2026-0412 · 租户 Apex Power · READ_ONLY_AUDIT）：仅限只读诊断，禁止写入或导出财务/返利明细，会话结束自动失效。'
-              : 'Active 30m audited elevation (TICKET-2026-0412 · Apex Power · READ_ONLY_AUDIT): read-only diagnostics only; financial export blocked; auto-expires.'}
+              ? '已开启 30 分钟审计提权会话（TICKET-2026-0412 · 租户 示范总代B · READ_ONLY_AUDIT）：仅限只读诊断，禁止写入或导出财务/返利明细，会话结束自动失效。'
+              : 'Active 30m audited elevation (TICKET-2026-0412 · Demo Distributor B · READ_ONLY_AUDIT): read-only diagnostics only; financial export blocked; auto-expires.'}
           </span>
           <Badge tone="amber">AUDIT LOGGED</Badge>
         </div>
@@ -6143,7 +6283,7 @@ export const PlatformOpsView: React.FC = () => {
         </div>
         <div className="mt-3 space-y-2 font-mono text-[11px]">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-canvas px-3 py-2">
-            <span className="text-ink">TICKET-2026-0412 · Apex Power · scope=READ_ONLY_AUDIT · max=30m</span>
+            <span className="text-ink">TICKET-2026-0412 · Demo Distributor B · scope=READ_ONLY_AUDIT · max=30m</span>
             <Badge tone={elevationActive ? 'amber' : 'neutral'}>{elevationActive ? 'ACTIVE' : 'STANDBY'}</Badge>
           </div>
           {guardrailTest === 'OVER_30M_BLOCKED' && (

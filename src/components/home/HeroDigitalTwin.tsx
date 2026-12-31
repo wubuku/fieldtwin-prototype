@@ -41,9 +41,9 @@ const BF_FEATURED_OVERLAYS: Readonly<Record<string, FeaturedClaimOverlay>> = {
     badgeEn: 'CLAIM #WC-2026-0925',
     tone: 'crimson',
     summaryZh:
-      '油田现场 -26°C 夜间照明任务期间报 ComAp 主控通信告警与 10kW 假负载接触器粘连。主控模块自动路由 ComAp 原厂穿透追偿，接触器与 1.5h SRT 工时进入核定。',
+      '油田现场 -26°C 夜间照明任务期间报 原厂D 主控通信告警与 10kW 假负载接触器粘连。主控模块自动路由 原厂D 原厂穿透追偿，接触器与 1.5h SRT 工时进入核定。',
     summaryEn:
-      'Reported ComAp IL4-AMF25 comm fault and 10kW load-bank contactor weld at -26°C. Controller routes to ComAp pass-through subrogation; contactor + 1.5h SRT adjudicate automatically.',
+      'Reported OEM D IL4-AMF25 comm fault and 10kW load-bank contactor weld at -26°C. Controller routes to OEM D pass-through subrogation; contactor + 1.5h SRT adjudicate automatically.',
     metricLabelZh: '核定赔付 / 追偿路由',
     metricLabelEn: 'Adjudicated / Subrogation',
     metricValue: '$427.50 CAD',
@@ -137,8 +137,8 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
       : activeBfGroup.title_en
     : bfCallout === '#07'
       ? isZh
-        ? '左侧机罩与 ComAp 控制柜'
-        : 'Left Canopy & ComAp Control Cabinet'
+        ? '左侧机罩与 原厂D 控制柜'
+        : 'Left Canopy & OEM D Control Cabinet'
       : 'BlueForce 4LTHB7+';
 
   const bfBadgeText = activeBfOverlay

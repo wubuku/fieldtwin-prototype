@@ -142,7 +142,7 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
   },
   'engine:CHK-01': {
     label: '核心外购件原厂质保（36 月 / 3,000 小时）',
-    detail: '18.3 个月且 1,842.4 HRS，符合 Kubota 直赔追偿条件',
+    detail: '18.3 个月且 1,842.4 HRS，符合 原厂B 直赔追偿条件',
   },
   'engine:CHK-02': {
     label: '主机厂利润防火墙',
@@ -178,15 +178,15 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
   },
   'lighttower_3d:CHK-02': {
     label: '运行小时时钟（1,500 小时）',
-    detail: 'ComAp IL4-AMF25 控制屏 OCR 核验 486.0 HRS（置信度 99.6%）',
+    detail: '原厂D IL4-AMF25 控制屏 OCR 核验 486.0 HRS（置信度 99.6%）',
   },
   'lighttower_3d:CHK-03': {
     label: '实时 Three.js 3D 网格 → ProductContent / ProductAssoc 绑定',
     detail: '点选 #07 (Canopy_Left_/ComAp_) 与 #06 (LoadBank_) 已命中 ProductContent → DataResource (PG BYTEA)',
   },
   'lighttower_3d:CHK-04': {
-    label: '混合原厂拆单路由（主机厂直保 + ComAp 穿透）',
-    detail: '假负载接触器与工时核定 $427.50；ComAp 主控模块自动拆单至原厂追偿',
+    label: '混合原厂拆单路由（主机厂直保 + 原厂D 穿透）',
+    detail: '假负载接触器与工时核定 $427.50；原厂D 主控模块自动拆单至原厂追偿',
   },
 };
 
@@ -204,12 +204,12 @@ const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly rule
     ruleNote: '附件 B §3：≤200 km 由区域保留金承担（封顶 $250）',
   },
   'KB-V3800-FR09': {
-    description: 'Kubota V3800 高压共轨总成',
-    ruleNote: '路由至 Kubota 36月/3000h 直赔追偿',
+    description: '原厂B V3800 高压共轨总成',
+    ruleNote: '路由至 原厂B 36月/3000h 直赔追偿',
   },
   'LBR-ENG-310': {
     description: '发动机诊断与油轨更换工时',
-    ruleNote: '计入 Kubota 原厂追偿门户（$500）',
+    ruleNote: '计入 原厂B 原厂追偿门户（$500）',
   },
   'FLT-G100-PM500': {
     description: '空气主滤与油水分离滤芯套件',
@@ -236,8 +236,8 @@ const LINE_ITEM_ZH: Record<string, { readonly description: string; readonly rule
     ruleNote: '未超标准工时上限（SRT 1.5h）',
   },
   'BF-4LTHB7P-ASM07': {
-    description: 'ComAp IL4-AMF25 智能主控模块（3D 标号 #07）',
-    ruleNote: '自动路由 ComAp 原厂穿透追偿',
+    description: '原厂D IL4-AMF25 智能主控模块（3D 标号 #07）',
+    ruleNote: '自动路由 原厂D 原厂穿透追偿',
   },
 };
 
@@ -562,7 +562,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                     ? '大额超限 + RMA'
                     : 'High-Value + RMA',
               },
-              { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 Stamford' : 'Stamford Manual Split' },
+              { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 原厂C' : '原厂C Manual Split' },
               { id: 'missing_srt' as const, label: isZh ? '缺失 SRT 兜底' : 'Missing SRT Fallback' },
             ]).map((opt) => (
               <button
@@ -681,8 +681,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               {simMode === 'manual_split_alternator' && (
                 <span>
                   {isZh
-                    ? `R41 人工拆单路由（MANUAL_SPLIT_CLAIM）：命中 pass_through_oems[ALTERNATOR · Stamford]（24 月 / 2,000h）→ 发电机本体行标记 PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]（主机厂承担 ${fmtMoney(0)}，须 P1/P8 线下拆单追偿），主机厂仅核定拆装工时 ${fmtMoney(engineEval.total_approved_amount)}。`
-                    : `R41 MANUAL SPLIT CLAIM: Matched pass_through_oems[ALTERNATOR · Stamford] (24m/2,000h) → alternator line marked PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM] (${fmtMoney(0)} OEM liability; manual split required), OEM approves labor only (${fmtMoney(engineEval.total_approved_amount)}).`}
+                    ? `R41 人工拆单路由（MANUAL_SPLIT_CLAIM）：命中 pass_through_oems[ALTERNATOR · 原厂C]（24 月 / 2,000h）→ 发电机本体行标记 PASS_THROUGH [原厂C · MANUAL_SPLIT_CLAIM]（主机厂承担 ${fmtMoney(0)}，须 P1/P8 线下拆单追偿），主机厂仅核定拆装工时 ${fmtMoney(engineEval.total_approved_amount)}。`
+                    : `R41 MANUAL SPLIT CLAIM: Matched pass_through_oems[ALTERNATOR · OEM C] (24m/2,000h) → alternator line marked PASS_THROUGH [OEM C · MANUAL_SPLIT_CLAIM] (${fmtMoney(0)} OEM liability; manual split required), OEM approves labor only (${fmtMoney(engineEval.total_approved_amount)}).`}
                 </span>
               )}
               {simMode === 'missing_srt' && (
@@ -1130,8 +1130,8 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                         : 'Emergency 480 km RT exceeds 400 km cap; truncated to 200 billable km'
                       : simMode === 'manual_split_alternator' && engineLine?.line_type === 'PART'
                         ? isZh
-                          ? '命中 ALTERNATOR · Stamford（24月/2000h）· 人工拆单追偿（MANUAL_SPLIT_CLAIM）'
-                          : 'Matched ALTERNATOR · Stamford (24m/2000h) · MANUAL_SPLIT_CLAIM'
+                          ? '命中 ALTERNATOR · 原厂C（24月/2000h）· 人工拆单追偿（MANUAL_SPLIT_CLAIM）'
+                          : 'Matched ALTERNATOR · OEM C (24m/2000h) · MANUAL_SPLIT_CLAIM'
                         : simMode === 'high_value_cap' && engineLine?.line_type === 'PART'
                           ? isZh
                             ? '高价值总成超 $1,500 自动直批上限 · 必退 RMA（>$250）'

@@ -60,7 +60,7 @@
    - 整机虽为 24 个月 / 2,000 小时质保，但外购一级配套件（原厂B 发动机）遵循 `36 个月 / 3,000 小时` 独立质保政策。
    - 当引擎识别故障件属于 `component_oem_passthrough` 范围时，自动签发 `ROUTE_TO_OEM_PARTNER` 穿透裁决，同步生成脱敏追偿数据包推送至 P8（原厂B 原厂门户），避免整机厂错误自担发动机成本。
 
-![Kubota 发动机 OEM 质保穿透路由裁决](./assets/24-desktop-warranty-kubota-passthrough.png)
+![原厂B 发动机 OEM 质保穿透路由裁决](./assets/24-desktop-warranty-kubota-passthrough.png)
 *图 3-3：原厂B OEM 发动机理赔案（`WC-2026-0904`），引擎识别 `36m / 3000h` 外购件独立条款并自动路由至 `ROUTE_TO_OEM_PARTNER` 追偿链路。*
 
 3. **L0 无 BOM / 无 3D 冷启动兜底与反哺闭环（`WC-2026-0920` · LH-750K 无焰加热器）**：
@@ -121,7 +121,7 @@
 ![P1 质保理赔升级路径：高额索赔超出 $1,500 自动核准上限并触发 $250 旧件 RMA 强制返厂](./assets/69-desktop-p1-high-value-cap-rma.png)
 *图 3-7f：切换至「高额人工复核 + RMA」后，因总核定额 `$1,867.50 > $1,500.00`（`auto_approve_max_amount`）且配件净价 `$1,680.00 > $250.00`（`rma_required_above_part_cost`），引擎同步阻断自动核准（转 `PENDING_HUMAN_REVIEW`）并签发 `rma_required = true` 强制旧件返厂标记。*
 
-![P1 质保理赔分账路径：Stamford 外购发电机 MANUAL_SPLIT_CLAIM 人工拆单](./assets/70-desktop-p1-stamford-manual-split.png)
+![P1 质保理赔分账路径：原厂C 外购发电机 MANUAL_SPLIT_CLAIM 人工拆单](./assets/70-desktop-p1-stamford-manual-split.png)
 *图 3-7g：切换至「原厂C 人工拆单」后，引擎命中 R41 `pass_through_oems[ALTERNATOR · 原厂C]`（`MANUAL_SPLIT_CLAIM`），将外购发电机配件行标为穿透 `$0`（不计入整机厂赔付），同时独立核定保留人工费 `$187.50 CAD`。*
 
 - **混合行项部分核准（`PARTIALLY_APPROVED` · `claim_line_items` 独立裁决）**：当同一张理赔单同时申报在保核心件（如 `ST-4420-12V` 启动马达）与易损件黑名单耗材（如 `FLT-G100-PM500` 机油滤芯）时，确定性引擎对 `claim_line_items` 逐行独立裁决——行 1 `LINE_APPROVED (+$607.50 CAD)`、行 2 `LINE_REJECTED · WEAR_AND_TEAR_EXCLUDED ($0.00 CAD)`，整单输出 **`PARTIALLY_APPROVED`** 净核定 `$607.50 CAD`，避免因单条耗材误报导致整单驳回重提。

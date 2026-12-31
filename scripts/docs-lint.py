@@ -21,6 +21,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 ACTIVE_DOC_FILES = [
+    REPO_ROOT / "README.md",
     *sorted((REPO_ROOT / "docs").glob("*.md")),
     *sorted((REPO_ROOT / "docs" / "user-manual").glob("*.md")),
     REPO_ROOT / "docs" / "architecture" / "README.md",
@@ -79,9 +80,16 @@ def check_doc_links_and_terms() -> tuple[list[str], int]:
                 errors.append(f"[BROKEN_LINK] {rel} -> {raw_target}")
 
         # 2. Check forbidden term '车队' outside explicit prohibition explanations
+        # 3. Check real brand leaks in active user-manual prose/alt-text (strip ](...) image/file paths)
+        check_brand_in_doc = path.parent == (REPO_ROOT / "docs" / "user-manual") and path.name != "00-implementation-plan.md"
         for idx, line in enumerate(content.splitlines(), start=1):
             if "车队" in line and not any(tok in line for tok in ALLOW_FORBIDDEN_TERM_CONTEXT):
                 errors.append(f"[FORBIDDEN_TERM] {rel}:{idx}: contains '车队' without prohibition context")
+            if check_brand_in_doc:
+                prose_only = re.sub(r"\]\([^)]+\)", "]()", line)
+                m = REAL_BRAND_RE.search(prose_only)
+                if m:
+                    errors.append(f"[DOC_REAL_BRAND_LEAK] {rel}:{idx}: matched '{m.group(0)}'")
 
     return errors, links_checked
 

@@ -54,7 +54,7 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *经销
 ![P5 经销商门户上传 68.4 MiB 视频触发 PostgreSQL data_resource_blobs 50 MiB 上限 413 拦截](./assets/134-desktop-p5-blob-50mb-cap-blocked.png)
 *图 5-1g：P5 存储边界异常态——展示 `68.4 MiB > PG BYTEA single-object limit 50 MiB` 触发 `HTTP 413 PAYLOAD_TOO_LARGE` 硬拦截与 `KEYFRAME_EXTRACT + SHA256_DEDUP` 降载指引（严守零 S3 架构）。*
 
-- **重复索赔幂等防重拦截与工单干系人链路（`UNIQUE (tenant_id, client_submission_id)` × `cust_request_parties`）**：当弱网重试或人工双击导致同一客户端幂等键（`SUB-PH-2026-0891-DUP`）重复提交时，系统直接返回 **`HTTP 409 IDEMPOTENT_DUPLICATE_BLOCKED`** 并复用既有理赔单 `#WC-2026-0891`（`0 duplicate claims created`），同时在卡片下方清晰呈现 `cust_request_parties` 五方完整干系人链（`SUBMITTER: P5_DCHEN → FIELD_TECH: P6_MJONES → ADJUDICATOR: P1_EVANCE → FOUR_EYES: P10_RDIRECTOR → CO_OEM: P8_KUBOTA`）。
+- **重复索赔幂等防重拦截与工单干系人链路（`UNIQUE (tenant_id, client_submission_id)` × `cust_request_parties`）**：当弱网重试或人工双击导致同一客户端幂等键（`SUB-PH-2026-0891-DUP`）重复提交时，系统直接返回 **`HTTP 409 IDEMPOTENT_DUPLICATE_BLOCKED`** 并复用既有理赔单 `#WC-2026-0891`（`0 duplicate claims created`），同时在卡片下方清晰呈现 `cust_request_parties` 五方完整干系人链（`SUBMITTER: P5_DCHEN → FIELD_TECH: P6_MJONES → ADJUDICATOR: P1_EVANCE → FOUR_EYES: P10_RDIRECTOR → CO_OEM: P8_OEM_B`）。
 
 ![P5 重复索赔幂等防重 HTTP 409 拦截与 cust_request_parties 干系人链路](./assets/151-desktop-p5-duplicate-claim-guard-parties.png)
 *图 5-1h：P5 幂等防重异常态——展示 `UNIQUE (tenant_id, client_submission_id)` 拦截重复提交并复用 `#WC-2026-0891`，附 `cust_request_parties` 五方干系人协作链。*
@@ -80,7 +80,7 @@ P7 在 `/role/dealer-exec` 中无需复杂财务表格，直接通过 **「当�
 ![P7 经销商总经理审阅 FY27 续签协议草案并确认会签 DEALER_COUNTERSIGNED](./assets/155-desktop-p7-fy27-renewal-countersign.png)
 *图 5-2d：P7 续签协议会签态——展示 `AGR-CA-2027-PH01 DRAFT` 核心配额/价目/返利条款核验及点击确认后进入绿色 `DEALER_COUNTERSIGNED` 双边会签状态。*
 
-- **OEM 批次召回通告签收与在管设备池整改排期（`FSB-2026-014 · LOT-KB-2026-Q3-088`）**：当原厂 P4 发布批次召回通告后，P7 在经销商高管看板顶部即时收到本经销在管设备池受影响清单（`14 台` 机组，含 `3 台` 已超保仍按 `recall_bypass_warranty_expiry=true` 纳入免费整改的机组）；点击 **「确认签收并排期整改」** 后状态跃迁为 **`ACKNOWLEDGED_SCHEDULED`**，以 Append-Only 方式落盘 `dealer_acknowledged_by=P7_POWERHAUS` 与 `field_campaign_scheduled=2027-01-05`，完成 `P10 → P4 → P7` 跨组织召回协同闭环。
+- **OEM 批次召回通告签收与在管设备池整改排期（`FSB-2026-014 · LOT-KB-2026-Q3-088`）**：当原厂 P4 发布批次召回通告后，P7 在经销商高管看板顶部即时收到本经销在管设备池受影响清单（`14 台` 机组，含 `3 台` 已超保仍按 `recall_bypass_warranty_expiry=true` 纳入免费整改的机组）；点击 **「确认签收并排期整改」** 后状态跃迁为 **`ACKNOWLEDGED_SCHEDULED`**，以 Append-Only 方式落盘 `dealer_acknowledged_by=P7_DEALER_A` 与 `field_campaign_scheduled=2027-01-05`，完成 `P10 → P4 → P7` 跨组织召回协同闭环。
 
 ![P7 经销商总经理签收 OEM 批次召回通告 FSB-2026-014 与在管设备池整改排期](./assets/168-desktop-p7-fsb-recall-ack-tracker.png)
 *图 5-2e：P7 召回通告签收与在管设备池整改排期态——展示 `FSB-2026-014` 命中 14 台受影响机组（含 3 台超保豁免）并完成 `ACKNOWLEDGED_SCHEDULED` 签收留痕。*
@@ -174,7 +174,7 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 P6 实时 3D 爆炸图选件标签页](./assets/36-mobile-p6-3d-twin-picker.png)
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*
 
-![移动端 P6 3D 爆炸图 100% 展开与 ComAp 控制柜热点选件态](./assets/118-mobile-p6-3d-exploded-picker.png)
+![移动端 P6 3D 爆炸图 100% 展开与原厂D 控制柜热点选件态](./assets/118-mobile-p6-3d-exploded-picker.png)
 *图 5-5b：移动端 P6 将 3D 爆炸滑块拉至 `100%` 展开态——清晰分离 12 组机身部件并点选 `#07 左侧机罩与 原厂D 控制柜`（提示 `原厂D 原厂穿透 · SRT 1.5 HRS · 必退 RETURN_REQUESTED`），单手即可完成精准选件。*
 
 ![移动端 P6 在管设备池台账与离线缓存列表](./assets/37-mobile-p6-assets-fleet.png)

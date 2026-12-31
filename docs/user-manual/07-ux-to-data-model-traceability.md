@@ -63,9 +63,9 @@
 | 55 | 移动端 P6 现场技师实干工时打卡（`Clock-In 08:15 → Clock-Out 10:33 · 2.3 HRS`）自动拆解为 `标准 SRT 1.5h` + `极寒超额 +0.8h`，严守 `NO PRICING` | 实干工时与 SRT 超时自动拆解 | `time_entries`、`standard_repair_times`、`work_efforts` | **已落地** |
 | 56 | P5 经销商门户上传 `68.4 MiB` 原始 4K 视频触发 PostgreSQL `BYTEA` `50 MiB` 单对象硬上限拦截（`HTTP 413 PAYLOAD_TOO_LARGE` + `KEYFRAME_EXTRACT + SHA256_DEDUP`，严守零 S3） | 单对象体积上限门禁与 SHA256 去重指引 | `data_resource_blobs`（`BYTEA STORAGE EXTERNAL`、`sha256_hex`、`byte_size <= 52428800`）、`data_resources` | **已落地** |
 | 57 | P10 监控在管设备池 90 天故障率突增（`14.2% > 5.0%` · 批次 `LOT-KB-2026-Q3-088`）一键升级推送至 P4 发起批次召回通告 `FSB-2026-014`（覆盖 14 台受影响机组，`P10 → P4 → P5/P6` 闭环） | 质量波动阈值预警与跨角色召回升级 | `lots`、`warranty_claims`、`fixed_assets`、`communication_events` | **已落地** |
-| 58 | 首页 `/` Three.js 3D 爆炸图热点交互选件（`#04 Kohler 柴油发动机总成`、`SRT 4.5 HRS`）联动 `SemanticBindingRail` 层切换（`L0→L3`）+ 移动端队列全清零终态（`0 待同步 · 全部已同步 · 0.0 MB`） | 3D 网格热点语义绑定与离线幂等队列清零 | `product_assocs`（`mesh_binding_json`）、`standard_repair_times`、`fixed_asset_meters`（`client_submission_id`） | **已落地** |
+| 58 | 首页 `/` Three.js 3D 爆炸图热点交互选件（`#04 原厂B 柴油发动机总成`、`SRT 4.5 HRS`）联动 `SemanticBindingRail` 层切换（`L0→L3`）+ 移动端队列全清零终态（`0 待同步 · 全部已同步 · 0.0 MB`） | 3D 网格热点语义绑定与离线幂等队列清零 | `product_assocs`（`mesh_binding_json`）、`standard_repair_times`、`fixed_asset_meters`（`client_submission_id`） | **已落地** |
 | 59 | P3 跨境多币种 `USD → CAD` 汇兑结算（`SUB-KB-9921 · $1,420.00 USD × BOC 1.3850 = $1,966.70 CAD`）与只追加已实现汇兑差异分录（`FX_REALIZED_VARIANCE -$14.20 CAD`） | 时态汇率锁定与只追加汇兑差异记账 | `uom_conversions_dated`（`from_date`, `thru_date`）、`settlement_documents` | **已落地** |
-| 60 | P4 供应商交叉料号对照（`ST-4420-12V ↔ 原厂B 1G962-63012 ↔ Denso 428000-1180`）与 `PREVENTIVE_500H` 强制保养模板维护（驱动 `CHK-04`，严守 `NO PRICING`） | 跨厂料号映射与保养合规门禁上游模板 | `supplier_products`、`good_identifications`、`product_maints` | **已落地** |
+| 60 | P4 供应商交叉料号对照（`ST-4420-12V ↔ 原厂B 1G962-63012 ↔ 原厂E 428000-1180`）与 `PREVENTIVE_500H` 强制保养模板维护（驱动 `CHK-04`，严守 `NO PRICING`） | 跨厂料号映射与保养合规门禁上游模板 | `supplier_products`、`good_identifications`、`product_maints` | **已落地** |
 | 61 | P10 人类总监审批刚过保机组（`25.4m > 24.0m`）`POLICY_GOODWILL_50_50` 商业善意 50/50 分摊（OEM `$483.00 CAD` / 经销商人工 `$0 OEM`，对比阻断 `EX_AGENT_INVENTED_GOODWILL`） | 人类总监特批覆写与 AI 禁止自创善意双边界 | `claim_adjudication_overrides`（`second_approved_by ≠ P1`）、`warranty_claims` | **已落地** |
 | 62 | 移动端 P6 离线记录 `PREVENTIVE_500H` 定期保养（`1,502.0 HRS · LOT-FLT-2026-09 → PM_500H_COMPLIANT` 满足 `CHK-04`，严守 `NO PRICING`）+ 首页 `/` `架构透视` X-Ray 底层 Schema 映射 | 离线保养合规闭环与前端到 DDL 映射透视 | `fixed_asset_maints`、`fixed_assets`、`product_maints` | **已落地** |
 | 63 | P2 复用标准质保政策模板 `TPL-OILFIELD-ARCTIC-24M-2000H` 并原子绑定 `FY27 annual_quotas`（`$1,800,000 CAD · 20 台整机`）与 `agreement_product_appls` + P3 财务经理 `/rebates` `FINANCE AUDIT` 预提审计视角 | 协议模板标准化复用、FY27 配额绑定与财务只读审计 | `warranty_policy_templates`、`annual_quotas`、`agreement_product_appls` | **已落地** |
@@ -144,6 +144,7 @@
 | **134** | AGT 系统 AI 流水线只读 MCP 双盲脱敏策略执行器（`ZERO_CROSS_SIDE_LEAK`） | `identity_masking_policies`、`agent_runs`、`rule_evaluation_logs` | 第 08 章（图 8-33） |
 | **135** | 移动端 P6 3D 备件与资产列表上游配套厂双盲脱敏与 `NO PRICING` 徽标 | `identity_masking_policies`、`product_assocs`、`fixed_assets` | 第 08 章（图 8-34） |
 | **136** | 全局 `AgentAssistDrawer` 租户双盲越权 `HTTP 403 AGENCY_ISOLATION_DENIED` 拦截与零价格掩码 | `identity_masking_policies`、`agent_runs`、`rule_evaluation_logs` | 第 08 章（图 8-35） |
+| **137** | 移动端 EU 扫码门户大客户直采总代双盲隔离拦截（`AGENCY_ISOLATION_GUARD`）与 `DIRECT_OEM` 解锁齐平（严守 `NO PRICING`） | `identity_masking_policies`、`tenants`（`business_mode`） | 第 08 章（图 8-36） |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -160,11 +161,11 @@
 | **7. 财务凭证、二进制存储与审计集成** | 10+1 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权双护栏） |
 | **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 13+1视图 | `tenant_module_entitlements`、`product_line_module_profiles`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`identity_masking_policies`、`party_external_aliases`、`upstream_warranty_submissions`、`media_redaction_records`、`trade_rfqs`、`trade_order_pairs`、`order_payment_milestones`、`ocean_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏 4 租户/3 模式/4 预设切换、`/telemetry` GPS 与异常风控及原厂脱敏视图、`/warranty` 代报打码闸门、`/role/oem-factory` 原厂A 403 越权探针、P9 策略台、`/trade` Phase D 毛利红线与海关扣留、移动端脱敏与无电模式） |
 
-> 合计：`82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表（`04b`）+ `13` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **96 张表 + 1 安全视图**，实现 **136/136 项 100% 表级可追溯**。
+> 合计：`82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表（`04b`）+ `13` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **96 张表 + 1 安全视图**，实现 **137/137 项 100% 表级可追溯**。
 
 ## 7.3 工程验证基线结论
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
 - **确定性规则引擎与 MCP 回归测试**：`npm test` **34 / 34 PASS**（零 LLM 依赖，覆盖 GPS 权威小时数直采、双盲代理脱敏、大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**214 张真实无头浏览器交互截图**（含 Round 30–36 全量 V6.0 租户/模块运行期守卫、14/14 桌面角色与全局 AI 抽屉 100% 租户双盲对齐、UTV PDI 422/激活闭环、跨经销商 RLS、首页/P4/移动端轮胎 2D 降级、P6/P7/P10/P12/EU/AGT 双盲护栏与 OPS 四租户开通矩阵）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，26/26 PASS，0 控制台/页面报错，0px 溢出）。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**215 张真实无头浏览器交互截图**（含 Round 30–40 全量 V6.0 租户/模块运行期守卫、14/14 桌面角色与全局 AI 抽屉 100% 租户双盲对齐、移动端 EU 大客户直服双盲隔离齐平、UTV PDI 422/激活闭环、跨经销商 RLS、首页/P4/移动端轮胎 2D 降级、P6/P7/P10/P12/EU/AGT 双盲护栏与 OPS 四租户开通矩阵）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，26/26 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

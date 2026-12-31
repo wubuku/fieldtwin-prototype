@@ -39,7 +39,7 @@ FieldTwin 采用 **单租户隔离（`tenant_id`）× 组织与角色矩阵（RB
 *图 1-1：桌面端总览首页（`/`），汇总展示渠道配额与返利进度、理赔待办队列、BOM 成熟度分布与快捷业务入口。*
 
 ![桌面端总览首页交互式 3D 热点选件与底部语义绑定联动视图](./assets/136-desktop-home-3d-hotspot-semantic-rail.png)
-*图 1-1a：首页实时 Three.js 3D 爆炸图（`85%`）交互选件与语义绑定联动——点选热点 `#04 Kohler 柴油发动机总成` 实时呈现 `KOHLER 原厂穿透`、`SRT 4.5 HRS`、`PG_BYTEA` 网格绑定与双维质保时钟（`6.2/12.0 MOS`、`486.0/1,500 HRS`），并联动底部 `SemanticBindingRail` 切换至 `02 · 统一 Product 与可选 BOM (L0→L3)`（`ST-4420-12V (L3) · LH-750K (L0 直报)`）。*
+*图 1-1a：首页实时 Three.js 3D 爆炸图（`85%`）交互选件与语义绑定联动——点选热点 `#04 原厂B 柴油发动机总成` 实时呈现 `原厂B 原厂穿透`、`SRT 4.5 HRS`、`PG_BYTEA` 网格绑定与双维质保时钟（`6.2/12.0 MOS`、`486.0/1,500 HRS`），并联动底部 `SemanticBindingRail` 切换至 `02 · 统一 Product 与可选 BOM (L0→L3)`（`ST-4420-12V (L3) · LH-750K (L0 直报)`）。*
 
 ![桌面端总览首页开启架构透视 X-Ray 模式展示底层数据库 Schema 映射](./assets/142-desktop-home-arch-xray-mode.png)
 *图 1-1a2：点击底部 `SemanticBindingRail` 右上角 `</> 架构透视` 开关后，实时展开底层 PostgreSQL Schema 映射行（`fixed_assets.serial_number`、`current_facility_id`、`geo_id`、`latest_meter_value`、`in_service_at`），便于架构师与研发直观核对 UI 到数据模型的 1:1 映射。*

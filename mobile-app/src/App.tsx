@@ -55,6 +55,7 @@ const App: React.FC = () => {
 
   const [mobileRole, setMobileRole] = React.useState<MobileRoleId>('p6_inhouse');
   const [euScenario, setEuScenario] = React.useState<'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT'>('IN_WARRANTY');
+  const [euBusinessMode, setEuBusinessMode] = React.useState<'MASTER_DISTRIBUTOR' | 'DIRECT_OEM'>('MASTER_DISTRIBUTOR');
   const [euPdiSigned, setEuPdiSigned] = React.useState(true);
   const [euPdiReceiptSigned, setEuPdiReceiptSigned] = React.useState(false);
   const [euDispatched, setEuDispatched] = React.useState(false);
@@ -610,8 +611,36 @@ const App: React.FC = () => {
                       ? isZh ? 'PDI 已签收 (PDI_SIGNED · 2024-06-14)' : 'PDI Signed (2024-06-14)'
                       : isZh ? '确认交付并签署 PDI 启保' : 'Sign PDI Handover'}
                   </button>
+                  {euScenario === 'HOUSE_ACCOUNT' && euBusinessMode === 'MASTER_DISTRIBUTOR' && (
+                    <div
+                      data-testid="mobile-eu-house-account-blocked"
+                      className="space-y-2 rounded-[8px] border border-crimson/40 bg-crimson-bg/60 p-3 text-[11px] text-crimson"
+                    >
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider">
+                        AGENCY_ISOLATION_GUARD · MASTER_DISTRIBUTOR
+                      </div>
+                      <p className="leading-relaxed">
+                        {isZh
+                          ? '当前租户（BlueForce 总代模式）已启用双盲隔离（disableHouseAccountCarveout = true）：禁止终端客户绕过总代直连上游原厂，请通过 BlueForce 授权网络报修。'
+                          : 'Active tenant (BlueForce Master Distributor) enforces double-blind isolation (disableHouseAccountCarveout = true): direct upstream OEM bypass is blocked.'}
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="mobile-eu-switch-oem-direct-btn"
+                        onClick={() => {
+                          setEuBusinessMode('DIRECT_OEM');
+                          showToast(isZh ? '已切换至「示范原厂(直营)」模式，大客户直服已解锁' : 'Switched to Direct OEM mode — House Account unlocked');
+                        }}
+                        className="w-full rounded-[6px] border border-crimson/40 bg-paper px-2.5 py-1.5 font-mono text-[10px] font-semibold text-crimson"
+                      >
+                        {isZh ? '切换至「示范原厂(直营)」解锁大客户直服' : 'Switch to Direct OEM Mode to Unlock'}
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
+                    data-testid="mobile-eu-dispatch-btn"
+                    disabled={euScenario === 'HOUSE_ACCOUNT' && euBusinessMode === 'MASTER_DISTRIBUTOR'}
                     onClick={() => {
                       setEuDispatched((v) => !v);
                       showToast(
@@ -623,21 +652,29 @@ const App: React.FC = () => {
                       );
                     }}
                     className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold text-white ${
-                      euDispatched ? 'bg-moss' : euScenario === 'OUT_OF_WARRANTY' ? 'bg-crimson' : 'bg-amber-signal'
+                      euScenario === 'HOUSE_ACCOUNT' && euBusinessMode === 'MASTER_DISTRIBUTOR'
+                        ? 'cursor-not-allowed bg-zinc-400 opacity-60'
+                        : euDispatched
+                          ? 'bg-moss'
+                          : euScenario === 'OUT_OF_WARRANTY'
+                            ? 'bg-crimson'
+                            : 'bg-amber-signal'
                     }`}
                   >
                     <Wrench className="h-4 w-4" />
-                    {euDispatched
-                      ? euScenario === 'OUT_OF_WARRANTY'
-                        ? isZh ? '已生成付费报价 #SQ-2026-4108' : 'Paid Quote #SQ-2026-4108'
-                        : euScenario === 'HOUSE_ACCOUNT'
-                          ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM #WO-OEM-2026-308'
-                          : isZh ? '已派单 #WO-2026-9914（经销商A 响应中）' : 'Dispatched #WO-2026-9914'
-                      : euScenario === 'OUT_OF_WARRANTY'
-                        ? isZh ? '申请超保付费维保报价（免登录）' : 'Request Paid Service Quote'
-                        : euScenario === 'HOUSE_ACCOUNT'
-                          ? isZh ? '直连 OEM 总部紧急派单（大客户）' : 'Dispatch OEM Direct Support'
-                          : isZh ? '一键停机报修派单（免登录）' : '1-Tap Downtime Dispatch'}
+                    {euScenario === 'HOUSE_ACCOUNT' && euBusinessMode === 'MASTER_DISTRIBUTOR'
+                      ? isZh ? '总代双盲已拦截（禁止穿透直连原厂）' : 'Blocked by Agency Isolation Guard'
+                      : euDispatched
+                        ? euScenario === 'OUT_OF_WARRANTY'
+                          ? isZh ? '已生成付费报价 #SQ-2026-4108' : 'Paid Quote #SQ-2026-4108'
+                          : euScenario === 'HOUSE_ACCOUNT'
+                            ? isZh ? '已直派 OEM 总部 #WO-OEM-2026-308' : 'Dispatched OEM #WO-OEM-2026-308'
+                            : isZh ? '已派单 #WO-2026-9914（经销商A 响应中）' : 'Dispatched #WO-2026-9914'
+                        : euScenario === 'OUT_OF_WARRANTY'
+                          ? isZh ? '申请超保付费维保报价（免登录）' : 'Request Paid Service Quote'
+                          : euScenario === 'HOUSE_ACCOUNT'
+                            ? isZh ? '直连 OEM 总部紧急派单（大客户）' : 'Dispatch OEM Direct Support'
+                            : isZh ? '一键停机报修派单（免登录）' : '1-Tap Downtime Dispatch'}
                   </button>
                 </div>
                 {euScenario === 'IN_WARRANTY' && (

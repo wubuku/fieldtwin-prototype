@@ -1506,9 +1506,18 @@ async function main() {
       }
       await mPage.locator('main button', { hasText: /^大客户直服$/ }).tap();
       await mPage.waitForTimeout(150);
-      const houseDirectBtn = mPage
-        .locator('main button', { hasText: /直连 OEM 总部紧急派单|Dispatch OEM Direct Support/ })
-        .first();
+      // Round 40: Under default MASTER_DISTRIBUTOR mode, Mobile EU House Account OEM-Direct is blocked
+      await mPage.getByTestId('mobile-eu-house-account-blocked').waitFor({ state: 'visible', timeout: 3000 });
+      const houseDirectBtn = mPage.getByTestId('mobile-eu-dispatch-btn');
+      if (!(await houseDirectBtn.isDisabled())) {
+        throw new Error('Mobile EU House Account OEM-Direct dispatch button must be disabled under MASTER_DISTRIBUTOR mode');
+      }
+      await checkNoPricing(mPage, 'Mobile EU House Account Agency Guard');
+      await assertNoRealBrandLeaks(mPage, 'M04 Mobile EU House Account Agency Guard');
+      await saveManualShot(mPage, '215-mobile-v6-eu-house-account-agency-guard.png');
+      // Switch to DIRECT_OEM mode via 1-tap button to verify House Account OEM-Direct dispatch unlocks
+      await mPage.getByTestId('mobile-eu-switch-oem-direct-btn').tap();
+      await mPage.waitForTimeout(150);
       await houseDirectBtn.scrollIntoViewIfNeeded();
       await houseDirectBtn.tap();
       await mPage.waitForTimeout(150);

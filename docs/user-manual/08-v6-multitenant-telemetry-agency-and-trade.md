@@ -285,3 +285,8 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![全局 AI 助手抽屉第 6 项双盲越权 403 硬拦截与零跨端泄露验证](./assets/214-v6-agent-drawer-double-blind-403-block.png)
 *图 8-35：全局 AI 代做助手抽屉接入租户级双盲策略，拦截跨端真名/原始 GPS 探测并返回 HTTP 403 AGENCY_ISOLATION_DENIED。*
+
+6. **移动端 EU 扫码门户大客户直采双盲隔离齐平（`eu_qr` · `AGENCY_ISOLATION_GUARD`）**：移动端零登录扫码页在「大客户直服」分支下与桌面端 EU（图 8-26）完全齐平——默认总代模式（`MASTER_DISTRIBUTOR`）自动拦截绕过总代直连上游原厂派单（禁用派单按钮并展示 `AGENCY_ISOLATION_GUARD` 红色护栏），仅在切换为 `DIRECT_OEM` 直营主机厂模式后解锁直连派单（`#WO-OEM-2026-308`），全程严守 `NO PRICING` 与双语零泄漏。
+
+![移动端 EU 扫码门户大客户直服总代双盲隔离拦截（AGENCY_ISOLATION_GUARD）](./assets/215-mobile-v6-eu-house-account-agency-guard.png)
+*图 8-36：移动端 EU 扫码门户在默认 MASTER_DISTRIBUTOR 模式下硬拦截大客户原厂直连绕行，与桌面端双盲护栏 100% 齐平且严守 NO PRICING。*

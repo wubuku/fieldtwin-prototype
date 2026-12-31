@@ -70,7 +70,7 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
   - **Happy Path（确认原厂制造缺陷 `VERIFIED_DEFECTIVE`）**：解除挂起，`return_statuses` 闭环为 `RETURN_COMPLETED`，自动放行 原厂B 代位追偿（`SUB-KB-9921`）结案，顶部扣回横幅维持 1 件异常旧件；
   - **Exception Path（判定无故障 `NO_FAULT_FOUND` 触发扣回）**：写入 `inspected_by_user_login_id = P11_LAB_EDM` 与 `inspected_at`（满足 DDL 非空约束）、推进 `return_items.row_version = 2`、追加不可变 `return_statuses` 审计流水（受 `trg_return_statuses_append_only` 保护），并将顶部红色扣回横幅实时递增为 **「2 件异常旧件已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列」**。
 
-![P11 实验室复检流转 VERIFIED_DEFECTIVE 解除挂起并放行 Kubota 追偿结案](./assets/56-desktop-p11-lab-verified-defective.png)
+![P11 实验室复检流转 VERIFIED_DEFECTIVE 解除挂起并放行原厂B 追偿结案](./assets/56-desktop-p11-lab-verified-defective.png)
 *图 6-3a：P11 实验室复检 Happy Path——`RMA-2026-4392` 确认制造缺陷（`VERIFIED_DEFECTIVE`）并闭环为 `RETURN_COMPLETED`，放行 原厂B 追偿结案，不触发额外扣回。*
 
 ![P11 实验室复检流转 NO_FAULT_FOUND 并递增 DEBIT_MEMO 扣回队列](./assets/40-desktop-p11-lab-nofault-clawback.png)
@@ -93,13 +93,13 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
-当故障件属于外购核心总成（如 原厂B 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
+当故障件属于外购核心总成（如 原厂B 柴油发动机、原厂C 发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
 
 - **脱敏边界（`NO PRICING` + `OEM_INTERNAL` 隔离）**：向 P8 导出的追偿包（含 3D 定位、小时表照片、序列号与 `VENDOR_RETURN` RMA 运单）自动剥离终端租赁客户身份、经销商商业折扣以及标注为 `OEM_INTERNAL` 的原厂内部审校批注，保障商业机密不外泄。
 - **三态追偿交互流转**：原厂B 追偿审核员可在门户内对每笔追偿单执行 **`待追偿 (AWAITING_RECOVERY)` → `核准追偿赔付 (RECOVERY_APPROVED)`** 或 **异常路径：`提出争议 · 要求寄回旧件 (DISPUTED_REQUEST_CORE)`**，触发 `VENDOR_RETURN`（如 `RMA-2026-4392`）强制回寄核心旧件至 原厂B 实验室。
 
-![P8 一级配套原厂脱敏追偿门户：待 Kubota 确认回款基线态（AWAITING_RECOVERY）](./assets/33-desktop-p8-kubota-subrogation.png)
-*图 6-4a：P8 一级配套原厂（原厂B）初始基线态（`待 KUBOTA 确认回款`），展示 `KB-V3800-FR09` 高压共轨燃油导轨故障明细与 `1,842.4 HRS · OCR 99.4%` 小时表证据，并自动剥离主机厂返利、经销商结算价与人工覆写额。*
+![P8 一级配套原厂脱敏追偿门户：待原厂B 确认回款基线态（AWAITING_RECOVERY）](./assets/33-desktop-p8-kubota-subrogation.png)
+*图 6-4a：P8 一级配套原厂（原厂B）初始基线态（`待原厂B 确认回款`），展示 `KB-V3800-FR09` 高压共轨燃油导轨故障明细与 `1,842.4 HRS · OCR 99.4%` 小时表证据，并自动剥离主机厂返利、经销商结算价与人工覆写额。*
 
 ![P8 一级配套原厂脱敏追偿门户：确认代位追偿赔付（Happy Path）](./assets/41-desktop-p8-kubota-approved.png)
 *图 6-4b：P8 一级配套原厂（原厂B）Happy Path——点击「确认追偿赔付」后进入 `RECOVERY_APPROVED` 绿色闭环态，自动通知主机厂财务（P3）核销应收追偿单，全程保持 `NO PRICING` 与终端客户屏蔽边界。*
@@ -109,7 +109,7 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 - **反报价部分追偿折让分摊（`PARTIAL_RECOVERY` · 70%/30% Split）**：当 原厂B 提出折让分摊结案（如索赔原额 `$1,420.00 CAD` → 原厂B 认赔 70% `$994.00 CAD`、主机厂吸收 30% `$426.00 CAD` 并豁免旧件回寄）时，点击 **「原厂B 70% 折让分摊」** 可实时预览 `communication_events` 双边协商记录（`COMM-2026-0918` / `COMM-2026-0919`）与 `settlement_documents` 双分录拆分（`SUBROGATION_RECOVERY_CREDIT +$994.00 CAD` + `MANUFACTURER_ABSORBED_VARIANCE $426.00 CAD`）。
 
-![P8 一级配套原厂 Kubota 70%/30% 折让分摊与协商拆分预览](./assets/120-desktop-p8-kubota-partial-recovery.png)
+![P8 一级配套原厂B 70%/30% 折让分摊与协商拆分预览](./assets/120-desktop-p8-kubota-partial-recovery.png)
 *图 6-4c2：P8 部分追偿折让分摊态（`PARTIAL_RECOVERY`）——完整呈现 70% 追偿贷记、30% 厂商吸收差异、`communication_events` 协商轨迹与双边 `settlement_documents` 拆分明细。*
 
 - **双边反报价与独立实验室复检协商闭环（`SUBROGATION_NEGOTIATION` Exception Path）**：在 70%/30% 折让分摊卡片中，若一级配套原厂（Engine OEM）对分摊比例存在异议，可点击 **「发起反报价协商」** 提出 **「50% / 50% 反报价」**（`COUNTER_OFFER_50_50_PROPOSED · PENDING_HOST_OEM`）或 **「要求独立实验室复检」**（`LAB_RETEST_REQUESTED`），系统以 Append-Only 方式向 `communication_events` 追加 `COMM-2026-0920` 且不篡改原过账分摊行；同时明确脱敏边界为 **`经销商批发与零售定价已脱敏 — 仅保留追偿分摊计算基准`（`SUBROGATION_SPLIT_BASIS_ONLY`）**，杜绝经销商商业底价外泄。

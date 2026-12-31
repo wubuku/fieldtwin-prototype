@@ -86,6 +86,11 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 ![原厂A 越权探针触发 HTTP 403 AGENCY_ISOLATION_DENIED 拦截](./assets/192-v6-oem-a-unmasked-probe-403-blocked.png)
 *图 8-7：原厂A 门户点击越权请求未打码原图/经销商联系信息，触发 HTTP 403 AGENCY_ISOLATION_DENIED 硬拦截与不可变审计留痕。*
 
+当原厂A 对代报理赔包的故障证据存疑时，可点击**「退回要求补件（REQUEST_MORE_EVIDENCE）」**，单据状态即时流转为 `REQUEST_MORE_EVIDENCE` 并经由总代租户中转通知下游经销商补充现场照片或检定记录，全程不暴露任何经销商真实身份：
+
+![原厂A 退回要求补件（REQUEST_MORE_EVIDENCE）状态](./assets/194-v6-oem-a-request-more-info.png)
+*图 8-15：原厂A 在只读隔离门户触发 REQUEST_MORE_EVIDENCE 补件分支，经由总代租户双盲中转而不直连下游。*
+
 ### 总代代报原厂前强制打码校验闸门（`/warranty` · Happy Path 与未打码拦截）
 
 在总代 P1 质保核定工作台（`/warranty`）向原厂A/原厂B 以总代名义代报理赔（`upstream_warranty_submissions`）时，系统严格执行 `identity_masking_policies.require_media_redaction = true` 闸门：
@@ -145,6 +150,18 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 ![Phase D 海关查验扣留（CUSTOMS_HOLD）硬锁禁止铸造 SN 台账](./assets/193-v6-trade-customs-hold-intake-blocked.png)
 *图 8-14：/trade 物流清关页签模拟 CUSTOMS_HOLD 海关查验扣留，系统强制阻断 fixed_assets 序列号台账生成与 GPS 绑定。*
 
+### 异常路径与权限隔离：下游经销商双盲屏蔽（`/trade`）与模块未开通运行期守卫（`MODULE_NOT_ENTITLED`）
+
+- **下游经销商访问 `/trade` 双盲隔离**：当下游经销商角色（P7 / P12）直接访问 `/trade` 路由且租户开启 `mask_upstream_to_downstream = true` 时，系统自动切换至**下游隔离采购视角**，仅展示总代（如 BlueForce）作为唯一供货方的订单履约状态，**彻底屏蔽上游原厂A/F/G、FOB 出厂价及 USD 采购结算信息**（P5 经销商服务台同步展示双盲唯一供货商横幅）：
+
+![P7 经销商直访 /trade 触发下游双盲隔离视图](./assets/195-v6-trade-p7-double-blind.png)
+*图 8-16：P7 经销商访问 /trade 时进入双盲隔离视图，上游工厂名称、FOB 出厂价与 USD 结算信息零暴露。*
+
+- **模块开关运行期守卫（`MODULE_NOT_ENTITLED`）**：当租户在顶栏模块配置抽屉中关闭 `tradeUpstream`（或 `rebateQuota`）模块后，访问对应业务页面时即时触发运行期守卫，明确提示 `MODULE_NOT_ENTITLED` 并提供租户管理员一键启用恢复入口：
+
+![关闭双向贸易模块后触发 MODULE_NOT_ENTITLED 运行期守卫](./assets/196-v6-module-not-entitled-guard.png)
+*图 8-17：关闭 tradeUpstream 模块后，/trade 页面进入运行期守卫态（MODULE_NOT_ENTITLED），支持管理员一键启用恢复。*
+
 ---
 
 ## 8.5 移动端 V6.0 对齐：照片自动脱敏与无电品类切换（严格 `NO PRICING`）
@@ -155,3 +172,8 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![移动端 V6.0 照片自动脱敏与无电品类切换态](./assets/187-v6-mobile-photo-redaction-and-tire-mode.png)
 *图 8-10：移动端外勤 App 在采集页支持 V6.0 轮胎无电纯日历模式与代报原厂照片自动打码/去 EXIF 策略（全页面严格 NO PRICING）。*
+
+切至**无电轮胎模式**后，移动端采集页会自动**隐藏 GPS 围栏偏离开关与换表核验入口**，并将工时表卡片替换为**轮胎 DOT 序列号、装车日期（纯日历 9.5/24 月）与实测花纹深度选择器（18 mm / 12 mm / 6 mm）**，全程严守 `NO PRICING`：
+
+![移动端无电轮胎模式 DOT 码与花纹深度采集卡片](./assets/197-mobile-v6-tire-dot-tread-capture.png)
+*图 8-18：移动端切至轮胎无电模式后自动隐藏 GPS/工时控件，展示 DOT 序列号与花纹深度实测卡片（12 mm 选中态，严格 NO PRICING）。*

@@ -22,6 +22,7 @@ import {
   Layers,
   Maximize2,
   Scale,
+  ShieldCheck,
   Sliders,
   X,
 } from 'lucide-react';
@@ -1500,8 +1501,8 @@ export const EngineeringBomView: React.FC = () => {
     { callout: '#01', code: 'BF-4LTHB7P-ASM01', name: isZh ? '4× LED 泛光灯与 T 型横梁 (210,000 lm)' : '4× LED Floodlights & T-Crossbar', prefixes: 'LED_Lamp_ · Lamp_Arm_ · Lighting_', owner: 'Host OEM Direct', srt: '1.2h', supplierMeta: null },
     { callout: '#02', code: 'BF-4LTHB7P-ASM02', name: isZh ? '6 级液压伸缩桅杆与 359° 旋转头 (7.0m)' : '6-Stage Hydraulic Mast & 359° Rotator', prefixes: 'Mast_', owner: 'Host OEM Direct', srt: '3.5h', supplierMeta: null },
     { callout: '#03', code: 'BF-4LTHB7P-ASM03', name: isZh ? '机罩顶盖、重型起吊耳与防雨帽' : 'Canopy Roof, Lifting Eye & Rain Cap', prefixes: 'Canopy_Roof_ · Roof_', owner: 'Host OEM Direct', srt: '1.0h', supplierMeta: null },
-    { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? 'Kohler KDI1903TCR 柴油发动机 (37 kW)' : 'Kohler KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h', supplierMeta: 'SUPP: KDI1903-TCR · 14d' },
-    { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? 'Leroy-Somer 无刷发电机 (23 kW)' : 'Nidec Leroy-Somer Alternator (23 kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '3.0h', supplierMeta: 'SUPP: LS-LSA42.3 · 21d' },
+    { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? '原厂B KDI1903TCR 柴油发动机 (37 kW)' : 'OEM B KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'OEM B Pass-Through', srt: '4.5h', supplierMeta: 'SUPP: KDI1903-TCR · 14d' },
+    { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? '原厂C 无刷发电机 (23 kW)' : 'OEM C Brushless Alternator (23 kW)', prefixes: 'Alternator_', owner: 'OEM C Pass-Through', srt: '3.0h', supplierMeta: 'SUPP: LS-LSA42.3 · 21d' },
     { callout: '#06', code: 'BF-4LTHB7P-ASM06', name: isZh ? '10 kW 内置智能防湿堆假负载' : '10 kW Built-In Smart Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h', supplierMeta: null },
     { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 原厂D IL4-AMF25 控制柜' : 'Left Canopy & OEM D IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · OEM D_ · IP44_', owner: 'OEM D Pass-Through', srt: '1.5h', supplierMeta: 'SUPP: CMP-IL4-AMF25 · 10d' },
     { callout: '#08', code: 'BF-4LTHB7P-ASM08', name: isZh ? '右侧机罩与高通流散热方格网' : 'Right Canopy & Cooling Louver Mesh', prefixes: 'Canopy_Right_ · Right_ · Radiator_', owner: 'Host OEM Direct', srt: '1.0h', supplierMeta: null },
@@ -1521,9 +1522,9 @@ export const EngineeringBomView: React.FC = () => {
   const formatOwnerBadge = (owner: string) => {
     if (!isZh) return owner;
     if (owner === 'Host OEM Direct') return '主机厂直保';
-    if (owner === 'Kohler Pass-Through') return 'Kohler 穿透';
-    if (owner === '原厂D Pass-Through') return '原厂D 穿透';
-    if (owner === '原厂B Tier-4F') return '原厂B 穿透';
+    if (owner === 'OEM B Pass-Through' || owner === 'OEM B Tier-4F') return '原厂B 穿透';
+    if (owner === 'OEM C Pass-Through') return '原厂C 穿透';
+    if (owner === 'OEM D Pass-Through') return '原厂D 穿透';
     return owner;
   };
 
@@ -1671,7 +1672,7 @@ export const EngineeringBomView: React.FC = () => {
                 <tr>
                   <th className="px-3 py-1.5">OEM good_identifications</th>
                   <th className="px-3 py-1.5">OEM B supplier_products</th>
-                  <th className="px-3 py-1.5">Denso supplier_products</th>
+                  <th className="px-3 py-1.5">OEM E supplier_products</th>
                 </tr>
               </thead>
               <tbody>
@@ -2171,6 +2172,7 @@ export const EngineeringBomView: React.FC = () => {
 export const DealerServiceView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, maskingPolicy } = useTenantModule();
   const [rmaShipped, setRmaShipped] = React.useState(false);
   const [showNewClaim, setShowNewClaim] = React.useState(false);
   const [claimScope, setClaimScope] = React.useState<'COMPONENT' | 'WHOLE_UNIT'>('COMPONENT');
@@ -2270,6 +2272,24 @@ export const DealerServiceView: React.FC = () => {
               }}
             >
               <Wrench className="h-3.5 w-3.5" />
+      {maskingPolicy.maskUpstreamToDownstream && (
+        <div
+          data-testid="p5-double-blind-supplier-banner"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-slate-300/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-900/70"
+        >
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-signal" />
+            <span>
+              {isZh
+                ? `双盲代理隔离生效：您的唯一供货与理赔结算方为 ${tenant.nameZh}（上游原厂身份、出厂价与工厂直连已屏蔽）`
+                : `Double-Blind Isolation Active: Your sole supplier & warranty settlement counterparty is ${tenant.nameEn} (upstream factories & factory pricing masked)`}
+            </span>
+          </div>
+          <span className="font-mono text-[10px] text-slate-muted">
+            mask_upstream_to_downstream=true · SUPPLIER={tenant.code}
+          </span>
+        </div>
+      )}
               {showNewClaim
                 ? isZh ? '收起新建草稿' : 'Close Claim Draft'
                 : isZh ? '+ 新建索赔草稿（确定性预审）' : '+ New Claim Draft (Pre-Screen)'}
@@ -2433,7 +2453,7 @@ export const DealerServiceView: React.FC = () => {
             <span>→</span>
             <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">FOUR_EYES: P10_RDIRECTOR</span>
             <span>→</span>
-            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">CO_OEM: P8_KUBOTA</span>
+            <span className="rounded border border-hairline bg-paper px-1.5 py-0.5 text-ink">CO_OEM: P8_OEM_B</span>
           </div>
         </div>
       )}
@@ -2653,7 +2673,7 @@ export const DealerServiceView: React.FC = () => {
                   : 'Audit Entry · INSERT into party_fixed_asset_assignments (append-only)'}
               </div>
               <div className="mt-1 text-ink dark:text-zinc-200">
-                PRTY_FXD_ASGN · SN-2026-BF-0921 · fixed_asset=FA-BF0921 · assignment_type=SELF_RENTAL_FLEET · effective_from=2026-12-30 · rental_fleet_auto_start=true · stock_grace_frozen=true · warranty_clock={warrantyDurationMonths}m/{warrantyMaxHours}h · row_version=1 · actor=P5_POWERHAUS
+                PRTY_FXD_ASGN · SN-2026-BF-0921 · fixed_asset=FA-BF0921 · assignment_type=SELF_RENTAL_FLEET · effective_from=2026-12-30 · rental_fleet_auto_start=true · stock_grace_frozen=true · warranty_clock={warrantyDurationMonths}m/{warrantyMaxHours}h · row_version=1 · actor=P5_DEALER_A
               </div>
             </div>
           </div>
@@ -3242,14 +3262,14 @@ export const DealerExecView: React.FC = () => {
           <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">bulletin = FSB-2026-014 · lot = LOT-KB-2026-Q3-088</div>
           <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5">affected_units = 14 · in_custody_units = 14</div>
           <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-amber-signal">out_of_warranty_units = 3 · recall_bypass_warranty_expiry=true</div>
-          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-moss">dealer_ack_required = true · scope = POWERHAUS_EQUIPMENT_POOL</div>
+          <div className="rounded-[5px] border border-hairline bg-canvas px-2.5 py-1.5 text-moss">dealer_ack_required = true · scope = DEALER_A_EQUIPMENT_POOL</div>
         </div>
         {fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED' && (
           <div
             className="mt-3 rounded-[6px] border border-moss/35 bg-moss-bg/50 px-3 py-2 font-mono text-[10px] text-moss"
             data-testid="p7-fsb-ack-result"
           >
-            dealer_acknowledged_by=P7_POWERHAUS · field_campaign_scheduled=2027-01-05 · completion_tracker=PENDING_FIELD_ACK · append_only=true
+            dealer_acknowledged_by=P7_DEALER_A · field_campaign_scheduled=2027-01-05 · completion_tracker=PENDING_FIELD_ACK · append_only=true
           </div>
         )}
       </Card>
@@ -4122,7 +4142,7 @@ export const ItAdminConsoleView: React.FC = () => {
               </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
                 <div>TELECOM_NUMBER +1-403-555-0194 (24×7 Oilfield Dispatch)</div>
-                <div>EMAIL dispatch-rd@powerhaus.ca</div>
+                <div>EMAIL dispatch-rd@dealer-a.example</div>
                 <div>PRIMARY_DISPATCHER: P5_DCHEN</div>
               </div>
             </div>
@@ -4142,8 +4162,8 @@ export const ItAdminConsoleView: React.FC = () => {
                 {isZh ? '原厂B 加拿大退件口' : 'OEM B Canada Return Dock'}
               </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
-                <div>EMAIL subrogation@kubota.ca</div>
-                <div>CO_OEM_LIAISON: P8_KUBOTA</div>
+                <div>EMAIL subrogation@oem-b.example</div>
+                <div>CO_OEM_LIAISON: P8_OEM_B</div>
               </div>
             </div>
           </div>
@@ -5400,7 +5420,7 @@ export const DealerFinancePartsView: React.FC = () => {
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 text-ink">ProductPrice: DEALER_NET</span>
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">CRA BN 84920-1142 RT0001</span>
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">AB WCB #4489120</span>
-            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">AP: ap@powerhaus.ca</span>
+            <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">AP: ap@dealer-a.example</span>
             <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5">24×7: +1-403-555-0194</span>
           </div>
         </Card>

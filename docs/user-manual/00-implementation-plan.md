@@ -307,3 +307,12 @@
   - `/trade` Phase D 双异常门禁：RFQ 模拟汇率飙升（`1.36 → 1.49`）跌破 `15%` 毛利红线触发 `MARGIN_BELOW_FLOOR` 阻断生成 PO/SO；物流清关模拟 `CUSTOMS_HOLD` 硬锁禁止铸造 `fixed_assets` 序列号台账（图 `193`）；
   - 同步补充 `04c-v6-modular-telemetry-agency-trade-ddl.sql` 对应列/约束，并彻底修正第 07/08 章中 4 处旧表名漂移，实现 `116/116` 与真实 DDL 100% 一致。
 - [x] **R30-2 · 零后门真实浏览器 UX E2E（23/23 PASS）、193/193 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 全量验证 6 大新状态并同步实拍 `188`–`193`，验证双端 `tsc` / `npm test` (34/34) / `npm run test:ux-e2e` (23/23) / `npm run manual:check` & `manual:build`（193/193 SHA256 唯一，HTML + A4 PDF），提交并推送 `origin/main`。
+
+### 第 31 轮空杯深度防漏走查（双盲全路由隔离、模块运行期守卫、全栈零品牌残留与无电轮胎深改 · `193 → 197` 图 · `120/120` UX→DDL · `23/23` UX E2E · `34/34` 单测）
+- [x] **R31-1 · 4 项真实高危架构/安全/脱敏缺口收口（`194`–`197`）**：
+  - **下游双盲隔离收口（`/trade` + P5）**：P7/P12 直访 `/trade` 时按 `mask_upstream_to_downstream` 自动渲染下游隔离采购视图（零 `原厂A/F/G`、零 `FOB`、零 `USD`，图 `195`）；P5 经销商服务台同步置顶总代唯一供货与结算方横幅；
+  - **模块运行期守卫（`MODULE_NOT_ENTITLED`）**：`/trade` 与 `/rebates` 接入 `tenant_module_entitlements` 运行期守卫，关闭对应模块时阻断访问并支持管理员一键启用恢复（图 `196`）；
+  - **原厂A 补件分支闭环**：覆盖 `/role/oem-factory` 的 `REQUEST_MORE_EVIDENCE` 退回补件流转与断言（图 `194`）；
+  - **移动端无电轮胎模式深度闭环**：切至轮胎模式时自动隐藏 GPS 围栏与换表控件，替换为 DOT 序列号 + 装车日历时钟 + 18/12/6 mm 花纹深度实测卡片，严格 `NO PRICING`（图 `197`）；
+  - **全栈零真实品牌名残留清洗 + E2E 自动化守卫**：清洗桌面端、3D 清单（保留 `.glb` 网格绑定 `patterns` 中的 `"ComAp_"`）、双语词典、角色工作台与移动端全部历史真实品牌名（`Kohler`/`Leroy-Somer`/`Nidec`/`ComAp`/`Kubota`/`久保田`/`斯坦福`/`Denso`/`PowerHaus`），并在 `scripts/ux-e2e-acceptance.mjs` 内置 `assertNoRealBrandLeaks` 自动门禁。
+- [x] **R31-2 · 全量零后门 UX E2E（23/23 PASS）、197/197 手册重编与推送**：验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 生产构建、`npm run test:ux-e2e`（23/23）、`npm run manual:check`（197/197 唯一 SHA256 截图、0 断链/0 孤儿）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。

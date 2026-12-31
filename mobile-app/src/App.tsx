@@ -82,6 +82,7 @@ const App: React.FC = () => {
   const [staleVersionStatus, setStaleVersionStatus] = React.useState<'STALE_CONFLICT_412' | 'REBASED_SYNCED'>('STALE_CONFLICT_412');
   const [mobileDockStatus, setMobileDockStatus] = React.useState<'DOCK_SCAN_PENDING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('DOCK_SCAN_PENDING');
   const [mobileProductLine, setMobileProductLine] = React.useState<'light_tower' | 'tire'>('light_tower');
+  const [tireTreadMm, setTireTreadMm] = React.useState<18 | 12 | 6>(18);
   const [photoRedactionEnabled, setPhotoRedactionEnabled] = React.useState(true);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
@@ -1214,6 +1215,8 @@ const App: React.FC = () => {
                 </div>
               </section>
 
+              {mobileProductLine !== 'tire' && (
+                <>
               <button
                 type="button"
                 data-testid="mobile-p6-geofence-btn"
@@ -1273,6 +1276,8 @@ const App: React.FC = () => {
                     NO PRICING · {isZh ? '移动端仅显示定位、围栏与授权状态，不出现任何金额' : 'mobile shows GPS, geofence & authorization only — zero monetary amounts'}
                   </p>
                 </div>
+              )}
+                </>
               )}
 
               <button
@@ -1395,6 +1400,8 @@ const App: React.FC = () => {
                 </div>
               )}
 
+              {mobileProductLine !== 'tire' && (
+                <>
               <button
                 type="button"
                 data-testid="mobile-p6-meter-replaced-btn"
@@ -1452,6 +1459,8 @@ const App: React.FC = () => {
                     NO PRICING · {isZh ? '移动端仅显示表计读数与结转计算，不出现任何金额' : 'mobile shows meter readings & carry-over math only — zero monetary amounts'}
                   </p>
                 </div>
+              )}
+                </>
               )}
 
               <button
@@ -1521,8 +1530,69 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Hour Meter & Photos */}
-              <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
+              {/* Hour Meter & Photos (Light Tower) vs Tire DOT & Tread Depth (Non-Powered Tire Mode) */}
+              {mobileProductLine === 'tire' ? (
+                <section
+                  data-testid="mobile-v6-tire-capture-card"
+                  className="space-y-3 rounded-[12px] border border-amber-signal/35 bg-paper p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+                      {isZh ? '无电轮胎 DOT 码与花纹深度采集' : 'Tire DOT Serial & Tread Depth Capture'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-signal">
+                      NO GPS · CALENDAR ONLY
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-hairline bg-well p-2.5 text-[11px]">
+                    <div>
+                      <div className="font-mono text-[9px] uppercase text-slate-muted">DOT SN</div>
+                      <div className="font-mono font-semibold text-ink">DOT-BF-24R-2026-0814</div>
+                    </div>
+                    <div>
+                      <div className="font-mono text-[9px] uppercase text-slate-muted">
+                        {isZh ? '装车日期 / 质保时钟' : 'Install Date / Clock'}
+                      </div>
+                      <div className="font-mono font-semibold text-ink">
+                        {isZh ? '2026-03-15 · 9.5/24 月' : '2026-03-15 · 9.5/24 MOS'}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-ink">
+                        {isZh ? '剩余花纹深度实测（mm）' : 'Measured Tread Depth (mm)'}
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-moss">
+                        {tireTreadMm >= 12
+                          ? isZh ? '在保 · 允许异常鼓包理赔' : 'IN-POLICY · BULGE ELIGIBLE'
+                          : isZh ? '接近磨损极限 · 需质保复核' : 'NEAR WEAR LIMIT · REVIEW'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([18, 12, 6] as const).map((mm) => (
+                        <button
+                          key={mm}
+                          type="button"
+                          data-testid={`mobile-tire-tread-${mm}mm`}
+                          onClick={() => setTireTreadMm(mm)}
+                          className={`rounded-[8px] border py-2 font-mono text-xs font-semibold transition-colors ${
+                            tireTreadMm === mm
+                              ? 'border-amber-signal bg-amber-tint text-amber-signal'
+                              : 'border-hairline bg-canvas text-slate-muted'
+                          }`}
+                        >
+                          {mm} mm
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-[10px] text-slate-muted">
+                    NO PRICING · {isZh ? '无电品类已自动隐藏 GPS 围栏与工时表项' : 'GPS geofence & hour-meter controls hidden for non-powered Tire mode'}
+                  </div>
+                </section>
+              ) : (
+                <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-slate-muted">
                     {isZh ? '工时表与现场证据' : 'Hour Meter & Evidence'}
@@ -1580,6 +1650,7 @@ const App: React.FC = () => {
                 </div>
               </section>
 
+              )}
               {/* Fault Component, Truck ItemIssuance & Voice Memo */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-center justify-between">

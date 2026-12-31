@@ -144,6 +144,15 @@ async function checkNoOverflow(page) {
   return Math.max(0, diff);
 }
 
+const FORBIDDEN_BRAND_REGEX = /久保田|ComAp|Leroy-Somer|Kohler|PowerHaus|Kubota|Suncor|斯坦福|Denso/i;
+async function assertNoRealBrandLeaks(page, label) {
+  const text = await page.evaluate(() => document.body.innerText || '');
+  const match = text.match(FORBIDDEN_BRAND_REGEX);
+  if (match) {
+    throw new Error(`[${label}] Rendered UI leaked real company/brand name: "${match[0]}"`);
+  }
+}
+
 async function checkNoPricing(page, label) {
   const text = await page.evaluate(() => document.body.innerText || '');
   const matches = text.match(/\$\s?\d[\d,]*(?:\.\d+)?/g);
@@ -439,6 +448,8 @@ async function main() {
 
     await runCheck('D08', 'P5 Dealer Service via Switcher — Claim Gate & Guardrails', async () => {
       await switchDesktopPersona(dPage, 'P5');
+      await dPage.getByTestId('p5-double-blind-supplier-banner').waitFor({ state: 'visible', timeout: 5000 });
+      await assertNoRealBrandLeaks(dPage, 'D08 P5 Dealer Service');
       await dPage.getByTestId('p5-new-claim-toggle').click();
       await dPage.getByTestId('p5-claim-mode-wholeunit').click();
       const submitBtn = dPage.getByTestId('p5-submit-claim-draft-btn');
@@ -889,6 +900,16 @@ async function main() {
       await dPage.getByTestId('oem-a-probe-blocked-alert').waitFor({ state: 'visible', timeout: 3000 });
       await saveManualShot(dPage, '192-v6-oem-a-unmasked-probe-403-blocked.png');
 
+      // Round 31: OEM Factory A requests more info (REQUEST_MORE_INFO branch)
+      await dPage.getByTestId('oem-a-request-info-btn').click();
+      await dPage.waitForTimeout(200);
+      const oemADecisionText = await dPage.getByTestId('oem-a-decision-status').innerText();
+      if (!/REQUEST_MORE_INFO|REQUEST_MORE_EVIDENCE|补充|补件|信息/.test(oemADecisionText)) {
+        throw new Error(`Expected REQUEST_MORE_EVIDENCE status on OEM Factory A, got: ${oemADecisionText}`);
+      }
+      await assertNoRealBrandLeaks(dPage, 'D15 OEM Factory A');
+      await saveManualShot(dPage, '194-v6-oem-a-request-more-info.png');
+
       await switchDesktopPersona(dPage, 'P8');
       await dPage.getByTestId('p8-double-blind-banner').waitFor({ state: 'visible', timeout: 5000 });
       await saveManualShot(dPage, '183-v6-oem-b-subrogation-double-blind.png');
@@ -935,8 +956,34 @@ async function main() {
       await dPage.getByTestId('trade-intake-assets-btn').click();
       await dPage.getByTestId('trade-intake-confirmed').waitFor({ state: 'visible', timeout: 3000 });
       await saveManualShot(dPage, '186-v6-trade-upstream-principal-flow.png');
+      await assertNoRealBrandLeaks(dPage, 'D17 Trade Principal View');
+
+      // Round 31: P7 Dealer accessing /trade directly must see Downstream Isolated View (zero OEM A / FOB / USD)
+      await switchDesktopPersona(dPage, 'P7');
+      await dPage.goto(`${DESKTOP_URL}trade`, { waitUntil: 'networkidle' });
+      await dPage.getByTestId('trade-dealer-isolated-view').waitFor({ state: 'visible', timeout: 5000 });
+      const p7TradeText = await dPage.getByTestId('trade-dealer-isolated-view').innerText();
+      if (/原厂A|原厂F|原厂G|FOB|USD/i.test(p7TradeText)) {
+        throw new Error(`P7 /trade isolated view leaked upstream factory/FOB/USD data: ${p7TradeText.slice(0, 200)}`);
+      }
+      await assertNoRealBrandLeaks(dPage, 'D17 P7 Trade Isolated View');
+      await saveManualShot(dPage, '195-v6-trade-p7-double-blind.png');
+
+      // Round 31: P1 toggles tradeUpstream module OFF -> runtime MODULE_NOT_ENTITLED guard + 1-click restore
+      await switchDesktopPersona(dPage, 'P1');
+      await dPage.goto(`${DESKTOP_URL}trade`, { waitUntil: 'networkidle' });
+      await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('toggle-module-config-btn').click();
+      await dPage.getByTestId('module-config-drawer').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('module-toggle-tradeUpstream').click();
+      await dPage.getByTestId('toggle-module-config-btn').click();
+      await dPage.getByTestId('module-disabled-guard').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '196-v6-module-not-entitled-guard.png');
+      await dPage.getByTestId('enable-module-btn').click();
+      await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 3000 });
+
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'Phase D RFQ FX margin gate, CUSTOMS_HOLD block & ocean->SN mint verified (186, 193)', overflowPx };
+      return { details: 'Phase D RFQ FX margin gate, CUSTOMS_HOLD block, P7 double-blind /trade isolation, & MODULE_NOT_ENTITLED guard verified (186, 193, 195, 196)', overflowPx };
     });
 
     await runCheck('D18', 'V6.0 `/warranty` Upstream Proxy Redaction Gate (HTTP 422 Block & EXIF_STRIPPED Submit)', async () => {
@@ -1395,7 +1442,19 @@ async function main() {
       }
       const overflowPx = await checkNoOverflow(mPage);
       await saveManualShot(mPage, '187-v6-mobile-photo-redaction-and-tire-mode.png');
-      return { details: 'Mobile V6.0 Tire non-powered mode + OEM photo redaction strip verified with strict NO PRICING (187)', overflowPx };
+
+      // Round 31: Verify non-powered Tire mode hides GPS geofence/meter controls and renders DOT + Tread Depth capture
+      await mPage.getByTestId('mobile-v6-tire-capture-card').waitFor({ state: 'visible', timeout: 3000 });
+      const geofenceCount = await mPage.getByTestId('mobile-p6-geofence-btn').count();
+      if (geofenceCount !== 0) {
+        throw new Error(`Mobile Tire mode must hide GPS geofence button, found count=${geofenceCount}`);
+      }
+      await mPage.getByTestId('mobile-tire-tread-12mm').tap();
+      await mPage.waitForTimeout(150);
+      await checkNoPricing(mPage, 'Mobile V6.0 Tire DOT Capture');
+      await assertNoRealBrandLeaks(mPage, 'M05 Mobile Tire Capture');
+      await saveManualShot(mPage, '197-mobile-v6-tire-dot-tread-capture.png');
+      return { details: 'Mobile V6.0 Tire DOT/tread capture (GPS hidden), OEM redaction & strict NO PRICING verified (187, 197)', overflowPx };
     });
 
     await mCtx.close();

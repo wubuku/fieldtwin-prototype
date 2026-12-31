@@ -221,7 +221,7 @@ export const TWIN_HOTSPOTS: readonly TwinHotspot[] = [
       'Covered directly under OEM B Canada 36-month / 3,000-hour pass-through engine warranty. FieldTwin auto-generates OEM subrogation packet without hitting dealer margin.',
     metricLabel: 'Pass-Through Coverage',
     metricValue: '36 Mo / 3,000 Hr',
-    ruleRef: 'rule://warranty/oem-passthrough/kubota-ca',
+    ruleRef: 'rule://warranty/oem-passthrough/oem-b-ca',
     routeTo: '/warranty?scenario=engine',
     ctaLabel: 'Inspect OEM Routing',
   },
@@ -536,7 +536,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
     pinY: 50,
     partTitle: 'BlueForce 4LTHB7+ OEM D Control & 10kW Load Bank',
     partNumber: 'BF-4LTHB7P-ASM07 / ASM06',
-    faultCode: 'COMAP-CAN-07 (Contactor Weld & Controller Alarm)',
+    faultCode: 'OEMD-CAN-07 (Contactor Weld & Controller Alarm)',
     verdictTone: 'moss',
     verdictLabel: 'LIVE 3D BOM MATCHED · SPLIT PAYOUT',
     verdictSummary:
@@ -598,7 +598,7 @@ export const WARRANTY_SCENARIOS: Record<'starter' | 'engine' | 'filter' | 'heate
       {
         ruleId: 'CHK-03',
         label: 'Live Three.js 3D Mesh → ProductContent / ProductAssoc',
-        detail: 'Clicked #07 (Canopy_Left_/ComAp_) & #06 (LoadBank_) matched ProductContent → DataResource (PG BYTEA)',
+        detail: 'Clicked #07 (Canopy_Left_/OEMD_) & #06 (LoadBank_) matched ProductContent → DataResource (PG BYTEA)',
         passed: true,
       },
       {

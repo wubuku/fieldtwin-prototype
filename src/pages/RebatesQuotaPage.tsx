@@ -15,6 +15,8 @@ import {
   CalendarRange,
   Building2,
   Handshake,
+  Lock,
+  ArrowRight,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -44,7 +46,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
-  const { tenant, maskingPolicy, setTenantId } = useTenantModule();
+  const { tenant, modules, toggleModule, maskingPolicy, setTenantId } = useTenantModule();
   const isZh = locale === 'zh';
   const backLabel =
     persona.id === 'p1'
@@ -93,6 +95,49 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     houseAccountExcludedFromRebate,
     quotaPctBeforeHouseAccount,
   } = useRebateSimulator();
+
+  if (!modules.rebateQuota) {
+    return (
+      <div data-testid="module-disabled-guard" className="mx-auto max-w-2xl py-10">
+        <Card className="border-amber-signal/40 p-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-amber-tint text-amber-signal">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div className="space-y-2">
+              <Badge tone="amber">MODULE_NOT_ENTITLED · rebateQuota = false</Badge>
+              <h1 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? `返利与配额模块未在租户「${tenant.nameZh}」中启用`
+                  : `Rebates & Quota Module Is Disabled for "${tenant.nameEn}"`}
+              </h1>
+              <p className="text-xs leading-relaxed text-slate-muted">
+                {isZh
+                  ? '运行时模块守卫已拦截访问（tenant_module_entitlements.enabled = false）。当前租户按品类/套餐未开启阶梯返利与独家配额模块。'
+                  : 'Runtime module guard blocked access (tenant_module_entitlements.enabled = false). This tenant does not have the Rebates & Quota extension enabled.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  data-testid="enable-module-btn"
+                  onClick={() => toggleModule('rebateQuota')}
+                >
+                  {isZh ? '一键启用返利配额模块 (rebateQuota)' : 'Enable Rebates & Quota Module'}
+                </Button>
+                <Link to="/telemetry">
+                  <Button size="sm" variant="secondary">
+                    {isZh ? '返回 GPS 与设备台账' : 'Back to GPS & Registry'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className={className ?? 'space-y-6'}>

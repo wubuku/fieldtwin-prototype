@@ -185,18 +185,18 @@
     {
       "callout_code": "04",
       "product_code": "BF-4LTHB7P-ASM04",
-      "title": "Kohler 柴油发动机总成",
-      "title_en": "Kohler Diesel Engine Assembly",
+      "title": "原厂B 柴油发动机总成",
+      "title_en": "OEM B Diesel Engine Assembly",
       "sub": "KDI1903TCR/G18C · 37 kW · 寒区预热包",
       "quantity": 1,
       "uom_code": "EA",
-      "pass_through_oem_name": "Kohler",
+      "pass_through_oem_name": "OEM B",
       "srt_hours": 4.5,
       "specs_json": {
-        "model": "Kohler KDI1903TCR/G18C (1861 cc)",
+        "model": "OEM B KDI1903TCR/G18C (1861 cc)",
         "material": "铸铁缸体 / 高压共轨直喷 / 涡轮增压",
         "spec": "额定 37 kW @1800 rpm，水冷三缸，配寒区水套加热器、电子燃油泵及双级空滤",
-        "chips": ["37 kW", "Kohler 穿透质保", "寒区预热"]
+        "chips": ["37 kW", "原厂B 穿透质保", "寒区预热"]
       },
       "mesh_binding_json": {
         "match_mode": "PREFIX",
@@ -205,7 +205,7 @@
         "guide_mesh": "Guide_04"
       },
       "sub_parts": [
-        { "product_code": "LT-PWR-001", "name": "Kohler KDI1903TCR/G18C 发动机", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-PWR-001", "name": "原厂B KDI1903TCR/G18C 发动机", "qty": 1, "uom": "EA" },
         { "product_code": "LT-PWR-004", "name": "寒区缸体水套预热器 (120V)", "qty": 1, "uom": "EA" },
         { "product_code": "LT-PWR-005", "name": "高静音工业消音器与隔热包", "qty": 1, "uom": "SET" }
       ]
@@ -213,18 +213,18 @@
     {
       "callout_code": "05",
       "product_code": "BF-4LTHB7P-ASM05",
-      "title": "Leroy-Somer 无刷发电机",
-      "title_en": "Leroy-Somer Brushless Alternator",
+      "title": "原厂C 无刷发电机",
+      "title_en": "OEM C Brushless Alternator",
       "sub": "TAL A42 A-S JM 1/4 · 23 kW · H 级绝缘",
       "quantity": 1,
       "uom_code": "EA",
-      "pass_through_oem_name": "Nidec Leroy-Somer",
+      "pass_through_oem_name": "OEM C",
       "srt_hours": 3.0,
       "specs_json": {
-        "model": "Nidec Leroy-Somer TAL A42 A-S JM 1/4",
+        "model": "OEM C TAL A42 A-S JM 1/4",
         "material": "无刷四极铜绕组 / H 级绝缘 / IP23 防护",
         "spec": "单相 120/240V 60Hz，23 kW @1800 rpm，自带 AVR 自动稳压与防冷凝加热带",
-        "chips": ["23 kW 铜绕组", "Leroy-Somer 穿透", "AVR 稳压"]
+        "chips": ["23 kW 铜绕组", "原厂C 穿透", "AVR 稳压"]
       },
       "mesh_binding_json": {
         "match_mode": "PREFIX",
@@ -233,7 +233,7 @@
         "guide_mesh": "Guide_05"
       },
       "sub_parts": [
-        { "product_code": "LT-PWR-002", "name": "Leroy-Somer TAL A42 发电机头", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-PWR-002", "name": "原厂C TAL A42 发电机头", "qty": 1, "uom": "EA" },
         { "product_code": "LT-PWR-003", "name": "R120/R150 AVR 自动稳压模块", "qty": 1, "uom": "EA" }
       ]
     },
@@ -267,18 +267,18 @@
     {
       "callout_code": "07",
       "product_code": "BF-4LTHB7P-ASM07",
-      "title": "左侧机罩与 ComAp 控制柜",
-      "title_en": "Left Canopy & ComAp Control Cabinet",
+      "title": "左侧机罩与 原厂D 控制柜",
+      "title_en": "Left Canopy & OEM D Control Cabinet",
       "sub": "IL4-AMF25 + 4G/GPS · IP44 插座 · 百叶窗",
       "quantity": 1,
       "uom_code": "SET",
-      "pass_through_oem_name": "ComAp",
+      "pass_through_oem_name": "OEM D",
       "srt_hours": 1.5,
       "specs_json": {
-        "model": "ComAp InteliLite4 AMF25 + CM2-4G-GPS",
+        "model": "OEM D InteliLite4 AMF25 + CM2-4G-GPS",
         "material": "防尘防水控制箱 + 亚克力观察窗 + 防雨百叶",
         "spec": "远程 4G/GPS 监控与自动启停，集成 13 kW 辅助输出插座、GFCI 漏保与主断路器",
-        "chips": ["ComAp 穿透", "4G / GPS", "13 kW 辅助输出"]
+        "chips": ["原厂D 穿透", "4G / GPS", "13 kW 辅助输出"]
       },
       "mesh_binding_json": {
         "match_mode": "PREFIX",
@@ -287,7 +287,7 @@
         "guide_mesh": "Guide_07"
       },
       "sub_parts": [
-        { "product_code": "LT-CTL-001", "name": "ComAp IL4-AMF25 主控制器", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-CTL-001", "name": "原厂D IL4-AMF25 主控制器", "qty": 1, "uom": "EA" },
         { "product_code": "LT-CTL-002", "name": "CM2-4G-GPS 远程遥测通信模块", "qty": 1, "uom": "EA" },
         { "product_code": "LT-CTL-004", "name": "120/240V IP44 辅助插座面板", "qty": 1, "uom": "SET" }
       ]

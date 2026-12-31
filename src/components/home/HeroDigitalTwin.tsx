@@ -50,17 +50,17 @@ const BF_FEATURED_OVERLAYS: Readonly<Record<string, FeaturedClaimOverlay>> = {
     ruleRef: 'rule://warranty/srts/bf-4lthb7p-asm07',
   },
   '#04': {
-    badgeZh: 'Kohler 原厂穿透',
-    badgeEn: 'KOHLER PASS-THROUGH',
+    badgeZh: '原厂B 原厂穿透',
+    badgeEn: 'OEM B PASS-THROUGH',
     tone: 'amber',
     summaryZh:
-      '37 kW 柴油动力总成直属 Kohler 原厂穿透质保，支持通过 products.pass_through_oem_party_id 自动生成追偿证据包，保护主机厂与经销商利润。',
+      '37 kW 柴油动力总成直属 原厂B 原厂穿透质保，支持通过 products.pass_through_oem_party_id 自动生成追偿证据包，保护主机厂与经销商利润。',
     summaryEn:
-      '37 kW diesel powertrain covered under Kohler pass-through warranty. Auto-routes subrogation packets via products.pass_through_oem_party_id without hitting distributor reserve.',
+      '37 kW diesel powertrain covered under OEM B pass-through warranty. Auto-routes subrogation packets via products.pass_through_oem_party_id without hitting distributor reserve.',
     metricLabelZh: '标准工时基线 (SRT)',
     metricLabelEn: 'Standard Repair Time (SRT)',
     metricValue: '4.5 HRS',
-    ruleRef: 'rule://warranty/oem-passthrough/kohler',
+    ruleRef: 'rule://warranty/oem-passthrough/oem-b',
   },
   '#01': {
     badgeZh: '210,000 lm · 在保',

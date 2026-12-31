@@ -24,6 +24,14 @@ import {
   type WarrantyLineInput,
 } from '@/domain/rule-engine';
 
+function formatPassThroughOemLabel(oem: string, isZh: boolean): string {
+  const lower = oem.toLowerCase();
+  if (lower.includes('kubota') || lower.includes('kohler')) return isZh ? '原厂B' : 'OEM B';
+  if (lower.includes('stamford') || lower.includes('leroy') || lower.includes('nidec')) return isZh ? '原厂C' : 'OEM C';
+  if (lower.includes('comap')) return isZh ? '原厂D' : 'OEM D';
+  return oem;
+}
+
 function parseLeadingQty(qtyLabel: string, fallback = 1): number {
   const match = qtyLabel.match(/[\d.]+/);
   return match ? Number.parseFloat(match[0]) : fallback;
@@ -182,7 +190,7 @@ const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: st
   },
   'lighttower_3d:CHK-03': {
     label: '实时 Three.js 3D 网格 → ProductContent / ProductAssoc 绑定',
-    detail: '点选 #07 (Canopy_Left_/ComAp_) 与 #06 (LoadBank_) 已命中 ProductContent → DataResource (PG BYTEA)',
+    detail: '点选 #07 (Canopy_Left_/OEMD_) 与 #06 (LoadBank_) 已命中 ProductContent → DataResource (PG BYTEA)',
   },
   'lighttower_3d:CHK-04': {
     label: '混合原厂拆单路由（主机厂直保 + 原厂D 穿透）',
@@ -963,7 +971,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             )}
             {(scenario.id === 'engine' || scenario.id === 'lighttower_3d') && (
               <span className="rounded-[4px] border border-hairline bg-paper px-1.5 py-0.5 text-ink dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-                P8 · {scenario.id === 'engine' ? 'Kubota' : 'ComAp'} (SUBROGATION_CONTACT)
+                P8 · {scenario.id === 'engine' ? (isZh ? '原厂B' : 'OEM B') : (isZh ? '原厂D' : 'OEM D')} (SUBROGATION_CONTACT)
               </span>
             )}
           </div>
@@ -1149,7 +1157,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                         <div className="mt-0.5 font-mono text-[10px] text-slate-muted">
                           {line.code} · {displayNote}
                           {engineLine?.pass_through_oem
-                            ? ` [${engineLine.pass_through_oem}${
+                            ? ` [${formatPassThroughOemLabel(engineLine.pass_through_oem, isZh)}${
                                 engineLine.pass_through_routing_action
                                   ? ` · ${engineLine.pass_through_routing_action}`
                                   : ''

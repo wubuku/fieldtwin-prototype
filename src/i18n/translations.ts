@@ -438,7 +438,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       },
       lighttower_3d: {
         partTitle: 'BlueForce 4LTHB7+ OEM D Control & 10kW Load Bank',
-        faultCode: 'COMAP-CAN-07 (Contactor Weld & Controller Alarm)',
+        faultCode: 'OEMD-CAN-07 (Contactor Weld & Controller Alarm)',
         verdictLabel: 'LIVE 3D BOM MATCHED · SPLIT PAYOUT',
         verdictSummary:
           '1 Year / 1,500 Hours dual clocks passed (6.2m / 486h). Load Bank Contactor (#06) and 1.5h SRT labor approved at $427.50 CAD; OEM D IL4-AMF25 controller (#07) auto-routed to OEM D pass-through subrogation.',
@@ -504,7 +504,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       faultLocalization: '3D BOM 故障部件定位',
       tabLightTower3D: 'BF-4LTHB7P (实时 3D)',
       tabStarter: '起动马达',
-      tabEngine: '久保田 OEM 发动机',
+      tabEngine: '原厂B 配套发动机',
       tabFilter: '空气滤芯',
       tabHeaterL0: 'LH-750K (无BOM/无3D)',
       calendarClock: '日历质保时钟',
@@ -564,10 +564,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         ctaLabel: '进入理赔工作台',
       },
       engine: {
-        label: '久保田 V3800 Tier-4F 发动机',
+        label: '原厂B V3800 Tier-4F 发动机',
         badgeText: 'OEM 穿透转嫁',
         summary:
-          '直属久保田加拿大 36 个月 / 3,000 小时原厂穿透质保。FieldTwin 自动打包代位追偿材料直发 OEM 门户，不消耗经销商质保准备金。',
+          '直属原厂B 加拿大 36 个月 / 3,000 小时原厂穿透质保。FieldTwin 自动打包代位追偿材料直发配套厂门户，不消耗经销商质保准备金。',
         metricLabel: '原厂穿透保修期',
         ctaLabel: '查看 OEM 转嫁路由',
       },
@@ -580,7 +580,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         ctaLabel: '核验现场实拍证据',
       },
       alternator: {
-        label: '斯坦福无刷交流发电机头',
+        label: '原厂C 无刷交流发电机头',
         badgeText: '工况正常 · 在保',
         summary:
           '480/277V 三相主用发电机组热工况正常，整机货值已自动计入 经销商A FY26 阶梯经销协议合格采购池。',
@@ -655,7 +655,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       },
       'q-3': {
         tag: 'OEM 穿透追偿',
-        title: '久保田 V3800 高压共轨油轨 — 原厂质保转嫁路由',
+        title: '原厂B V3800 高压共轨油轨 — 原厂质保转嫁路由',
         location: '麦克默里堡设备站场 · 累计 1,842.4 小时',
         timestamp: '2 小时前',
         ctaLabel: '查看路由',
@@ -691,13 +691,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         settledMessage: '贷项凭证 CM-2026-4418 已签发并同步至 经销商A ERP 台账。',
       },
       engine: {
-        partTitle: '久保田 V3800 高压共轨油轨',
+        partTitle: '原厂B V3800 高压共轨油轨',
         faultCode: 'SPN-157 FMI-18（油轨压力偏低）',
         verdictLabel: 'OEM 穿透转嫁（不扣经销储备金）',
         verdictSummary:
           '该部件属于核心外购件原厂（原厂B Canada）穿透质保范围。经销商准备金支出 $0.00，FieldTwin 自动打包证据链直推对应外购件原厂质保门户完成代位追偿。',
         overrideReason: '',
-        actionLabel: '发送久保田 OEM 追偿包',
+        actionLabel: '发送原厂B 追偿包',
         settledMessage: '代位追偿数据包 SUB-KB-9921 已发送至 原厂B Canada 质保门户。',
       },
       filter: {
@@ -723,7 +723,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       },
       lighttower_3d: {
         partTitle: 'BlueForce 4LTHB7+ 原厂D 控制柜与 10kW 假负载',
-        faultCode: 'COMAP-CAN-07（接触器粘连与主控通信告警）',
+        faultCode: 'OEMD-CAN-07（接触器粘连与主控通信告警）',
         verdictLabel: '实时 3D BOM 命中 · 混合拆单核定',
         verdictSummary:
           '1 年 / 1,500 小时双维质保时钟全部通过（6.2 月 / 486 小时）。假负载接触器（#06）与 1.5h SRT 工时核准赔付 $427.50 CAD；原厂D IL4-AMF25 主控模块（#07）自动拆分路由 原厂D 原厂穿透追偿。',

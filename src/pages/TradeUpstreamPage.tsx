@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/i18n/LocaleContext';
+import { usePersona } from '@/context/PersonaContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
 import { cn } from '@/lib/utils';
 
@@ -61,7 +62,8 @@ const SUPPLIER_CATALOG = [
 export const TradeUpstreamPage: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
-  const { tenant } = useTenantModule();
+  const { persona } = usePersona();
+  const { tenant, modules, toggleModule, maskingPolicy } = useTenantModule();
 
   const [activeTab, setActiveTab] = React.useState<TradeTab>('catalog');
   const [rfqConverted, setRfqConverted] = React.useState(false);
@@ -69,6 +71,243 @@ export const TradeUpstreamPage: React.FC = () => {
   const [milestoneStep, setMilestoneStep] = React.useState<number>(2); // 1=Deposit, 2=Production, 3=Pre-Ship, 4=Customs
   const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
+
+  if (!modules.tradeUpstream) {
+    return (
+      <div data-testid="module-disabled-guard" className="mx-auto max-w-2xl py-10">
+        <Card className="border-amber-signal/40 p-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-amber-tint text-amber-signal">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div className="space-y-2">
+              <Badge tone="amber">MODULE_NOT_ENTITLED · tradeUpstream = false</Badge>
+              <h1 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? `双向贸易前半段模块未在租户「${tenant.nameZh}」中启用`
+                  : `Two-Way Trade Module Is Disabled for "${tenant.nameEn}"`}
+              </h1>
+              <p className="text-xs leading-relaxed text-slate-muted">
+                {isZh
+                  ? '运行时模块守卫已拦截访问（tenant_module_entitlements.enabled = false）。当前租户按品类/套餐关闭了上游采购与海运贸易前半段，仅运行核心台账、GPS 监控与质保理赔。'
+                  : 'Runtime module guard blocked access (tenant_module_entitlements.enabled = false). This tenant runs core Registry, GPS Telemetry, and Warranty without the Phase D Trade extension.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  data-testid="enable-module-btn"
+                  onClick={() => toggleModule('tradeUpstream')}
+                >
+                  {isZh ? '一键启用双向贸易模块 (tradeUpstream)' : 'Enable Two-Way Trade Module'}
+                </Button>
+                <Link to="/telemetry">
+                  <Button size="sm" variant="secondary">
+                    {isZh ? '返回 GPS 与设备台账' : 'Back to GPS & Registry'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const isDownstreamIsolated =
+    (persona.id === 'p7' || persona.id === 'p12') && maskingPolicy.maskUpstreamToDownstream;
+
+  if (isDownstreamIsolated) {
+    const dealerMilestones = [
+      {
+        step: 1,
+        labelZh: '30% 订货定金已确认（SO-2026-CA-088）',
+        labelEn: '30% Order Deposit Confirmed (SO-2026-CA-088)',
+        amount: '$85,500 CAD',
+      },
+      {
+        step: 2,
+        labelZh: `${tenant.nameZh} 备货与出库前质检`,
+        labelEn: `${tenant.nameEn} Allocation & Pre-Delivery QC`,
+        amount: 'QC PASS',
+      },
+      {
+        step: 3,
+        labelZh: '50% 发运前进度款（北美仓发运通知）',
+        labelEn: '50% Pre-Dispatch Milestone (NA Warehouse Dispatch)',
+        amount: '$142,500 CAD',
+      },
+      {
+        step: 4,
+        labelZh: '20% DDP 阿尔伯塔到货签收与 SN 移交',
+        labelEn: '20% DDP Alberta Delivery & SN Handover',
+        amount: '$57,000 CAD',
+      },
+    ];
+
+    return (
+      <div data-testid="trade-dealer-isolated-view">
+        <PageHeader
+          eyebrow={
+            isZh
+              ? `经销商下游采购门户 · 双盲代理隔离生效 · 唯一供货方：${tenant.nameZh}`
+              : `Downstream Dealer Trade Portal · Double-Blind Active · Sole Supplier: ${tenant.nameEn}`
+          }
+          title={
+            isZh
+              ? `${tenant.nameZh} 经销采购与发运门户（${persona.code}）`
+              : `${tenant.nameEn} Dealer Procurement & Delivery Portal (${persona.code})`
+          }
+          description={
+            isZh
+              ? `您当前以「${persona.roleZh}」视角访问。系统已按双盲隔离策略（mask_upstream_to_downstream = true）隐藏全部上游制造工厂与出厂成本，仅展示「${tenant.nameZh}」供货目录与 CAD 经销报价。`
+              : `Viewing as "${persona.roleEn}". Double-blind isolation (mask_upstream_to_downstream = true) hides all upstream factories and factory costs, showing only "${tenant.nameEn}" SKUs and CAD dealer quotes.`
+          }
+          actions={
+            <Badge tone="moss">
+              <Lock className="h-3 w-3" />
+              {isZh ? `唯一供货方：${tenant.nameZh}` : `Sole Supplier: ${tenant.nameEn}`}
+            </Badge>
+          }
+        />
+
+        <div className="mb-4 flex items-center gap-2 rounded-[8px] border border-emerald-600/35 bg-emerald-600/10 px-4 py-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>
+            {isZh
+              ? `双盲代理隔离生效 · 上游制造工厂与出厂底价已屏蔽 · 当前唯一供货方：${tenant.nameZh}`
+              : `Double-Blind Agency Isolation Active · Upstream factories & factory costs masked · Sole Supplier: ${tenant.nameEn}`}
+          </span>
+        </div>
+
+        <div className="mb-5 flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'catalog', icon: Package, zh: '1. 供货产品目录', en: '1. Supplier Catalog' },
+              { id: 'rfq', icon: FileText, zh: '2. 我的询价与报价', en: '2. My RFQ & Quote' },
+              { id: 'orders', icon: DollarSign, zh: '3. 经销订单与付款节点', en: '3. Dealer Order Milestones' },
+              { id: 'logistics', icon: Ship, zh: '4. DDP 到货预告与 SN 移交', en: '4. DDP Delivery & SN Handover' },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={`trade-tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'inline-flex items-center gap-2 rounded-[6px] border px-3.5 py-2 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-ink bg-ink text-white dark:border-amber-signal dark:bg-amber-signal'
+                    : 'border-hairline bg-white text-ink hover:bg-paper dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {isZh ? tab.zh : tab.en}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === 'catalog' && (
+          <Card data-testid="trade-panel-catalog">
+            <CardHeader className="pb-3">
+              <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                {isZh ? `${tenant.nameZh} 授权供货目录（CAD 经销价）` : `${tenant.nameEn} Authorized Dealer Catalog (CAD)`}
+              </h2>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-hairline font-mono text-[10px] uppercase text-slate-muted dark:border-zinc-800">
+                    <th className="py-2 pr-3">SKU</th>
+                    <th className="py-2 pr-3">{isZh ? '产品名称' : 'Product'}</th>
+                    <th className="py-2 pr-3">{isZh ? '供货主体' : 'Supplier'}</th>
+                    <th className="py-2 pr-3">{isZh ? '经销报价 (CAD)' : 'Dealer Quote (CAD)'}</th>
+                    <th className="py-2">{isZh ? '预计交期' : 'Lead Time'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline dark:divide-zinc-800">
+                  {SUPPLIER_CATALOG.map((item) => (
+                    <tr key={item.sku}>
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">{item.sku}</td>
+                      <td className="py-2.5 pr-3 font-medium text-ink dark:text-zinc-200">{isZh ? item.nameZh : item.nameEn}</td>
+                      <td className="py-2.5 pr-3 text-slate-muted">{isZh ? tenant.nameZh : tenant.nameEn}</td>
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">{item.dealerQuoteCad}</td>
+                      <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        )}
+
+        {activeTab === 'rfq' && (
+          <Card data-testid="trade-panel-rfq" className="p-5">
+            <Badge tone="neutral">{isZh ? '我的询价单 · RFQ-CA-2026-019' : 'My RFQ · RFQ-CA-2026-019'}</Badge>
+            <h3 className="mt-2 font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {isZh ? `经销商A → 向 ${tenant.nameZh} 询价 10 台 LT20-LED 照明灯塔` : `Dealer A → Requests 10× LT20-LED from ${tenant.nameEn}`}
+            </h3>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? `报价由 ${tenant.nameZh} 统一出具，含北美清关与 DDP 阿尔伯塔交付条款。`
+                : `Quoted directly by ${tenant.nameEn} under DDP Alberta delivery terms.`}
+            </p>
+            <div className="mt-3 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              {isZh ? '经销报价：10 台 × $28,500 = $285,000 CAD (DDP 阿尔伯塔)' : 'Dealer Quote: 10 × $28,500 = $285,000 CAD (DDP Alberta)'}
+            </div>
+          </Card>
+        )}
+
+        {activeTab === 'orders' && (
+          <Card data-testid="trade-panel-orders" className="p-5">
+            <h2 className="mb-3 font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {isZh ? `经销采购单：SO-2026-CA-088（供货方：${tenant.nameZh}）` : `Dealer Order: SO-2026-CA-088 (Supplier: ${tenant.nameEn})`}
+            </h2>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+              {dealerMilestones.map((m) => (
+                <div
+                  key={m.step}
+                  className={cn(
+                    'rounded-[8px] border p-3.5',
+                    m.step <= 2
+                      ? 'border-emerald-600/40 bg-emerald-600/5'
+                      : 'border-hairline bg-paper dark:border-zinc-800 dark:bg-zinc-950',
+                  )}
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px]">
+                    <span className="text-slate-muted">STEP 0{m.step}</span>
+                    <Badge tone={m.step <= 2 ? 'moss' : 'neutral'}>
+                      {m.step <= 2 ? (isZh ? '已完成' : 'DONE') : isZh ? '待触发' : 'PENDING'}
+                    </Badge>
+                  </div>
+                  <div className="mt-2 text-xs font-semibold text-ink dark:text-zinc-100">{isZh ? m.labelZh : m.labelEn}</div>
+                  <div className="mt-1 font-mono text-xs text-teal-deep dark:text-teal-300">{m.amount}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {activeTab === 'logistics' && (
+          <Card data-testid="trade-panel-logistics" className="p-5">
+            <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {isZh ? 'DDP 阿尔伯塔交付预告 · 序列号台账预分配' : 'DDP Alberta Delivery ETA · Serial Pre-Allocation'}
+            </h2>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? `预计 2027-01-18 抵达阿尔伯塔交车大院；签收后自动将 BF-LT20-2026-9001 ~ BF-LT20-2026-9010 移交至您的在管设备台账。`
+                : `Estimated Alberta yard arrival: 2027-01-18. Upon handover, BF-LT20-2026-9001..9010 will appear in your Dealer Asset Registry.`}
+            </p>
+          </Card>
+        )}
+      </div>
+    );
+  }
 
   const milestones = [
     {

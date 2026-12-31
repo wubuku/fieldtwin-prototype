@@ -8,6 +8,8 @@ import {
   FileWarning,
   Gauge,
   ArrowRight,
+  PackageCheck,
+  Ship,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -24,6 +26,10 @@ export const OemFactoryPortalPage: React.FC = () => {
     'PENDING_OEM_REVIEW' | 'OEM_ACK_ACCEPTED' | 'REQUEST_MORE_EVIDENCE'
   >('PENDING_OEM_REVIEW');
   const [unmaskedProbeBlocked, setUnmaskedProbeBlocked] = React.useState(false);
+  const [poStage, setPoStage] = React.useState<
+    'PO_RECEIVED' | 'IN_PRODUCTION' | 'PRE_SHIP_QC_PASSED' | 'READY_TO_SHIP'
+  >('PO_RECEIVED');
+  const [tradeProbeBlocked, setTradeProbeBlocked] = React.useState(false);
 
   const masked = maskingPolicy.maskDownstreamToUpstream;
 
@@ -37,8 +43,8 @@ export const OemFactoryPortalPage: React.FC = () => {
         }
         title={
           isZh
-            ? `原厂A 质保受理台（${masked ? '总代双盲隔离生效' : '直营透明模式'}）`
-            : `OEM Factory A Warranty Desk (${masked ? 'Double-Blind Active' : 'Direct Mode'})`
+            ? `原厂A 质保与订单协同台（${masked ? '总代双盲隔离生效' : '直营透明模式'}）`
+            : `OEM Factory A Warranty & PO Desk (${masked ? 'Double-Blind Active' : 'Direct Mode'})`
         }
         description={
           isZh
@@ -128,7 +134,7 @@ export const OemFactoryPortalPage: React.FC = () => {
       </div>
 
       {/* Proxy Warranty Claim Card Submitted in BlueForce's Name */}
-      <Card data-testid="oem-a-proxy-claim-card">
+      <Card data-testid="oem-a-proxy-claim-card" className="mb-5">
         <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2 pb-3">
           <div>
             <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
@@ -217,6 +223,131 @@ export const OemFactoryPortalPage: React.FC = () => {
                   : `HTTP 403 AGENCY_ISOLATION_DENIED: Blocked OEM Factory A attempt to access raw EXIF GPS & real dealer contacts; immutable security audit logged (policy=${tenant.code}/UPSTREAM_OEM).`}
               </span>
               <Badge tone="crimson">403 · AUDIT LOGGED</Badge>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Phase D Upstream Factory Trade PO Confirmation & Pre-Ship QC Card */}
+      <Card data-testid="oem-a-trade-po-card">
+        <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2 pb-3">
+          <div>
+            <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? `Phase D 上游采购订单履约与装运前检验 #PO-2026-BF-0088（买方：${tenant.nameZh}）`
+                : `Phase D Upstream PO Fulfillment & Pre-Ship QC #PO-2026-BF-0088 (Buyer: ${tenant.nameEn})`}
+            </h2>
+            <p className="text-[11px] text-slate-muted">
+              {isZh
+                ? '基于 trade_orders × order_payment_milestones × ocean_shipments：原厂仅可见与总代的采购订单与出厂质检节点，下游背靠背销售单与经销商转售价完全物理隔离。'
+                : 'Backed by trade_orders × order_payment_milestones × ocean_shipments: factory sees only its principal PO & QC milestones; downstream dealer SO & resale pricing are strictly isolated.'}
+            </p>
+          </div>
+          <Badge
+            data-testid="oem-a-po-stage-badge"
+            tone={
+              poStage === 'READY_TO_SHIP'
+                ? 'moss'
+                : poStage === 'PRE_SHIP_QC_PASSED'
+                  ? 'amber'
+                  : 'neutral'
+            }
+          >
+            {poStage}
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          <div className="mb-4 grid grid-cols-1 gap-3 rounded-[8px] border border-hairline bg-paper p-3.5 text-xs md:grid-cols-3 dark:border-zinc-800 dark:bg-zinc-950">
+            <div>
+              <div className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '采购标的与条款（trade_orders）' : 'PO Scope & Terms (trade_orders)'}
+              </div>
+              <div className="mt-1 font-semibold text-ink dark:text-zinc-100">
+                {isZh ? 'LT20-LED 移动照明灯塔 × 24 台' : 'LT20-LED Mobile Light Tower × 24 Units'}
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-slate-muted">
+                FOB Qingdao · USD 288,000.00
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '付款里程碑（order_payment_milestones）' : 'Milestones (order_payment_milestones)'}
+              </div>
+              <div className="mt-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                {isZh ? '30% 定金已到账（PAID）' : '30% Deposit Settled (PAID)'}
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-slate-muted">
+                {isZh ? '70% 见提单副本待结算（PENDING）' : '70% Against B/L Copy (PENDING)'}
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? '装运与铭牌批次（ocean_shipments）' : 'Shipment & SN Batch (ocean_shipments)'}
+              </div>
+              <div className="mt-1 font-semibold text-ink dark:text-zinc-100">
+                BF-LT20-2026-50001 .. 50024
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-slate-muted">
+                {poStage === 'READY_TO_SHIP'
+                  ? isZh
+                    ? '已锁柜 BOOKED · COSU6419283 · 待出运'
+                    : 'Container BOOKED · COSU6419283 · Ready'
+                  : isZh
+                    ? '装运前检验合格后分配集装箱并回写港口舱单'
+                    : 'Container assigned upon Pre-Ship QC pass'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              size="sm"
+              variant={poStage === 'IN_PRODUCTION' ? 'primary' : 'secondary'}
+              data-testid="oem-a-po-start-prod-btn"
+              onClick={() => setPoStage('IN_PRODUCTION')}
+            >
+              {isZh ? '1. 确认接单排产' : '1. Confirm Production'}
+            </Button>
+            <Button
+              size="sm"
+              variant={poStage === 'PRE_SHIP_QC_PASSED' ? 'primary' : 'secondary'}
+              data-testid="oem-a-po-qc-pass-btn"
+              onClick={() => setPoStage('PRE_SHIP_QC_PASSED')}
+            >
+              <PackageCheck className="h-3.5 w-3.5" />
+              {isZh ? '2. 提交装运前检验合格（QC Pass）' : '2. Submit Pre-Ship QC Pass'}
+            </Button>
+            <Button
+              size="sm"
+              variant={poStage === 'READY_TO_SHIP' ? 'primary' : 'secondary'}
+              data-testid="oem-a-po-ready-ship-btn"
+              onClick={() => setPoStage('READY_TO_SHIP')}
+            >
+              <Ship className="h-3.5 w-3.5" />
+              {isZh ? '3. 锁定集装箱待发运' : '3. Lock Container (Ready to Ship)'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="oem-a-probe-downstream-so-btn"
+              onClick={() => setTradeProbeBlocked(true)}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {isZh ? '尝试查看下游经销商销售单 / 毛利' : 'Probe Downstream Dealer SO / Margin'}
+            </Button>
+          </div>
+
+          {tradeProbeBlocked && (
+            <div
+              data-testid="oem-a-trade-probe-blocked-alert"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-crimson-alert/40 bg-crimson-alert/10 px-3 py-2 text-xs text-crimson-alert"
+            >
+              <span className="font-medium">
+                {isZh
+                  ? 'HTTP 403 TRADE_ISOLATION_DENIED：已拦截原厂A 对 trade_order_links 下游关联销售单（SO）及经销商转售毛利的越权查询，仅总代主体可查看双向价差。'
+                  : 'HTTP 403 TRADE_ISOLATION_DENIED: Blocked OEM Factory A from querying linked downstream dealer SOs or gross margin in trade_order_links; principal-only visibility enforced.'}
+              </span>
+              <Badge tone="crimson">403 · TRADE RLS</Badge>
             </div>
           )}
         </CardContent>

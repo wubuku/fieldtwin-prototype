@@ -1310,6 +1310,53 @@ async function main() {
       };
     });
 
+    await runCheck('D24', 'Round 43 Telemetry GEOFENCE_BREACH Dispatch & OEM Factory A Phase D Trade PO QC / 403 Downstream Trade Isolation', async () => {
+      // 1. P1 /telemetry: GEOFENCE_BREACH map ring + recovery dispatch (224)
+      await switchDesktopPersona(dPage, 'P1');
+      await clickSidebarLink(dPage, /GPS|远程监控|Telemetry/);
+      await dPage.getByTestId('telemetry-monitor-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('telemetry-sim-geofence').click();
+      await dPage.getByTestId('telemetry-geofence-breach-alert').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('telemetry-geofence-map-ring').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('telemetry-geofence-dispatch-btn').click();
+      await dPage.getByTestId('telemetry-geofence-dispatched-toast').waitFor({ state: 'visible', timeout: 5000 });
+      const recoveryToast = await dPage.getByTestId('telemetry-geofence-dispatched-toast').innerText();
+      if (!recoveryToast.includes('RECOVERY-2026-0418')) {
+        throw new Error(`D24 geofence recovery toast mismatch: ${recoveryToast}`);
+      }
+      await assertNoRealBrandLeaks(dPage, 'D24 Telemetry Geofence Breach');
+      await saveManualShot(dPage, '224-v6-telemetry-geofence-breach.png');
+      await dPage.getByTestId('telemetry-sim-normal').click();
+
+      // 2. OEM-A /role/oem-factory: Phase D Upstream PO QC workflow + 403 downstream trade isolation (225)
+      await switchDesktopPersona(dPage, 'OEM-A');
+      await dPage.getByTestId('oem-a-trade-po-card').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('oem-a-trade-po-card').scrollIntoViewIfNeeded();
+      await dPage.getByTestId('oem-a-po-start-prod-btn').click();
+      await dPage.getByTestId('oem-a-po-qc-pass-btn').click();
+      await dPage.getByTestId('oem-a-po-ready-ship-btn').click();
+      const poBadge = await dPage.getByTestId('oem-a-po-stage-badge').innerText();
+      if (!poBadge.includes('READY_TO_SHIP')) {
+        throw new Error(`D24 expected READY_TO_SHIP PO stage badge, got: ${poBadge}`);
+      }
+      await dPage.getByTestId('oem-a-probe-downstream-so-btn').click();
+      await dPage.getByTestId('oem-a-trade-probe-blocked-alert').waitFor({ state: 'visible', timeout: 5000 });
+      const probeText = await dPage.getByTestId('oem-a-trade-probe-blocked-alert').innerText();
+      if (!probeText.includes('TRADE_ISOLATION_DENIED')) {
+        throw new Error(`D24 expected TRADE_ISOLATION_DENIED alert, got: ${probeText}`);
+      }
+      await dPage.getByTestId('oem-a-trade-probe-blocked-alert').scrollIntoViewIfNeeded();
+      await dPage.waitForTimeout(150);
+      await assertNoRealBrandLeaks(dPage, 'D24 OEM-A Trade PO QC');
+      await saveManualShot(dPage, '225-v6-oem-factory-trade-po-qc.png');
+
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: 'Telemetry GEOFENCE_BREACH map ring + RECOVERY-2026-0418 & OEM-A Phase D PO QC (READY_TO_SHIP) + HTTP 403 TRADE_ISOLATION_DENIED verified (224-225)',
+        overflowPx,
+      };
+    });
+
     await dCtx.close();
 
     // =========================================================================

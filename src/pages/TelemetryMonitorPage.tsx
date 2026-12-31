@@ -150,7 +150,10 @@ export const TelemetryMonitorPage: React.FC = () => {
 
   const [selectedSn, setSelectedSn] = React.useState<string>(TELEMATICS_ASSETS[0].sn);
   const [dispatchedClaimSn, setDispatchedClaimSn] = React.useState<string | null>(null);
-  const [anomalyMode, setAnomalyMode] = React.useState<'NORMAL' | 'STALE_OFFLINE' | 'ROLLBACK_TAMPER'>('NORMAL');
+  const [anomalyMode, setAnomalyMode] = React.useState<
+    'NORMAL' | 'STALE_OFFLINE' | 'ROLLBACK_TAMPER' | 'GEOFENCE_BREACH'
+  >('NORMAL');
+  const [geofenceDispatched, setGeofenceDispatched] = React.useState(false);
 
   const isUpstreamOemViewer = persona.id === 'p8' || persona.id === 'oem_a';
   const isDealerViewer = persona.id === 'p5' || persona.id === 'p7' || persona.id === 'p12';
@@ -260,7 +263,7 @@ export const TelemetryMonitorPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Exception Path Simulation Bar: Stale Heartbeat >72h & Meter Rollback Tamper */}
+      {/* Exception Path Simulation Bar: Stale Heartbeat >72h, Meter Rollback Tamper & Geofence Breach */}
       {modules.gpsTelemetry && (
         <Card
           data-testid="telemetry-anomaly-bar"
@@ -277,7 +280,10 @@ export const TelemetryMonitorPage: React.FC = () => {
                 size="sm"
                 variant={anomalyMode === 'NORMAL' ? 'primary' : 'secondary'}
                 data-testid="telemetry-sim-normal"
-                onClick={() => setAnomalyMode('NORMAL')}
+                onClick={() => {
+                  setAnomalyMode('NORMAL');
+                  setGeofenceDispatched(false);
+                }}
               >
                 {isZh ? '正常实时采集' : 'Normal Live Feed'}
               </Button>
@@ -288,6 +294,7 @@ export const TelemetryMonitorPage: React.FC = () => {
                 onClick={() => {
                   setAnomalyMode('STALE_OFFLINE');
                   setDispatchedClaimSn(null);
+                  setGeofenceDispatched(false);
                 }}
               >
                 {isZh ? '模拟 GPS 离线 >72h（降级 OCR）' : 'Simulate GPS Offline >72h (OCR Fallback)'}
@@ -299,9 +306,22 @@ export const TelemetryMonitorPage: React.FC = () => {
                 onClick={() => {
                   setAnomalyMode('ROLLBACK_TAMPER');
                   setDispatchedClaimSn(null);
+                  setGeofenceDispatched(false);
                 }}
               >
                 {isZh ? '模拟小时表倒拨篡改（冻结理赔）' : 'Simulate Meter Rollback (Freeze Claim)'}
+              </Button>
+              <Button
+                size="sm"
+                variant={anomalyMode === 'GEOFENCE_BREACH' ? 'primary' : 'secondary'}
+                data-testid="telemetry-sim-geofence"
+                onClick={() => {
+                  setAnomalyMode('GEOFENCE_BREACH');
+                  setDispatchedClaimSn(null);
+                  setGeofenceDispatched(false);
+                }}
+              >
+                {isZh ? '模拟电子围栏越界（防私自拖离）' : 'Simulate Geofence Breach (Unauthorized Tow)'}
               </Button>
             </div>
           </div>
@@ -333,6 +353,54 @@ export const TelemetryMonitorPage: React.FC = () => {
                   ? '检测到最新上报读数 1,610.0 HRS 低于历史已核验峰值 1,842.4 HRS，已写入 telematics_alarms（alarm_category = METER_ROLLBACK_SUSPECTED, severity = CRITICAL）并硬锁一键质保发起，转入工程/质保复核。'
                   : 'Reported 1,610.0 HRS is below verified peak 1,842.4 HRS. Logged CRITICAL telematics_alarms (METER_ROLLBACK_SUSPECTED) and hard-froze 1-click claim dispatch pending audit.'}
               </div>
+            </div>
+          )}
+
+          {anomalyMode === 'GEOFENCE_BREACH' && (
+            <div
+              data-testid="telemetry-geofence-breach-alert"
+              className="mt-3 space-y-2 rounded-[6px] border border-crimson-alert/45 bg-crimson-alert/10 px-3 py-2.5 text-xs text-crimson-alert"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <span className="font-mono font-semibold">
+                      GEOFENCE_BREACH · CRITICAL · telematics_alarms
+                    </span>{' '}
+                    ·{' '}
+                    {locationMasked
+                      ? isZh
+                        ? '设备 BF-G100-2024-88412 触发授权作业区越界告警（alarm_category = GEOFENCE_BREACH）。依据代理隔离策略，精确经纬度与工地真名仍对上游原厂屏蔽（v_oem_telemetry_sanitized）。'
+                        : 'Unit BF-G100-2024-88412 triggered a geofence breach alarm (alarm_category = GEOFENCE_BREACH). Exact lat/lng and site names remain masked from upstream OEMs via v_oem_telemetry_sanitized.'
+                      : isZh
+                        ? '设备 BF-G100-2024-88412 已驶离授权工地围栏（SITE-014B 半径 2.0 km）外 18.4 km，疑似未经许可拖离工地或跨区串货；已写入 telematics_alarms（severity = CRITICAL）并冻结跨区质保自动审批。'
+                        : 'Unit BF-G100-2024-88412 moved 18.4 km outside authorized SITE-014B geofence (2.0 km radius), indicating unauthorized tow or cross-territory diversion; logged CRITICAL telematics_alarms and held auto-warranty.'}
+                  </div>
+                </div>
+                {!isUpstreamOemViewer && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    data-testid="telemetry-geofence-dispatch-btn"
+                    onClick={() => setGeofenceDispatched(true)}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {isZh ? '派发风控核查 & 锁定跨区质保' : 'Dispatch Recovery & Hold Warranty'}
+                  </Button>
+                )}
+              </div>
+              {geofenceDispatched && (
+                <div
+                  data-testid="telemetry-geofence-dispatched-toast"
+                  className="flex items-center gap-2 rounded-[5px] border border-emerald-600/35 bg-emerald-600/10 px-2.5 py-1.5 text-xs text-emerald-800 dark:text-emerald-300"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {isZh
+                    ? '已生成资产风控核查单 #RECOVERY-2026-0418：已通知归属经销商（DLR-001）与租户风控员，并在核验工地迁移授权前暂停该机跨区免费质保结算。'
+                    : 'Created Asset Recovery Audit #RECOVERY-2026-0418: notified DLR-001 & tenant risk officer, and placed cross-territory warranty hold until relocation authorization is verified.'}
+                </div>
+              )}
             </div>
           )}
         </Card>
@@ -489,6 +557,17 @@ export const TelemetryMonitorPage: React.FC = () => {
                 <div className="absolute left-3 top-2.5 rounded bg-zinc-950/80 px-2 py-1 font-mono text-[10px] text-zinc-300">
                   {isZh ? `${tenant.nameZh} · 北美作业区实时 GPS` : `${tenant.nameEn} · Live GPS Telemetry`}
                 </div>
+
+                {anomalyMode === 'GEOFENCE_BREACH' && (
+                  <div
+                    data-testid="telemetry-geofence-map-ring"
+                    className="pointer-events-none absolute left-[24%] top-[24%] flex h-24 w-24 items-end justify-center rounded-full border-2 border-dashed border-red-400/90 bg-red-500/15 pb-1"
+                  >
+                    <span className="rounded bg-red-700/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white">
+                      {isZh ? '围栏越界 +18.4km' : 'BREACH +18.4km'}
+                    </span>
+                  </div>
+                )}
 
                 {visibleAssets
                   .filter((a) => a.engineHours !== null)

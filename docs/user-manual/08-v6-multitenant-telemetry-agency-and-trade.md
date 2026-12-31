@@ -63,6 +63,11 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 ![遥测小时表倒拨篡改硬冻结与 72h 离线降级风控栏](./assets/191-v6-telemetry-stale-and-rollback-anomalies.png)
 *图 8-5：/telemetry 遥测异常风控演练——模拟小时表倒拨篡改触发 METER_ROLLBACK_SUSPECTED 红色告警并硬锁一键质保发起；同时支持模拟 >72h 离线自动降级为 OCR_PHOTO。*
 
+- **电子围栏越界告警与风控核查派发（`GEOFENCE_BREACH`）**：为防范租赁设备被私自拖离工地或下游跨区串货，当设备驶离授权作业区（如 `SITE-014B` 半径 2.0 km 围栏外 18.4 km）时，系统自动写入 `telematics_alarms (alarm_category = 'GEOFENCE_BREACH', severity = 'CRITICAL')`，在实时地图叠绘红色虚线越界警示圈并支持一键派发资产风控核查单（`#RECOVERY-2026-0418`）与跨区质保冻结；若由上游原厂视角查看，精确经纬度与工地真名仍受 `v_oem_telemetry_sanitized` 硬屏蔽。
+
+![/telemetry 电子围栏越界告警（GEOFENCE_BREACH）、地图警示圈与风控核查派发](./assets/224-v6-telemetry-geofence-breach.png)
+*图 8-5a：/telemetry 触发 GEOFENCE_BREACH 电子围栏越界告警——实时地图标示红色越界警示圈（+18.4 km），支持一键生成风控核查单 #RECOVERY-2026-0418 并锁定跨区免费质保结算。*
+
 ### 行级数据隔离（`FORCE RLS`）：下游经销商访问 `/telemetry` 仅见本公司设备
 
 当下游经销商角色（P5 / P7 / P12，归属 `DLR-001`）访问 `/telemetry` 时，行级安全策略（`FORCE RLS`）自动将设备台账与实时地图收敛至本公司名下资产，彻底屏蔽跨经销商（如 `DLR-002` 及 `BF-UTV800-2026-0318`）的设备与位置信息：
@@ -97,6 +102,13 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![原厂A 退回要求补件（REQUEST_MORE_EVIDENCE）状态](./assets/194-v6-oem-a-request-more-info.png)
 *图 8-15：原厂A 在只读隔离门户触发 REQUEST_MORE_EVIDENCE 补件分支，经由总代租户双盲中转而不直连下游。*
+
+#### Phase D 上游工厂采购订单履约、装运前检验（Pre-Ship QC）与下游贸易隔离（`HTTP 403`）
+
+开启 Phase D 双向贸易模块后，原厂A 在同一协同台（`/role/oem-factory`）可直接查看以总代为唯一买方的上游采购订单（`#PO-2026-BF-0088`，`trade_orders × order_payment_milestones × ocean_shipments`），依次推进**确认接单排产（`IN_PRODUCTION`）→ 装运前检验合格（`PRE_SHIP_QC_PASSED`）→ 锁定集装箱待发运（`READY_TO_SHIP`）**；若原厂试图探查 `trade_order_links` 关联的下游经销商销售单（SO）或总代转售毛利，系统立即返回 **`HTTP 403 TRADE_ISOLATION_DENIED`** 硬拦截。
+
+![原厂A Phase D 上游采购订单装运前检验与下游销售单 403 硬隔离](./assets/225-v6-oem-factory-trade-po-qc.png)
+*图 8-15a：/role/oem-factory 原厂A 视角完成 #PO-2026-BF-0088 装运前检验并锁柜待发运（READY_TO_SHIP），同时对下游经销商 SO 与转售毛利探测触发 HTTP 403 TRADE_ISOLATION_DENIED。*
 
 ### 总代代报原厂前强制打码校验闸门（`/warranty` · Happy Path 与未打码拦截）
 

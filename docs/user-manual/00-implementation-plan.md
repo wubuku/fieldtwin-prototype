@@ -358,3 +358,8 @@
 ### 第 42 轮空杯深度走查（OPS SaaS 新租户原子化开通、409 编码冲突拦截与 SUSPENDED 只读冻结闭环 · `221 → 223` 图 · `143 → 145` UX→DDL · `28/28 → 29/29` UX E2E）
 - [x] **R42-1 · 平台运维（OPS）SaaS 租户全生命周期交互补齐与表名零漂移**：在 `src/pages/RoleWorkspaces.tsx`（`PlatformOpsView`）修正控制面矩阵表名标签（`tenant_module_entitlements` / `tenant_partner_masking_policies` / `platform_user_tenant_bindings`），新增双语交互式「SaaS 新租户原子化开通向导」（6 表原子事务回执）、`HTTP 409 CONFLICT` 租户码唯一约束拦截及 `ACTIVE` ↔ `SUSPENDED`（`HTTP 423 LOCKED`）只读冻结与恢复闭环（严格 `NO PRICING`）。
 - [x] **R42-2 · UX E2E 扩充至 29/29 PASS、实机截图 `222`–`223` 入册与全仓同步**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 **D23** 验收项，采集并肉眼复核 `222-desktop-ops-tenant-provisioned.png` 与 `223-desktop-ops-tenant-conflict-suspended.png` 嵌入第 6 章 §6.6，更新第 7 章双向追溯至 **145/145**，同步全仓入口文档并重编离线 HTML + PDF 审阅版。
+
+### 第 43 轮空杯深度走查（遥测电子围栏越界告警与风控派发 + 原厂A Phase D 采购订单装运前检验与下游贸易 403 隔离 · `223 → 225` 图 · `145 → 147` UX→DDL · `29/29 → 30/30` UX E2E）
+- [x] **R43-1 · `/telemetry` 电子围栏越界（`GEOFENCE_BREACH`）DDL→UI 闭环**：对齐 `04c` `telematics_alarms.alarm_category` 中已有但 UI 未覆盖的 `GEOFENCE_BREACH` 枚举，在 `src/pages/TelemetryMonitorPage.tsx` 新增电子围栏越界模拟、地图红色警示圈（`+18.4 km`）及一键派发风控核查单 `#RECOVERY-2026-0418`（上游原厂视角仍受 `v_oem_telemetry_sanitized` 坐标脱敏约束）。
+- [x] **R43-2 · `/role/oem-factory` 原厂A Phase D 采购订单履约与下游贸易 403 隔离**：在 `src/pages/OemFactoryPortalPage.tsx` 新增双语「Phase D 上游采购订单履约与装运前检验（`#PO-2026-BF-0088`）」卡片（`trade_orders × order_payment_milestones × ocean_shipments`），支持排产→装运前检验合格→锁柜待发运（`READY_TO_SHIP`）全链路操作与 `HTTP 403 TRADE_ISOLATION_DENIED` 下游经销商销售单/毛利越权拦截。
+- [x] **R43-3 · UX E2E 扩充至 30/30 PASS、实机截图 `224`–`225` 入册与全仓同步**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 **D24** 验收项，采集并肉眼复核 `224-v6-telemetry-geofence-breach.png` 与 `225-v6-oem-factory-trade-po-qc.png` 嵌入第 8 章 §8.2/§8.3，更新第 7 章双向追溯至 **147/147**，同步全仓入口文档并重编离线 HTML + PDF 审阅版。

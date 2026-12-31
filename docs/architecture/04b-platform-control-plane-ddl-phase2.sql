@@ -85,7 +85,7 @@ CREATE TRIGGER trg_guard_platform_support_elevation_mutation
 -- 2. Cross-Tenant SSO Login Routing & PLATFORM_OPS Control-Plane Binding
 -- ============================================================================
 -- Resolves an authenticated SSO subject (`external_auth_id`) to its tenant(s)
--- BEFORE `app.tenant_id` / `app.dealer_id` session GUCs are set, avoiding the
+-- BEFORE `app.tenant_id` / `app.scoped_party_id` session GUCs are set, avoiding the
 -- RLS chicken-and-egg problem during login. Also serves as the sole authoritative
 -- home for cross-tenant `PLATFORM_OPS` accounts (removed from tenant-scoped
 -- `user_login_security_groups` in `04-postgresql-ddl-draft.sql`).

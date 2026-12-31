@@ -57,7 +57,7 @@
 | **业务角色 vs 权限集** | **Business `RoleType` (`party_roles`) vs. RBAC `SecurityGroup` (`user_login_security_groups`)** | `RoleType` 描述实体在商业生态中的客观身份（如经销商、租赁商、外协服务商）；`SecurityGroup` 描述系统登录账号的权限边界、价格可见性与审批上限，两者在数据模型中严格分离。 |
 | **设备原厂（整机工厂）** | **Host Equipment OEM / OEM Factory** (`OEM_TENANT` / `OEM_FACTORY_A`) | 在原厂直营模式下作为 SaaS 租户运营；在总代双盲模式下作为上游外部只读协同方（`原厂A`，`/role/oem-factory`），仅见总代与脱敏数据。 |
 | **核心外购件原厂（配套厂）** | **Tier-1 Component OEM / Pass-Through Vendor** (`COMPONENT_OEM` / `COMPONENT_OEM_SUBROGATION_RO`) | 设备上由第三方原厂独立承保的核心总成供应商（如原厂B 发动机、原厂C 发电机头、原厂D 控制器等）。非 SaaS 租户，在 `parties` 中以 `party_class = 'COMPONENT_OEM'` 建模，仅接收脱敏追偿包，严禁看经销返利与结算价。 |
-| **区域经销商 / 设备租赁商** | **Dealer / Rental House** (`Party`, `party_class = 'DEALER'`) | 如经销商A，既面向终端销售设备，也将整机转入自持租赁设备池（`IN_RENTAL_FLEET`）出租。通过会话变量 `app.dealer_id` 对应其 `party_id` 执行 PostgreSQL `FORCE RLS` 强隔离。 |
+| **区域经销商 / 设备租赁商** | **Dealer / Rental House** (`Party`, `party_class = 'DEALER'`) | 如经销商A，既面向终端销售设备，也将整机转入自持租赁设备池（`IN_RENTAL_FLEET`）出租。通过会话变量 `app.scoped_party_id` 对应其 `party_id` 执行 PostgreSQL `FORCE RLS` 强隔离。 |
 | **销售归属经销商** | **Selling Dealer** (`selling_dealer_party_id`) | 最初售出或归属该台设备业绩与返利计算的经销商 `party_id`。 |
 | **当前托管经销商** | **Current Custodian Dealer** (`current_custodian_dealer_party_id`) | 当前实际持有/出租该台设备的经销商（如设备租赁商）`party_id`。 |
 | **实际维修经销商** | **Servicing Dealer** (`servicing_dealer_party_id`) | 现场执行维修、提交质保索赔并接收 `CREDIT_MEMO` 的经销商 `party_id`（支持异地跨商联保）。 |

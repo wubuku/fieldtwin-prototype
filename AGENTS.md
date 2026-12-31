@@ -4,13 +4,13 @@
 - **类型**：多租户工业与油田设备经销资产孪生及自营双向贸易 SaaS（FieldTwin）双端原型 + 独立 3D 包驱动 PoC
 - **技术栈**：React 18 / Vite 6 / TypeScript 5.7 / Tailwind CSS 3 / 原生 Three.js `0.185.1`；独立 PoC 为零依赖 Node.js (`>= 18`) + 原生 Three.js `0.170.0`
 - **设计系统**：Industrial Swiss Edition（Warm Stone `#F5F4F0` / Graphite Rail `#141416` / Signal Amber `#C25E00`）
-- **状态**：**V6.0 基线**（`BlueForce` = 1 号种子总代租户、`MASTER_DISTRIBUTOR` / `DIRECT_OEM` / `DEALER_OPERATOR` 多租户、模块化 Core-4 + 4 品类预设、GPS 核心底座、平台原生双盲代理隔离、Phase D 自营双向贸易；**96 表 + 1 脱敏视图** = 82 核心 + 1 控制面 + 13 V6.0 `FORCE RLS` 表 + `v_oem_telemetry_sanitized`；**16 角色 / 20 桌面路由 / 4 移动角色**；`34/34 npm test`；`22/22 npm run test:ux-e2e`；10 章 187 图用户手册 HTML/PDF）
+- **状态**：**V6.0 基线**（`BlueForce` = 1 号种子总代租户、`MASTER_DISTRIBUTOR` / `DIRECT_OEM` / `DEALER_OPERATOR` 多租户、模块化 Core-4 + 4 品类预设、GPS 核心底座、平台原生双盲代理隔离、Phase D 自营双向贸易；**100 表 + 1 脱敏视图** = 84 核心 + 2 控制面 + 14 V6.0 `FORCE RLS` 表 + `v_oem_telemetry_sanitized`；**16 角色 / 20 桌面路由 / 4 移动角色**；`34/34 npm test`；`22/22 npm run test:ux-e2e`；10 章 187 图用户手册 HTML/PDF）
 
 ## 2. 文档索引（新人 / Agent 必读顺序）
 - [业务背景与系统分析（Big Picture）](docs/业务背景.md) — **首读**：需求原点 → V5.4 → V6.0 模块化/GPS/双盲隔离/双向贸易全景
 - [领域词汇表 GLOSSARY（SSOT）](docs/architecture/GLOSSARY.md) — **查词必读**：全仓唯一中英标准术语、脱敏代号与 Anti-Drift 禁用词红线
 - [文档导航中心](docs/README.md) — 10 分钟新人阅读路径与速查表
-- [项目概览](docs/项目概览.md) — 双端架构、16 角色 20 路由、`TenantModuleBar` 与 96 表基线
+- [项目概览](docs/项目概览.md) — 双端架构、16 角色 20 路由、`TenantModuleBar` 与 100 表基线
 - [V6.0 架构演进规划](docs/architecture/44-v6-modular-agency-isolation-and-trade-evolution-plan.md) & [V6.0 增量 DDL](docs/architecture/04c-v6-modular-telemetry-agency-trade-ddl.sql)
 - [Archify 系统全景交互页](docs/architecture/archify/fieldtwin-big-picture.html) — V6.0 架构可视化全景
 - [全量文档索引](docs/文档索引.md) / [用户体验级 E2E 指南（22/22）](docs/UX_ACCEPTANCE_TEST.md) / [生产落地注意事项](docs/生产落地注意事项.md) / [缺口清单](docs/缺口清单.md)
@@ -43,7 +43,7 @@ cd docs/drafts/product-twin-poc && ./start-poc.command
 | 移动端原型 | `mobile-app/` | `5181` | 4 角色严格 `NO PRICING` 离线 PWA、原生 Three.js 3D、照片打码去 EXIF 与轮胎无电模式 |
 | 规则引擎 & MCP | `src/domain/` | — | 零 LLM 确定性规则引擎（含 `GPS_TELEMETRY` 分支）+ Stdio JSON-RPC 2.0 MCP Server |
 | Product Twin PoC | `docs/drafts/product-twin-poc/` | `18701` / `18702` | 包驱动（`.zip`）前后端分离 3D 数字孪生原型与验收示例包 |
-| 仓内领域设计目录 | `docs/architecture/` | — | 96 表 + 1 脱敏视图 DDL（`04`+`04b`+`04c`）、V6.0 规划、统一词汇表 `GLOSSARY.md`、Archify V6.0 全景页 |
+| 仓内领域设计目录 | `docs/architecture/` | — | 100 表 + 1 脱敏视图 DDL（`04`+`04b`+`04c`）、V6.0 规划、统一词汇表 `GLOSSARY.md`、Archify V6.0 全景页 |
 
 ## 5. Agent 约束与核心架构铁律
 - **四方协作铁律**：**Agent** 负责审核前代做；**确定性规则**负责裁决与例外边界（严禁 Agent 越权覆盖）；**人**负责最终审核签批；**传统 GUI** 负责人工审校与兜底。

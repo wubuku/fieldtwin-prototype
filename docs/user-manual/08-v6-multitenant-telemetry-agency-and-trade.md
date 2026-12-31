@@ -6,7 +6,7 @@
 
 ## 8.1 多租户 SaaS 架构与 4 套品类装配预设
 
-FieldTwin 在 V6.0 中将 **BlueForce** 正式建模为**平台 1 号总代租户（`tenant_code = 'blueforce'`, `business_mode = 'MASTER_DISTRIBUTOR'`）**，而非将系统硬编码为某一家企业的内部工具。同一套软件通过 PostgreSQL `FORCE RLS`（`app.current_tenant_id`）天然支持全部 3 种租户商业模式（`tenants.business_mode`）：**跨境总代（`MASTER_DISTRIBUTOR`：BlueForce / 示范总代B）**、**直营主机厂（`DIRECT_OEM`：示范原厂（直营））**，以及**独立租赁商/经销商自用（`DEALER_OPERATOR`：独立租赁商C（自用））**。
+FieldTwin 在 V6.0 中将 **BlueForce** 正式建模为**平台 1 号总代租户（`tenant_code = 'blueforce'`, `business_mode = 'MASTER_DISTRIBUTOR'`）**，而非将系统硬编码为某一家企业的内部工具。同一套软件通过 PostgreSQL `FORCE RLS`（`app.tenant_id`）天然支持全部 3 种租户商业模式（`tenants.business_mode`）：**跨境总代（`MASTER_DISTRIBUTOR`：BlueForce / 示范总代B）**、**直营主机厂（`DIRECT_OEM`：示范原厂（直营））**，以及**独立租赁商/经销商自用（`DEALER_OPERATOR`：独立租赁商C（自用））**。
 
 在桌面端顶栏右侧点击**「租户与模块控制条（TenantModuleBar）」**，可即时切换全部 4 个演示租户（3 种商业模式）、4 套品类装配预设与单项功能开关：
 

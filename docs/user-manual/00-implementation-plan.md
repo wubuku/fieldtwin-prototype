@@ -1,7 +1,7 @@
 # FieldTwin 用户手册驱动设计、双端原型走查与数据模型反推实施规划
 
 > **视角**：资深产品经理 × 全栈架构师
-> **基准版本**：V5.4（R41，`b2abed2`，82 表 / 81/81 `FORCE RLS` / 324 策略 / 12 守卫触发器 / 12 `row_version` / Schema `v1.1.0` / 零 LLM 确定性规则引擎 + Stdio MCP Server）
+> **基准版本**：V6.0 第三人称 `Party` 规范基线（**100 表 + 1 脱敏视图**：`04` 核心 84 表含 83/83 `FORCE RLS` 与 332 条离散策略 + `04b` 控制面 2 表 + `04c` V6 14 表 14/14 `FORCE RLS` + 1 视图 / 12 守卫触发器 / 12 `row_version` / Schema `v1.1.0` / 零 LLM 确定性规则引擎 + Stdio MCP Server）
 > **语言与截图规范**：中文撰写，关键专业术语、状态枚举与字段名保留英文（如 `CLIFF_RETROACTIVE`、`APPEALED`、`NO PRICING`、`is_subcontractor`）；截图采用中文界面，桌面端 `1440×900`，移动端 `390×844`。
 
 ---

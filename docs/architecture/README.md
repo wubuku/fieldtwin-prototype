@@ -4,23 +4,25 @@
 
 > **新人推荐入口**：先读 [`docs/业务背景.md`](../业务背景.md) 建立全局 Big Picture，再查 [`GLOSSARY.md`](./GLOSSARY.md) 统一全仓中英文术语，最后按需深潜下方 V6.0 与 V5.4 架构档案。
 
-## 核心架构铁律（Agent × 确定性规则 × 人审 × 传统 GUI）
+## 核心架构铁律（Agent × 确定性规则 × 人审 × 传统 GUI × 第三人称建模）
 
 - **Agent 负责「审核前代做」**：依靠推理整理非结构化数据、编译规则草稿、打包转报证据并调用工具（支持 App 内置对话 Agent 与面向外部 Agent 的 Stdio MCP Server）。
 - **确定性规则负责「裁决与例外边界」**：包括「什么时候允许例外、前置条件、必需证据、封顶上限与审批层级」全部显式写进零 LLM 确定性规则引擎，绝不允许 Agent 凭推理覆盖或发明例外。
 - **人负责「最终审核签批」**：协议激活、超阈值覆写、照片打码代理转报放行、财务凭证签发等关键门禁始终由人审核确认。
 - **传统 GUI 负责「人审与兜底」**：与 Agent 共享同一套确定性后端 API 与规则校验，作为人机审校面以及 Agent 失效、低置信度或异常时的兜底操作界面。
+- **核心数据模型坚持「第三人称旁观者视角」**：放弃“我（原厂/总代）”的第一人称建模，围绕客观业务实体 `Party`、`PartyRole`（业务角色 ≠ RBAC 权限集）、`*Role` 与 `PartyRelationship` 记录业务事实，让 `UserLogin` 退出核心业务主体、仅承担认证授权与操作审计（详见 [`45-third-person-party-modeling-principles-and-reflection.md`](./45-third-person-party-modeling-principles-and-reflection.md)）。
 
 ## 核心目录结构（V6.0 最新基线在前）
 
 | 文件 / 目录 | 说明 |
 | :--- | :--- |
 | [GLOSSARY.md](./GLOSSARY.md) | **V6.0 统一中英领域词汇表（SSOT）**：脱敏实体词典、V6.0 模块化/GPS/双盲隔离/自营双向贸易核心术语、OFBiz 实体映射与 Anti-Drift 禁用词红线 |
+| [45-third-person-party-modeling-principles-and-reflection.md](./45-third-person-party-modeling-principles-and-reflection.md) | **第三人称 `Party` 建模原则与数据模型深度反思（P0+P1+P2 已全量落地）**：提炼“不要用‘我’的视角设计核心模型”精华，完成 `app.scoped_party_id`、`TENANT_INTERNAL`、业务执行人 `Party` 化、`trade_orders`+`trade_order_links` 与 `claim_assocs` 全量重构 |
 | [44-v6-modular-agency-isolation-and-trade-evolution-plan.md](./44-v6-modular-agency-isolation-and-trade-evolution-plan.md) | **V6.0 战略升级规划（已落地）**：模块化 Core-4 + 4 套品类预设（含轮胎无电降级）、GPS 升格为核心底座、`BlueForce = 1号种子总代租户` 多租户与平台原生双盲代理隔离、全面去真实公司名脱敏及 Phase D 自营双向贸易蓝图 |
-| [04c-v6-modular-telemetry-agency-trade-ddl.sql](./04c-v6-modular-telemetry-agency-trade-ddl.sql) | **V6.0 增量 PostgreSQL DDL**：`tenants` 经营模式扩展 + 13 张全量 `FORCE RLS` 增量表（模块化 2 表 / GPS 核心 3 表 / 双盲隔离与照片打码 4 表 / 自营双向贸易 4 表）+ 列级脱敏视图 `v_oem_telemetry_sanitized` |
-| [04-postgresql-ddl-draft.sql](./04-postgresql-ddl-draft.sql) | **V5.4 核心 PostgreSQL 16+ DDL**：82 张核心表（`tenants` + 81 张租户表）全面对齐 Apache OFBiz Core + `assetmaint` × FFV，81/81 读写分离 `FORCE RLS`（324 策略）、12 个守卫触发器、12 表 `row_version` |
-| [04b-platform-control-plane-ddl-phase2.sql](./04b-platform-control-plane-ddl-phase2.sql) | **Phase-2 平台控制面 DDL**：1 张跨租户运维授权审计表（`platform_ops_breakglass_grants`），与 `04` + `04c` 合计 **96 表 + 1 脱敏视图** |
-| [02-phase1-mvp-domain-model.md](./02-phase1-mvp-domain-model.md) | **V5.4（R41）Phase 1 MVP 领域模型**：82 表全齐备 Mermaid ER 图、同一限界上下文六大模块 + AI/集成层、Stdio MCP Server 4 工具 Schema 与 `product-twin-poc` `.zip` 落库映射 |
+| [04c-v6-modular-telemetry-agency-trade-ddl.sql](./04c-v6-modular-telemetry-agency-trade-ddl.sql) | **V6.0 增量 PostgreSQL DDL（第三人称重构版）**：`tenants` 经营模式扩展 + **14 张**全量 `FORCE RLS` 增量表（统一 `app.tenant_id` 与 `UUID` 复合外键：模块化 2 表 / GPS 核心 3 表 / 双盲隔离与照片打码 4 表 / 第三人称贸易 `trade_rfqs`+`trade_orders`+`trade_order_links`+付款/海运 5 表）+ 列级脱敏视图 `v_oem_telemetry_sanitized` |
+| [04-postgresql-ddl-draft.sql](./04-postgresql-ddl-draft.sql) | **V5.4+ 核心 PostgreSQL 16+ DDL（第三人称重构版）**：**84 张**核心表（`tenants` + 83 张租户表，含 `user_login_security_groups` 与多级理赔关联 `claim_assocs`）全面对齐 Apache OFBiz Core + `assetmaint` × FFV，83/83 读写分离 `FORCE RLS`（`app.scoped_party_id`，332 策略）、12 个守卫触发器、12 表 `row_version` |
+| [04b-platform-control-plane-ddl-phase2.sql](./04b-platform-control-plane-ddl-phase2.sql) | **平台控制面 DDL**：**2 张**跨租户控制面表（`platform_support_elevations` 30 分钟只读运维授权审计表 + `platform_user_tenant_bindings` 跨租户登录路由与 `PLATFORM_OPS` 归属表），与 `04` + `04c` 合计 **100 表 + 1 脱敏视图** |
+| [02-phase1-mvp-domain-model.md](./02-phase1-mvp-domain-model.md) | **V5.4+（R41）Phase 1 MVP 领域模型**：**84 表**全齐备 Mermaid ER 图、同一限界上下文六大模块 + AI/集成层、Stdio MCP Server 4 工具 Schema 与 `product-twin-poc` `.zip` 落库映射 |
 | [03-rule-engine-agreement-schema.json](./03-rule-engine-agreement-schema.json) | 经销协议可执行规则 JSON Schema `v1.1.0`（Draft 2020-12 兼容）：双轨返利、Spring Breakup 季度权重、双维质保、SRT、`exception_policies[]` 与 `fallback_policy` |
 | [03-sample-agreement-rule.json](./03-sample-agreement-rule.json) | 规则 Schema `v1.1.0` 完整可执行脱敏校验样例（100% 通过校验） |
 | [05-user-personas-and-domain-model-reflection.md](./05-user-personas-and-domain-model-reflection.md) | **PM × 架构师双视角深度反思**：三层主体/角色矩阵、初版模型 8 大结构性盲区剖析与 MVP 务实改造清单 |

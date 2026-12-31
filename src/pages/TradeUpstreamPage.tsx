@@ -69,6 +69,7 @@ export const TradeUpstreamPage: React.FC = () => {
   const [rfqConverted, setRfqConverted] = React.useState(false);
   const [fxShockActive, setFxShockActive] = React.useState(false);
   const [milestoneStep, setMilestoneStep] = React.useState<number>(2); // 1=Deposit, 2=Production, 3=Pre-Ship, 4=Customs
+  const [orderLinkType, setOrderLinkType] = React.useState<'BACK_TO_BACK' | 'SPLIT_ALLOCATION' | 'CONSOLIDATED_SOURCING' | 'DROPSHIP'>('BACK_TO_BACK');
   const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
 
@@ -624,6 +625,78 @@ export const TradeUpstreamPage: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+
+          {/* Third-Person Trade Orders + M:N trade_order_links Topology */}
+          <div
+            className="mt-5 rounded-[8px] border border-hairline bg-canvas p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+            data-testid="trade-order-links-panel"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-xs font-semibold text-ink dark:text-zinc-100">
+                    {isZh
+                      ? '第三人称对称贸易订单与多对多关联（trade_orders + trade_order_links）'
+                      : 'Third-Person Symmetric Trade Orders & M:N Links (trade_orders + trade_order_links)'}
+                  </span>
+                  <Badge tone="amber" data-testid="trade-order-link-badge">
+                    {orderLinkType}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-muted">
+                  {isZh
+                    ? '每张订单仅记录 buyer_party_id 与 seller_party_id（无“我方”视角硬编码），通过 trade_order_links 支持 1:1 背靠背、1:N 拆单、N:1 集采拼单与直发。'
+                    : 'Every order records symmetric buyer_party_id and seller_party_id (no first-person hardcoding); trade_order_links supports 1:1 back-to-back, 1:N split, N:1 consolidated sourcing, and dropship.'}
+                </p>
+              </div>
+              <div className="inline-flex flex-wrap rounded-[6px] border border-hairline bg-paper p-0.5 font-mono text-[10px] dark:border-zinc-700 dark:bg-zinc-950">
+                {(
+                  [
+                    { id: 'BACK_TO_BACK', zh: '1:1 背靠背', en: '1:1 Back-to-Back' },
+                    { id: 'SPLIT_ALLOCATION', zh: '1:N 拆单分配', en: '1:N Split Alloc' },
+                    { id: 'CONSOLIDATED_SOURCING', zh: 'N:1 集采拼单', en: 'N:1 Consolidated' },
+                    { id: 'DROPSHIP', zh: '厂直发 Dropship', en: 'Dropship' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={`trade-link-mode-${mode.id.toLowerCase()}`}
+                    onClick={() => setOrderLinkType(mode.id)}
+                    className={cn(
+                      'rounded-[4px] px-2 py-1 font-medium transition-colors',
+                      orderLinkType === mode.id
+                        ? 'bg-rail text-white'
+                        : 'text-slate-muted hover:text-ink dark:hover:text-zinc-200',
+                    )}
+                  >
+                    {isZh ? mode.zh : mode.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink dark:text-zinc-200 md:grid-cols-3">
+              <div className="rounded-[6px] border border-hairline bg-paper px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+                {orderLinkType === 'BACK_TO_BACK'
+                  ? 'PO-2026-CN-041 (buyer=Tenant, seller=OEM-A, qty=4) ↔ SO-2026-CA-088 (buyer=Dealer-A, seller=Tenant, qty=4)'
+                  : orderLinkType === 'SPLIT_ALLOCATION'
+                    ? 'PO-2026-CN-041 (qty=4) → SO-2026-CA-088 (Dealer-A, allocated_qty=2) + SO-2026-CA-091 (Dealer-B, allocated_qty=2)'
+                    : orderLinkType === 'CONSOLIDATED_SOURCING'
+                      ? 'PO-2026-CN-041 (OEM-A, qty=2) + PO-2026-CN-042 (OEM-B, qty=2) → SO-2026-CA-088 (Dealer-A, allocated_qty=4)'
+                      : 'PO-2026-CN-041 (OEM-A direct ship-to Dealer-A site) · link_type=DROPSHIP · intermediate_warehouse=NONE'}
+              </div>
+              <div className="rounded-[6px] border border-hairline bg-paper px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+                {isZh
+                  ? `关联约束：chk_trade_order_distinct_parties + uq_trade_order_links_pair (${orderLinkType})`
+                  : `Constraints: chk_trade_order_distinct_parties + uq_trade_order_links_pair (${orderLinkType})`}
+              </div>
+              <div className="rounded-[6px] border border-hairline bg-paper px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+                {isZh
+                  ? '隐私隔离：上游采购价仅对 buyer_party/tenant 内部可见，下游仅见自身订单行'
+                  : 'Privacy: upstream purchase cost visible only to buyer/tenant; downstream sees only its own order lines'}
+              </div>
+            </div>
           </div>
         </Card>
       )}

@@ -77,7 +77,8 @@
 ### 反思 1：缺失多方主体身份与访问边界模型（OFBiz `Party` 缺位）
 - **现状问题**：初版 DDL 仅有 `tenant_id` 与孤立的经销商表，没有任何用户/账号/角色表，`warranty_claims.reviewed_by` 退化为裸字符串 `VARCHAR(128)`。
 - **生产风险**：无法支撑 Dealer Portal（P5/P7）与技师移动端（P6），无法做严格的行级安全隔离（PostgreSQL RLS），也无法按组织角色控制字段可见性（如对技师隐藏结算金额）。
-- **修正方案（V4.0/V4.1 OFBiz 对齐）**：直接采用 Apache OFBiz `Party` 模型——`parties`（含 `party_class` 支撑零子查询无环 RLS）、`party_roles`、时态 `party_relationships`（绑定 `security_group_code` 与 `is_subcontractor`）及 `user_logins`，所有审批、提交、覆写动作均强外键引用 `user_login_id`。
+- **修正方案（OFBiz Party × Security 对齐）**：采用 Apache OFBiz `Party` + `Security` 模型——`parties`（含 `party_class` 支撑零子查询无环 RLS）、时态 `party_roles`、纯净时态 `party_relationships`（仅表达组织/外协/渠道关系）、`user_logins`（五态生命周期 + `superseded_by_user_login_id` 合并链）及独立 RBAC 授权表 `user_login_security_groups`（承载 `security_group_code`、`scope_party_id`、`can_view_pricing` 与 `max_override_amount`；跨租户 `PLATFORM_OPS` 与登录路由收口至 `04b` 的 `platform_user_tenant_bindings`），所有审批、提交、覆写动作均强外键引用 `user_login_id`。
+- **进一步深度反思（第三人称旁观者视角）**：对照《不要用“我”的视角去设计核心模型》，当前 `04`（原厂视角）与 `04c`（总代视角）仍残留 `app.dealer_id`、`parties.party_class`、`trade_order_pairs` 以及 20 处 `*_user_login_id` 混杂业务执行人与操作审计人等 5 处第一人称疤痕，完整剖析与 P0/P1/P2 演进路线见 [`45-third-person-party-modeling-principles-and-reflection.md`](./45-third-person-party-modeling-principles-and-reflection.md)。
 
 ### 反思 2：经销协议版本（Amendment）与质保政策快照（Warranty Policy）耦合过紧
 - **现状问题**：初版 `sales_transactions` 和 `warranty_claims` 直接外键指向特定版本的协议行，且 `approved_labor_rate`、`travel_fee_cap` 写死在协议头表里。
@@ -122,9 +123,9 @@
 
 ## 三、V5.4（R39）领域模型架构（单一限界上下文内的 6 大模块 + 平台运行与集成层）
 
-基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块 + 4 张 AI/集成平台表（81 张租户表 + `tenants` = 82 张表，算式 `1 + 7 + 9 + 2 + 40 + 15 + 4 + 4 = 82`）**：
+基于上述反思、Apache OFBiz 规范对齐与 `FreshFruitAndVegetableTraceability`（OFBiz + DDDML）深度考古实践，FieldTwin 整体仍是**同一个维护统一概念完整性的限界上下文**；在此边界内划分为 **6 个核心模块 + 4 张 AI/集成平台表（83 张租户表 + `tenants` = 84 张表，算式 `1 + 8 + 9 + 2 + 40 + 16 + 4 + 4 = 84`）**：
 
-1. **身份与组织边界（OFBiz Party × ContactMech，7 张租户表）**：`parties`, `party_roles`, `party_relationships`, `user_logins`, `party_identifications`, `contact_mechs`, `party_contact_mechs`
+1. **身份与组织边界（OFBiz Party × Security × ContactMech，8 张租户表）**：`parties`, `party_roles`, `party_relationships`, `user_logins`, `user_login_security_groups`, `party_identifications`, `contact_mechs`, `party_contact_mechs`
 2. **协议、层级区域与商业规则（OFBiz Agreement × Geo，9 张租户表）**：`geos`, `geo_assocs`, `geo_points`, `agreements`, `agreement_versions`, `agreement_terms`, `agreement_product_appls`, `agreement_geographical_appls`, `warranty_policy_templates`
 3. **业绩与配额账本（Transaction & Quota Ledger，2 张租户表）**：`annual_quotas`, `sales_transactions`（Append-only）
 4. **统一内容、产品目录与特性、价格、供应商、场所拓扑、批次、调拨盘点、序列化资产、托管分配、维保工单派工/状态/计划备件与工时领料（40 张租户表）**：`data_resources`, `data_resource_blobs`, `products`, `product_categories`, `product_category_members`, `product_features`, `product_feature_appls`, `good_identifications`, `product_contents`, `product_assocs`, `product_prices`, `supplier_products`, `standard_repair_times`, `product_maints`, `facilities`, `facility_assocs`, `facility_contact_mechs`, `facility_parties`, `facility_locations`, `product_facilities`, `lots`, `fixed_assets`, `party_fixed_asset_assignments`, `inventory_items`, `physical_inventories`, `inventory_item_variances`（Append-only）, `inventory_transfers`, `fixed_asset_idents`, `fixed_asset_registrations`, `asset_warranty_coverages`, `fixed_asset_meters`, `fixed_asset_geo_points`, `work_efforts`, `work_effort_party_assignments`, `work_effort_statuses`（Append-only）, `work_effort_good_standards`, `time_entries`, `fixed_asset_maints`, `item_issuances`, `inventory_item_details`（Append-only）
@@ -138,6 +139,7 @@ erDiagram
     Party ||--o{ PartyRole : "plays_roles"
     Party ||--o{ PartyRelationship : "temporal_org_link"
     Party ||--o{ UserLogin : "authenticates"
+    UserLogin ||--o{ UserLoginSecurityGroup : "granted_rbac_groups"
     Party ||--o{ PartyIdentification : "statutory_ids"
     Party ||--o{ ContactMech : "owns_contacts"
     Party ||--o{ PartyContactMech : "binds_purpose"
@@ -254,7 +256,7 @@ erDiagram
 5. **V4.2（R22）FFV × OFBiz 考古新增 3 张高价值规范表**：以 **`good_identifications`**（OFBiz `GoodIdentification`）取代非规范化的 `products.alt_identifiers_json`；引入 **`facilities`**（OFBiz `Facility`）统一建模 OEM 质检仓、经销商堆场与井场工地；引入 **`document_number_generators`** 统一承接 8 类业务单据租户级顺序发号（V5.1 扩展 `WORK_EFFORT`、`SHIPMENT`）。
 6. **V4.3（R23）FFV 深度考古补闭环（+3 张核心规范表与状态完善）**：新增 **`geos` + `geo_assocs`**（OFBiz 层级区域图谱）与 **`inventory_items`**（OFBiz `InventoryItem`），补齐 `COMPONENT_OEM_RETURN_DOCK` 与 `INSPECTION_ON_HOLD`。
 7. **V4.4（R24）OFBiz `FixedAssetMaint` + FFV 乐观锁写契约**：新增 `fixed_asset_maints` 闭合 PDI 启保与 `>500h` 预防性维保核验缺口；确立 `row_version` 乐观并发锁与 `412 vs 409` 写契约纪律。
-8. **全库 81 / 81 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V5.4 / R35 无环 DAG）**：统一使用 `app.tenant_id` 与 `NULLIF(current_setting('app.dealer_id', true), '')` 会话 GUC，共计 `324` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略（`0 FOR ALL`）：读隔离 `13 Tier A + 51 Tier B + 17 Tier C = 81`；写权限 `52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加 = 81`；`data_resources` 新增 `OEM_INTERNAL` 作用域隔离原厂导入文件；`APPEALED` 窗口拆分（允许 `claim_contents`/`data_resources` 追加证据，禁止改写 `claim_line_items`）；**12 个守卫触发器**（11 张只追加账本 `prevent_ledger_mutation()` + `warranty_claims` `guard_warranty_claim_dealer_mutation()`）；**12 张可变聚合表**启用 `row_version` 乐观锁。
+8. **全库 83 / 83 张租户表启用状态机级读写分离三层 PostgreSQL `FORCE RLS`（V5.4+ 第三人称无环 DAG）**：统一使用 `app.tenant_id` 与 `NULLIF(current_setting('app.scoped_party_id', true), '')` 会话 GUC，共计 `332` 条离散 `SELECT/INSERT/UPDATE/DELETE` 策略（`0 FOR ALL`）：读隔离 `13 Tier A + 53 Tier B + 17 Tier C = 83`；写权限 `54 租户内部独占写 + 23 合作方/收件方受控写 + 6 现场追加 = 83`；`data_resources` 新增 `OEM_INTERNAL` 作用域隔离原厂导入文件；`APPEALED` 窗口拆分（允许 `claim_contents`/`data_resources` 追加证据，禁止改写 `claim_line_items`）；**12 个守卫触发器**（11 张只追加账本 `prevent_ledger_mutation()` + `warranty_claims` `guard_warranty_claim_dealer_mutation()`）；**12 张可变聚合表**启用 `row_version` 乐观锁。
 9. **V4.6（R26）OFBiz `GeoPoint` / `ProductMaint` / `FixedAssetGeoPoint` / `PartyIdentification` / `FixedAssetRegistration` / `InventoryItemDetail` + `CommunicationEvent`**：归一化井场/资产 GPS 坐标、250h/500h/1000h PM 模板、法定税务/安全证照与不可变库存明细账，规范化跨角色沟通告警，全部 B-Tree 索引 100% `tenant_id` 前导。
 10. **V4.7（R27）OFBiz `ContactMech` / `PartyContactMech` / `FacilityLocation` / `ProductFacility` / `ReturnStatus`**：补齐 B2B 多用途联系机制、结构化仓库货位层级、仓库级安全库存考核阈值及 RMA 退件不可变状态流水。
 11. **V4.8（R28）OFBiz `ProductPrice` / `SupplierProduct` / `FacilityContactMech` / `ItemIssuance` / `CustRequestStatus`**：消除单列成本与供应商外键局限，以 `ItemIssuance` 闭合「库存 → 维保 → 流水」证据链，以 `CustRequestStatus` 建立索赔状态不可变审计流水，并通过 Tier B RLS 物理隔离原厂内部成本与上游采购底价。

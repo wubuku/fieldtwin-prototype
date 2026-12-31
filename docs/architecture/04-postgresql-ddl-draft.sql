@@ -31,12 +31,13 @@
 --   - 37-first-principles-gap-analysis-and-remediation.md
 --   - 38-r33-remediation-v53-and-ui-polish-r34.md
 --   - 39-r35-empty-cup-deep-audit-and-remediation.md
---   (6 core modules + 4 AI/integration platform tables inside ONE FieldTwin Bounded Context; 82 tables = tenants + 81 tenant tables; Zero AWS S3 in Phase 1).
+--   (6 core modules + 4 AI/integration platform tables inside ONE FieldTwin Bounded Context; 84 tables = tenants + 83 tenant tables; Zero AWS S3 in Phase 1).
 --
 -- Key V4.0–V5.2 Apache OFBiz Canonical Alignments (No Reinventing the Wheel):
 --   1. OFBiz Party & ContactMech Model (party-entitymodel.xml + framework/security + FFV TPCH):
 --      parties (Party + PartyGroup/Person/AutomatedAgent) + party_roles (PartyRole)
 --      + temporal party_relationships (PartyRelationship) + user_logins (UserLogin)
+--      + user_login_security_groups (UserLoginSecurityGroup; PLATFORM_OPS isolated in 04b)
 --      + party_identifications (PartyIdentification) + contact_mechs (ContactMech TPCH)
 --      + party_contact_mechs (PartyContactMech with purpose).
 --   2. OFBiz Agreement & Geo Hierarchy Model (party-entitymodel.xml + common/geo):
@@ -80,9 +81,10 @@
 --      + shipment_statuses (ShipmentStatus append-only) + shipment_receipts (ShipmentReceipt -> shipment_id / shipment_item_id);
 --      uom_conversions_dated (UomConversionDated); document_number_generators;
 --      settlement_documents (Invoice projection); communication_events (CommunicationEvent).
---   7. Production Multi-Tenancy & Optimistic Concurrency: 81/81 tenant tables protected by Read/Write-Split
---      3-tier FORCE RLS using unified session GUCs app.tenant_id & app.dealer_id (Read: 13 Tier A + 51 Tier B + 17 Tier C;
---      Write: 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; 324 discrete policies, 0 FOR ALL,
+--   7. Production Multi-Tenancy & Optimistic Concurrency: 83/83 tenant tables protected by Read/Write-Split
+--      3-tier FORCE RLS using unified third-person session GUCs app.tenant_id & app.scoped_party_id (+ app.access_scope)
+--      (Read: 13 Tier A + 53 Tier B + 17 Tier C;
+--      Write: 54 Tenant-internal-write-only + 23 partner/recipient-controlled + 6 field-appendable; 332 discrete policies, 0 FOR ALL,
 --      strictly Acyclic DAG — zero recursion) + row_version on 12 mutable core aggregates (REST If-Match / MCP expectedVersion:
 --      412 Precondition Failed vs. 409 Conflict).
 --   8. End-to-End Ledger Immutability & Dealer Claim Guard: 11 append-only tables guarded by prevent_ledger_mutation() + 1 dealer-mutation guard trigger guard_warranty_claim_dealer_mutation() (12 triggers total)
@@ -95,7 +97,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "btree_gist"; -- required for EXCLUDE USING gist on agreement_versions date ranges
 
 -- ============================================================================
--- 1. Identity & Org Boundary — OFBiz Party & ContactMech Model (Module 1: 7 tenant tables)
+-- 1. Identity & Org Boundary — OFBiz Party & ContactMech Model (Module 1: 8 tenant tables)
 --    (contact_mechs & party_contact_mechs placed right after geo_points for single-pass FK resolution)
 -- ============================================================================
 
@@ -114,15 +116,18 @@ CREATE TABLE parties (
     tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
     party_type_id           VARCHAR(24) NOT NULL CHECK (party_type_id IN ('PARTY_GROUP', 'PERSON', 'AUTOMATED_AGENT')),
     party_class             VARCHAR(32) NOT NULL CHECK (party_class IN (
-                                'OEM_TENANT', 'DEALER', 'COMPONENT_OEM', 'END_USER', 'HUMAN_USER', 'SYSTEM_AGENT'
-                            )), -- denormalized class enables zero-subquery acyclic RLS on parties
-    party_code              VARCHAR(64) NOT NULL, -- e.g. 'OEM-NORTHSTAR', 'DLR-POWERHAUS', 'COEM-KUBOTA', 'COEM-KOHLER'
+                                'TENANT_PRINCIPAL', 'CHANNEL_PARTNER', 'COMPONENT_OEM', 'END_USER', 'INDIVIDUAL', 'SYSTEM_AGENT'
+                            )), -- denormalized RLS/query visibility projection (authoritative business roles live in party_roles)
+    party_code              VARCHAR(64) NOT NULL, -- e.g. 'OEM-A', 'DLR-001', 'OEM-B'
     display_name            VARCHAR(255) NOT NULL,
     legal_name              VARCHAR(255),
+    first_name              VARCHAR(128), -- optional Person given name
+    last_name               VARCHAR(128), -- optional Person family name
     erp_external_id         VARCHAR(128),
     primary_geo_id          VARCHAR(64), -- e.g. 'CA-AB', 'CA-SK', 'US-TX'
     preferred_currency_uom  CHAR(3) NOT NULL DEFAULT 'CAD' CHECK (preferred_currency_uom IN ('USD', 'CAD')),
     email                   VARCHAR(255),
+    extra_properties        JSONB NOT NULL DEFAULT '{}'::jsonb, -- extensible regional/industry metadata without schema churn
     status_id               VARCHAR(32) NOT NULL DEFAULT 'PARTY_ENABLED'
                             CHECK (status_id IN ('PARTY_ENABLED', 'PARTY_SUSPENDED', 'PARTY_DISABLED')),
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -133,20 +138,29 @@ CREATE TABLE parties (
 
 CREATE INDEX idx_parties_class ON parties (tenant_id, party_class);
 
--- OFBiz PartyRole (a single Party may hold multiple roles, e.g. DEALER + RENTAL_HOUSE + SERVICING_DEALER)
+-- OFBiz PartyRole (temporal multi-role binding; a single Party may hold DEALER + RENTAL_HOUSE + SERVICING_DEALER)
 CREATE TABLE party_roles (
     party_role_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
     party_id                UUID NOT NULL REFERENCES parties(party_id) ON DELETE CASCADE,
     role_type_id            VARCHAR(48) NOT NULL CHECK (role_type_id IN (
-                                'OEM_TENANT', 'DEALER', 'RENTAL_HOUSE', 'SERVICING_DEALER',
-                                'COMPONENT_OEM', 'END_USER', 'SUBCONTRACTOR', 'HUMAN_USER', 'SYSTEM_AGENT'
+                                'TENANT_PRINCIPAL', 'HOST_OEM', 'MASTER_DISTRIBUTOR', 'DEALER', 'RENTAL_HOUSE',
+                                'SERVICING_DEALER', 'COMPONENT_OEM', 'END_USER', 'SUBCONTRACTOR', 'INDIVIDUAL', 'SYSTEM_AGENT'
                             )),
+    from_date               DATE NOT NULL DEFAULT CURRENT_DATE,
+    thru_date               DATE,
+    status_id               VARCHAR(32) NOT NULL DEFAULT 'PARTYROLE_ACTIVE'
+                            CHECK (status_id IN ('PARTYROLE_ACTIVE', 'PARTYROLE_SUSPENDED', 'PARTYROLE_INACTIVE')),
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (tenant_id, party_id, role_type_id)
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE (tenant_id, party_id, role_type_id, from_date)
 );
 
--- OFBiz PartyRelationship (temporal org/channel membership & RBAC scope; replaces non-temporal org_memberships)
+CREATE UNIQUE INDEX uq_party_roles_active
+    ON party_roles (tenant_id, party_id, role_type_id)
+    WHERE thru_date IS NULL;
+
+-- OFBiz PartyRelationship (pure temporal org/channel relationship; RBAC grants live in user_login_security_groups)
 CREATE TABLE party_relationships (
     relationship_id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
@@ -157,24 +171,7 @@ CREATE TABLE party_relationships (
     party_relationship_type_id  VARCHAR(32) NOT NULL CHECK (party_relationship_type_id IN (
                                     'EMPLOYMENT', 'SUBCONTRACTOR_ASSIGNMENT', 'DISTRIBUTION_CHANNEL', 'PARTNER_ACCESS'
                                 )),
-    security_group_code         VARCHAR(48) NOT NULL CHECK (security_group_code IN (
-                                    -- Layer 1A: Equipment OEM login roles
-                                    'OEM_WARRANTY_ADJUDICATOR', 'OEM_WARRANTY_DIRECTOR', 'OEM_CHANNEL_MANAGER',
-                                    'OEM_FINANCE_AR', 'OEM_SERVICE_ENG_ADMIN', 'OEM_RMA_INSPECTOR',
-                                    -- Layer 1B: Dealer / Rental House login roles
-                                    'DEALER_SERVICE_MANAGER', 'FIELD_SERVICE_TECH',
-                                    'DEALER_PRINCIPAL', 'DEALER_FINANCE_PARTS',
-                                    -- Layer 1C: Tenant IT admin
-                                    'TENANT_IT_ADMIN',
-                                    -- Layer 2: External partner roles
-                                    'COMPONENT_OEM_SUBROGATION_RO', 'END_USER_PORTAL_GUEST', 'SYSTEM_AGENT_PIPELINE',
-                                    -- Layer 3: Cross-tenant SaaS platform governance
-                                    'PLATFORM_OPS'
-                                )),
-    territory_scope             TEXT[],
     is_subcontractor            BOOLEAN NOT NULL DEFAULT FALSE,
-    can_view_pricing            BOOLEAN NOT NULL DEFAULT FALSE,
-    max_override_amount         NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (max_override_amount >= 0),
     from_date                   DATE NOT NULL DEFAULT CURRENT_DATE,
     thru_date                   DATE,
     status_id                   VARCHAR(32) NOT NULL DEFAULT 'PARTYREL_ACTIVE'
@@ -182,26 +179,68 @@ CREATE TABLE party_relationships (
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK (party_id_from <> party_id_to),
     CHECK (thru_date IS NULL OR thru_date >= from_date),
-    UNIQUE (tenant_id, party_id_from, party_id_to, role_type_id_from, role_type_id_to, security_group_code, from_date)
+    UNIQUE (tenant_id, party_id_from, party_id_to, role_type_id_from, role_type_id_to, party_relationship_type_id, from_date)
 );
 
 CREATE INDEX idx_party_relationships_rls ON party_relationships (tenant_id, party_id_from, party_id_to);
 
--- OFBiz UserLogin (cleanly separates SSO/service credentials from Party)
+-- OFBiz UserLogin (cleanly separates SSO/service credentials from Party;
+-- anonymous QR H5 guests do NOT create parties rows until registered; superseded_by_user_login_id supports guest/SSO account merge)
 CREATE TABLE user_logins (
-    user_login_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
-    party_id                UUID NOT NULL REFERENCES parties(party_id) ON DELETE CASCADE,
-    external_auth_id        VARCHAR(255) NOT NULL, -- SSO sub / service principal identity
-    is_system               BOOLEAN NOT NULL DEFAULT FALSE,
-    enabled                 BOOLEAN NOT NULL DEFAULT TRUE,
-    last_locale             VARCHAR(16) NOT NULL DEFAULT 'en-CA',
-    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    user_login_id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    party_id                    UUID NOT NULL REFERENCES parties(party_id) ON DELETE CASCADE,
+    external_auth_id            VARCHAR(255) NOT NULL, -- SSO sub / service principal identity (routed via 04b platform_user_tenant_bindings)
+    is_system                   BOOLEAN NOT NULL DEFAULT FALSE,
+    status_id                   VARCHAR(24) NOT NULL DEFAULT 'ACTIVE'
+                                CHECK (status_id IN ('ACTIVE', 'INVITED', 'SUSPENDED', 'REVOKED', 'MERGED')),
+    disabled_at                 TIMESTAMPTZ,
+    last_login_at               TIMESTAMPTZ,
+    superseded_by_user_login_id UUID REFERENCES user_logins(user_login_id),
+    last_locale                 VARCHAR(16) NOT NULL DEFAULT 'en-CA',
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (superseded_by_user_login_id IS NULL OR (status_id = 'MERGED' AND superseded_by_user_login_id <> user_login_id)),
     UNIQUE (tenant_id, user_login_id),
     UNIQUE (tenant_id, external_auth_id)
 );
 
--- OFBiz PartyIdentification (party-entitymodel.xml): Statutory tax & oilfield safety IDs (CRA GST/HST BN, AB WCB, COR, EIN, DUNS)
+-- OFBiz UserLoginSecurityGroup (decouples RBAC grants, pricing visibility & approval caps from PartyRelationship;
+-- cross-tenant PLATFORM_OPS is strictly isolated in 04b platform_user_tenant_bindings)
+CREATE TABLE user_login_security_groups (
+    user_login_security_group_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                    UUID NOT NULL REFERENCES tenants(tenant_id),
+    user_login_id                UUID NOT NULL,
+    security_group_code          VARCHAR(48) NOT NULL CHECK (security_group_code IN (
+                                     -- Layer 1A: Equipment OEM login roles
+                                     'OEM_WARRANTY_ADJUDICATOR', 'OEM_WARRANTY_DIRECTOR', 'OEM_CHANNEL_MANAGER',
+                                     'OEM_FINANCE_AR', 'OEM_SERVICE_ENG_ADMIN', 'OEM_RMA_INSPECTOR',
+                                     -- Layer 1B: Dealer / Rental House login roles
+                                     'DEALER_SERVICE_MANAGER', 'FIELD_SERVICE_TECH',
+                                     'DEALER_PRINCIPAL', 'DEALER_FINANCE_PARTS',
+                                     -- Layer 1C: Tenant IT admin
+                                     'TENANT_IT_ADMIN',
+                                     -- Layer 2: External partner & system roles
+                                     'COMPONENT_OEM_SUBROGATION_RO', 'END_USER_PORTAL_GUEST', 'SYSTEM_AGENT_PIPELINE'
+                                 )),
+    scope_party_id               UUID, -- optional Dealer / OEM / Partner Party scope for this RBAC grant
+    territory_scope              TEXT[],
+    can_view_pricing             BOOLEAN NOT NULL DEFAULT FALSE,
+    max_override_amount          NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (max_override_amount >= 0),
+    from_date                    DATE NOT NULL DEFAULT CURRENT_DATE,
+    thru_date                    DATE,
+    status_id                    VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
+                                 CHECK (status_id IN ('ACTIVE', 'REVOKED')),
+    created_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, user_login_id) REFERENCES user_logins(tenant_id, user_login_id) ON DELETE CASCADE,
+    FOREIGN KEY (tenant_id, scope_party_id) REFERENCES parties(tenant_id, party_id),
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    UNIQUE NULLS NOT DISTINCT (tenant_id, user_login_id, security_group_code, scope_party_id, from_date)
+);
+
+CREATE INDEX idx_ulsg_login_active ON user_login_security_groups (tenant_id, user_login_id, status_id);
+CREATE INDEX idx_ulsg_scope_party ON user_login_security_groups (tenant_id, scope_party_id) WHERE scope_party_id IS NOT NULL;
+
+-- OFBiz PartyIdentification (party-entitymodel.xml): Temporal & verifiable statutory tax/safety IDs (CRA GST/HST BN, AB WCB, COR, EIN, DUNS)
 CREATE TABLE party_identifications (
     party_identification_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id                    UUID NOT NULL REFERENCES tenants(tenant_id),
@@ -211,10 +250,21 @@ CREATE TABLE party_identifications (
                                      'US_EIN', 'DUNS', 'OEM_DEALER_LICENSE'
                                  )),
     id_value                     VARCHAR(64) NOT NULL,
+    verified                     BOOLEAN NOT NULL DEFAULT FALSE,
+    verified_by_user_login_id    UUID,
+    verified_at                  TIMESTAMPTZ,
+    from_date                    DATE NOT NULL DEFAULT CURRENT_DATE,
+    thru_date                    DATE,
     created_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     FOREIGN KEY (tenant_id, party_id) REFERENCES parties(tenant_id, party_id) ON DELETE CASCADE,
-    UNIQUE (tenant_id, party_id, party_identification_type_id)
+    FOREIGN KEY (tenant_id, verified_by_user_login_id) REFERENCES user_logins(tenant_id, user_login_id),
+    CHECK (thru_date IS NULL OR thru_date >= from_date),
+    CHECK (NOT verified OR (verified_by_user_login_id IS NOT NULL AND verified_at IS NOT NULL)),
+    UNIQUE (tenant_id, party_id, party_identification_type_id, from_date)
 );
+CREATE UNIQUE INDEX uq_party_identifications_active
+    ON party_identifications (tenant_id, party_id, party_identification_type_id)
+    WHERE thru_date IS NULL;
 CREATE INDEX idx_party_idents_lookup ON party_identifications (tenant_id, party_identification_type_id, id_value);
 
 -- ============================================================================
@@ -227,9 +277,9 @@ CREATE TABLE data_resources (
     data_resource_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
     resource_scope          VARCHAR(24) NOT NULL CHECK (resource_scope IN (
-                                'CATALOG_SHARED', 'AGREEMENT_SCOPED', 'CLAIM_SCOPED', 'OEM_INTERNAL'
+                                'CATALOG_SHARED', 'AGREEMENT_SCOPED', 'CLAIM_SCOPED', 'TENANT_INTERNAL'
                             )),
-    owner_dealer_party_id   UUID REFERENCES parties(party_id), -- NULL for CATALOG_SHARED / OEM_INTERNAL; dealer party for AGREEMENT_SCOPED / CLAIM_SCOPED
+    owner_party_id   UUID REFERENCES parties(party_id), -- NULL for CATALOG_SHARED / TENANT_INTERNAL; dealer party for AGREEMENT_SCOPED / CLAIM_SCOPED
     client_submission_id    UUID, -- offline mobile idempotency key for CLAIM_SCOPED uploads
     storage_provider        VARCHAR(24) NOT NULL DEFAULT 'PG_BYTEA'
                             CHECK (storage_provider IN ('PG_BYTEA', 'EXTERNAL_URI')),
@@ -245,18 +295,18 @@ CREATE TABLE data_resources (
     UNIQUE (tenant_id, client_submission_id),
     CONSTRAINT chk_data_resource_storage CHECK (
         (storage_provider = 'PG_BYTEA' AND object_info_uri IS NULL AND (
-            (resource_scope IN ('CATALOG_SHARED', 'OEM_INTERNAL') AND byte_size <= 52428800)
+            (resource_scope IN ('CATALOG_SHARED', 'TENANT_INTERNAL') AND byte_size <= 52428800)
             OR (resource_scope IN ('AGREEMENT_SCOPED', 'CLAIM_SCOPED') AND byte_size <= 20971520)
         ))
         OR (storage_provider = 'EXTERNAL_URI' AND NULLIF(BTRIM(object_info_uri), '') IS NOT NULL)
     ),
     CONSTRAINT chk_data_resource_scope_owner CHECK (
-        (resource_scope IN ('CATALOG_SHARED', 'OEM_INTERNAL') AND owner_dealer_party_id IS NULL)
-        OR (resource_scope IN ('AGREEMENT_SCOPED', 'CLAIM_SCOPED') AND owner_dealer_party_id IS NOT NULL)
+        (resource_scope IN ('CATALOG_SHARED', 'TENANT_INTERNAL') AND owner_party_id IS NULL)
+        OR (resource_scope IN ('AGREEMENT_SCOPED', 'CLAIM_SCOPED') AND owner_party_id IS NOT NULL)
     )
 );
 
-CREATE INDEX idx_data_resources_scope ON data_resources (tenant_id, resource_scope, owner_dealer_party_id);
+CREATE INDEX idx_data_resources_scope ON data_resources (tenant_id, resource_scope, owner_party_id);
 
 -- OFBiz OtherDataResource (isolated 1:1 PG BYTEA blob table; STORAGE EXTERNAL keeps TOAST off metadata scans)
 CREATE TABLE data_resource_blobs (
@@ -382,7 +432,7 @@ CREATE TABLE agreements (
                         CHECK (agreement_type_id IN ('DISTRIBUTION_AGREEMENT', 'COMMISSION_AGREEMENT')),
     party_id_from       UUID NOT NULL REFERENCES parties(party_id), -- Equipment OEM
     party_id_to         UUID NOT NULL REFERENCES parties(party_id), -- Dealer / Rental House
-    role_type_id_from   VARCHAR(48) NOT NULL DEFAULT 'OEM_TENANT',
+    role_type_id_from   VARCHAR(48) NOT NULL DEFAULT 'TENANT_PRINCIPAL',
     role_type_id_to     VARCHAR(48) NOT NULL DEFAULT 'DEALER',
     exclusivity_type    VARCHAR(32) NOT NULL CHECK (exclusivity_type IN ('EXCLUSIVE', 'NON_EXCLUSIVE', 'SEMI_EXCLUSIVE')),
     currency_uom_id     CHAR(3) NOT NULL DEFAULT 'CAD' CHECK (currency_uom_id IN ('USD', 'CAD')),
@@ -487,7 +537,7 @@ CREATE TABLE annual_quotas (
     quota_id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
     agreement_id                UUID NOT NULL REFERENCES agreements(agreement_id),
-    dealer_party_id             UUID NOT NULL REFERENCES parties(party_id),
+    channel_party_id             UUID NOT NULL REFERENCES parties(party_id),
     period_label                VARCHAR(32) NOT NULL, -- e.g. 'FY2026'
     period_start                DATE NOT NULL,
     period_end                  DATE NOT NULL,
@@ -510,7 +560,7 @@ CREATE TABLE annual_quotas (
 CREATE TABLE sales_transactions (
     tx_id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id               UUID NOT NULL REFERENCES tenants(tenant_id),
-    dealer_party_id         UUID NOT NULL REFERENCES parties(party_id),
+    channel_party_id         UUID NOT NULL REFERENCES parties(party_id),
     agreement_id            UUID NOT NULL REFERENCES agreements(agreement_id),
     applied_version_id      UUID REFERENCES agreement_versions(version_id),
     erp_doc_no              VARCHAR(128) NOT NULL,
@@ -535,7 +585,7 @@ CREATE TABLE sales_transactions (
     )
 );
 
-CREATE INDEX idx_sales_tx_dealer_date ON sales_transactions (tenant_id, dealer_party_id, tx_date);
+CREATE INDEX idx_sales_tx_dealer_date ON sales_transactions (tenant_id, channel_party_id, tx_date);
 
 -- ============================================================================
 -- 5. Unified Product, Category, Feature, Pricing, Supplier, Facility, Lot, Inventory, Variance, Transfer, FixedAsset, WorkEffort, TimeEntry & Maint Twin
@@ -552,7 +602,7 @@ CREATE TABLE products (
     is_serialized               BOOLEAN NOT NULL DEFAULT FALSE,
     category_tags               TEXT[] NOT NULL DEFAULT '{}',
     default_template_id         UUID REFERENCES warranty_policy_templates(template_id),
-    pass_through_oem_party_id   UUID REFERENCES parties(party_id), -- primary Tier-1 Component OEM Party; multi-supplier terms in supplier_products
+    warranty_obligor_party_id   UUID REFERENCES parties(party_id), -- primary Tier-1 Component OEM Party; multi-supplier terms in supplier_products
     standard_unit_cost          NUMERIC(14, 4) CHECK (standard_unit_cost IS NULL OR standard_unit_cost >= 0), -- legacy fallback; canonical dated prices in product_prices
     specs_json                  JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -998,8 +1048,8 @@ CREATE TABLE fixed_assets (
     instance_of_product_id          UUID NOT NULL REFERENCES products(product_id),
     serial_number                   VARCHAR(128) NOT NULL,
     build_revision                  VARCHAR(32),
-    selling_dealer_party_id         UUID NOT NULL REFERENCES parties(party_id),
-    current_custodian_dealer_party_id UUID REFERENCES parties(party_id),
+    selling_party_id         UUID NOT NULL REFERENCES parties(party_id),
+    custodian_party_id UUID REFERENCES parties(party_id),
     end_user_party_id               UUID REFERENCES parties(party_id), -- optional End-User / House Account Party
     current_facility_id             UUID REFERENCES facilities(facility_id), -- physical pad, yard, or service shop
     lifecycle_status                VARCHAR(32) NOT NULL DEFAULT 'MANUFACTURED'
@@ -1008,7 +1058,7 @@ CREATE TABLE fixed_assets (
                                         'IN_SERVICE', 'WARRANTY_EXPIRED', 'DECOMMISSIONED'
                                     )),
     manufactured_at                 DATE NOT NULL,
-    shipped_to_dealer_at            DATE,
+    shipped_to_channel_at            DATE,
     in_service_at                   DATE,
     stock_grace_limit_months        INT NOT NULL DEFAULT 6 CHECK (stock_grace_limit_months >= 0),
     latest_meter_value              NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (latest_meter_value >= 0),
@@ -1020,10 +1070,10 @@ CREATE TABLE fixed_assets (
     UNIQUE (tenant_id, fixed_asset_id),
     UNIQUE (tenant_id, serial_number),
     CHECK (parent_fixed_asset_id IS NULL OR parent_fixed_asset_id <> fixed_asset_id),
-    CHECK (shipped_to_dealer_at IS NULL OR shipped_to_dealer_at >= manufactured_at)
+    CHECK (shipped_to_channel_at IS NULL OR shipped_to_channel_at >= manufactured_at)
 );
 
-CREATE INDEX idx_fixed_assets_selling_status ON fixed_assets (tenant_id, selling_dealer_party_id, lifecycle_status);
+CREATE INDEX idx_fixed_assets_selling_status ON fixed_assets (tenant_id, selling_party_id, lifecycle_status);
 CREATE INDEX idx_fixed_assets_facility ON fixed_assets (tenant_id, current_facility_id) WHERE current_facility_id IS NOT NULL;
 
 -- Canonical Apache OFBiz PartyFixedAssetAssignment (accounting-entitymodel.xml):
@@ -1223,7 +1273,7 @@ CREATE TABLE work_efforts (
                                 )),
     work_effort_name            VARCHAR(255) NOT NULL,
     description                 TEXT,
-    servicing_dealer_party_id   UUID NOT NULL REFERENCES parties(party_id),
+    servicing_party_id   UUID NOT NULL REFERENCES parties(party_id),
     fixed_asset_id              UUID REFERENCES fixed_assets(fixed_asset_id),
     facility_id                 UUID REFERENCES facilities(facility_id),
     estimated_start_date        TIMESTAMPTZ,
@@ -1236,7 +1286,7 @@ CREATE TABLE work_efforts (
     row_version                 INTEGER NOT NULL DEFAULT 0 CHECK (row_version >= 0),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    FOREIGN KEY (tenant_id, servicing_dealer_party_id) REFERENCES parties(tenant_id, party_id),
+    FOREIGN KEY (tenant_id, servicing_party_id) REFERENCES parties(tenant_id, party_id),
     FOREIGN KEY (tenant_id, fixed_asset_id) REFERENCES fixed_assets(tenant_id, fixed_asset_id),
     FOREIGN KEY (tenant_id, facility_id) REFERENCES facilities(tenant_id, facility_id),
     CHECK (estimated_completion_date IS NULL OR estimated_start_date IS NULL OR estimated_completion_date >= estimated_start_date),
@@ -1246,7 +1296,7 @@ CREATE TABLE work_efforts (
     UNIQUE (tenant_id, client_submission_id)
 );
 
-CREATE INDEX idx_work_efforts_dealer_status ON work_efforts (tenant_id, servicing_dealer_party_id, current_status_id);
+CREATE INDEX idx_work_efforts_dealer_status ON work_efforts (tenant_id, servicing_party_id, current_status_id);
 CREATE INDEX idx_work_efforts_asset ON work_efforts (tenant_id, fixed_asset_id) WHERE fixed_asset_id IS NOT NULL;
 
 -- Canonical Apache OFBiz WorkEffortPartyAssignment (workeffort-entitymodel.xml + assetmaint FixedAssetMaintWorkEffortAndPartyAssignment):
@@ -1362,7 +1412,7 @@ CREATE TABLE fixed_asset_maints (
     tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
     fixed_asset_id              UUID NOT NULL REFERENCES fixed_assets(fixed_asset_id) ON DELETE CASCADE,
     maint_hist_seq_id           VARCHAR(32) NOT NULL,
-    servicing_dealer_party_id   UUID NOT NULL REFERENCES parties(party_id),
+    servicing_party_id   UUID NOT NULL REFERENCES parties(party_id),
     product_maint_type_id       VARCHAR(32) NOT NULL CHECK (product_maint_type_id IN (
                                     'PDI_COMMISSIONING', 'PREVENTIVE_250H', 'PREVENTIVE_500H', 'PREVENTIVE_1000H',
                                     'UNSCHEDULED_REPAIR', 'RECALL_CAMPAIGN'
@@ -1377,7 +1427,8 @@ CREATE TABLE fixed_asset_maints (
     interval_uom_id             VARCHAR(16) NOT NULL DEFAULT 'TF_hr',
     actual_meter_reading        NUMERIC(10, 2) CHECK (actual_meter_reading IS NULL OR actual_meter_reading >= 0),
     performed_at                TIMESTAMPTZ,
-    performed_by_user_login_id  UUID REFERENCES user_logins(user_login_id),
+    performed_by_party_id       UUID REFERENCES parties(party_id), -- objective business performer (Party; allows proxy entry without a UserLogin)
+    recorded_by_user_login_id   UUID REFERENCES user_logins(user_login_id), -- system audit actor
     evidence_data_resource_id   UUID,
     client_submission_id        UUID,
     notes                       TEXT,
@@ -1560,7 +1611,9 @@ CREATE TABLE warranty_claims (
     tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
     claim_number                VARCHAR(64) NOT NULL,
     client_submission_id        UUID, -- offline mobile idempotency key
-    servicing_dealer_party_id   UUID NOT NULL REFERENCES parties(party_id),
+    servicing_party_id          UUID NOT NULL REFERENCES parties(party_id),
+    claimant_party_id           UUID REFERENCES parties(party_id), -- third-person claiming Party (defaults to servicing_party_id or Master Distributor on upstream proxy)
+    obligor_party_id            UUID REFERENCES parties(party_id), -- third-person warranting/obligor Party (Tenant Principal, Host OEM, or Component OEM)
     agreement_id                UUID NOT NULL REFERENCES agreements(agreement_id),
     applied_version_id          UUID REFERENCES agreement_versions(version_id),
     applied_coverage_id         UUID REFERENCES asset_warranty_coverages(coverage_id),
@@ -1604,8 +1657,28 @@ CREATE TABLE warranty_claims (
 );
 
 CREATE INDEX idx_warranty_claims_status ON warranty_claims (tenant_id, status_id, created_at DESC);
-CREATE INDEX idx_warranty_claims_servicing ON warranty_claims (tenant_id, servicing_dealer_party_id);
+CREATE INDEX idx_warranty_claims_servicing ON warranty_claims (tenant_id, servicing_party_id);
 CREATE INDEX idx_warranty_claims_asset ON warranty_claims (tenant_id, fixed_asset_id);
+
+-- Third-person isomorphic multi-tier claim linkage (supports Dealer->MasterDistributor->HostOEM/ComponentOEM chains)
+CREATE TABLE claim_assocs (
+    claim_assoc_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                   UUID NOT NULL REFERENCES tenants(tenant_id),
+    claim_id_from               UUID NOT NULL, -- e.g. downstream claim
+    claim_id_to                 UUID NOT NULL, -- e.g. upstream proxy or subrogation claim
+    claim_assoc_type_id         VARCHAR(32) NOT NULL CHECK (claim_assoc_type_id IN (
+                                    'PROXY_UPSTREAM_OF', 'SUBROGATION_FOR', 'SPLIT_FROM', 'SUPERSEDES'
+                                )),
+    notes                       TEXT,
+    created_by_user_login_id    UUID REFERENCES user_logins(user_login_id),
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (claim_id_from <> claim_id_to),
+    FOREIGN KEY (tenant_id, claim_id_from) REFERENCES warranty_claims(tenant_id, claim_id) ON DELETE CASCADE,
+    FOREIGN KEY (tenant_id, claim_id_to) REFERENCES warranty_claims(tenant_id, claim_id) ON DELETE CASCADE,
+    UNIQUE (tenant_id, claim_id_from, claim_id_to, claim_assoc_type_id)
+);
+CREATE INDEX idx_claim_assocs_from ON claim_assocs (tenant_id, claim_id_from);
+CREATE INDEX idx_claim_assocs_to ON claim_assocs (tenant_id, claim_id_to);
 
 -- Canonical Apache OFBiz CustRequestParty (order-entitymodel.xml:1994):
 -- Temporal assignment of adjudicators, four-eyes directors, Tier-1 subrogation contacts, field techs & end-user witnesses per claim.
@@ -1652,7 +1725,7 @@ CREATE TABLE claim_line_items (
                                 CHECK (adjudication_status IN ('PENDING', 'APPROVED', 'TRUNCATED', 'REJECTED', 'PASS_THROUGH')),
     reason_code                 VARCHAR(64),
     rma_required                BOOLEAN NOT NULL DEFAULT FALSE,
-    pass_through_oem_party_id   UUID REFERENCES parties(party_id), -- Tier-1 Component OEM Party FK
+    warranty_obligor_party_id   UUID REFERENCES parties(party_id), -- Tier-1 Component OEM Party FK
     UNIQUE (tenant_id, line_id),
     CHECK (
         line_type <> 'PART'
@@ -1774,13 +1847,14 @@ CREATE TABLE return_items (
                                     'PENDING_RECEIPT', 'INSPECTION_ON_HOLD', 'VERIFIED_DEFECTIVE',
                                     'NO_FAULT_FOUND', 'NON_OEM_PART', 'OVERDUE_CLAWBACK'
                                 )),
-    inspected_by_user_login_id  UUID REFERENCES user_logins(user_login_id),
+    inspected_by_party_id       UUID REFERENCES parties(party_id), -- objective inspector Party (third-person)
+    recorded_by_user_login_id   UUID REFERENCES user_logins(user_login_id), -- system audit actor
     inspected_at                TIMESTAMPTZ,
     notes                       TEXT,
     row_version                 INTEGER NOT NULL DEFAULT 0 CHECK (row_version >= 0),
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK (received_quantity <= return_quantity),
-    CHECK (inspection_status = 'PENDING_RECEIPT' OR (inspected_by_user_login_id IS NOT NULL AND inspected_at IS NOT NULL)),
+    CHECK (inspection_status = 'PENDING_RECEIPT' OR (inspected_by_party_id IS NOT NULL AND inspected_at IS NOT NULL)),
     UNIQUE (tenant_id, return_item_id)
 );
 
@@ -1932,7 +2006,8 @@ CREATE TABLE shipment_receipts (
     rejection_id                VARCHAR(32) CHECK (rejection_id IS NULL OR rejection_id IN (
                                     'VERIFIED_DEFECTIVE', 'NO_FAULT_FOUND', 'NON_OEM_PART', 'TRANSIT_DAMAGED'
                                 )),
-    received_by_user_login_id   UUID NOT NULL REFERENCES user_logins(user_login_id),
+    received_by_party_id        UUID NOT NULL REFERENCES parties(party_id), -- objective receiver Party (allows dock/site proxy entry)
+    recorded_by_user_login_id   UUID REFERENCES user_logins(user_login_id), -- system audit actor
     datetime_received           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     item_description            VARCHAR(255),
     quantity_accepted           NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (quantity_accepted >= 0),
@@ -1947,7 +2022,8 @@ CREATE TABLE shipment_receipts (
     FOREIGN KEY (tenant_id, facility_id) REFERENCES facilities(tenant_id, facility_id),
     FOREIGN KEY (tenant_id, lot_id) REFERENCES lots(tenant_id, lot_id),
     FOREIGN KEY (tenant_id, facility_id, location_seq_id) REFERENCES facility_locations(tenant_id, facility_id, location_seq_id),
-    FOREIGN KEY (tenant_id, received_by_user_login_id) REFERENCES user_logins(tenant_id, user_login_id),
+    FOREIGN KEY (tenant_id, received_by_party_id) REFERENCES parties(tenant_id, party_id),
+    FOREIGN KEY (tenant_id, recorded_by_user_login_id) REFERENCES user_logins(tenant_id, user_login_id),
     CHECK (quantity_accepted + quantity_rejected > 0),
     UNIQUE (tenant_id, receipt_id)
 );
@@ -2185,34 +2261,36 @@ CREATE INDEX idx_erp_outbox_status_retry ON erp_sync_outbox (tenant_id, sync_sta
 -- ============================================================================
 -- 8. PostgreSQL Row-Level Security (RLS) — Read/Write-Split 3-Tier FORCE RLS
 -- ============================================================================
--- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 81 tenant tables):
---   app.tenant_id  (UUID)
---   app.dealer_id  (UUID of dealer party_id; empty string for OEM / Tenant IT / System Agent / elevated Platform Ops)
+-- Session GUCs set by API gateway per authenticated user_login (strictly unified across all 83 tenant tables):
+--   app.tenant_id       (UUID)
+--   app.scoped_party_id (UUID of external scoped Party — e.g. Dealer, Servicing Partner, or Upstream OEM;
+--                        empty string for TENANT_INTERNAL operators / Tenant IT / System Agent / elevated Platform Ops)
+--   app.access_scope    ('TENANT_INTERNAL' | 'EXTERNAL_SCOPED'; optional explicit hint aligned with app.scoped_party_id)
 --
--- Read-isolation tiers (81/81 tenant tables): 13 Tier A + 51 Tier B + 17 Tier C.
--- Write-authority split (81/81 tenant tables = 324 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
---   * 52 OEM-write-only tables: INSERT/UPDATE/DELETE require app.dealer_id IS NULL (Section 8.8 unified guard).
+-- Read-isolation tiers (83/83 tenant tables): 13 Tier A + 53 Tier B + 17 Tier C.
+-- Write-authority split (83/83 tenant tables = 332 discrete SELECT/INSERT/UPDATE/DELETE policies, 0 FOR ALL):
+--   * 54 Tenant-internal-write-only tables: INSERT/UPDATE/DELETE require app.scoped_party_id IS NULL (Section 8.8 unified guard).
 --   * 23 Dealer/Recipient-controlled writable tables:
 --        warranty_claims, claim_line_items, claim_contents,
 --        cust_request_statuses (servicing dealer INSERT DRAFT/SUBMITTED while parent claim DRAFT/SUBMITTED; UPDATE/DELETE OEM-only + trigger),
---        return_headers (CUSTOMER_RETURN & from_party_id = app.dealer_id & own claim only),
+--        return_headers (CUSTOMER_RETURN & from_party_id = app.scoped_party_id & own claim only),
 --        return_statuses (dealer INSERT RETURN_REQUESTED/RETURN_ACCEPTED on own open CUSTOMER_RETURN; UPDATE/DELETE OEM-only + trigger),
---        shipments (SALES_RETURN & from_party_id = app.dealer_id in INPUT/PACKED/SHIPPED; PURCHASE_RETURN strictly hidden),
+--        shipments (SALES_RETURN & from_party_id = app.scoped_party_id in INPUT/PACKED/SHIPPED; PURCHASE_RETURN strictly hidden),
 --        shipment_items (dealer INSERT/UPDATE/DELETE on own open SALES_RETURN shipment),
 --        shipment_route_segments (dealer INSERT/UPDATE/DELETE on own open SALES_RETURN shipment),
---        data_resources (CLAIM_SCOPED & owner_dealer_party_id = app.dealer_id only),
+--        data_resources (CLAIM_SCOPED & owner_party_id = app.scoped_party_id only),
 --        data_resource_blobs (parent CLAIM_SCOPED data_resource only),
---        inventory_items (owner_party_id = app.dealer_id & NON_SERIAL_INV_ITEM INSERT/UPDATE; DELETE OEM-only),
---        item_issuances (owner_party_id = app.dealer_id via inventory_items INSERT/UPDATE; DELETE OEM-only),
---        inventory_transfers (owner_party_id = app.dealer_id via inventory_items + both facilities visible INSERT/UPDATE; DELETE OEM-only),
---        physical_inventories (dealer INSERT/UPDATE on own facilities.owner_party_id = app.dealer_id; DELETE OEM-only),
+--        inventory_items (owner_party_id = app.scoped_party_id & NON_SERIAL_INV_ITEM INSERT/UPDATE; DELETE OEM-only),
+--        item_issuances (owner_party_id = app.scoped_party_id via inventory_items INSERT/UPDATE; DELETE OEM-only),
+--        inventory_transfers (owner_party_id = app.scoped_party_id via inventory_items + both facilities visible INSERT/UPDATE; DELETE OEM-only),
+--        physical_inventories (dealer INSERT/UPDATE on own facilities.owner_party_id = app.scoped_party_id; DELETE OEM-only),
 --        inventory_item_variances (dealer INSERT on own inventory_items & own physical_inventories; UPDATE/DELETE OEM-only + trigger),
---        inventory_item_details (owner_party_id = app.dealer_id via inventory_items INSERT; UPDATE/DELETE OEM-only + trigger),
+--        inventory_item_details (owner_party_id = app.scoped_party_id via inventory_items INSERT; UPDATE/DELETE OEM-only + trigger),
 --        party_fixed_asset_assignments (selling/custodian dealer INSERT/UPDATE on own fixed_assets in REQUESTED/ASSIGNED/RETURNED; DELETE OEM-only),
---        work_efforts (servicing_dealer_party_id = app.dealer_id INSERT/UPDATE; DELETE OEM-only),
+--        work_efforts (servicing_party_id = app.scoped_party_id INSERT/UPDATE; DELETE OEM-only),
 --        work_effort_party_assignments (servicing dealer INSERT/UPDATE on own work_efforts; DELETE OEM-only),
 --        work_effort_good_standards (servicing dealer INSERT/UPDATE on own work_efforts; DELETE OEM-only),
---        fixed_asset_maints (servicing_dealer_party_id = app.dealer_id INSERT/UPDATE; DELETE OEM-only),
+--        fixed_asset_maints (servicing_party_id = app.scoped_party_id INSERT/UPDATE; DELETE OEM-only),
 --        communication_events (recipient-controlled UPDATE in COM_ENTERED/COM_IN_PROGRESS/COM_COMPLETE; INSERT/DELETE OEM-only).
 --   *  6 Field-appendable tables: fixed_asset_meters, geo_points, fixed_asset_geo_points, work_effort_statuses,
 --        time_entries (INSERT on own servicing work_efforts; UPDATE/DELETE OEM-only),
@@ -2236,9 +2314,9 @@ CREATE POLICY rls_parties_select ON parties FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-            OR party_class IN ('OEM_TENANT', 'COMPONENT_OEM')
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+            OR party_class IN ('TENANT_PRINCIPAL', 'COMPONENT_OEM')
         )
     );
 
@@ -2250,9 +2328,9 @@ CREATE POLICY rls_party_relationships_select ON party_relationships FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id_from = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-            OR party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id_from = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+            OR party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -2264,9 +2342,9 @@ CREATE POLICY rls_fixed_assets_select ON fixed_assets FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-            OR current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+            OR custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -2278,14 +2356,14 @@ CREATE POLICY rls_claims_select ON warranty_claims FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.fixed_asset_id = warranty_claims.fixed_asset_id
                   AND (
-                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   )
             )
         )
@@ -2295,9 +2373,9 @@ CREATE POLICY rls_claims_insert ON warranty_claims FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('DRAFT', 'SUBMITTED')
             )
         )
@@ -2307,9 +2385,9 @@ CREATE POLICY rls_claims_update ON warranty_claims FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('DRAFT', 'SUBMITTED', 'AUTO_REJECTED', 'REJECTED')
             )
         )
@@ -2317,9 +2395,9 @@ CREATE POLICY rls_claims_update ON warranty_claims FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
             )
         )
@@ -2329,9 +2407,9 @@ CREATE POLICY rls_claims_delete ON warranty_claims FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id = 'DRAFT'
             )
         )
@@ -2344,8 +2422,8 @@ CREATE POLICY rls_agreements_select ON agreements FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -2355,8 +2433,8 @@ CREATE POLICY rls_settlement_documents_select ON settlement_documents FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -2372,8 +2450,8 @@ BEGIN
             'CREATE POLICY rls_%s_select ON %I FOR SELECT USING (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
                 AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
-                    OR dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
+                    NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
+                    OR channel_party_id = NULLIF(current_setting(''app.scoped_party_id'', true), '''')::uuid
                 )
             )',
             tbl, tbl
@@ -2389,8 +2467,8 @@ CREATE POLICY rls_inventory_items_select ON inventory_items FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -2398,9 +2476,9 @@ CREATE POLICY rls_inventory_items_insert ON inventory_items FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND inventory_item_type_id = 'NON_SERIAL_INV_ITEM'
             )
         )
@@ -2410,9 +2488,9 @@ CREATE POLICY rls_inventory_items_update ON inventory_items FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND inventory_item_type_id = 'NON_SERIAL_INV_ITEM'
             )
         )
@@ -2420,9 +2498,9 @@ CREATE POLICY rls_inventory_items_update ON inventory_items FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND inventory_item_type_id = 'NON_SERIAL_INV_ITEM'
             )
         )
@@ -2431,7 +2509,7 @@ CREATE POLICY rls_inventory_items_update ON inventory_items FOR UPDATE
 CREATE POLICY rls_inventory_items_oem_delete ON inventory_items FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- 8.5c Tier A (10/11): fixed_asset_maints (servicing dealer R/W on own logs; selling/custodian R/O; DELETE OEM-only)
@@ -2442,14 +2520,14 @@ CREATE POLICY rls_fixed_asset_maints_select ON fixed_asset_maints FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.fixed_asset_id = fixed_asset_maints.fixed_asset_id
                   AND (
-                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   )
             )
         )
@@ -2459,9 +2537,9 @@ CREATE POLICY rls_fixed_asset_maints_insert ON fixed_asset_maints FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('FAM_CREATED', 'FAM_IN_PROCESS', 'FAM_COMPLETED')
             )
         )
@@ -2471,9 +2549,9 @@ CREATE POLICY rls_fixed_asset_maints_update ON fixed_asset_maints FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('FAM_CREATED', 'FAM_IN_PROCESS', 'FAM_COMPLETED')
             )
         )
@@ -2481,9 +2559,9 @@ CREATE POLICY rls_fixed_asset_maints_update ON fixed_asset_maints FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('FAM_CREATED', 'FAM_IN_PROCESS', 'FAM_COMPLETED')
             )
         )
@@ -2492,7 +2570,7 @@ CREATE POLICY rls_fixed_asset_maints_update ON fixed_asset_maints FOR UPDATE
 CREATE POLICY rls_fixed_asset_maints_oem_delete ON fixed_asset_maints FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- 8.5d Tier A (11/11): communication_events (OFBiz CommunicationEvent; recipient SELECT & controlled UPDATE; INSERT/DELETE OEM-only)
@@ -2503,31 +2581,31 @@ CREATE POLICY rls_comm_events_select ON communication_events FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
 CREATE POLICY rls_comm_events_oem_insert ON communication_events FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 CREATE POLICY rls_comm_events_update ON communication_events FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('COM_ENTERED', 'COM_IN_PROGRESS', 'COM_COMPLETE')
             )
         )
@@ -2536,7 +2614,7 @@ CREATE POLICY rls_comm_events_update ON communication_events FOR UPDATE
 CREATE POLICY rls_comm_events_oem_delete ON communication_events FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- 8.5e Tier A (12/13): work_efforts (servicing dealer R/W; selling/custodian R/O via fixed_assets; DELETE OEM-only)
@@ -2547,16 +2625,16 @@ CREATE POLICY rls_work_efforts_select ON work_efforts FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR (
                 fixed_asset_id IS NOT NULL
                 AND EXISTS (
                     SELECT 1 FROM fixed_assets fa
                     WHERE fa.fixed_asset_id = work_efforts.fixed_asset_id
                       AND (
-                          fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                          OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                          OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                       )
                 )
             )
@@ -2567,9 +2645,9 @@ CREATE POLICY rls_work_efforts_insert ON work_efforts FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND current_status_id IN ('WE_SCHEDULED', 'WE_IN_PROGRESS', 'WE_COMPLETED')
             )
         )
@@ -2579,9 +2657,9 @@ CREATE POLICY rls_work_efforts_update ON work_efforts FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND current_status_id IN ('WE_SCHEDULED', 'WE_IN_PROGRESS', 'WE_COMPLETED')
             )
         )
@@ -2589,9 +2667,9 @@ CREATE POLICY rls_work_efforts_update ON work_efforts FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
-                servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND current_status_id IN ('WE_SCHEDULED', 'WE_IN_PROGRESS', 'WE_COMPLETED')
             )
         )
@@ -2600,7 +2678,7 @@ CREATE POLICY rls_work_efforts_update ON work_efforts FOR UPDATE
 CREATE POLICY rls_work_efforts_oem_delete ON work_efforts FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- 8.5f Tier A (13/13): shipments (dealer sees/edits ONLY SALES_RETURN from own party; OEM PURCHASE_RETURN subrogation strictly hidden)
@@ -2611,16 +2689,16 @@ CREATE POLICY rls_shipments_select ON shipments FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 shipment_type_id = 'SALES_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
             OR (
                 shipment_type_id IN ('SALES_SHIPMENT', 'TRANSFER')
                 AND (
-                    from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                    OR to_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                    from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                    OR to_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
             )
         )
@@ -2630,10 +2708,10 @@ CREATE POLICY rls_shipments_insert ON shipments FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 shipment_type_id = 'SALES_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
             )
         )
@@ -2643,10 +2721,10 @@ CREATE POLICY rls_shipments_update ON shipments FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 shipment_type_id = 'SALES_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
             )
         )
@@ -2654,10 +2732,10 @@ CREATE POLICY rls_shipments_update ON shipments FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 shipment_type_id = 'SALES_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
             )
         )
@@ -2667,10 +2745,10 @@ CREATE POLICY rls_shipments_delete ON shipments FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 shipment_type_id = 'SALES_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id = 'SHIPMENT_INPUT'
             )
         )
@@ -2683,9 +2761,9 @@ CREATE POLICY rls_facilities_select ON facilities FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR facility_type_id IN ('OEM_WAREHOUSE', 'RMA_INSPECTION_CENTER')
-            OR owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            OR owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.current_facility_id = facilities.facility_id
@@ -2698,7 +2776,7 @@ CREATE POLICY rls_party_roles_select ON party_roles FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM parties p
                 WHERE p.party_id = party_roles.party_id
@@ -2712,7 +2790,7 @@ CREATE POLICY rls_party_identifications_select ON party_identifications FOR SELE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM parties p
                 WHERE p.party_id = party_identifications.party_id
@@ -2726,11 +2804,11 @@ CREATE POLICY rls_inventory_item_details_select ON inventory_item_details FOR SE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = inventory_item_details.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -2738,27 +2816,27 @@ CREATE POLICY rls_inventory_item_details_insert ON inventory_item_details FOR IN
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = inventory_item_details.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
 CREATE POLICY rls_inventory_item_details_oem_update ON inventory_item_details FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_inventory_item_details_oem_delete ON inventory_item_details FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE user_logins ENABLE ROW LEVEL SECURITY;
@@ -2767,11 +2845,33 @@ CREATE POLICY rls_user_logins_select ON user_logins FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM party_relationships pr
                 WHERE pr.party_id_to = user_logins.party_id
-                  AND pr.party_id_from = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND pr.party_id_from = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                  AND pr.status_id = 'PARTYREL_ACTIVE'
+                  AND (pr.thru_date IS NULL OR pr.thru_date >= CURRENT_DATE)
+            )
+        )
+    );
+
+ALTER TABLE user_login_security_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_login_security_groups FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_user_login_security_groups_select ON user_login_security_groups FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR scope_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+            OR EXISTS (
+                SELECT 1 FROM user_logins ul
+                JOIN party_relationships pr
+                  ON pr.party_id_to = ul.party_id
+                 AND pr.tenant_id = ul.tenant_id
+                WHERE ul.user_login_id = user_login_security_groups.user_login_id
+                  AND ul.tenant_id = user_login_security_groups.tenant_id
+                  AND pr.party_id_from = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND pr.status_id = 'PARTYREL_ACTIVE'
                   AND (pr.thru_date IS NULL OR pr.thru_date >= CURRENT_DATE)
             )
@@ -2784,11 +2884,11 @@ CREATE POLICY rls_agreement_versions_select ON agreement_versions FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM agreements a
                 WHERE a.agreement_id = agreement_versions.agreement_id
-                  AND a.party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND a.party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -2806,12 +2906,12 @@ BEGIN
             'CREATE POLICY rls_%s_select ON %I FOR SELECT USING (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
                 AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                    NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
                     OR EXISTS (
                         SELECT 1 FROM agreement_versions av
                         JOIN agreements a ON a.agreement_id = av.agreement_id
                         WHERE av.version_id = %I.version_id
-                          AND a.party_id_to = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
+                          AND a.party_id_to = NULLIF(current_setting(''app.scoped_party_id'', true), '''')::uuid
                     )
                 )
             )',
@@ -2828,19 +2928,19 @@ BEGIN
             'CREATE POLICY rls_%s_select ON %I FOR SELECT USING (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
                 AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                    NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
                     OR EXISTS (
                         SELECT 1 FROM fixed_assets fa
                         WHERE fa.fixed_asset_id = %I.fixed_asset_id
                           AND (
-                              fa.selling_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
-                              OR fa.current_custodian_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
+                              fa.selling_party_id = NULLIF(current_setting(''app.scoped_party_id'', true), '''')::uuid
+                              OR fa.custodian_party_id = NULLIF(current_setting(''app.scoped_party_id'', true), '''')::uuid
                           )
                     )
                     OR EXISTS (
                         SELECT 1 FROM warranty_claims wc
                         WHERE wc.fixed_asset_id = %I.fixed_asset_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting(''app.dealer_id'', true), '''')::uuid
+                          AND wc.servicing_party_id = NULLIF(current_setting(''app.scoped_party_id'', true), '''')::uuid
                     )
                 )
             )',
@@ -2857,7 +2957,7 @@ BEGIN
             'CREATE POLICY rls_%s_select ON %I FOR SELECT USING (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
                 AND (
-                    NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                    NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
                     OR EXISTS (
                         SELECT 1 FROM warranty_claims wc
                         WHERE wc.claim_id = %I.claim_id
@@ -2873,11 +2973,11 @@ BEGIN
     CREATE POLICY rls_claim_line_items_insert ON claim_line_items FOR INSERT WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_line_items.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED')
             )
         )
@@ -2885,22 +2985,22 @@ BEGIN
     CREATE POLICY rls_claim_line_items_update ON claim_line_items FOR UPDATE USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_line_items.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED')
             )
         )
     ) WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_line_items.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED')
             )
         )
@@ -2908,11 +3008,11 @@ BEGIN
     CREATE POLICY rls_claim_line_items_delete ON claim_line_items FOR DELETE USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_line_items.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED')
             )
         )
@@ -2921,11 +3021,11 @@ BEGIN
     CREATE POLICY rls_claim_contents_insert ON claim_contents FOR INSERT WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_contents.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
             )
         )
@@ -2933,22 +3033,22 @@ BEGIN
     CREATE POLICY rls_claim_contents_update ON claim_contents FOR UPDATE USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_contents.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
             )
         )
     ) WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_contents.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
             )
         )
@@ -2956,11 +3056,11 @@ BEGIN
     CREATE POLICY rls_claim_contents_delete ON claim_contents FOR DELETE USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = claim_contents.claim_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
             )
         )
@@ -2975,11 +3075,11 @@ CREATE POLICY rls_return_headers_select ON return_headers FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 return_header_type_id = 'CUSTOMER_RETURN'
                 AND (
-                    from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                    from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                     OR EXISTS (
                         SELECT 1 FROM warranty_claims wc
                         WHERE wc.claim_id = return_headers.claim_id
@@ -2993,17 +3093,17 @@ CREATE POLICY rls_return_headers_insert ON return_headers FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 return_header_type_id = 'CUSTOMER_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('RETURN_REQUESTED', 'RETURN_ACCEPTED')
                 AND (
                     claim_id IS NULL
                     OR EXISTS (
                         SELECT 1 FROM warranty_claims wc
                         WHERE wc.claim_id = return_headers.claim_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                     )
                 )
             )
@@ -3014,10 +3114,10 @@ CREATE POLICY rls_return_headers_update ON return_headers FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 return_header_type_id = 'CUSTOMER_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('RETURN_REQUESTED', 'RETURN_ACCEPTED')
             )
         )
@@ -3025,17 +3125,17 @@ CREATE POLICY rls_return_headers_update ON return_headers FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 return_header_type_id = 'CUSTOMER_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id IN ('RETURN_REQUESTED', 'RETURN_ACCEPTED')
                 AND (
                     claim_id IS NULL
                     OR EXISTS (
                         SELECT 1 FROM warranty_claims wc
                         WHERE wc.claim_id = return_headers.claim_id
-                          AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                     )
                 )
             )
@@ -3046,10 +3146,10 @@ CREATE POLICY rls_return_headers_delete ON return_headers FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 return_header_type_id = 'CUSTOMER_RETURN'
-                AND from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND status_id = 'RETURN_REQUESTED'
             )
         )
@@ -3062,7 +3162,7 @@ CREATE POLICY rls_return_items_select ON return_items FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM return_headers rh
                 WHERE rh.return_id = return_items.return_id
@@ -3078,9 +3178,9 @@ CREATE POLICY rls_data_resources_select ON data_resources FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR resource_scope = 'CATALOG_SHARED'
-            OR owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            OR owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR (
                 resource_scope = 'CLAIM_SCOPED'
                 AND EXISTS (
@@ -3095,10 +3195,10 @@ CREATE POLICY rls_data_resources_insert ON data_resources FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 resource_scope = 'CLAIM_SCOPED'
-                AND owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3107,10 +3207,10 @@ CREATE POLICY rls_data_resources_update ON data_resources FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 resource_scope = 'CLAIM_SCOPED'
-                AND owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND NOT EXISTS (
                     SELECT 1 FROM claim_contents cc
                     JOIN warranty_claims wc ON wc.claim_id = cc.claim_id
@@ -3123,10 +3223,10 @@ CREATE POLICY rls_data_resources_update ON data_resources FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 resource_scope = 'CLAIM_SCOPED'
-                AND owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3135,10 +3235,10 @@ CREATE POLICY rls_data_resources_delete ON data_resources FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 resource_scope = 'CLAIM_SCOPED'
-                AND owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                AND owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 AND NOT EXISTS (
                     SELECT 1 FROM claim_contents cc
                     JOIN warranty_claims wc ON wc.claim_id = cc.claim_id
@@ -3156,7 +3256,7 @@ CREATE POLICY rls_data_resource_blobs_select ON data_resource_blobs FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM data_resources dr
                 WHERE dr.data_resource_id = data_resource_blobs.data_resource_id
@@ -3168,12 +3268,12 @@ CREATE POLICY rls_data_resource_blobs_insert ON data_resource_blobs FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM data_resources dr
                 WHERE dr.data_resource_id = data_resource_blobs.data_resource_id
                   AND dr.resource_scope = 'CLAIM_SCOPED'
-                  AND dr.owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND dr.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3182,24 +3282,24 @@ CREATE POLICY rls_data_resource_blobs_update ON data_resource_blobs FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM data_resources dr
                 WHERE dr.data_resource_id = data_resource_blobs.data_resource_id
                   AND dr.resource_scope = 'CLAIM_SCOPED'
-                  AND dr.owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND dr.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM data_resources dr
                 WHERE dr.data_resource_id = data_resource_blobs.data_resource_id
                   AND dr.resource_scope = 'CLAIM_SCOPED'
-                  AND dr.owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND dr.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3208,12 +3308,12 @@ CREATE POLICY rls_data_resource_blobs_delete ON data_resource_blobs FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM data_resources dr
                 WHERE dr.data_resource_id = data_resource_blobs.data_resource_id
                   AND dr.resource_scope = 'CLAIM_SCOPED'
-                  AND dr.owner_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND dr.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3223,19 +3323,19 @@ CREATE POLICY rls_fixed_asset_meters_insert ON fixed_asset_meters FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.fixed_asset_id = fixed_asset_meters.fixed_asset_id
                   AND (
-                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   )
             )
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.fixed_asset_id = fixed_asset_meters.fixed_asset_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3243,17 +3343,17 @@ CREATE POLICY rls_fixed_asset_meters_insert ON fixed_asset_meters FOR INSERT
 CREATE POLICY rls_fixed_asset_meters_oem_update ON fixed_asset_meters FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 CREATE POLICY rls_fixed_asset_meters_oem_delete ON fixed_asset_meters FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- Field-appendable INSERT on geo_points for OEM + dealer/field (tenant-wide GPS coordinates); UPDATE/DELETE OEM-only
@@ -3263,17 +3363,17 @@ CREATE POLICY rls_geo_points_insert ON geo_points FOR INSERT
 CREATE POLICY rls_geo_points_oem_update ON geo_points FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 CREATE POLICY rls_geo_points_oem_delete ON geo_points FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- Field-appendable INSERT on fixed_asset_geo_points when parent fixed_assets is visible; UPDATE/DELETE OEM-only
@@ -3281,19 +3381,19 @@ CREATE POLICY rls_fixed_asset_geo_points_insert ON fixed_asset_geo_points FOR IN
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.fixed_asset_id = fixed_asset_geo_points.fixed_asset_id
                   AND (
-                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   )
             )
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.fixed_asset_id = fixed_asset_geo_points.fixed_asset_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3301,30 +3401,30 @@ CREATE POLICY rls_fixed_asset_geo_points_insert ON fixed_asset_geo_points FOR IN
 CREATE POLICY rls_fixed_asset_geo_points_oem_update ON fixed_asset_geo_points FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 CREATE POLICY rls_fixed_asset_geo_points_oem_delete ON fixed_asset_geo_points FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 
 -- V4.7 + V4.8 Tier B tables (10 tables): contact_mechs, party_contact_mechs, facility_contact_mechs,
 -- facility_locations, product_facilities, product_prices, supplier_products, item_issuances,
--- cust_request_statuses, return_statuses (100% unified on app.tenant_id & app.dealer_id; 0 FOR ALL)
+-- cust_request_statuses, return_statuses (100% unified on app.tenant_id & app.scoped_party_id; 0 FOR ALL)
 ALTER TABLE facility_contact_mechs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE facility_contact_mechs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_facility_contact_mechs_select ON facility_contact_mechs FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = facility_contact_mechs.facility_id
@@ -3339,8 +3439,8 @@ CREATE POLICY rls_contact_mechs_select ON contact_mechs FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.primary_contact_mech_id = contact_mechs.contact_mech_id
@@ -3360,8 +3460,8 @@ CREATE POLICY rls_party_contact_mechs_select ON party_contact_mechs FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -3371,7 +3471,7 @@ CREATE POLICY rls_facility_locations_select ON facility_locations FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = facility_locations.facility_id
@@ -3386,7 +3486,7 @@ CREATE POLICY rls_product_facilities_select ON product_facilities FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = product_facilities.facility_id
@@ -3401,7 +3501,7 @@ CREATE POLICY rls_product_prices_select ON product_prices FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR product_price_type_id IN ('LIST_PRICE', 'DEALER_NET', 'WARRANTY_REIMB')
         )
     );
@@ -3412,8 +3512,8 @@ CREATE POLICY rls_supplier_products_select ON supplier_products FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
         )
     );
 
@@ -3423,11 +3523,11 @@ CREATE POLICY rls_item_issuances_select ON item_issuances FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = item_issuances.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
             OR (
                 item_issuances.maint_hist_seq_id IS NOT NULL
@@ -3443,11 +3543,11 @@ CREATE POLICY rls_item_issuances_insert ON item_issuances FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = item_issuances.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3455,29 +3555,29 @@ CREATE POLICY rls_item_issuances_update ON item_issuances FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = item_issuances.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = item_issuances.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
 CREATE POLICY rls_item_issuances_oem_delete ON item_issuances FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE cust_request_statuses ENABLE ROW LEVEL SECURITY;
@@ -3486,7 +3586,7 @@ CREATE POLICY rls_cust_request_statuses_select ON cust_request_statuses FOR SELE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = cust_request_statuses.claim_id
@@ -3498,14 +3598,14 @@ CREATE POLICY rls_cust_request_statuses_insert ON cust_request_statuses FOR INSE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 cust_request_statuses.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
                 AND EXISTS (
                     SELECT 1 FROM warranty_claims wc
                     WHERE wc.claim_id = cust_request_statuses.claim_id
                       AND wc.tenant_id = cust_request_statuses.tenant_id
-                      AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                       AND wc.status_id IN ('DRAFT', 'SUBMITTED', 'APPEALED')
                 )
             )
@@ -3514,16 +3614,16 @@ CREATE POLICY rls_cust_request_statuses_insert ON cust_request_statuses FOR INSE
 CREATE POLICY rls_cust_request_statuses_oem_update ON cust_request_statuses FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_cust_request_statuses_oem_delete ON cust_request_statuses FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE return_statuses ENABLE ROW LEVEL SECURITY;
@@ -3532,7 +3632,7 @@ CREATE POLICY rls_return_statuses_select ON return_statuses FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM return_headers rh
                 WHERE rh.return_id = return_statuses.return_id
@@ -3544,7 +3644,7 @@ CREATE POLICY rls_return_statuses_insert ON return_statuses FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 return_statuses.status_id IN ('RETURN_REQUESTED', 'RETURN_ACCEPTED')
                 AND EXISTS (
@@ -3552,7 +3652,7 @@ CREATE POLICY rls_return_statuses_insert ON return_statuses FOR INSERT
                     WHERE rh.return_id = return_statuses.return_id
                       AND rh.tenant_id = return_statuses.tenant_id
                       AND rh.return_header_type_id = 'CUSTOMER_RETURN'
-                      AND rh.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND rh.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                       AND rh.status_id IN ('RETURN_REQUESTED', 'RETURN_ACCEPTED')
                 )
             )
@@ -3561,16 +3661,16 @@ CREATE POLICY rls_return_statuses_insert ON return_statuses FOR INSERT
 CREATE POLICY rls_return_statuses_oem_update ON return_statuses FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_return_statuses_oem_delete ON return_statuses FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- V4.9 Tier B tables (4 tables): facility_parties, inventory_transfers, cust_request_parties, shipment_receipts
@@ -3580,7 +3680,7 @@ CREATE POLICY rls_facility_parties_select ON facility_parties FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = facility_parties.facility_id
@@ -3595,11 +3695,11 @@ CREATE POLICY rls_inventory_transfers_select ON inventory_transfers FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = inventory_transfers.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3607,12 +3707,12 @@ CREATE POLICY rls_inventory_transfers_insert ON inventory_transfers FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 EXISTS (
                     SELECT 1 FROM inventory_items ii
                     WHERE ii.inventory_item_id = inventory_transfers.inventory_item_id
-                      AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
                 AND EXISTS (
                     SELECT 1 FROM facilities f
@@ -3631,23 +3731,23 @@ CREATE POLICY rls_inventory_transfers_update ON inventory_transfers FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = inventory_transfers.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 EXISTS (
                     SELECT 1 FROM inventory_items ii
                     WHERE ii.inventory_item_id = inventory_transfers.inventory_item_id
-                      AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
                 AND EXISTS (
                     SELECT 1 FROM facilities f
@@ -3665,7 +3765,7 @@ CREATE POLICY rls_inventory_transfers_update ON inventory_transfers FOR UPDATE
 CREATE POLICY rls_inventory_transfers_oem_delete ON inventory_transfers FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE cust_request_parties ENABLE ROW LEVEL SECURITY;
@@ -3674,7 +3774,7 @@ CREATE POLICY rls_cust_request_parties_select ON cust_request_parties FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.claim_id = cust_request_parties.claim_id
@@ -3689,7 +3789,7 @@ CREATE POLICY rls_shipment_receipts_select ON shipment_receipts FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM return_headers rh
                 WHERE rh.return_id = shipment_receipts.return_id
@@ -3705,12 +3805,12 @@ CREATE POLICY rls_agreement_product_appls_select ON agreement_product_appls FOR 
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM agreement_versions av
                 JOIN agreements a ON a.agreement_id = av.agreement_id
                 WHERE av.version_id = agreement_product_appls.version_id
-                  AND a.party_id_to = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND a.party_id_to = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3721,7 +3821,7 @@ CREATE POLICY rls_facility_assocs_select ON facility_assocs FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE (f.facility_id = facility_assocs.facility_id OR f.facility_id = facility_assocs.facility_id_to)
@@ -3736,7 +3836,7 @@ CREATE POLICY rls_physical_inventories_select ON physical_inventories FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = physical_inventories.facility_id
@@ -3748,12 +3848,12 @@ CREATE POLICY rls_physical_inventories_insert ON physical_inventories FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = physical_inventories.facility_id
                   AND f.tenant_id = physical_inventories.tenant_id
-                  AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND f.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3761,31 +3861,31 @@ CREATE POLICY rls_physical_inventories_update ON physical_inventories FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = physical_inventories.facility_id
                   AND f.tenant_id = physical_inventories.tenant_id
-                  AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND f.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM facilities f
                 WHERE f.facility_id = physical_inventories.facility_id
                   AND f.tenant_id = physical_inventories.tenant_id
-                  AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND f.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
 CREATE POLICY rls_physical_inventories_oem_delete ON physical_inventories FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE inventory_item_variances ENABLE ROW LEVEL SECURITY;
@@ -3794,11 +3894,11 @@ CREATE POLICY rls_inventory_item_variances_select ON inventory_item_variances FO
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM inventory_items ii
                 WHERE ii.inventory_item_id = inventory_item_variances.inventory_item_id
-                  AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -3806,19 +3906,19 @@ CREATE POLICY rls_inventory_item_variances_insert ON inventory_item_variances FO
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 EXISTS (
                     SELECT 1 FROM inventory_items ii
                     WHERE ii.inventory_item_id = inventory_item_variances.inventory_item_id
-                      AND ii.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND ii.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
                 AND EXISTS (
                     SELECT 1 FROM physical_inventories pi
                     JOIN facilities f ON f.facility_id = pi.facility_id
                     WHERE pi.physical_inventory_id = inventory_item_variances.physical_inventory_id
                       AND pi.tenant_id = inventory_item_variances.tenant_id
-                      AND f.owner_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND f.owner_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
             )
         )
@@ -3826,16 +3926,16 @@ CREATE POLICY rls_inventory_item_variances_insert ON inventory_item_variances FO
 CREATE POLICY rls_inventory_item_variances_oem_update ON inventory_item_variances FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_inventory_item_variances_oem_delete ON inventory_item_variances FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- V5.1 Tier B tables (4 tables): time_entries, shipment_items, shipment_route_segments, shipment_statuses
@@ -3845,7 +3945,7 @@ CREATE POLICY rls_time_entries_select ON time_entries FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = time_entries.work_effort_id
@@ -3857,28 +3957,28 @@ CREATE POLICY rls_time_entries_insert ON time_entries FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = time_entries.work_effort_id
                   AND we.tenant_id = time_entries.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
 CREATE POLICY rls_time_entries_oem_update ON time_entries FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_time_entries_oem_delete ON time_entries FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE shipment_items ENABLE ROW LEVEL SECURITY;
@@ -3887,7 +3987,7 @@ CREATE POLICY rls_shipment_items_select ON shipment_items FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_items.shipment_id
@@ -3899,13 +3999,13 @@ CREATE POLICY rls_shipment_items_insert ON shipment_items FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_items.shipment_id
                   AND s.tenant_id = shipment_items.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED')
             )
         )
@@ -3914,13 +4014,13 @@ CREATE POLICY rls_shipment_items_update ON shipment_items FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_items.shipment_id
                   AND s.tenant_id = shipment_items.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED')
             )
         )
@@ -3928,13 +4028,13 @@ CREATE POLICY rls_shipment_items_update ON shipment_items FOR UPDATE
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_items.shipment_id
                   AND s.tenant_id = shipment_items.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED')
             )
         )
@@ -3943,13 +4043,13 @@ CREATE POLICY rls_shipment_items_delete ON shipment_items FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_items.shipment_id
                   AND s.tenant_id = shipment_items.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id = 'SHIPMENT_INPUT'
             )
         )
@@ -3961,7 +4061,7 @@ CREATE POLICY rls_shipment_route_segments_select ON shipment_route_segments FOR 
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_route_segments.shipment_id
@@ -3973,13 +4073,13 @@ CREATE POLICY rls_shipment_route_segments_insert ON shipment_route_segments FOR 
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_route_segments.shipment_id
                   AND s.tenant_id = shipment_route_segments.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
             )
         )
@@ -3988,13 +4088,13 @@ CREATE POLICY rls_shipment_route_segments_update ON shipment_route_segments FOR 
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_route_segments.shipment_id
                   AND s.tenant_id = shipment_route_segments.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
             )
         )
@@ -4002,13 +4102,13 @@ CREATE POLICY rls_shipment_route_segments_update ON shipment_route_segments FOR 
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_route_segments.shipment_id
                   AND s.tenant_id = shipment_route_segments.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
             )
         )
@@ -4017,13 +4117,13 @@ CREATE POLICY rls_shipment_route_segments_delete ON shipment_route_segments FOR 
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_route_segments.shipment_id
                   AND s.tenant_id = shipment_route_segments.tenant_id
                   AND s.shipment_type_id = 'SALES_RETURN'
-                  AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   AND s.status_id = 'SHIPMENT_INPUT'
             )
         )
@@ -4035,7 +4135,7 @@ CREATE POLICY rls_shipment_statuses_select ON shipment_statuses FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM shipments s
                 WHERE s.shipment_id = shipment_statuses.shipment_id
@@ -4047,7 +4147,7 @@ CREATE POLICY rls_shipment_statuses_insert ON shipment_statuses FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 shipment_statuses.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
                 AND EXISTS (
@@ -4055,7 +4155,7 @@ CREATE POLICY rls_shipment_statuses_insert ON shipment_statuses FOR INSERT
                     WHERE s.shipment_id = shipment_statuses.shipment_id
                       AND s.tenant_id = shipment_statuses.tenant_id
                       AND s.shipment_type_id = 'SALES_RETURN'
-                      AND s.from_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND s.from_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                       AND s.status_id IN ('SHIPMENT_INPUT', 'SHIPMENT_PACKED', 'SHIPMENT_SHIPPED')
                 )
             )
@@ -4064,16 +4164,16 @@ CREATE POLICY rls_shipment_statuses_insert ON shipment_statuses FOR INSERT
 CREATE POLICY rls_shipment_statuses_oem_update ON shipment_statuses FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_shipment_statuses_oem_delete ON shipment_statuses FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- V5.2 Tier B tables (4 tables): party_fixed_asset_assignments, work_effort_party_assignments, work_effort_statuses, work_effort_good_standards
@@ -4083,22 +4183,22 @@ CREATE POLICY rls_party_fixed_asset_assignments_select ON party_fixed_asset_assi
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
-            OR party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
                   AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
                   AND (
-                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   )
             )
             OR EXISTS (
                 SELECT 1 FROM warranty_claims wc
                 WHERE wc.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
                   AND wc.tenant_id = party_fixed_asset_assignments.tenant_id
-                  AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -4106,7 +4206,7 @@ CREATE POLICY rls_party_fixed_asset_assignments_insert ON party_fixed_asset_assi
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 status_id IN ('FA_ASGN_REQUESTED', 'FA_ASGN_ASSIGNED', 'FA_ASGN_RETURNED')
                 AND EXISTS (
@@ -4114,8 +4214,8 @@ CREATE POLICY rls_party_fixed_asset_assignments_insert ON party_fixed_asset_assi
                     WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
                       AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
                       AND (
-                          fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                          OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                          OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                       )
                 )
             )
@@ -4125,14 +4225,14 @@ CREATE POLICY rls_party_fixed_asset_assignments_update ON party_fixed_asset_assi
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM fixed_assets fa
                 WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
                   AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
                   AND (
-                      fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                      OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                   )
             )
         )
@@ -4140,7 +4240,7 @@ CREATE POLICY rls_party_fixed_asset_assignments_update ON party_fixed_asset_assi
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 status_id IN ('FA_ASGN_REQUESTED', 'FA_ASGN_ASSIGNED', 'FA_ASGN_RETURNED')
                 AND EXISTS (
@@ -4148,8 +4248,8 @@ CREATE POLICY rls_party_fixed_asset_assignments_update ON party_fixed_asset_assi
                     WHERE fa.fixed_asset_id = party_fixed_asset_assignments.fixed_asset_id
                       AND fa.tenant_id = party_fixed_asset_assignments.tenant_id
                       AND (
-                          fa.selling_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
-                          OR fa.current_custodian_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                          fa.selling_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                          OR fa.custodian_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                       )
                 )
             )
@@ -4158,7 +4258,7 @@ CREATE POLICY rls_party_fixed_asset_assignments_update ON party_fixed_asset_assi
 CREATE POLICY rls_party_fixed_asset_assignments_oem_delete ON party_fixed_asset_assignments FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE work_effort_party_assignments ENABLE ROW LEVEL SECURITY;
@@ -4167,7 +4267,7 @@ CREATE POLICY rls_work_effort_party_assignments_select ON work_effort_party_assi
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
@@ -4179,12 +4279,12 @@ CREATE POLICY rls_work_effort_party_assignments_insert ON work_effort_party_assi
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
                   AND we.tenant_id = work_effort_party_assignments.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -4192,31 +4292,31 @@ CREATE POLICY rls_work_effort_party_assignments_update ON work_effort_party_assi
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
                   AND we.tenant_id = work_effort_party_assignments.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_party_assignments.work_effort_id
                   AND we.tenant_id = work_effort_party_assignments.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
 CREATE POLICY rls_work_effort_party_assignments_oem_delete ON work_effort_party_assignments FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE work_effort_statuses ENABLE ROW LEVEL SECURITY;
@@ -4225,7 +4325,7 @@ CREATE POLICY rls_work_effort_statuses_select ON work_effort_statuses FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_statuses.work_effort_id
@@ -4237,14 +4337,14 @@ CREATE POLICY rls_work_effort_statuses_insert ON work_effort_statuses FOR INSERT
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 status_id IN ('WE_SCHEDULED', 'WE_IN_PROGRESS', 'WE_COMPLETED')
                 AND EXISTS (
                     SELECT 1 FROM work_efforts we
                     WHERE we.work_effort_id = work_effort_statuses.work_effort_id
                       AND we.tenant_id = work_effort_statuses.tenant_id
-                      AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
             )
         )
@@ -4252,16 +4352,16 @@ CREATE POLICY rls_work_effort_statuses_insert ON work_effort_statuses FOR INSERT
 CREATE POLICY rls_work_effort_statuses_oem_update ON work_effort_statuses FOR UPDATE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 CREATE POLICY rls_work_effort_statuses_oem_delete ON work_effort_statuses FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE work_effort_good_standards ENABLE ROW LEVEL SECURITY;
@@ -4270,7 +4370,7 @@ CREATE POLICY rls_work_effort_good_standards_select ON work_effort_good_standard
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
@@ -4282,12 +4382,12 @@ CREATE POLICY rls_work_effort_good_standards_insert ON work_effort_good_standard
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
                   AND we.tenant_id = work_effort_good_standards.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
@@ -4295,31 +4395,31 @@ CREATE POLICY rls_work_effort_good_standards_update ON work_effort_good_standard
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
                   AND we.tenant_id = work_effort_good_standards.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     )
     WITH CHECK (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR EXISTS (
                 SELECT 1 FROM work_efforts we
                 WHERE we.work_effort_id = work_effort_good_standards.work_effort_id
                   AND we.tenant_id = work_effort_good_standards.tenant_id
-                  AND we.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                  AND we.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
             )
         )
     );
 CREATE POLICY rls_work_effort_good_standards_oem_delete ON work_effort_good_standards FOR DELETE
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- V5.3 / R34 Tier B tables (4 tables): agent_runs, integration_import_batches, integration_staging_rows, erp_sync_outbox
@@ -4330,14 +4430,14 @@ CREATE POLICY rls_agent_runs_select ON agent_runs FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
         AND (
-            NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
             OR (
                 subject_entity_type = 'WARRANTY_CLAIM'
                 AND EXISTS (
                     SELECT 1 FROM warranty_claims wc
                     WHERE wc.claim_id = agent_runs.subject_entity_id
                       AND wc.tenant_id = agent_runs.tenant_id
-                      AND wc.servicing_dealer_party_id = NULLIF(current_setting('app.dealer_id', true), '')::uuid
+                      AND wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
                 )
             )
         )
@@ -4348,7 +4448,7 @@ ALTER TABLE integration_import_batches FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_integration_import_batches_select ON integration_import_batches FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE integration_staging_rows ENABLE ROW LEVEL SECURITY;
@@ -4356,7 +4456,7 @@ ALTER TABLE integration_staging_rows FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_integration_staging_rows_select ON integration_staging_rows FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 ALTER TABLE erp_sync_outbox ENABLE ROW LEVEL SECURITY;
@@ -4364,7 +4464,7 @@ ALTER TABLE erp_sync_outbox FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_erp_sync_outbox_select ON erp_sync_outbox FOR SELECT
     USING (
         tenant_id = current_setting('app.tenant_id', true)::uuid
-        AND NULLIF(current_setting('app.dealer_id', true), '') IS NULL
+        AND NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
     );
 
 -- 8.7 Tier C (17 tables): Tenant-scoped SELECT on shared geo, catalog, category, feature, lot, FX & numbering reference tables (13 + 51 + 17 = 81/81 tenant tables)
@@ -4389,13 +4489,33 @@ BEGIN
     END LOOP;
 END $$;
 
--- 8.8 OEM-write-only guard across all 52 OEM-authoritative tables (INSERT / UPDATE / DELETE require app.dealer_id IS NULL)
+-- 8.7b Tier B: claim_assocs (external scoped party sees only links where it is party to claim_id_from; Tenant-internal write-only)
+ALTER TABLE claim_assocs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE claim_assocs FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_claim_assocs_select ON claim_assocs FOR SELECT
+    USING (
+        tenant_id = current_setting('app.tenant_id', true)::uuid
+        AND (
+            NULLIF(current_setting('app.scoped_party_id', true), '') IS NULL
+            OR EXISTS (
+                SELECT 1 FROM warranty_claims wc
+                WHERE wc.claim_id = claim_assocs.claim_id_from
+                  AND wc.tenant_id = claim_assocs.tenant_id
+                  AND (
+                      wc.servicing_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                      OR wc.claimant_party_id = NULLIF(current_setting('app.scoped_party_id', true), '')::uuid
+                  )
+            )
+        )
+    );
+
+-- 8.8 Tenant-internal-write-only guard across all 54 tenant-authoritative tables (INSERT / UPDATE / DELETE require app.scoped_party_id IS NULL)
 DO $$
 DECLARE
     tbl TEXT;
 BEGIN
     FOREACH tbl IN ARRAY ARRAY[
-        'parties', 'party_roles', 'party_relationships', 'user_logins', 'party_identifications',
+        'parties', 'party_roles', 'party_relationships', 'user_logins', 'user_login_security_groups', 'party_identifications', 'claim_assocs',
         'contact_mechs', 'party_contact_mechs',
         'geos', 'geo_assocs', 'agreements', 'agreement_versions', 'agreement_terms', 'agreement_geographical_appls', 'agreement_product_appls', 'warranty_policy_templates',
         'annual_quotas', 'sales_transactions',
@@ -4410,24 +4530,24 @@ BEGIN
         EXECUTE format(
             'CREATE POLICY rls_%s_oem_insert ON %I FOR INSERT WITH CHECK (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                AND NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
             )',
             tbl, tbl
         );
         EXECUTE format(
             'CREATE POLICY rls_%s_oem_update ON %I FOR UPDATE USING (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                AND NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
             ) WITH CHECK (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                AND NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
             )',
             tbl, tbl
         );
         EXECUTE format(
             'CREATE POLICY rls_%s_oem_delete ON %I FOR DELETE USING (
                 tenant_id = current_setting(''app.tenant_id'', true)::uuid
-                AND NULLIF(current_setting(''app.dealer_id'', true), '''') IS NULL
+                AND NULLIF(current_setting(''app.scoped_party_id'', true), '''') IS NULL
             )',
             tbl, tbl
         );
@@ -4514,7 +4634,7 @@ CREATE TRIGGER trg_work_effort_statuses_append_only
 CREATE OR REPLACE FUNCTION guard_warranty_claim_dealer_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
-    IF NULLIF(current_setting('app.dealer_id', true), '') IS NOT NULL THEN
+    IF NULLIF(current_setting('app.scoped_party_id', true), '') IS NOT NULL THEN
         IF OLD.status_id IN ('AUTO_REJECTED', 'REJECTED') THEN
             IF NEW.status_id <> 'APPEALED' THEN
                 RAISE EXCEPTION 'Dealer may only transition % claim to APPEALED', OLD.status_id;
@@ -4529,12 +4649,12 @@ BEGIN
             END IF;
             -- R36 P0-1: Freeze original claim fact columns during APPEALED transition
             IF (OLD.fixed_asset_id, OLD.agreement_id, OLD.applied_version_id, OLD.applied_coverage_id,
-                OLD.servicing_dealer_party_id, OLD.work_effort_id, OLD.failure_date, OLD.repair_completed_date,
+                OLD.servicing_party_id, OLD.work_effort_id, OLD.failure_date, OLD.repair_completed_date,
                 OLD.reported_meter_value, OLD.verified_meter_value, OLD.dtc_fault_code,
                 OLD.total_claimed_amount, OLD.currency_uom_id)
                IS DISTINCT FROM
                (NEW.fixed_asset_id, NEW.agreement_id, NEW.applied_version_id, NEW.applied_coverage_id,
-                NEW.servicing_dealer_party_id, NEW.work_effort_id, NEW.failure_date, NEW.repair_completed_date,
+                NEW.servicing_party_id, NEW.work_effort_id, NEW.failure_date, NEW.repair_completed_date,
                 NEW.reported_meter_value, NEW.verified_meter_value, NEW.dtc_fault_code,
                 NEW.total_claimed_amount, NEW.currency_uom_id) THEN
                 RAISE EXCEPTION 'Dealer cannot alter original claim facts during APPEALED transition';

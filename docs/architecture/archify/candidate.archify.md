@@ -7,13 +7,13 @@ FieldTwin 以**模块化 Core-4 底座 × GPS 遥测直连确定性规则引擎 
 - 平台原生双盲代理隔离：上游原厂A/原厂B 只见总代与脱敏编号（`DLR-001`/`SITE-014B`）与打码去 EXIF 照片。遥测侧只提供 `v_oem_telemetry_sanitized` 小时数/DTC，彻底屏蔽 GPS 坐标；下游经销商只见总代为唯一供货方。[](source:v6ddl)
 - 双线演进：横向卖模块化 SaaS 工具；纵向由灯塔试点延伸至 Phase D 自营双向贸易平台（非撮合市场）。海运清关可一键生成序列号台账。[](source:v6plan)
 
-@answer scope="多租户工业与油田设备经销资产孪生及自营双向贸易 SaaS · V6.0 全景蓝图（96 表 + 1 安全视图）"
+@answer scope="多租户工业与油田设备经销资产孪生及自营双向贸易 SaaS · V6.0 全景蓝图（100 表 + 1 安全视图）"
 @meta locale=zh-CN style=swiss
 @source bizbg title="FieldTwin 业务背景、需求原点与系统分析（Big Picture）" path=docs/业务背景.md
 @source glossary title="FieldTwin V6.0 统一中英领域词汇表（SSOT）" path=docs/architecture/GLOSSARY.md
 @source v6plan title="V6.0 战略升级规划：模块化、双盲代理隔离与自营双向贸易" path=docs/architecture/44-v6-modular-agency-isolation-and-trade-evolution-plan.md
 @source v6ddl title="V6.0 增量 PostgreSQL DDL（13 张 FORCE RLS 表 + v_oem_telemetry_sanitized）" path=docs/architecture/04c-v6-modular-telemetry-agency-trade-ddl.sql
-@source coreddl title="V5.4 核心 PostgreSQL DDL（82 表 / 81/81 读写分离 FORCE RLS / 12 触发器）" path=docs/architecture/04-postgresql-ddl-draft.sql
+@source coreddl title="V5.4 核心 PostgreSQL DDL（84 表 / 83/83 读写分离 FORCE RLS / 332 策略 / 12 触发器）" path=docs/architecture/04-postgresql-ddl-draft.sql
 @source schema title="经销协议可执行规则 JSON Schema v1.1.0" path=docs/architecture/03-rule-engine-agreement-schema.json
 @source reflection title="PM 与架构师双视角用户角色及领域模型反思" path=docs/architecture/05-user-personas-and-domain-model-reflection.md
 @source r41plan title="R41 确定性规则引擎 Schema v1.1.0 闭环与 MCP Server" path=docs/architecture/43-r41-architecture-archify-and-ui-polish.md
@@ -58,7 +58,7 @@ FieldTwin 用统一多租户底座串起「贸易前半段（Phase D）→ 序�
 | rule_svc | 零 LLM 确定性规则引擎 + MCP | backend |
 | isolation_svc | 双盲代理隔离与打码引擎 | security |
 | settle_svc | 理赔 / RMA / 返利结算账本 | backend |
-| pg_rls | PostgreSQL 96 表 FORCE RLS + 脱敏视图 | database |
+| pg_rls | PostgreSQL 100 表 FORCE RLS + 脱敏视图 | database |
 | trade_svc > pg_rls | 海运清关生成 SN 台账 |
 | field_app > telematics_svc | 离线采证与打码同步 |
 | dealer_web > settle_svc | 提交理赔与查进度 |
@@ -76,18 +76,18 @@ FieldTwin 用统一多租户底座串起「贸易前半段（Phase D）→ 序�
 | l3 | 零 LLM 确定性规则引擎 + MCP | 第三环（Core 3）：优先读取 `GPS_TELEMETRY` 权威小时数（离线回退 `OCR_PHOTO`），执行双维质保、SRT 截断、极寒例外四眼复核与阶梯返利试算。 | fieldtwin-arch | rule_svc |
 | l4 | 双盲代理隔离与打码引擎 | 第四环（核心卖点）：对现场照片遮罩打码并强制剥离 EXIF，以总代名义生成上游代理转报单。上游原厂A/原厂B 通过 `v_oem_telemetry_sanitized` 仅见小时数与 DTC，彻底屏蔽 GPS 坐标与下游真名。 | fieldtwin-arch | isolation_svc |
 
-## 架构师视角：96 表 + 1 安全视图的同一限界上下文领域模型 {#conceptual-domain-model}
+## 架构师视角：100 表 + 1 安全视图的同一限界上下文领域模型 {#conceptual-domain-model}
 
-FieldTwin 在单一限界上下文内保持 V5.4 的 82 张 OFBiz 核心表与 1 张控制面表零破坏。同时增量扩展 13 张 V6.0 全量 `FORCE RLS` 表与 1 个列级脱敏视图（合计 **96 表 + 1 视图**）。[](source:v6ddl)
+FieldTwin 在单一限界上下文内整合 84 张第三人称 OFBiz 核心表（含 `user_login_security_groups` 与 `claim_assocs`）、2 张控制面表（`platform_support_elevations` / `platform_user_tenant_bindings`）与 14 张 V6.0 全量 `FORCE RLS` 表及 1 个列级脱敏视图（合计 **100 表 + 1 视图**）。[](source:v6ddl)
 
-@diagram erd id=domain-erd source=fieldtwin-domain-model.erd.json title="FieldTwin V6.0 概念层级领域模型（96 表 + 1 安全视图 · 全量 FORCE RLS）"
+@diagram erd id=domain-erd source=fieldtwin-domain-model.erd.json title="FieldTwin V6.0 概念层级领域模型（100 表 + 1 安全视图 · 全量 FORCE RLS）"
 
 @facts
 | 1. 多租户模式与模块化配置（V6.0 扩展 + 2 表） | `tenants` 扩展 `business_mode` / `principal_party_id` / `default_masking_enabled`，新增 `tenant_module_entitlements` 与 `product_line_module_profiles`（支持 `requires_gps_hours`）。 |
 | 2. GPS 遥测核心底座（V6.0 · 3 表 + 1 视图） | `telematics_devices`（归属总代）、`telematics_snapshots`、`telematics_alarms` 与列级安全投影视图 `v_oem_telemetry_sanitized`（剔除经纬度与工地名）。 |
 | 3. 双盲代理隔离与照片打码（V6.0 · 4 表） | `identity_masking_policies`、`party_external_aliases`（`DLR-001`/`SITE-014B`）、`upstream_warranty_submissions` 与 `media_redaction_records`（`exif_stripped = TRUE`）。 |
-| 4. 自营双向贸易前半段（V6.0 Phase D · 4 表） | `trade_rfqs`、`trade_order_pairs`（背靠背 PO/SO）、`order_payment_milestones` 与 `ocean_shipments`（清关放行自动入台账）。 |
-| 5. V5.4 OFBiz 核心资产、协议、理赔与账本（82 + 1 表） | 保留 82 核心表 + 1 控制面表、81/81 读写分离 `FORCE RLS`（324 策略）、12 守卫触发器（11 只追加账本 + 申诉守卫）、12 表 `row_version` 乐观锁与 PG-First `BYTEA` 零 S3 存储。 |
+| 4. 自营双向贸易前半段（V6.0 Phase D · 5 表） | `trade_rfqs`、`trade_orders`、`trade_order_links`（M:N 对称贸易订单关联）、`order_payment_milestones` 与 `ocean_shipments`（清关放行自动入台账）。 |
+| 5. 第三人称 OFBiz 核心资产、协议、理赔与账本（84 + 2 表） | 84 核心表 + 2 控制面表、83/83 读写分离 `FORCE RLS`（332 策略）、12 守卫触发器（11 只追加账本 + 申诉守卫）、12 表 `row_version` 乐观锁与 PG-First `BYTEA` 零 S3 存储。 |
 
 ## 业务闭环：从 GPS 报警到双盲代理转报与财务结算 {#closed-loop}
 
@@ -129,7 +129,7 @@ V6.0 已将「模块化起步、双盲代理隔离、全面去真实公司名与
 | **Phase C（双盲代理隔离）** | 打造总代渠道护城河卖点 | 原厂A `/role/oem-factory`、原厂B 脱敏投影、P9 5 项屏蔽策略台、照片打码去 EXIF、总代锁定直采开关 | V6.0 {good:已落地} |
 | **Phase D（自营双向贸易）** | 纵向延伸至交付前交易链条 | `/trade` 供应商目录 → 询报价 → 背靠背 PO/SO 付款节点 → 海运清关一键入台账（非撮合市场） | V6.0 {good:已落地} |
 
-- [x] **96 表 + 1 脱敏视图**全面启用 `FORCE RLS`（82 核心 + 1 控制面 + 13 张 V6.0 增量表 + `v_oem_telemetry_sanitized`），110/110 UX→DDL 双向追踪闭环。[](source:v6ddl)
+- [x] **100 表 + 1 脱敏视图**全面启用 `FORCE RLS`（84 核心 + 2 控制面 + 14 张 V6.0 增量表 + `v_oem_telemetry_sanitized`），141/141 UX→DDL 双向追踪闭环。[](source:v6ddl)
 - [x] **零 LLM 确定性规则引擎与 Stdio MCP Server**：`34/34 npm test` 全绿，覆盖双轨返利、4/4 例外边界、`GPS_TELEMETRY` vs `OCR_PHOTO` 双源判定与防越权拦截。[](source:r41plan)
 - [x] **零后门双端 UX E2E 验收**：`22/22 npm run test:ux-e2e` 全绿（桌面 17 项 + 移动 5 项），0 报错、0 溢出、0 真实公司名泄露与全量 `NO PRICING` 校验。[](source:v6plan)
 - [x] **全角色仿真用户手册（v2.0）**：10 章节 + 187 张唯一中文实机截图，可重复编译为带可点击目录的离线 HTML 与 A4 书签 PDF。[](source:bizbg)

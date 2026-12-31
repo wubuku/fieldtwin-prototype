@@ -45,7 +45,7 @@
 | **外部假名别名映射** | **Party External Alias** (`party_external_aliases`) | 将内部真实参与方映射为跨单据一致的匿名编码（如 `DLR-001`、`SITE-014B`、`OEM-A`、`OEM-B`），按 `audience_scope`（`UPSTREAM_OEM` / `DOWNSTREAM_DEALER`）单向隔离。 |
 | **上游代理转报** | **Upstream Proxy Submission** (`upstream_warranty_submissions`) | 总代审核下游经销商理赔后，以自身（`principal_party_id`）名义、携带脱敏编号与打码证据向上游原厂A/原厂B 提交的独立上游索赔单，与下游赔付金额彻底解耦。 |
 | **现场照片打码去 EXIF** | **Media Redaction & EXIF Stripping** (`media_redaction_records`) | 现场照片在上行给原厂前执行的脱敏处理：遮盖工地牌匾/经销商车贴/车牌，并强制剥离 GPS 经纬度 EXIF 元数据（`exif_stripped = TRUE`），原图与打码图双版本落入 PG `BYTEA`。 |
-| **自营双向贸易平台（非撮合市场）** | **Principal-Led Two-Way Trade Platform (Non-Marketplace)** | V6.0 Phase D 纵向演进形态：由租户作为自营主交易主体居中承接上游采购与下游销售，覆盖供应商目录、双边询报价（`trade_rfqs`）、背靠背采购/销售订单对（`trade_order_pairs`）、付款节点（`order_payment_milestones`）与海运清关（`ocean_shipments`），清关放行后一键批量生成 `fixed_assets` 序列号台账。 |
+| **自营双向贸易平台（非撮合市场）** | **Principal-Led Two-Way Trade Platform (Non-Marketplace)** | V6.0 Phase D 纵向演进形态：由租户作为自营主交易主体居中承接上下游交易，采用第三人称统一订单模型——双边询报价（`trade_rfqs`）、统一订单（`trade_orders`）、多对多背靠背/拆单/并单/直运关联（`trade_order_links`）、付款节点（`order_payment_milestones`）与海运清关（`ocean_shipments`），清关放行后一键批量生成 `fixed_assets` 序列号台账。 |
 
 ---
 
@@ -53,6 +53,8 @@
 
 | 中文唯一标准术语 | 英文唯一标准术语 / 代码标识 | 精准定义与边界 |
 | :--- | :--- | :--- |
+| **业务实体（第三人称参与方）** | **Party** (`parties`) | 业务流程的客观参与者（自然人、法人、部门、团队或自动代理），采用第三人称旁观者视角建模，**不预设“我”是谁**，也不要求参与方必须拥有系统登录账号（`UserLogin`）。 |
+| **业务角色 vs 权限集** | **Business `RoleType` (`party_roles`) vs. RBAC `SecurityGroup` (`user_login_security_groups`)** | `RoleType` 描述实体在商业生态中的客观身份（如经销商、租赁商、外协服务商）；`SecurityGroup` 描述系统登录账号的权限边界、价格可见性与审批上限，两者在数据模型中严格分离。 |
 | **设备原厂（整机工厂）** | **Host Equipment OEM / OEM Factory** (`OEM_TENANT` / `OEM_FACTORY_A`) | 在原厂直营模式下作为 SaaS 租户运营；在总代双盲模式下作为上游外部只读协同方（`原厂A`，`/role/oem-factory`），仅见总代与脱敏数据。 |
 | **核心外购件原厂（配套厂）** | **Tier-1 Component OEM / Pass-Through Vendor** (`COMPONENT_OEM` / `COMPONENT_OEM_SUBROGATION_RO`) | 设备上由第三方原厂独立承保的核心总成供应商（如原厂B 发动机、原厂C 发电机头、原厂D 控制器等）。非 SaaS 租户，在 `parties` 中以 `party_class = 'COMPONENT_OEM'` 建模，仅接收脱敏追偿包，严禁看经销返利与结算价。 |
 | **区域经销商 / 设备租赁商** | **Dealer / Rental House** (`Party`, `party_class = 'DEALER'`) | 如经销商A，既面向终端销售设备，也将整机转入自持租赁设备池（`IN_RENTAL_FLEET`）出租。通过会话变量 `app.dealer_id` 对应其 `party_id` 执行 PostgreSQL `FORCE RLS` 强隔离。 |
@@ -75,7 +77,7 @@
 | **同一限界上下文内的六大模块** | **Six Modules inside One Bounded Context** | FieldTwin 整体是**一个**维护统一概念完整性的限界上下文（Bounded Context），内部按职责划分为 6 个核心模块（身份与组织、协议与规则引擎、交易与配额账本、产品/可选 BOM 与资产孪生、质保理赔/覆写与 RMA、财务结算与审计）以及 V6.0 遥测/隔离/贸易增量域。**严禁误称为「六个限界上下文」。** |
 | **四方协作铁律** | **Four-Party Collaboration Iron Law** | **Agent** 负责「审核前代做」；**确定性规则引擎**负责「裁决与例外边界」；**人**负责「最终审核签批」；**传统 GUI** 负责「人审与失效兜底」。 |
 | **四层语义绑定** | **Four-Layer Semantic Binding** | `3D Mesh ID` ↔ `BOM Part Number` ↔ `质保/免责/穿透规则` ↔ `标准工时 SRT`，低成本机型级 3D 数字孪生的核心工程资产。 |
-| **全库 `FORCE RLS` 多租户隔离（96 表 + 1 视图）** | **Full-Database `FORCE RLS` Isolation (96 Tables + 1 View)** | V6.0 合计 **96 张表 + 1 个安全脱敏视图** = V5.4 核心 **82 表**（`tenants` + 81 张读写分离 `FORCE RLS` 租户表，324 条离散策略、12 个守卫触发器、12 表 `row_version`）+ Phase-2 控制面 **1 表**（`platform_ops_breakglass_grants`）+ V6.0 增量 **13 张全量 `FORCE RLS` 表** + 列级脱敏视图 **`v_oem_telemetry_sanitized`**。 |
+| **全库 `FORCE RLS` 多租户隔离（100 表 + 1 视图）** | **Full-Database `FORCE RLS` Isolation (100 Tables + 1 View)** | V6.0 合计 **100 张表 + 1 个安全脱敏视图** = 核心 **84 表**（`tenants` + 83 张读写分离 `FORCE RLS` 租户表，统一使用第三人称会话变量 `app.tenant_id` 与 `app.scoped_party_id`，含 `user_login_security_groups` 与 `claim_assocs`，332 条离散策略、12 个守卫触发器、12 表 `row_version`）+ 平台控制面 **2 表**（`platform_support_elevations`、`platform_user_tenant_bindings`）+ V6.0 增量 **14 张全量 `FORCE RLS` 表**（含第三人称 `trade_orders` + `trade_order_links`，统一 `app.tenant_id` 与 `UUID` 复合外键）+ 列级脱敏视图 **`v_oem_telemetry_sanitized`**。 |
 | **无价格物理隔离** | **Strict `NO PRICING` Isolation** | 移动端全部 4 角色（`5181`）及桌面端 P4 / P6 / P8 / P9 / P11 / EU 的硬性安全边界，物理构建与视图层彻底剔除进货价、折扣率、阶梯返利与贷项单金额。 |
 
 ---
@@ -143,3 +145,4 @@
 | 整单互斥状态 `ROUTED_TO_ENGINE_OEM` | 行项目级 `adjudication_status = 'PASS_THROUGH'` + `pass_through_oem_party_id` | 同工单常混合直赔件与外购件追偿件，单状态会卡死整单。 |
 | `equipment_models` + `part_catalogs` 拆表 / 「整机 vs 零件」静态枚举 | 统一 **`products`** + 多对多时态 **`product_assocs`** | 部件在部件原厂处即是成品，静态枚举导致通用件重复建档并阻塞 L0 单品报修。 |
 | `OperationalNotification` (`operational_notifications`) | **`CommunicationEvent` (`communication_events`)** | 直接遵循 Apache OFBiz 规范沟通事件实体，不自造并行通知表。 |
+| 把业务参与方建模成 `User` 子类 / 混淆 `RoleType` 与 RBAC 权限集 | **第三人称 `Party` + `PartyRole`（业务角色）+ `UserLoginSecurityGroup`（权限集）** | `UserLogin` 仅是软件操作凭证与审计主体，不应进入核心业务参与方抽象；详见 [`45-third-person-party-modeling-principles-and-reflection.md`](./45-third-person-party-modeling-principles-and-reflection.md)。 |

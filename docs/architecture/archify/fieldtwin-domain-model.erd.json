@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "erd",
   "meta": {
-    "title": "FieldTwin V6.0 概念层级领域模型（96 表 + 1 安全视图 · 全量 FORCE RLS）",
+    "title": "FieldTwin V6.0 概念层级领域模型（100 表 + 1 安全视图 · 全量 FORCE RLS）",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "views": [
@@ -652,10 +652,10 @@
     },
     {
       "dot": "emerald",
-      "title": "96 表全量 FORCE RLS 与 Phase D 自营双向贸易",
+      "title": "100 表全量 FORCE RLS 与 Phase D 第三人称双向贸易",
       "items": [
-        "保留 V5.4 82 核心表 + 1 控制面表（324 策略 / 12 守卫触发器 / 12 表乐观锁）零破坏。",
-        "trade_rfqs / trade_order_pairs / order_payment_milestones / ocean_shipments 打通交付前贸易。",
+        "整合 84 第三人称核心表 + 2 控制面表（332 核心策略 / 12 守卫触发器 / 12 表乐观锁）。",
+        "trade_rfqs / trade_orders / trade_order_links / order_payment_milestones / ocean_shipments 打通交付前贸易。",
         "110/110 UX→DDL 双向追踪与 22/22 零后门真实浏览器 E2E 全量通过。"
       ]
     }

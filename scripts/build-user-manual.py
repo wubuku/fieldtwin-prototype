@@ -297,7 +297,7 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
       <div class="meta-pills">
         <span class="meta-pill">15 角色三层主体</span>
         <span class="meta-pill">{fig_count} 张实机截图</span>
-        <span class="meta-pill">82 表 FORCE RLS</span>
+        <span class="meta-pill">100 表 + 1 视图 FORCE RLS</span>
         <span class="meta-pill">离线单文件</span>
       </div>
       <p class="toc-title">章节导航 / Contents</p>
@@ -313,7 +313,7 @@ def build_html(jpeg_quality: int) -> tuple[Path, int]:
         <div class="cover-stats">
           <div class="stat"><div class="stat-v">15</div><div class="stat-k">覆盖主体角色（三层）</div></div>
           <div class="stat"><div class="stat-v">{fig_count}</div><div class="stat-k">嵌入式实机中文截图</div></div>
-          <div class="stat"><div class="stat-v">82 / 324</div><div class="stat-k">PostgreSQL 表 / RLS 策略</div></div>
+          <div class="stat"><div class="stat-v">100 / 332+</div><div class="stat-k">PostgreSQL 表 / 核心 RLS 策略</div></div>
           <div class="stat"><div class="stat-v">28 / 28</div><div class="stat-k">零 LLM 规则与 MCP 测试</div></div>
         </div>
       </header>

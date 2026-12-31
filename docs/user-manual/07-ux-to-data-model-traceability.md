@@ -1,8 +1,8 @@
 # 第 07 章 · UX → 规则引擎 → 数据模型双向校验矩阵
 
-> **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `docs/architecture/04-postgresql-ddl-draft.sql`（V5.4 / R41：**82 张表、81/81 `FORCE RLS`、324 条离散策略、12 守卫触发器、12 张 `row_version` 表**），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑，并显式标出 Phase-2 增量建议。
+> **目的**：从本用户手册全部 15 类角色交互与桌面/移动端 UI 走查出发，反向核验 `src/domain/rule-engine/` 确定性引擎与 `04` / `04b` / `04c` 三脚本全量 PostgreSQL DDL（**100 张表 + 1 脱敏视图**：`04` 核心 84 表含 83/83 `FORCE RLS` 与 332 条离散策略、`04b` 控制面 2 表、`04c` V6 14 表 14/14 `FORCE RLS` + 1 脱敏视图、12 守卫触发器、12 张 `row_version` 表），确认每个界面按钮、状态流转与异常拦截均有真实的后端模型支撑。
 
-## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（96 项核验）
+## 7.1 全链路 UX → 规则引擎 → PostgreSQL DDL 追踪矩阵（141 项核验）
 
 | # | 用户手册章节 & UI 交互能力 | 对应确定性引擎 / MCP 契约 | PostgreSQL DDL 表 / 列 / 触发器（V5.4） | 核验结论 |
 |---|----------------------------|---------------------------|-----------------------------------------|----------|
@@ -29,7 +29,7 @@
 | 21 | 双向 RMA 四态验真、`INSPECTION_ON_HOLD → NO_FAULT_FOUND` / `VERIFIED_DEFECTIVE` 实验室复检闭环与 `DEBIT_MEMO` 自动扣回（P11） | `return_items.inspection_status` 联动 | `return_headers` (`CUSTOMER_RETURN`/`VENDOR_RETURN`), `return_items` (`inspected_by_user_login_id`, `inspected_at`, `row_version`), `return_statuses` (`trg_return_statuses_append_only`), `shipments`, `shipment_receipts` | **已落地** |
 | 22 | 一级配套原厂（P8）外购件穿透路由、脱敏证据 ZIP 导出、确认追偿与争议退回旧件（`DISPUTED_REQUEST_CORE`） | `pass_through_routing_action` | `warranty_claims` → `return_headers` (`VENDOR_RETURN`) + `OEM_INTERNAL` 脱敏过滤 | **已落地** |
 | 23 | Append-Only 财务账本、暂存异常修复与 `erp_sync_outbox` NetSuite 失败凭证幂等重试（P3） | 不可变分录 + 幂等发件箱重试 | 11 张账本表挂接 `prevent_ledger_mutation()` + `integration_import_batches` + `erp_sync_outbox` (`FAILED_RETRYABLE → RECONCILED`, `UNIQUE(tenant_id, settlement_doc_id, erp_target)`) | **已落地** |
-| 24 | P9 单租户 `FORCE RLS` 基线、连接器健康探活（`142ms`）与外协账号一键熔断 | `enabled='N'` 即时失效 + 集成探活 | `user_logins.enabled` + 81/81 `FORCE RLS`（324 离散策略，`0 FOR ALL`） | **已落地** |
+| 24 | P9 单租户 `FORCE RLS` 基线、连接器健康探活（`142ms`）与外协账号一键熔断 | `enabled='N'` 即时失效 + 集成探活 | `user_logins.status_id` + 83/83 核心（+14 V6）`FORCE RLS`（332 核心离散策略，`0 FOR ALL`） | **已落地** |
 | 25 | AGT 条款溯源闸门与 HITL 三态审核（`PENDING_REVIEW` / `VERIFIED` / `HUMAN_OVERRIDDEN`） | `fieldtwin_prepare_agreement_draft_diff` | `agent_runs`, `agreement_versions.clause_provenance_json` (`reviewed_by_user_login_id`, `reviewed_at`) | **已落地** |
 | 26 | 大额直批阈值拦截（`>$1,500 CAD → PENDING_HUMAN_REVIEW`）与高值备件必退 RMA（`>$250`） | `approval_thresholds.auto_approve_max_amount`, `rma_required_above_part_cost` | `warranty_claims`, `claim_line_items`, `return_headers` | **已落地** |
 | 27 | R41 外购发电机人工拆单追偿（`ALTERNATOR · 原厂C → MANUAL_SPLIT_CLAIM`） | `pass_through_oems[].routing_action = MANUAL_SPLIT_CLAIM` | `warranty_claims`, `claim_line_items`, `rule_evaluation_logs` | **已落地** |
@@ -114,13 +114,13 @@
 | 106 | `/rebates` 总代模式下自动锁定禁用「原厂大客户直采」通道（仅 `DIRECT_OEM` 模式解锁） | 渠道防穿透治理守卫 | `identity_masking_policies`（`disable_house_account_carveout`） | **已落地（V6.0 `04c`）** |
 | 107 | `/trade` Phase D 工厂供货目录（总代内部可见 FOB 采购底价，下游不可见） | 自营上游工厂供货目录 | `products` × `supplier_products`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
 | 108 | `/trade` Phase D 双边询价（RFQ）与总代加价对外报价单，保持上下游双盲隔离 | 总代双边询报价与毛利隔离 | `trade_rfqs`（`rfq_direction`, `FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 109 | `/trade` Phase D 背靠背销售单（SO）锚定采购单（PO）与 4 阶段付款里程碑追踪 | 背靠背订单联动与分期付款节点 | `trade_order_pairs`、`order_payment_milestones`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 109 | `/trade` Phase D 背靠背销售单（SO）锚定采购单（PO）与 4 阶段付款里程碑追踪 | 背靠背订单联动与分期付款节点 | `trade_orders`、`trade_order_links`、`order_payment_milestones`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
 | 110 | `/trade` Phase D 海运集装箱/清关放行追踪与「一键铸造入设备序列号台账（`FixedAsset`）」 | 跨境物流放行与资产台账无缝铸造 | `ocean_shipments` → `fixed_assets`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
 | 111 | 顶栏切换「独立租赁商C（自用）」（`DEALER_OPERATOR`）自动关闭上游贸易、返利配额与原厂追偿，收敛为自用精简模块组合 | 第三种租户商业模式与模块自动装配 | `tenants.business_mode = 'DEALER_OPERATOR'`、`tenant_module_entitlements` | **已落地（R30 `04c`）** |
 | 112 | `/warranty` 切至未打码原图预览触发 `HTTP 422 REDACTION_REQUIRED` 硬阻断向原厂代报；保持 `EXIF_STRIPPED` 通过后生成 `#UP-WC-2026-0891` | 代报原厂前强制脱敏与 EXIF 擦除闸门 | `identity_masking_policies.require_media_redaction`、`media_redaction_records`、`upstream_warranty_submissions` | **已落地（R30 `04c`）** |
 | 113 | `/telemetry` 模拟 GPS 心跳超时 `>72h` 自动降级 `meter_source = 'OCR_PHOTO'`，以及小时表倒拨篡改触发 `METER_ROLLBACK_SUSPECTED` 硬锁禁止一键理赔 | 遥测离线降级与小时表防篡改风控 | `telematics_devices.heartbeat_stale_after_hours`、`telematics_alarms.alarm_category` | **已落地（R30 `04c`）** |
 | 114 | `/role/oem-factory` 原厂A 越权探针请求未打码原图/经销商联系方式触发 `HTTP 403 AGENCY_ISOLATION_DENIED` 并写入安全审计 | 上游原厂越权访问隔离拦截 | `identity_masking_policies`、`v_oem_telemetry_sanitized`、`party_external_aliases` | **已落地（R30 `04c`）** |
-| 115 | `/trade` 双边询报价页签模拟汇率飙升（`1.36 → 1.49`）毛利跌破 `15%` 红线触发 `MARGIN_BELOW_FLOOR` 硬阻断生成背靠背 PO/SO | 跨境贸易毛利红线与汇率快照风控 | `trade_order_pairs`（`min_gross_margin_pct`, `fx_rate_snapshot`） | **已落地（R30 `04c`）** |
+| 115 | `/trade` 双边询报价页签模拟汇率飙升（`1.36 → 1.49`）毛利跌破 `15%` 红线触发 `MARGIN_BELOW_FLOOR` 硬阻断生成背靠背 PO/SO | 跨境贸易毛利红线与汇率快照风控 | `trade_orders`、`trade_order_links`（`min_gross_margin_pct`, `fx_rate_snapshot`） | **已落地（R30 `04c`）** |
 | 116 | `/trade` 海运清关页签模拟海关查验扣留（`CUSTOMS_HOLD`）硬锁禁止铸造 `fixed_assets` 序列号台账及绑定 GPS | 未清关资产入账硬隔离守卫 | `ocean_shipments.customs_status_id = 'CUSTOMS_HOLD'` | **已落地（R30 `04c`）** |
 
 | **117** | 原厂A 只读门户 `REQUEST_MORE_EVIDENCE` 退回补件中转 | `upstream_proxy_claims` (`status_id='REQUEST_MORE_EVIDENCE'`, `review_note`)、`cust_request_statuses` | 第 08 章（图 8-15） |
@@ -145,23 +145,27 @@
 | **135** | 移动端 P6 3D 备件与资产列表上游配套厂双盲脱敏与 `NO PRICING` 徽标 | `identity_masking_policies`、`product_assocs`、`fixed_assets` | 第 08 章（图 8-34） |
 | **136** | 全局 `AgentAssistDrawer` 租户双盲越权 `HTTP 403 AGENCY_ISOLATION_DENIED` 拦截与零价格掩码 | `identity_masking_policies`、`agent_runs`、`rule_evaluation_logs` | 第 08 章（图 8-35） |
 | **137** | 移动端 EU 扫码门户大客户直采总代双盲隔离拦截（`AGENCY_ISOLATION_GUARD`）与 `DIRECT_OEM` 解锁齐平（严守 `NO PRICING`） | `identity_masking_policies`、`tenants`（`business_mode`） | 第 08 章（图 8-36） |
+| **138** | `/trade` 第三人称对称贸易订单与 M:N 关联模式切换（`BACK_TO_BACK` / `SPLIT_ALLOCATION` / `CONSOLIDATED_SOURCING` / `DROPSHIP`） | `trade_orders`（`buyer_party_id`/`seller_party_id`）、`trade_order_links` | 第 08 章（`trade-order-links-panel`） |
+| **139** | P5 服务台无账号外部技师代录（`performed_by_party_id ≠ recorded_by_user_login_id`）与多级转嫁索赔链（`PROXY_UPSTREAM_OF` / `SUBROGATION_FOR`） | `work_efforts`（`performed_by_party_id`）、`claim_assocs` | 第 05 章（`p5-third-person-party-card`） |
+| **140** | P9 解耦授权矩阵（`user_login_security_groups`）、5 态账号生命周期与游客合并（`MERGED`）及时效性证照核验（严守 `NO PRICING`） | `user_login_security_groups`、`user_logins`（5 态 + `superseded_by_user_login_id`）、`party_identifications` | 第 06 章（`p9-rbac-identity-governance-card`） |
+| **141** | OPS 平台控制面跨租户 SSO 登录路由与 `PLATFORM_OPS` 物理隔离（租户库零污染） | `platform_user_tenant_bindings`（`04b` 控制面） | 第 06 章（`ops-tenant-bindings-card`） |
 
-## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
+## 7.2 全量 100 张 PostgreSQL 表 + 1 脱敏视图按领域映射总览（100% 覆盖）
 
-为确保「UI/UX 反推数据模型」不遗漏任何支撑性规范表，下表将 V5.4（R41）全量 **82 张租户/全局核心表**（`1 tenants` + `81` 张读写分离 `FORCE RLS` 租户表）与 **1 张 Phase-2 平台控制面表** 完整归口至 7 大业务领域与对应手册章节：
+为确保「UI/UX 反推数据模型」不遗漏任何支撑性规范表，下表将全量 **100 张表 + 1 安全视图**（`04` 核心 **84** 表含 `1 tenants` + `83` 张读写分离 `FORCE RLS` 租户表 + `04b` 控制面 **2** 表 + `04c` V6 **14** 张 `FORCE RLS` 增量表与 **1** 个脱敏视图）完整归口至 8 大业务领域与对应手册章节：
 
 | 业务领域 | 表数 | 包含完整 PostgreSQL 表名（全部可执行落地） | 对应手册章节与 UI 触点 |
 |----------|------|------------------------------------------|------------------------|
-| **1. 多租户、主体、地理与通讯** | 12 | `tenants`、`parties`、`party_roles`、`party_relationships`、`user_logins`、`party_identifications`、`geos`、`geo_assocs`、`geo_points`、`contact_mechs`、`party_contact_mechs`、`communication_events` | Ch 01 / Ch 06（15 类主体、RLS 隔离、P9 熔断、EU/井场 GeoPoint 坐标） |
+| **1. 多租户、主体、解耦 RBAC、地理与通讯** | 13 | `tenants`、`parties`、`party_roles`、`party_relationships`、`user_logins`、`user_login_security_groups`、`party_identifications`、`geos`、`geo_assocs`、`geo_points`、`contact_mechs`、`party_contact_mechs`、`communication_events` | Ch 01 / Ch 06（15 类主体、解耦 RBAC、5 态账号与游客合并、可验证证照、RLS 隔离） |
 | **2. 经销协议、授权与年度配额** | 8 | `agreements`、`agreement_versions`、`agreement_terms`、`agreement_geographical_appls`、`agreement_product_appls`、`warranty_policy_templates`、`annual_quotas`、`sales_transactions` | Ch 02 / Ch 05（P2 协议激活/GiST 冲突/宽限期、`/rebates` 悬崖推演、P7 高管简报） |
 | **3. 统一产品、时态 BOM 与维保模板** | 12 | `products`、`product_categories`、`product_category_members`、`product_features`、`product_feature_appls`、`good_identifications`、`product_contents`、`product_assocs`、`product_prices`、`supplier_products`、`standard_repair_times`、`product_maints` | Ch 04（P4 L0→L3 统一模型、ECN 时态切版、SRT 基线、多原厂料号与价格屏蔽） |
 | **4. 资产孪生、质保时钟与现场派工** | 12 | `fixed_assets`、`party_fixed_asset_assignments`、`fixed_asset_idents`、`fixed_asset_registrations`、`asset_warranty_coverages`、`fixed_asset_meters`、`fixed_asset_geo_points`、`fixed_asset_maints`、`work_efforts`、`work_effort_party_assignments`、`work_effort_statuses`、`time_entries` | Ch 03 / Ch 05（在管设备池、P5 自持租赁池启保、Mobile P6 离线采证/409 小时表裁决、EU 扫码 PDI/维保） |
 | **5. 仓库、批次、备件库存与调拨盘点** | 14 | `facilities`、`facility_contact_mechs`、`facility_parties`、`facility_assocs`、`facility_locations`、`product_facilities`、`lots`、`inventory_items`、`inventory_item_details`、`inventory_transfers`、`physical_inventories`、`inventory_item_variances`、`item_issuances`、`work_effort_good_standards` | Ch 05（P12 `$75K` 最低备件考核、仓车调拨 `row_version`、周期盘点差异、服务车领料） |
-| **6. 质保理赔、RMA 与双向发运收货** | 14 | `warranty_claims`、`cust_request_parties`、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`、`cust_request_statuses`、`return_headers`、`return_items`、`return_statuses`、`shipments`、`shipment_items`、`shipment_route_segments`、`shipment_statuses`、`shipment_receipts` | Ch 03 / Ch 05 / Ch 06（P1 核赔、14 大异常拦截、P10 四眼/仲裁、P5 申诉/幂等防重/发运、P11 四态验真、P8 追偿） |
-| **7. 财务凭证、二进制存储与审计集成** | 10+1 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权双护栏） |
-| **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 13+1视图 | `tenant_module_entitlements`、`product_line_module_profiles`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`identity_masking_policies`、`party_external_aliases`、`upstream_warranty_submissions`、`media_redaction_records`、`trade_rfqs`、`trade_order_pairs`、`order_payment_milestones`、`ocean_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏 4 租户/3 模式/4 预设切换、`/telemetry` GPS 与异常风控及原厂脱敏视图、`/warranty` 代报打码闸门、`/role/oem-factory` 原厂A 403 越权探针、P9 策略台、`/trade` Phase D 毛利红线与海关扣留、移动端脱敏与无电模式） |
+| **6. 质保理赔、多级关联、RMA 与发运收货** | 15 | `warranty_claims`、`claim_assocs`、`cust_request_parties`、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`、`cust_request_statuses`、`return_headers`、`return_items`、`return_statuses`、`shipments`、`shipment_items`、`shipment_route_segments`、`shipment_statuses`、`shipment_receipts` | Ch 03 / Ch 05 / Ch 06（P1 核赔、P5 多级转嫁索赔链、P10 四眼/仲裁、P11 四态验真、P8 追偿） |
+| **7. 财务凭证、二进制存储与平台控制面** | 10+2 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`、`platform_user_tenant_bindings`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权与跨租户 SSO 路由） |
+| **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 14+1视图 | `tenant_module_entitlements`、`product_line_module_profiles`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`identity_masking_policies`、`party_external_aliases`、`upstream_warranty_submissions`、`media_redaction_records`、`trade_rfqs`、`trade_orders`、`trade_order_links`、`order_payment_milestones`、`ocean_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏 4 租户/3 模式/4 预设切换、`/telemetry` GPS 与异常风控及原厂脱敏视图、`/warranty` 代报打码闸门、`/role/oem-factory` 原厂A 403 越权探针、P9 策略台、`/trade` Phase D 第三人称 M:N 贸易订单与毛利红线、移动端脱敏与无电模式） |
 
-> 合计：`82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表（`04b`）+ `13` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **96 张表 + 1 安全视图**，实现 **137/137 项 100% 表级可追溯**。
+> 合计：`84` 张核心表（`04`）+ `2` 张平台控制面表（`04b`）+ `14` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **100 张表 + 1 安全视图**，实现 **141/141 项 100% 表级可追溯**。
 
 ## 7.3 工程验证基线结论
 

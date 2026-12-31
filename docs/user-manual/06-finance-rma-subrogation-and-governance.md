@@ -1,7 +1,7 @@
 # 第 06 章 · 财务账本、RMA 扣回、追偿与安全治理
 
 > **适用角色**：P3（财务结算经理）、P11（仓库 / RMA 质检员）、P8（一级配套原厂 Co-OEM）、P9（租户 IT 管理员）、AGT（系统 Agent 主体）、OPS（SaaS 平台运维）。
-> **核心场景**：Append-Only 结算账本与 ERP Outbox 幂等同步、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、外购件脱敏追偿、81/81 `FORCE RLS` 与外协账号熔断、AGT MCP 流水线以及 OPS 零默认权限审计提权。
+> **核心场景**：Append-Only 结算账本与 ERP Outbox 幂等同步、双向 RMA 四态验真与 `DEBIT_MEMO` 扣回、外购件脱敏追偿、83/83 核心（+14 V6）`FORCE RLS` 与解耦 RBAC/账号 5 态治理、AGT MCP 流水线以及 OPS 零默认权限审计提权与跨租户 SSO 路由。
 
 ## 6.1 P3 财务结算账本与 ERP Outbox 对账
 
@@ -131,17 +131,17 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_id` 内，与 SaaS 平台运维（OPS）完全物理隔离：
 
-1. **安全底盘健康度总览**：集中核验 `81 / 81` 租户表启用读写分离 `FORCE RLS`（324 条离散策略，`0 FOR ALL`）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态（`28 TESTS`）。
+1. **安全底盘健康度总览**：集中核验 `83 / 83` 核心租户表与 `14 / 14` V6 增量表全面启用读写分离 `FORCE RLS`（全库 **100 表 + 1 视图**，04 核心 332 条离散策略，`0 FOR ALL`，54 租户内部独占写 + 23 伙伴/收件方受控写 + 6 现场追加）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态。
 2. **连接器健康探活（Happy Path）**：点击右上角 **「探活连接器」** 后，按钮即时刷新为 **`已探活 · 142ms`**，实时呈现 `NetSuite ERP (AR / Credit Memo) 在线 · 延迟 180ms`、`Azure Entra SSO (SAML 2.0) 已连接`，以及 Phase-2 规划中的 `原厂B Subrogation EDI（暂用 ZIP 导出）` 与 `Generator Telematics IoT（暂走 OCR）` 状态。
-3. **外协账号即时熔断（Exception Path）**：若某名外部承包商技师（如 `user_login_id=sub_tech_09`）离场或出现异常访问，P9 点击 **「模拟熔断外协账号」** 即可将 `user_logins.enabled` 置为 `N`，该账号的所有离线同步与 API 请求将在 PostgreSQL RLS 层立即返回 `403` 拒绝访问（见第 01 章图 1-3）。
+3. **外协账号即时熔断与解耦 RBAC / 5 态账号生命周期（`user_login_security_groups` / `user_logins` / `party_identifications`）**：P9 在新增的「账号生命周期、解耦授权矩阵与可验证证照」卡片中，可在 `ACTIVE` / `INVITED` / `SUSPENDED` / `REVOKED` / `MERGED` 五态间切换验证（含游客扫码账号 `guest_qr_88412` 升级合并至正式账号并保留 `superseded_by_user_login_id` 审计链），同时将授权边界（`scope_party_id`、`can_view_pricing`、策略档位，严守 P9 `NO PRICING`）从商业关系 `party_relationships` 彻底解耦，并支持 `party_identifications`（WCB/COR 证照）到期自动阻断派工。
 
 ![P9 租户系统管理员单租户 FORCE RLS 健康基线与连接器探活（142ms）](./assets/83-desktop-p9-it-admin-connectors-healthy.png)
-*图 6-4d：P9 租户 IT 治理 Happy Path 基线态——点击「探活连接器」后返回 `已探活 · 142ms`，右侧展示 NetSuite ERP 与 Azure Entra SSO 健康连通状态，左侧展示 `81/81 FORCE RLS`、V5.4 R41 规范模型与 `12 TRIGGERS` 安全底盘，与第 01 章图 1-3 外协熔断态构成完整双态闭环。*
+*图 6-4d：P9 租户 IT 治理 Happy Path 基线态——点击「探活连接器」后返回 `已探活 · 142ms`，右侧展示 NetSuite ERP 与 Azure Entra SSO 健康连通状态，左侧展示 `83/83 (+14 V6) FORCE RLS` 与 `12 TRIGGERS` 安全底盘，与第 01 章图 1-3 外协熔断态构成完整双态闭环。*
 
-4. **跨租户 `FORCE RLS` 与乐观锁自检探针**：P9 点击 **「运行跨租户 RLS 隔离探针」** 可实时执行三组数据库隔离探针——验证 `SET LOCAL app.current_tenant_id = 'APEX'` 查询竞品租户返回 `0 rows`、经销商 P5 跨党派查询友商理赔单返回 `0 rows`，以及陈旧版本 `If-Match: v3 vs v4` 精准返回 `HTTP 412 Precondition Failed`。
+4. **跨租户 `FORCE RLS` 与乐观锁自检探针**：P9 点击 **「运行跨租户 RLS 隔离探针」** 可实时执行三组数据库隔离探针——验证 `SET LOCAL app.tenant_id = 'APEX'` 查询竞品租户返回 `0 rows`、`SET LOCAL app.scoped_party_id = 'DEALER_A'` 跨主体查询友商理赔单返回 `0 rows`，以及陈旧版本 `If-Match: v3 vs v4` 精准返回 `HTTP 412 Precondition Failed`。
 
 ![P9 运行跨租户 FORCE RLS 隔离与乐观锁探针自检通过](./assets/102-p9-rls-isolation-probe.png)
-*图 6-4e：P9 跨租户 RLS 隔离与乐观锁探针结果——确认 `81 / 81 TABLES VERIFIED`、`0 rows leaked` 与 `HTTP 412 Precondition Failed` 乐观锁防并发覆写均正常工作。*
+*图 6-4e：P9 跨租户 RLS 隔离与乐观锁探针结果——确认 `83 / 83 CORE + 14 / 14 V6 VERIFIED`、`0 rows leaked` 与 `HTTP 412 Precondition Failed` 乐观锁防并发覆写均正常工作。*
 
 5. **Phase-2 IoT CAN-Bus 遥测小时表接入与倒拨防舞弊校验（`fixed_asset_meters`）**：P9 点击 **「模拟 IoT CAN-Bus 遥测倒拨检测」**，可验证当权威 CAN-Bus 遥测（`source_type = 'IOT_CANBUS'`）已上报 `1,842.4 HRS` 时，任何人工提交的异常低读数（`1,210.0 HRS · MANUAL_OCR · -632.4 HRS`）都会立即触发红色 **`METER_ROLLBACK_BLOCKED`** 硬拦截并推送 P1 异常审计队列（严守 P9 `NO PRICING`）。
 
@@ -182,7 +182,7 @@ AGT（`party_class = SYSTEM_AGENT`，`/role/system-agent`）代表 FieldTwin 的
 ## 6.6 OPS SaaS 平台运维：零默认权限与限时提权审计
 
 OPS（`/role/platform-ops`）严格遵守 **「零默认租户数据权限」** 原则：
-- **默认态（Zero-Access Baseline）**：OPS 仅能查看平台级集群指标（`活跃 OEM 租户 12`、`读写分离 FORCE RLS 81/81`、`临时工单提权会话 0`），顶部明确标红 `默认零业务数据权限`，物理隔离于任何租户的合同、理赔或客户明细。
+- **默认态（Zero-Access Baseline）与跨租户 SSO 路由（`platform_user_tenant_bindings`）**：OPS 仅能查看平台级集群指标（`活跃 OEM 租户 12`、`读写分离 FORCE RLS 83/83 (+14 V6)`、`临时工单提权会话 0`），顶部明确标红 `默认零业务数据权限`，物理隔离于任何租户的合同、理赔或客户明细；同时通过 `04b` 控制面专属的 `platform_user_tenant_bindings` 面板管理多租户 SSO 登录路由与 `PLATFORM_OPS` 平台角色物理隔离（租户业务库 `04` 零 `PLATFORM_OPS` 污染）。
 - **限时提权（Exception Path）**：当租户提交正式支持工单（例如 `TICKET-2026-0412`）请求排障时，OPS 必须关联审批工单号点击开启 **30 分钟限时只读提权窗口**，界面立即亮起 `AUDIT LOGGED` 审计横幅并倒计时，到期自动回收权限，全过程操作轨迹强制落盘留痕。
 
 ![OPS 平台运维默认零业务数据权限基线态](./assets/75-desktop-ops-zero-access-default.png)

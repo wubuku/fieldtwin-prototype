@@ -3,13 +3,17 @@
 -- ============================================================================
 -- Purpose:
 --   Closes UX->DDL Traceability Item #35 (OPS Platform Operations 30-minute
---   time-boxed read-only support elevation, e.g. TICKET-2026-0412).
+--   time-boxed read-only support elevation, e.g. TICKET-2026-0412) and
+--   provides pre-tenant-resolution SSO login routing + cross-tenant PLATFORM_OPS
+--   identity binding (`platform_user_tenant_bindings`).
 --
 -- Security Boundary:
 --   Strictly isolated in the SaaS Platform Control Plane alongside `tenants`.
---   MUST NOT be mixed into the 81 tenant-scoped FORCE RLS tables in
---   `04-postgresql-ddl-draft.sql`, preserving the V5.4 R41 invariant:
---     82 tenant-core tables = 1 `tenants` + 81 FORCE RLS tables (324 policies).
+--   MUST NOT be mixed into the 83 tenant-scoped FORCE RLS tables in
+--   `04-postgresql-ddl-draft.sql`, preserving the core invariant:
+--     84 tenant-core tables = 1 `tenants` + 83 FORCE RLS tables (332 policies),
+--     plus 2 control-plane tables in this file (`platform_support_elevations`,
+--     `platform_user_tenant_bindings`).
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS platform_support_elevations (
@@ -76,3 +80,41 @@ CREATE TRIGGER trg_guard_platform_support_elevation_mutation
     BEFORE UPDATE OR DELETE ON platform_support_elevations
     FOR EACH ROW
     EXECUTE FUNCTION guard_platform_support_elevation_mutation();
+
+-- ============================================================================
+-- 2. Cross-Tenant SSO Login Routing & PLATFORM_OPS Control-Plane Binding
+-- ============================================================================
+-- Resolves an authenticated SSO subject (`external_auth_id`) to its tenant(s)
+-- BEFORE `app.tenant_id` / `app.dealer_id` session GUCs are set, avoiding the
+-- RLS chicken-and-egg problem during login. Also serves as the sole authoritative
+-- home for cross-tenant `PLATFORM_OPS` accounts (removed from tenant-scoped
+-- `user_login_security_groups` in `04-postgresql-ddl-draft.sql`).
+CREATE TABLE IF NOT EXISTS platform_user_tenant_bindings (
+    binding_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    external_auth_id   VARCHAR(255) NOT NULL, -- OIDC / SSO sub or service principal ID
+    tenant_id          UUID NULL REFERENCES tenants(tenant_id), -- NULL allowed ONLY for PLATFORM_OPS
+    user_login_id      UUID NULL, -- tenant-scoped user_logins.user_login_id (NULL for PLATFORM_OPS or pending INVITED)
+    platform_role_code VARCHAR(48) NOT NULL DEFAULT 'TENANT_USER'
+                       CHECK (platform_role_code IN ('TENANT_USER', 'PLATFORM_OPS')),
+    default_role_hint  VARCHAR(48), -- UI landing hint only; authoritative RBAC lives in user_login_security_groups
+    status_id          VARCHAR(24) NOT NULL DEFAULT 'ACTIVE'
+                       CHECK (status_id IN ('ACTIVE', 'INVITED', 'SUSPENDED', 'REVOKED')),
+    is_default_tenant  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT chk_binding_platform_ops_scope CHECK (
+        (platform_role_code = 'PLATFORM_OPS' AND tenant_id IS NULL AND user_login_id IS NULL)
+        OR (platform_role_code = 'TENANT_USER' AND tenant_id IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_platform_bindings_tenant_user
+    ON platform_user_tenant_bindings (external_auth_id, tenant_id)
+    WHERE tenant_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_platform_bindings_platform_ops
+    ON platform_user_tenant_bindings (external_auth_id)
+    WHERE platform_role_code = 'PLATFORM_OPS';
+
+CREATE INDEX IF NOT EXISTS idx_platform_bindings_auth_active
+    ON platform_user_tenant_bindings (external_auth_id, status_id);

@@ -2284,6 +2284,8 @@ export const DealerServiceView: React.FC = () => {
   const [blobCapBlocked, setBlobCapBlocked] = React.useState(false);
   const [dupClaimBlocked, setDupClaimBlocked] = React.useState(false);
   const [subDispatchStatus, setSubDispatchStatus] = React.useState<'UNASSIGNED' | 'ASSIGNED_SCOPED' | 'REVOKED'>('UNASSIGNED');
+  const [proxyEntryMode, setProxyEntryMode] = React.useState<'SELF_TECH' | 'ZERO_LOGIN_CONTRACTOR'>('ZERO_LOGIN_CONTRACTOR');
+  const [claimAssocType, setClaimAssocType] = React.useState<'PROXY_UPSTREAM_OF' | 'SUBROGATION_FOR'>('PROXY_UPSTREAM_OF');
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -2982,6 +2984,78 @@ export const DealerServiceView: React.FC = () => {
             ? '最小权限边界：外协账号仅可访问已派工单台设备及关联工单，撤销后 PostgreSQL RLS 立即拒绝其全部离线同步与 API 请求。'
             : 'Least-privilege boundary: subcontractor sees only the assigned single unit and work order; revoke immediately blocks all offline sync & API requests at PostgreSQL RLS.'}
         </p>
+      </Card>
+
+      {/* Third-Person Party Governance: Zero-Login Subcontractor Proxy & Multi-Tier Claim Chain */}
+      <Card className="mb-5 p-5" data-testid="p5-third-person-party-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-sm font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? '无账号外部技师代录与多级转嫁索赔链（performed_by_party_id + claim_assocs）'
+                  : 'Zero-Login Contractor Proxy Entry & Multi-Tier Claim Chain (performed_by_party_id + claim_assocs)'}
+              </h2>
+              <Badge tone="moss" data-testid="p5-proxy-mode-badge">
+                {proxyEntryMode}
+              </Badge>
+              <Badge tone="amber" data-testid="p5-claim-assoc-badge">
+                {claimAssocType}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '严格区分业务执行主体（performed_by_party_id）与系统操作人（recorded_by_user_login_id）：外部无账号电工可由服务主管代录工单，且客户→经销商→租户→原厂多级索赔通过 claim_assocs 显式关联。'
+                : 'Strictly separates business performer (performed_by_party_id) from system operator (recorded_by_user_login_id): zero-login field contractors can be proxy-recorded, and multi-tier claims link explicitly via claim_assocs.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={proxyEntryMode === 'ZERO_LOGIN_CONTRACTOR' ? 'primary' : 'secondary'}
+              onClick={() =>
+                setProxyEntryMode((m) => (m === 'ZERO_LOGIN_CONTRACTOR' ? 'SELF_TECH' : 'ZERO_LOGIN_CONTRACTOR'))
+              }
+              data-testid="p5-toggle-proxy-mode-btn"
+            >
+              {proxyEntryMode === 'ZERO_LOGIN_CONTRACTOR'
+                ? isZh
+                  ? '切换：自有技师直录'
+                  : 'Switch: In-House Tech Direct'
+                : isZh
+                  ? '切换：无账号外协代录'
+                  : 'Switch: Zero-Login Proxy Entry'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                setClaimAssocType((t) => (t === 'PROXY_UPSTREAM_OF' ? 'SUBROGATION_FOR' : 'PROXY_UPSTREAM_OF'))
+              }
+              data-testid="p5-toggle-claim-assoc-btn"
+            >
+              {claimAssocType === 'PROXY_UPSTREAM_OF'
+                ? isZh
+                  ? '索赔链：切换至追偿 SUBROGATION_FOR'
+                  : 'Chain: Switch to SUBROGATION_FOR'
+                : isZh
+                  ? '索赔链：切换至代理转提 PROXY_UPSTREAM_OF'
+                  : 'Chain: Switch to PROXY_UPSTREAM_OF'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            {proxyEntryMode === 'ZERO_LOGIN_CONTRACTOR'
+              ? 'performed_by_party_id = PARTY_EXT_ELEC_409 (zero user_login) · recorded_by_user_login_id = dealer_svc_mgr_a'
+              : 'performed_by_party_id = PARTY_TECH_A_07 (has user_login) · recorded_by_user_login_id = tech_a_07'}
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            {claimAssocType === 'PROXY_UPSTREAM_OF'
+              ? 'claim_assocs · CLM-2026-0891 (Dealer-A → Tenant) PROXY_UPSTREAM_OF CLM-2026-0912 (Tenant → OEM-A)'
+              : 'claim_assocs · CLM-2026-0891 (Settled to Dealer-A) SUBROGATION_FOR CLM-2026-0925 (Tenant → Sub-Supplier-B)'}
+          </div>
+        </div>
       </Card>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -4211,6 +4285,8 @@ export const ItAdminConsoleView: React.FC = () => {
   const [iotRollbackDemo, setIotRollbackDemo] = React.useState(false);
   const [topologyOpen, setTopologyOpen] = React.useState(false);
   const [contactsRoutingOpen, setContactsRoutingOpen] = React.useState(false);
+  const [loginStatusDemo, setLoginStatusDemo] = React.useState<'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REVOKED' | 'MERGED'>('ACTIVE');
+  const [partyIdVerified, setPartyIdVerified] = React.useState(true);
 
   return (
     <div>
@@ -4376,14 +4452,14 @@ export const ItAdminConsoleView: React.FC = () => {
                 ? 'PostgreSQL FORCE RLS 跨租户与乐观锁自检通过（0 rows leaked）'
                 : 'PostgreSQL FORCE RLS Cross-Tenant & Optimistic Lock Self-Test PASSED (0 rows leaked)'}
             </span>
-            <Badge tone="moss">81 / 81 TABLES VERIFIED</Badge>
+            <Badge tone="moss">83 / 83 CORE + 14 / 14 V6 VERIFIED</Badge>
           </div>
           <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] text-ink sm:grid-cols-3">
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
-              SET LOCAL app.current_tenant_id = &apos;APEX&apos; → SELECT * FROM agreements WHERE tenant_id=&apos;RIVAL_02&apos; → <span className="font-semibold text-moss">0 rows</span>
+              SET LOCAL app.tenant_id = &apos;APEX&apos; → SELECT * FROM agreements WHERE tenant_id=&apos;RIVAL_02&apos; → <span className="font-semibold text-moss">0 rows</span>
             </div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
-              Dealer P5 (Dealer A) → SELECT * FROM warranty_claims WHERE party_id=&apos;NORTHSTAR&apos; → <span className="font-semibold text-moss">0 rows</span>
+              SET LOCAL app.scoped_party_id = &apos;DEALER_A&apos; → SELECT * FROM warranty_claims WHERE party_id=&apos;NORTHSTAR&apos; → <span className="font-semibold text-moss">0 rows</span>
             </div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5">
               PATCH /claims/0891 (If-Match: v3 vs v4) → <span className="font-semibold text-amber-signal">HTTP 412 Precondition Failed</span>
@@ -4524,6 +4600,79 @@ export const ItAdminConsoleView: React.FC = () => {
         </div>
       )}
 
+      {/* Third-Person Identity & RBAC Governance: user_login_security_groups + 5-State user_logins + Verifiable party_identifications (STRICT NO PRICING) */}
+      <Card className="mb-5 p-5" data-testid="p9-rbac-identity-governance-card">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-sm font-semibold text-ink">
+                {isZh
+                  ? '账号生命周期、解耦授权矩阵与可验证证照（user_login_security_groups / party_identifications）'
+                  : 'Login Lifecycle, Decoupled RBAC Grants & Verifiable IDs (user_login_security_groups / party_identifications)'}
+              </h2>
+              <Badge tone={loginStatusDemo === 'ACTIVE' ? 'moss' : loginStatusDemo === 'MERGED' ? 'amber' : 'crimson'} data-testid="p9-login-status-badge">
+                {loginStatusDemo}
+              </Badge>
+              <Badge tone={partyIdVerified ? 'moss' : 'amber'} data-testid="p9-party-id-badge">
+                {partyIdVerified ? 'WCB/COR VERIFIED' : 'WCB/COR EXPIRED'}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '权限授予从商业关系 party_relationships 彻底解耦至 user_login_security_groups（scope_party_id / can_view_pricing / 策略档位）；支持 5 态账号（含游客扫码 MERGED 合并）与时效性证照核验（严格 NO PRICING，不展示金额）。'
+                : 'RBAC grants are decoupled from commercial party_relationships into user_login_security_groups (scope_party_id / can_view_pricing / policy tier); supports 5-state logins (incl. guest QR MERGED) and temporal ID verification (strict NO PRICING).'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-wrap rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[10px]">
+              {(['ACTIVE', 'INVITED', 'SUSPENDED', 'REVOKED', 'MERGED'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  data-testid={`p9-login-state-${st.toLowerCase()}`}
+                  onClick={() => setLoginStatusDemo(st)}
+                  className={cn(
+                    'rounded-[4px] px-2 py-1 font-medium transition-colors',
+                    loginStatusDemo === st ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
+                  )}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setPartyIdVerified((v) => !v)}
+              data-testid="p9-toggle-party-id-btn"
+            >
+              {partyIdVerified
+                ? isZh
+                  ? '模拟证照到期'
+                  : 'Simulate ID Expiry'
+                : isZh
+                  ? '核验通过 WCB/COR'
+                  : 'Verify WCB/COR'}
+            </Button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-3">
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            user_login_security_groups · group=DEALER_SERVICE_MGR · scope_party_id=DEALER_A · can_view_pricing=false · override_policy=TIER_L1_CAP
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            {loginStatusDemo === 'MERGED'
+              ? 'user_logins · guest_qr_88412 → status_id=MERGED · superseded_by_user_login_id=fleet_ops_01 (audit preserved)'
+              : `user_logins · dealer_svc_04 · status_id=${loginStatusDemo} · disabled_at=${loginStatusDemo === 'SUSPENDED' || loginStatusDemo === 'REVOKED' ? '2026-12-30T14:20Z' : 'NULL'}`}
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            {partyIdVerified
+              ? 'party_identifications · WCB_AB-994120 · verification_status=VERIFIED · thru_date=2027-12-31'
+              : 'party_identifications · WCB_AB-994120 · verification_status=EXPIRED · dispatch_gate=HOLD_PENDING_RENEWAL'}
+          </div>
+        </div>
+      </Card>
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
@@ -4532,7 +4681,7 @@ export const ItAdminConsoleView: React.FC = () => {
           </h2>
           <div className="mt-4 space-y-2.5 text-xs">
             {[
-              { name: 'rw_split_force_rls', state: '81 / 81', desc: isZh ? '读写分离 FORCE RLS（82 表 / 324 离散策略）：52 OEM 独占写 + 23 经销商/收件方受控写 + 6 现场追加；data_resources 新增 OEM_INTERNAL 作用域，APPEALED 状态仅允许追加证据并禁止修改 claim_line_items（0 FOR ALL）' : 'Read/Write-Split FORCE RLS (82 tables / 324 discrete policies): 52 OEM-write-only + 23 dealer/recipient-controlled + 6 field-appendable; OEM_INTERNAL scope on data_resources; APPEALED allows evidence append while blocking claim_line_items edits (0 FOR ALL)' },
+              { name: 'rw_split_force_rls', state: '83 / 83 (+14 V6)', desc: isZh ? '读写分离 FORCE RLS（全库 100 表 + 1 脱敏视图 / 04 核心 83 表 332 离散策略 + 04c V6 14 表）：54 租户内部独占写 + 23 伙伴/收件方受控写 + 6 现场追加；data_resources 使用 TENANT_INTERNAL 作用域与 app.scoped_party_id（0 FOR ALL）' : 'Read/Write-Split FORCE RLS (100 tables + 1 view / 83 core tables 332 discrete policies + 14 V6 tables): 54 tenant-internal-write-only + 23 partner/recipient-controlled + 6 field-appendable; TENANT_INTERNAL scope on data_resources with app.scoped_party_id (0 FOR ALL)' },
               { name: 'ofbiz_canonical_core', state: 'V5.4 · R41', desc: isZh ? 'Apache OFBiz × FFV × R41 规范模型：clause_provenance_json / agent_runs（含 HITL reviewed_by_user_login_id）/ 复合外键 integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + 全套 V5.2 OFBiz 实体' : 'Apache OFBiz × FFV × R41 canonical models: clause_provenance_json / agent_runs (incl. HITL reviewed_by_user_login_id) / composite FKs on integration_import_batches & erp_sync_outbox / APPEALED / Schema v1.1.0 + full V5.2 OFBiz entities' },
               { name: 'deterministic_rule_engine_and_mcp', state: 'ZERO-LLM · 28 TESTS', desc: isZh ? '零 LLM 纯 TypeScript 确定性规则引擎（30d 提交窗口、配件加价率、整机报修开关、多原厂穿透路由动作、400 km 差旅里程封顶、缺失 SRT 分支、next_tier_units_delta 双门槛）+ Stdio JSON-RPC 2.0 MCP Server（npm run mcp:server 完整风控 Schema），强制拦截 Agent 直激 ACTIVE 与直批 APPROVED/SETTLED/PAID' : 'Zero-LLM TypeScript deterministic rule engine (30d submission window, parts_markup_pct, allow_whole_unit_claim, pass_through routing_action, 400 km travel cap, missing-SRT branching, next_tier_units_delta) + Stdio JSON-RPC 2.0 MCP Server (npm run mcp:server full guardrail schema) blocking direct ACTIVE/APPROVED/SETTLED/PAID transitions' },
               { name: 'db_guard_triggers', state: '12 TRIGGERS', desc: isZh ? '11 张只追加账本表挂接 prevent_ledger_mutation() + warranty_claims 挂接 guard_warranty_claim_dealer_mutation()（强制拦截经销商越权改写金额/状态与索赔原事实列，仅放行 REJECTED→APPEALED 合法跃迁）' : '11 append-only ledgers guarded by prevent_ledger_mutation() + warranty_claims guarded by guard_warranty_claim_dealer_mutation() (blocks dealer payout/fact tampering, allows only REJECTED→APPEALED transition)' },
@@ -6603,6 +6752,7 @@ export const PlatformOpsView: React.FC = () => {
   const isZh = locale === 'zh';
   const { tenant, tenants, setTenantId } = useTenantModule();
   const [elevationActive, setElevationActive] = React.useState(false);
+  const [ssoBindingMode, setSsoBindingMode] = React.useState<'MULTI_TENANT_SSO' | 'PLATFORM_OPS_ISOLATED'>('MULTI_TENANT_SSO');
   const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
   const [ttlState, setTtlState] = React.useState<'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'REVOKED'>('ACTIVE');
   const [revokeRejected, setRevokeRejected] = React.useState(false);
@@ -6850,7 +7000,7 @@ export const PlatformOpsView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[
           { label: isZh ? '活跃 OEM 租户' : 'Active OEM Tenants', value: '12', sub: isZh ? '北美 9 · 欧洲 3' : 'NA 9 · EU 3' },
-          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '81 / 81', sub: isZh ? '82 表 · 52 OEM 独占写 · 23 受控写 · 6 现场追加 · 12 触发器 · 12 乐观锁' : '82 tables · 52 OEM-only · 23 controlled · 6 append · 12 triggers · 12 row_ver' },
+          { label: isZh ? '读写分离 FORCE RLS' : 'RW-Split FORCE RLS', value: '83 / 83 (+14 V6)', sub: isZh ? '全库 100 表 + 1 视图 · 332 核心策略 · 54 租户独占写 · 23 受控写 · 6 现场追加' : '100 tables + 1 view · 332 core policies · 54 tenant-only · 23 controlled · 6 append' },
           { label: isZh ? '临时工单提权会话' : 'Active Support Elevations', value: elevationActive ? '1' : '0', sub: elevationActive ? (isZh ? 'TICKET-2026-0412 · 剩余 29m' : 'TICKET-2026-0412 · 29m left') : (isZh ? '全平台审计留痕' : 'Fully audited') },
         ].map((k) => (
           <Card key={k.label} className="p-5">
@@ -6884,6 +7034,60 @@ export const PlatformOpsView: React.FC = () => {
               <Badge tone="crimson">BLOCKED</Badge>
             </div>
           )}
+        </div>
+      </Card>
+
+      {/* Control-Plane Cross-Tenant SSO Routing (platform_user_tenant_bindings) */}
+      <Card className="mt-5 p-5" data-testid="ops-tenant-bindings-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+          <div>
+            <h2 className="font-display text-sm font-semibold text-ink">
+              {isZh
+                ? '跨租户 SSO 登录路由与平台角色隔离（platform_user_tenant_bindings）'
+                : 'Cross-Tenant SSO Login Routing & Platform Role Isolation (platform_user_tenant_bindings)'}
+            </h2>
+            <p className="mt-1 text-xs text-slate-muted">
+              {isZh
+                ? '04b 控制面独立承载跨租户登录路由与 PLATFORM_OPS 唯一归属地，租户库（04）零 PLATFORM_OPS 污染；用户跨多租户切换时自动重签 app.tenant_id 与 app.scoped_party_id。'
+                : '04b control plane owns cross-tenant SSO routing and serves as the sole home of PLATFORM_OPS (zero pollution in 04 tenant DDL); tenant switches re-sign app.tenant_id and app.scoped_party_id.'}
+            </p>
+          </div>
+          <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 font-mono text-[10px]">
+            <button
+              type="button"
+              data-testid="ops-sso-mode-multi"
+              onClick={() => setSsoBindingMode('MULTI_TENANT_SSO')}
+              className={cn(
+                'rounded-[4px] px-2.5 py-1 font-medium transition-colors',
+                ssoBindingMode === 'MULTI_TENANT_SSO' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
+              )}
+            >
+              {isZh ? '多租户 SSO 路由' : 'Multi-Tenant SSO'}
+            </button>
+            <button
+              type="button"
+              data-testid="ops-sso-mode-platform"
+              onClick={() => setSsoBindingMode('PLATFORM_OPS_ISOLATED')}
+              className={cn(
+                'rounded-[4px] px-2.5 py-1 font-medium transition-colors',
+                ssoBindingMode === 'PLATFORM_OPS_ISOLATED' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
+              )}
+            >
+              {isZh ? 'PLATFORM_OPS 隔离' : 'PLATFORM_OPS Isolated'}
+            </button>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            {ssoBindingMode === 'MULTI_TENANT_SSO'
+              ? 'oidc_subject=sub_94a2 · bindings=[APEX (DEALER_A), NORTHSTAR_DIST (DEALER_B)] · default_tenant=APEX'
+              : 'oidc_subject=ops_sre_01 · platform_role=PLATFORM_OPS (04b only) · tenant_db_rows=0'}
+          </div>
+          <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
+            {ssoBindingMode === 'MULTI_TENANT_SSO'
+              ? 'session_guc · SET LOCAL app.tenant_id=APEX · SET LOCAL app.scoped_party_id=DEALER_A · status=ACTIVE'
+              : 'tenant_access_gate · requires active platform_support_elevations (<=30m, READ_ONLY_AUDIT)'}
+          </div>
         </div>
       </Card>
     </div>

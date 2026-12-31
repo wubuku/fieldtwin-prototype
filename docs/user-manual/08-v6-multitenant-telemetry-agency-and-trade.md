@@ -148,8 +148,8 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 当总代希望将软件从「售后与质保底座」自然延伸至**采购与跨境交付前半段**时，可按需开启 `tradeUpstream` 模块（非第三方撮合市场，而是**总代自营背靠背贸易闭环**）：
 
 1. **工厂供货目录（`products × supplier_products`）**：仅总代内部可见上游原厂 A/F/G 的 FOB 采购底价与交期，下游经销商不可见；
-2. **双边询报价与毛利红线（`trade_rfqs` · `trade_order_pairs.min_gross_margin_pct`）**：下游经销商向总代发起询价，总代汇总上游工厂报价后叠加自营毛利生成对外报价单，全程保持双盲隔离；若汇率波动（如 USD/CAD 由 `1.3600` 飙升至 `1.4900`）导致综合毛利率跌破 `15.0%` 红线，系统触发 **`MARGIN_BELOW_FLOOR`** 硬阻断自动生成背靠背 PO/SO，需财务/总监审批或重新报价；
-3. **背靠背 PO/SO 与付款里程碑（`trade_order_pairs` / `order_payment_milestones`）**：一份下游销售订单（SO）自动锚定一份上游采购订单（PO），同步追踪 30% 定金、工厂质检、50% 装船前尾款与 20% 到港清关节点；
+2. **双边询报价与毛利红线（`trade_rfqs` · `trade_orders / trade_order_links`）**：下游经销商向总代发起询价，总代汇总上游工厂报价后叠加自营毛利生成对外报价单，全程保持双盲隔离；若汇率波动（如 USD/CAD 由 `1.3600` 飙升至 `1.4900`）导致综合毛利率跌破 `15.0%` 红线，系统触发 **`MARGIN_BELOW_FLOOR`** 硬阻断自动生成背靠背 PO/SO，需财务/总监审批或重新报价；
+3. **背靠背 PO/SO 与付款里程碑（`trade_orders + trade_order_links` / `order_payment_milestones`）**：一份下游销售订单（SO）自动锚定一份上游采购订单（PO），同步追踪 30% 定金、工厂质检、50% 装船前尾款与 20% 到港清关节点；
 4. **海运/清关追踪与一键铸造序列号台账（`ocean_shipments` → `fixed_assets`）**：集装箱清关放行后，点击**「清关放行并一键生成 SN 台账」**，直接写入 `fixed_assets` 并绑定租户 GPS 终端，无缝衔接交付 PDI、GPS 远程监控与质保理赔。
 
 ![Phase D 自营双向贸易前半段全流程演示](./assets/186-v6-trade-upstream-principal-flow.png)

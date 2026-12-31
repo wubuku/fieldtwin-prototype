@@ -10,7 +10,7 @@
 | **10 分钟建立全局 Big Picture**（需求原点 → V5.4 → V6.0 模块化/GPS/双盲隔离/双向贸易，新人必读） | [业务背景与系统分析](业务背景.md) |
 | 快速了解双端技术栈、16 角色 20 路由、96 表基线与启动命令 | [项目概览](项目概览.md) |
 | 深入查阅 V6.0 模块化、双盲代理隔离与自营双向贸易架构规划及增量 DDL | [V6.0 架构演进规划](architecture/44-v6-modular-agency-isolation-and-trade-evolution-plan.md) / [V6.0 增量 DDL](architecture/04c-v6-modular-telemetry-agency-trade-ddl.sql) |
-| 查阅全角色中文用户手册（v2.0 · 10 章 / 187 张双端实机截图 / 20 路由全覆盖 / 110 项 UX→DDL / HTML & A4 PDF） | [用户手册总入口](user-manual/README.md) |
+| 查阅全角色中文用户手册（v2.0 · 10 章 / 193 张双端实机截图 / 20 路由全覆盖 / 116 项 UX→DDL / HTML & A4 PDF） | [用户手册总入口](user-manual/README.md) |
 | 从源码可重复重编译用户手册离线 HTML 与 A4 PDF 审阅版 | [手册构建技能](../.agents/skills/build-user-manual/SKILL.md) |
 | 运行双端全覆盖「用户体验级」端到端验收测试（22/22 零后门真实浏览器 + 肉眼确认） | [用户体验级 E2E 验收指南](UX_ACCEPTANCE_TEST.md) |
 | 查阅 PostgreSQL 96 表 DDL / OFBiz 领域模型 / 术语红线 / Archify | [架构与领域模型总入口](./architecture/README.md) |

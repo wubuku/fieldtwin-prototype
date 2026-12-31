@@ -102,20 +102,26 @@
 | 94 | Desktop P8 `/role/oem-subrogation` 僵局绑定仲裁升级（`ARB-2026-0419`）与 3 笔关联理赔 60/40 终局分摊结算锁定（`ARBITRATION_FINAL_LOCKED`），保留 `SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界 | 追偿僵局绑定仲裁与多理赔只追加结算锁定 | `communication_events`、`settlement_documents`（`append_only=true`）、`supplier_products` | **已落地** |
 | 95 | Mobile P6 自有技师队列 `HTTP 412 STALE_ROW_VERSION` 乐观锁冲突（`expectedVersion v3 ≠ server v4`）拉取服务端基线重基合并并按 `If-Match: v4` 重试成功 `REBASED_SYNCED (v5)`，严守 `NO PRICING` | 移动端离线工单乐观锁冲突重基同步 | `work_efforts`、`fixed_asset_maints`（`row_version` 乐观锁列） | **已落地** |
 | 96 | Mobile P11 RMA 手持端收货码头序列号比对（`DOCK-SCAN-2026-0419` · `quantity_accepted=0 / quantity_rejected=1`）与危废隔离仓 `BIN-HAZ-04`（`HAZMAT_QUARANTINE · QR-2026-0118`），严守 `NO PRICING` | 移动端收货码头防调包与危废隔离同构闭环 | `shipment_receipts`（`quantity_accepted`, `quantity_rejected`, `rejection_id`）、`return_items`、`return_statuses`、`facility_locations` | **已落地** |
-| 97 | 顶栏多租户切换（`BlueForce` / `示范总代B` / `示范原厂（直营）`）按 `business_mode` 实时切换总代双盲与直营模式 | 多租户 SaaS 商业模式与租户主档隔离 | `tenants`（`ALTER TABLE` 扩展 `business_mode`, `display_brand_name`） | **已落地（V6.0 `04c`）** |
-| 98 | 顶栏 4 套品类装配预设与单项模块热开关（照明灯塔 MVP / 轮胎极简 / UTV 经销网络 / 全功能旗舰） | 租户级模块按需开关与订阅配置 | `tenant_module_subscriptions`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 99 | 切换「轮胎 · 极简质保」自动关闭 GPS 与小时表（`requires_gps_hours = false`），桌面与移动端同步降级为纯日历质保 | 品类级 GPS/小时表开关策略 | `product_line_telemetry_policies`（`requires_gps_hours`, `requires_gps_location`） | **已落地（V6.0 `04c`）** |
+| 97 | 顶栏多租户切换（`BlueForce` / `示范总代B` / `示范原厂（直营）` / `独立租赁商C（自用）`）覆盖全部 3 种 `business_mode` | 多租户 SaaS 商业模式与租户主档隔离 | `tenants`（`ALTER TABLE` 扩展 `business_mode`, `brand_display_name`, `principal_party_id`） | **已落地（V6.0 `04c`）** |
+| 98 | 顶栏 4 套品类装配预设与单项模块热开关（照明灯塔 MVP / 轮胎极简 / UTV 经销网络 / 全功能旗舰） | 租户级模块按需开关与授权配置 | `tenant_module_entitlements`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 99 | 切换「轮胎 · 极简质保」自动关闭 GPS 与小时表（`requires_gps_hours = false`），桌面与移动端同步降级为纯日历质保 | 品类级模块与 GPS/小时表开关策略 | `product_line_module_profiles`（`requires_gps_hours`, `requires_pdi`） | **已落地（V6.0 `04c`）** |
 | 100 | `/telemetry` 总代全视野 GPS 定位、实时发动机小时数、油位/电压遥测与在管设备池状态面板 | 设备 GPS 终端绑定与遥测快照入库 | `telematics_devices`、`telematics_snapshots`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 101 | `/telemetry` DTC 故障报警队列与「一键转质保工单」，将 `meter_source = 'GPS_TELEMETRY'` 权威小时数直接喂入规则引擎 | 遥测报警工单化与质保时钟自动核验 | `telematics_alarms`、`warranty_claims`（`WARRANTY_GPS_TELEMETRY_HOURS`） | **已落地（V6.0 `04c`）** |
+| 101 | `/telemetry` DTC 故障报警队列与「一键转质保工单」，将 `meter_source = 'GPS_TELEMETRY'` 权威小时数直接喂入规则引擎 | 遥测报警工单化与质保时钟自动核验 | `telematics_alarms`、`upstream_warranty_submissions`（`meter_source='GPS_TELEMETRY'`） | **已落地（V6.0 `04c`）** |
 | 102 | `/telemetry` 切换原厂脱敏视图，硬屏蔽 GPS 经纬度与地图、仅透传 SN + 发动机小时数 + DTC 故障码 | 上游原厂遥测脱敏只读视图 | `v_oem_telemetry_sanitized`（数据库安全视图） | **已落地（V6.0 `04c`）** |
 | 103 | `/role/it-admin` P9 租户级「对方身份屏蔽」5 项策略矩阵配置台，实时联动 `/telemetry`、`/role/oem-factory`、`/role/oem-subrogation` 与 `/rebates` | 租户与角色级双盲代理隔离策略 | `identity_masking_policies`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 104 | `/role/oem-factory` 原厂A（整机工厂）与 `/role/oem-subrogation` 原厂B（动力配套）只读视角——仅见当前总代为客户、下游以 `DLR-001` / `SITE-014B` 脱敏 | 跨角色匿名代号映射与代理代报审计 | `party_anonymized_aliases`、`proxy_claim_submissions`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 105 | 桌面原厂视角与移动端 P6 采集页「代报原厂前自动打码（模糊 Logo/车牌）+ 擦除 GPS EXIF」双盲证据脱敏 | 现场照片打码与 EXIF 擦除审计留痕 | `media_redaction_audits`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 104 | `/role/oem-factory` 原厂A（整机工厂）与 `/role/oem-subrogation` 原厂B（动力配套）只读视角——仅见当前总代为客户、下游以 `DLR-001` / `SITE-014B` 脱敏 | 跨角色匿名代号映射与代理代报审计 | `party_external_aliases`、`upstream_warranty_submissions`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 105 | 桌面原厂视角与移动端 P6 采集页「代报原厂前自动打码（模糊 Logo/车牌）+ 擦除 GPS EXIF」双盲证据脱敏 | 现场照片打码与 EXIF 擦除审计留痕 | `media_redaction_records`（`exif_stripped = TRUE`, `FORCE RLS`） | **已落地（V6.0 `04c`）** |
 | 106 | `/rebates` 总代模式下自动锁定禁用「原厂大客户直采」通道（仅 `DIRECT_OEM` 模式解锁） | 渠道防穿透治理守卫 | `identity_masking_policies`（`disable_house_account_carveout`） | **已落地（V6.0 `04c`）** |
-| 107 | `/trade` Phase D 工厂供货目录（总代内部可见 FOB 采购底价，下游不可见） | 自营上游工厂供货目录 | `trade_supplier_catalog_items`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 108 | `/trade` Phase D 双边询价（RFQ）与总代加价对外报价单（Quote），保持上下游双盲隔离 | 总代双边询报价与毛利隔离 | `trade_rfqs`、`trade_quotes`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 109 | `/trade` Phase D 背靠背销售单（SO）锚定采购单（PO）与 30%/60%/10% 付款里程碑追踪 | 背靠背订单联动与分期付款节点 | `trade_back_to_back_orders`、`trade_payment_milestones`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
-| 110 | `/trade` Phase D 海运集装箱/清关放行追踪与「一键铸造入设备序列号台账（`FixedAsset`）」 | 跨境物流放行与资产台账无缝铸造 | `trade_shipments` → `fixed_assets`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 107 | `/trade` Phase D 工厂供货目录（总代内部可见 FOB 采购底价，下游不可见） | 自营上游工厂供货目录 | `products` × `supplier_products`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 108 | `/trade` Phase D 双边询价（RFQ）与总代加价对外报价单，保持上下游双盲隔离 | 总代双边询报价与毛利隔离 | `trade_rfqs`（`rfq_direction`, `FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 109 | `/trade` Phase D 背靠背销售单（SO）锚定采购单（PO）与 4 阶段付款里程碑追踪 | 背靠背订单联动与分期付款节点 | `trade_order_pairs`、`order_payment_milestones`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 110 | `/trade` Phase D 海运集装箱/清关放行追踪与「一键铸造入设备序列号台账（`FixedAsset`）」 | 跨境物流放行与资产台账无缝铸造 | `ocean_shipments` → `fixed_assets`（`FORCE RLS`） | **已落地（V6.0 `04c`）** |
+| 111 | 顶栏切换「独立租赁商C（自用）」（`DEALER_OPERATOR`）自动关闭上游贸易、返利配额与原厂追偿，收敛为自用精简模块组合 | 第三种租户商业模式与模块自动装配 | `tenants.business_mode = 'DEALER_OPERATOR'`、`tenant_module_entitlements` | **已落地（R30 `04c`）** |
+| 112 | `/warranty` 切至未打码原图预览触发 `HTTP 422 REDACTION_REQUIRED` 硬阻断向原厂代报；保持 `EXIF_STRIPPED` 通过后生成 `#UP-WC-2026-0891` | 代报原厂前强制脱敏与 EXIF 擦除闸门 | `identity_masking_policies.require_media_redaction`、`media_redaction_records`、`upstream_warranty_submissions` | **已落地（R30 `04c`）** |
+| 113 | `/telemetry` 模拟 GPS 心跳超时 `>72h` 自动降级 `meter_source = 'OCR_PHOTO'`，以及小时表倒拨篡改触发 `METER_ROLLBACK_SUSPECTED` 硬锁禁止一键理赔 | 遥测离线降级与小时表防篡改风控 | `telematics_devices.heartbeat_stale_after_hours`、`telematics_alarms.alarm_category` | **已落地（R30 `04c`）** |
+| 114 | `/role/oem-factory` 原厂A 越权探针请求未打码原图/经销商联系方式触发 `HTTP 403 AGENCY_ISOLATION_DENIED` 并写入安全审计 | 上游原厂越权访问隔离拦截 | `identity_masking_policies`、`v_oem_telemetry_sanitized`、`party_external_aliases` | **已落地（R30 `04c`）** |
+| 115 | `/trade` 双边询报价页签模拟汇率飙升（`1.36 → 1.49`）毛利跌破 `15%` 红线触发 `MARGIN_BELOW_FLOOR` 硬阻断生成背靠背 PO/SO | 跨境贸易毛利红线与汇率快照风控 | `trade_order_pairs`（`min_gross_margin_pct`, `fx_rate_snapshot`） | **已落地（R30 `04c`）** |
+| 116 | `/trade` 海运清关页签模拟海关查验扣留（`CUSTOMS_HOLD`）硬锁禁止铸造 `fixed_assets` 序列号台账及绑定 GPS | 未清关资产入账硬隔离守卫 | `ocean_shipments.customs_status_id = 'CUSTOMS_HOLD'` | **已落地（R30 `04c`）** |
 
 ## 7.2 全量 82 张 PostgreSQL 核心表 + Phase-2 控制面表按领域映射总览（100% 覆盖）
 
@@ -130,13 +136,13 @@
 | **5. 仓库、批次、备件库存与调拨盘点** | 14 | `facilities`、`facility_contact_mechs`、`facility_parties`、`facility_assocs`、`facility_locations`、`product_facilities`、`lots`、`inventory_items`、`inventory_item_details`、`inventory_transfers`、`physical_inventories`、`inventory_item_variances`、`item_issuances`、`work_effort_good_standards` | Ch 05（P12 `$75K` 最低备件考核、仓车调拨 `row_version`、周期盘点差异、服务车领料） |
 | **6. 质保理赔、RMA 与双向发运收货** | 14 | `warranty_claims`、`cust_request_parties`、`claim_line_items`、`claim_contents`、`claim_adjudication_overrides`、`cust_request_statuses`、`return_headers`、`return_items`、`return_statuses`、`shipments`、`shipment_items`、`shipment_route_segments`、`shipment_statuses`、`shipment_receipts` | Ch 03 / Ch 05 / Ch 06（P1 核赔、14 大异常拦截、P10 四眼/仲裁、P5 申诉/幂等防重/发运、P11 四态验真、P8 追偿） |
 | **7. 财务凭证、二进制存储与审计集成** | 10+1 | `settlement_documents`、`uom_conversions_dated`、`document_number_generators`、`data_resources`、`data_resource_blobs`、`rule_evaluation_logs`、`agent_runs`、`integration_import_batches`、`integration_staging_rows`、`erp_sync_outbox` + Phase-2 独立平台控制面表 `platform_support_elevations`（`04b` 脚本） | Ch 01 / Ch 04 / Ch 06（P3 不可变账本/红冲/Outbox、PG `BYTEA` 零 S3、AGT 条款溯源、OPS 30m 提权双护栏） |
-| **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 13+1视图 | `tenant_module_subscriptions`、`product_line_telemetry_policies`、`identity_masking_policies`、`party_anonymized_aliases`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`proxy_claim_submissions`、`media_redaction_audits`、`trade_supplier_catalog_items`、`trade_rfqs`、`trade_quotes`、`trade_back_to_back_orders`、`trade_payment_milestones`、`trade_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏租户/预设切换、`/telemetry` GPS 与原厂脱敏视图、`/role/oem-factory` 原厂A、P9 策略台、`/trade` Phase D、移动端脱敏与无电模式） |
+| **8. V6.0 多租户模块、GPS 遥测、双盲隔离与双向贸易** | 13+1视图 | `tenant_module_entitlements`、`product_line_module_profiles`、`telematics_devices`、`telematics_snapshots`、`telematics_alarms`、`identity_masking_policies`、`party_external_aliases`、`upstream_warranty_submissions`、`media_redaction_records`、`trade_rfqs`、`trade_order_pairs`、`order_payment_milestones`、`ocean_shipments`（`04c` 脚本）+ 脱敏视图 `v_oem_telemetry_sanitized` | Ch 08（顶栏 4 租户/3 模式/4 预设切换、`/telemetry` GPS 与异常风控及原厂脱敏视图、`/warranty` 代报打码闸门、`/role/oem-factory` 原厂A 403 越权探针、P9 策略台、`/trade` Phase D 毛利红线与海关扣留、移动端脱敏与无电模式） |
 
-> 合计：`12 + 8 + 12 + 12 + 14 + 14 + 10 = 82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表，实现 **100% 表级可追溯**。
+> 合计：`82` 张 V5.4 核心表 + `1` 张 Phase-2 独立控制面表（`04b`）+ `13` 张 V6.0 增量表与 `1` 个脱敏视图（`04c`）= **96 张表 + 1 安全视图**，实现 **116/116 项 100% 表级可追溯**。
 
 ## 7.3 工程验证基线结论
 
 - **TypeScript 静态检查**：桌面端与移动端 `tsc --noEmit` 全部通过（0 errors）。
-- **确定性规则引擎与 MCP 回归测试**：`npm test` **34 / 34 PASS**（零 LLM 依赖，新增大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
-- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**187 张真实无头浏览器交互截图**（桌面端 139 张 + 移动端 38 张，含 Round 28 新增的 OPS 工单提权 30m TTL 演进与一次性撤销 `HTTP 409` 护栏、Desktop EU 井场托管权双签交接与 PDI 调试档案 `PG BYTEA` 归档、Desktop P8 僵局绑定仲裁 `ARB-2026-0419` 与 60/40 多理赔终局锁定、Mobile P6 离线同步 `HTTP 412 STALE_ROW_VERSION` 乐观锁冲突重基同步 `v5`，以及 Mobile P11 手持端收货码头 SN 不符与危废隔离仓 `BIN-HAZ-04` 同构闭环）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，22/22 PASS，0 控制台/页面报错，0px 溢出）。
+- **确定性规则引擎与 MCP 回归测试**：`npm test` **34 / 34 PASS**（零 LLM 依赖，覆盖 GPS 权威小时数直采、双盲代理脱敏、大额直批+RMA、小时表过保、增量累进+`min_units`、缺失 SRT 兜底与 `PARTIALLY_APPROVED` / 超窗申诉等边界回归用例）。
+- **双端生产构建与全量截图覆盖**：桌面端（`dist/`）与移动端（`mobile-app/dist/`）均通过 Vite 生产打包，**193 张真实无头浏览器交互截图**（含 Round 30 新增的 `DEALER_OPERATOR` 第 3 种租户模式、`/warranty` 未打码 `HTTP 422` 拦截与 `EXIF_STRIPPED` 代报闭环、`/telemetry` 72h 离线降级与小时表倒拨冻结、`/role/oem-factory` `HTTP 403` 越权探针、`/trade` 汇率毛利红线与 `CUSTOMS_HOLD` 海关扣留阻断）已全部嵌入本手册并通过 0 断链、0 孤立资源校验与 SHA256 零重复校验，且通过零后门真实浏览器 UX 级端到端验收测试（`npm run test:ux-e2e`，23/23 PASS，0 控制台/页面报错，0px 溢出）。
 - **单文件审阅版产物**：已同步编译离线单文件带图审阅版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html` 与 A4 分页高清打印版 `docs/user-manual/dist/FieldTwin-用户手册-审阅版.pdf`，供干系人免环境一键审阅。

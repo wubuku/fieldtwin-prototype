@@ -6,9 +6,9 @@
 
 ## 8.1 多租户 SaaS 架构与 4 套品类装配预设
 
-FieldTwin 在 V6.0 中将 **BlueForce** 正式建模为**平台 1 号总代租户（`tenant_code = 'blueforce'`, `business_mode = 'MASTER_DISTRIBUTOR'`）**，而非将系统硬编码为某一家企业的内部工具。同一套软件通过 PostgreSQL `FORCE RLS`（`app.current_tenant_id`）天然支持向其他总代公司（如 `示范总代B`）、直营主机厂（如 `示范原厂（直营）`）或区域经销商以 SaaS 形态交付。
+FieldTwin 在 V6.0 中将 **BlueForce** 正式建模为**平台 1 号总代租户（`tenant_code = 'blueforce'`, `business_mode = 'MASTER_DISTRIBUTOR'`）**，而非将系统硬编码为某一家企业的内部工具。同一套软件通过 PostgreSQL `FORCE RLS`（`app.current_tenant_id`）天然支持全部 3 种租户商业模式（`tenants.business_mode`）：**跨境总代（`MASTER_DISTRIBUTOR`：BlueForce / 示范总代B）**、**直营主机厂（`DIRECT_OEM`：示范原厂（直营））**，以及**独立租赁商/经销商自用（`DEALER_OPERATOR`：独立租赁商C（自用））**。
 
-在桌面端顶栏右侧点击**「租户与模块控制条（TenantModuleBar）」**，可即时切换当前演示租户、4 套品类装配预设与单项功能开关：
+在桌面端顶栏右侧点击**「租户与模块控制条（TenantModuleBar）」**，可即时切换全部 4 个演示租户（3 种商业模式）、4 套品类装配预设与单项功能开关：
 
 1. **照明灯塔 · 首发 MVP**：核心 4 件套（设备序列号台账 + GPS 定位/小时表 + 质保理赔 + 经销商门户）+ 交车验收 PDI + 技师离线 App + 配套原厂追偿，适合先拿照明灯塔与 1 家租赁经销商快速落地。
 2. **轮胎 · 极简质保（无电品类）**：自动关闭 `gpsTelemetry` 与 `requiresGpsHours = false`，仅保留序列号台账、纯日历质保与经销商门户；导航栏隐藏 GPS 监控、3D 爆炸图、RMA、返利与 ERP 入口。
@@ -27,6 +27,13 @@ FieldTwin 在 V6.0 中将 **BlueForce** 正式建模为**平台 1 号总代租�
 
 ![轮胎无电品类极简质保模式与导航自适应精简态](./assets/179-v6-tire-minimal-preset-no-gps.png)
 *图 8-2：切换「轮胎 · 极简质保」预设后，系统自动关闭 GPS/小时表（requires_gps_hours = false），侧边栏与质保核定界面平滑降级为纯台账 + 日历质保。*
+
+### 第三种租户商业模式：独立租赁商 / 经销商自用（`DEALER_OPERATOR`）
+
+当平台售卖给拥有自有在管设备池的区域租赁商（如**「独立租赁商C（自用）」**，`TENANT-DLR-04`, `business_mode = 'DEALER_OPERATOR'`）时，顶栏切换租户后系统自动收敛为**自用精简装配**：保留核心 4 件套（序列号台账 + GPS 遥测 + 质保理赔 + 门户）与技师外勤 App，并自动隐藏/关闭上游双向贸易（`tradeUpstream`）、多级返利配额（`rebateQuota`）与配套原厂追偿（`oemSubrogation`），真正做到「同一套 SaaS 覆盖总代、直营原厂与租赁商自用三类客户」。
+
+![独立租赁商C（DEALER_OPERATOR）租户模式自适应精简态](./assets/188-v6-dealer-operator-tenant-mode.png)
+*图 8-3：顶栏切换至「独立租赁商C（自用）」（business_mode = DEALER_OPERATOR）后，系统自动收敛为自持设备台账 + GPS + 质保 + 外勤精简模块组合。*
 
 ---
 
@@ -47,6 +54,15 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 ![原厂脱敏遥测视图（GPS 位置硬屏蔽，仅放行小时数与故障码）](./assets/181-v6-gps-telemetry-oem-sanitized.png)
 *图 8-4：切换原厂脱敏遥测视图（v_oem_telemetry_sanitized）后，GPS 坐标与地图完全硬屏蔽，仅透传 SN、发动机小时数与 DTC 故障码。*
 
+### 遥测异常与质保时钟风控路径：离线超 72h 降级 OCR & 小时表倒拨篡改硬冻结
+
+在极寒油田或偏远矿区，GPS 硬件并非永远在线，且存在人为篡改/倒拨小时表的舞弊风险。`/telemetry` 内置完整的异常路径风控栏（`telematics_devices.heartbeat_stale_after_hours = 72`、`telematics_alarms.alarm_category`）：
+- **心跳超时离线降级（`STALE_HEARTBEAT > 72h`）**：当终端超过 72 小时无心跳时，质保理赔不会死锁，而是自动降级为 `meter_source = 'OCR_PHOTO'`（要求现场技师通过移动端拍摄实体小时表并通过 OCR 置信度闸门），一键发起按钮同步切换为「降级 OCR 拍照发起理赔」；
+- **小时表倒拨篡改硬冻结（`METER_ROLLBACK_SUSPECTED`）**：若最新上报读数（如 `1,610.0 HRS`）低于历史已核验峰值（`1,842.4 HRS`），系统立即写入 `CRITICAL` 级告警（`alarm_category = 'METER_ROLLBACK_SUSPECTED'`），**硬锁禁用「一键发起质保理赔」按钮**并转入工程/质保复核。
+
+![遥测小时表倒拨篡改硬冻结与 72h 离线降级风控栏](./assets/191-v6-telemetry-stale-and-rollback-anomalies.png)
+*图 8-5：/telemetry 遥测异常风控演练——模拟小时表倒拨篡改触发 METER_ROLLBACK_SUSPECTED 红色告警并硬锁一键质保发起；同时支持模拟 >72h 离线自动降级为 OCR_PHOTO。*
+
 ---
 
 ## 8.3 平台级「双盲代理隔离」与租户身份屏蔽策略台
@@ -61,7 +77,26 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 面向整机工厂的质量/售后对接人，展示总代名义代报的理赔单、序列号、权威小时数、DTC 故障码以及已打码去 EXIF 的现场照片，所有位置坐标与下游商业实体名称均受双盲策略保护。
 
 ![原厂A 整机制造工厂只读门户与双盲隔离视图](./assets/182-v6-oem-factory-a-double-blind.png)
-*图 8-5：/role/oem-factory 原厂A（整机工厂）只读视角——仅见 BlueForce 为唯一客户，下游以 DLR-001 / SITE-014B 脱敏呈现，GPS 位置硬屏蔽且照片已打码去 EXIF。*
+*图 8-6：/role/oem-factory 原厂A（整机工厂）只读视角——仅见 BlueForce 为唯一客户，下游以 DLR-001 / SITE-014B 脱敏呈现，GPS 位置硬屏蔽且照片已打码去 EXIF。*
+
+#### 异常 / 安全探针路径：原厂越权尝试下载未打码原图与经销商联系方式（`HTTP 403`）
+
+当上游原厂试图越权请求未打码原始照片（含 EXIF GPS 坐标）或下游经销商/工地真实联系方式时，平台安全策略立即返回 **`HTTP 403 AGENCY_ISOLATION_DENIED`** 阻断请求，并写入不可变安全审计日志。
+
+![原厂A 越权探针触发 HTTP 403 AGENCY_ISOLATION_DENIED 拦截](./assets/192-v6-oem-a-unmasked-probe-403-blocked.png)
+*图 8-7：原厂A 门户点击越权请求未打码原图/经销商联系信息，触发 HTTP 403 AGENCY_ISOLATION_DENIED 硬拦截与不可变审计留痕。*
+
+### 总代代报原厂前强制打码校验闸门（`/warranty` · Happy Path 与未打码拦截）
+
+在总代 P1 质保核定工作台（`/warranty`）向原厂A/原厂B 以总代名义代报理赔（`upstream_warranty_submissions`）时，系统严格执行 `identity_masking_policies.require_media_redaction = true` 闸门：
+- **异常路径（未打码原图硬拦截 · `HTTP 422 REDACTION_REQUIRED`）**：若审核员切至「未打码原图预览」状态，系统立即弹出红色阻断告警并**禁用代报按钮**，杜绝含客户 Logo、车牌或 GPS EXIF 的原图误发至上游工厂；
+- **正向路径（`EXIF_STRIPPED` 校验通过并代报）**：保持打码与 EXIF 擦除状态（`media_redaction_records`，PG `BYTEA 1.42 MiB`）后，一键生成以当前总代名义报送的代报单 `#UP-WC-2026-0891`。
+
+![质保工作台未打码原图触发 HTTP 422 REDACTION_REQUIRED 阻断代报](./assets/189-v6-warranty-unredacted-proxy-blocked.png)
+*图 8-8：/warranty 切换为未打码原图时，策略引擎强制触发 HTTP 422 REDACTION_REQUIRED 并禁用向原厂代报按钮。*
+
+![质保工作台 EXIF_STRIPPED 脱敏通过并完成以总代名义代报原厂](./assets/190-v6-warranty-redacted-proxy-submitted.png)
+*图 8-9：/warranty 通过 EXIF 擦除与打码校验后，以 BlueForce 名义成功生成代报单 #UP-WC-2026-0891（upstream_warranty_submissions）。*
 
 ### 视角二：原厂B · 动力配套厂代位追偿门户（`/role/oem-subrogation`）
 
@@ -95,13 +130,20 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 当总代希望将软件从「售后与质保底座」自然延伸至**采购与跨境交付前半段**时，可按需开启 `tradeUpstream` 模块（非第三方撮合市场，而是**总代自营背靠背贸易闭环**）：
 
-1. **工厂供货目录（`trade_supplier_catalog_items`）**：仅总代内部可见上游原厂 A/B 的 FOB 采购底价与交期，下游经销商不可见；
-2. **双边询报价（`trade_rfqs` / `trade_quotes`）**：下游经销商向总代发起询价，总代汇总上游工厂报价后叠加自营毛利生成对外报价单，全程保持双盲隔离；
-3. **背靠背 PO/SO 与付款里程碑（`trade_back_to_back_orders` / `trade_payment_milestones`）**：一份下游销售订单（SO）自动锚定一份上游采购订单（PO），同步追踪 30% 定金、60% 见提单尾款与 10% 质保金节点；
-4. **海运/清关追踪与一键铸造序列号台账（`trade_shipments` → `fixed_assets`）**：集装箱清关放行后，点击**「一键铸造入设备序列号台账」**，直接生成带出厂序列号与质保起算基线的 `FixedAsset` 记录，无缝衔接交付 PDI、GPS 远程监控与质保理赔。
+1. **工厂供货目录（`products × supplier_products`）**：仅总代内部可见上游原厂 A/F/G 的 FOB 采购底价与交期，下游经销商不可见；
+2. **双边询报价与毛利红线（`trade_rfqs` · `trade_order_pairs.min_gross_margin_pct`）**：下游经销商向总代发起询价，总代汇总上游工厂报价后叠加自营毛利生成对外报价单，全程保持双盲隔离；若汇率波动（如 USD/CAD 由 `1.3600` 飙升至 `1.4900`）导致综合毛利率跌破 `15.0%` 红线，系统触发 **`MARGIN_BELOW_FLOOR`** 硬阻断自动生成背靠背 PO/SO，需财务/总监审批或重新报价；
+3. **背靠背 PO/SO 与付款里程碑（`trade_order_pairs` / `order_payment_milestones`）**：一份下游销售订单（SO）自动锚定一份上游采购订单（PO），同步追踪 30% 定金、工厂质检、50% 装船前尾款与 20% 到港清关节点；
+4. **海运/清关追踪与一键铸造序列号台账（`ocean_shipments` → `fixed_assets`）**：集装箱清关放行后，点击**「清关放行并一键生成 SN 台账」**，直接写入 `fixed_assets` 并绑定租户 GPS 终端，无缝衔接交付 PDI、GPS 远程监控与质保理赔。
 
 ![Phase D 自营双向贸易前半段全流程演示](./assets/186-v6-trade-upstream-principal-flow.png)
-*图 8-9：/trade Phase D 轻量可开关的自营双向贸易前半段——串联供货目录、双边询报价、背靠背 PO/SO 付款节点、海运清关与一键铸造设备台账。*
+*图 8-13：/trade Phase D 轻量可开关的自营双向贸易前半段——串联供货目录、双边询报价、背靠背 PO/SO 付款节点、海运清关与一键铸造设备台账。*
+
+### 异常路径：海关查验扣留阻断台账铸造（`CUSTOMS_HOLD`）与汇率毛利红线拦截
+
+若到港集装箱被温哥华港海关抽检扣留（`ocean_shipments.customs_status_id = 'CUSTOMS_HOLD'`），系统立即弹出红色告警并**硬锁禁用「清关放行并一键生成 SN 台账」按钮**，严防未清关资产提前流入下游可售库存或误绑定 GPS/质保时钟；解除查验后方可恢复放行入账。
+
+![Phase D 海关查验扣留（CUSTOMS_HOLD）硬锁禁止铸造 SN 台账](./assets/193-v6-trade-customs-hold-intake-blocked.png)
+*图 8-14：/trade 物流清关页签模拟 CUSTOMS_HOLD 海关查验扣留，系统强制阻断 fixed_assets 序列号台账生成与 GPS 绑定。*
 
 ---
 

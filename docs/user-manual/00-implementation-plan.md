@@ -297,3 +297,13 @@
   - 移动端 P6 采集页 V6.0 对齐（轮胎无电纯日历模式 + 代报原厂照片自动打码去 EXIF 开关，严守 `NO PRICING`）；
   - 桌面端、移动端与用户手册全量真实公司名脱敏（0 残留）。
 - [x] **R29-3 · 零后门真实浏览器 UX E2E 扩充（22/22）、第 08 章编写、187/187 手册重编与推送**：扩充 `scripts/ux-e2e-acceptance.mjs` 新增 D13–D17 与 M05（同步实拍 `178`–`187` 10 张手册截图），执行 `npm run test:ux-e2e`、`npm test`（34/34）、双端 `npm run build`、`npm run manual:check` 与 `npm run manual:build`（离线 HTML + A4 PDF 带可点击目录），验证通过后提交并推送 `origin/main`。
+
+### 第 30 轮空杯补盲收官（V6.0 全商业模式与 6 大异常路径闭环 · `187 → 193` 图 · `116/116` UX→DDL · `23/23` UX E2E · `34/34` 单测）
+- [x] **R30-1 · 6 项真实 V6.0 架构/UI/DDL 缺口收口（`188`–`193`）**：
+  - 补齐第 3 种租户商业模式 `DEALER_OPERATOR`（`独立租赁商C（自用）`, `TENANT-DLR-04`），切入后自动关闭上游贸易、返利配额与原厂追偿，收敛为自用精简模块组合（图 `188`）；
+  - `/warranty` 代报原厂强制打码闸门：切至未打码原图预览时弹出 `HTTP 422 REDACTION_REQUIRED` 硬阻断并禁用代报按钮（图 `189`）；切回 `EXIF_STRIPPED` 通过后生成代报单 `#UP-WC-2026-0891`（图 `190`）；
+  - `/telemetry` 遥测异常风控演练栏：支持模拟 GPS 离线 `>72h` 自动降级 `meter_source = 'OCR_PHOTO'`（`heartbeat_stale_after_hours = 72`），以及模拟小时表倒拨篡改写入 `METER_ROLLBACK_SUSPECTED` 并硬锁禁止一键理赔（图 `191`）；
+  - `/role/oem-factory` 原厂A 越权安全探针：尝试下载未打码原图/经销商联系方式触发 `HTTP 403 AGENCY_ISOLATION_DENIED` 硬拦截与审计落盘（图 `192`）；
+  - `/trade` Phase D 双异常门禁：RFQ 模拟汇率飙升（`1.36 → 1.49`）跌破 `15%` 毛利红线触发 `MARGIN_BELOW_FLOOR` 阻断生成 PO/SO；物流清关模拟 `CUSTOMS_HOLD` 硬锁禁止铸造 `fixed_assets` 序列号台账（图 `193`）；
+  - 同步补充 `04c-v6-modular-telemetry-agency-trade-ddl.sql` 对应列/约束，并彻底修正第 07/08 章中 4 处旧表名漂移，实现 `116/116` 与真实 DDL 100% 一致。
+- [x] **R30-2 · 零后门真实浏览器 UX E2E（23/23 PASS）、193/193 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 全量验证 6 大新状态并同步实拍 `188`–`193`，验证双端 `tsc` / `npm test` (34/34) / `npm run test:ux-e2e` (23/23) / `npm run manual:check` & `manual:build`（193/193 SHA256 唯一，HTML + A4 PDF），提交并推送 `origin/main`。

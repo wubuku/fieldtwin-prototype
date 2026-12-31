@@ -25,7 +25,7 @@ npm run test:ux-e2e
 npm run mcp:server   # 零依赖 Stdio JSON-RPC 2.0 MCP Server
 npm run dev          # 桌面端端口 5179
 
-# 用户手册离线审阅版校验与构建（10 章 / 187 图 → docs/user-manual/dist/）
+# 用户手册离线审阅版校验与构建（10 章 / 193 图 → docs/user-manual/dist/）
 npm run manual:check && npm run manual:build
 
 # 移动端原型（端口 5181，严格 NO PRICING）

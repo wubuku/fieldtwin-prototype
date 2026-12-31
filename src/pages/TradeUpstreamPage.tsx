@@ -10,6 +10,7 @@ import {
   Lock,
   Layers,
   Anchor,
+  AlertTriangle,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -64,7 +65,9 @@ export const TradeUpstreamPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = React.useState<TradeTab>('catalog');
   const [rfqConverted, setRfqConverted] = React.useState(false);
+  const [fxShockActive, setFxShockActive] = React.useState(false);
   const [milestoneStep, setMilestoneStep] = React.useState<number>(2); // 1=Deposit, 2=Production, 3=Pre-Ship, 4=Customs
+  const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
 
   const milestones = [
@@ -244,20 +247,74 @@ export const TradeUpstreamPage: React.FC = () => {
             </div>
           </div>
 
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hairline bg-paper p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="font-mono">
+              <span className="text-slate-muted">{isZh ? '汇率快照 (USD/CAD)：' : 'FX Snapshot (USD/CAD): '}</span>
+              <span className={cn('font-semibold', fxShockActive ? 'text-crimson-alert' : 'text-ink dark:text-zinc-100')}>
+                {fxShockActive ? '1.4900' : '1.3600'}
+              </span>
+              <span className="mx-2 text-slate-muted">|</span>
+              <span className="text-slate-muted">{isZh ? '预估毛利率（红线 ≥15%）：' : 'Est. Margin (Floor ≥15%): '}</span>
+              <span className={cn('font-semibold', fxShockActive ? 'text-crimson-alert' : 'text-emerald-700 dark:text-emerald-400')}>
+                {fxShockActive ? '11.8%' : '29.4%'}
+              </span>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="trade-sim-fx-shock-btn"
+              onClick={() => {
+                setFxShockActive((v) => {
+                  const next = !v;
+                  if (next) setRfqConverted(false);
+                  return next;
+                });
+              }}
+            >
+              {fxShockActive
+                ? isZh
+                  ? '恢复正常汇率（1.36）'
+                  : 'Restore Normal FX (1.36)'
+                : isZh
+                  ? '模拟汇率飙升（触发毛利红线阻断）'
+                  : 'Simulate FX Spike (Margin Floor Gate)'}
+            </Button>
+          </div>
+
+          {fxShockActive && (
+            <div
+              data-testid="trade-margin-breach-alert"
+              className="mt-3 flex items-start gap-2 rounded-[6px] border border-crimson-alert/40 bg-crimson-alert/10 px-3 py-2 text-xs text-crimson-alert"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <span className="font-mono font-semibold">MARGIN_BELOW_FLOOR (&lt; 15.0%)</span> ·{' '}
+                {isZh
+                  ? '当前汇率快照（fx_rate_snapshot = 1.4900）下综合毛利跌至 11.8%，低于租户毛利红线（min_gross_margin_pct = 15.00），已阻断自动生成背靠背 PO/SO，需财务/总监审批或重新向经销商报价。'
+                  : 'At fx_rate_snapshot = 1.4900, gross margin drops to 11.8% (< min_gross_margin_pct 15.0%). Back-to-back PO/SO minting is blocked pending Finance/Director override or re-quote.'}
+              </div>
+            </div>
+          )}
+
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <Button
               variant="primary"
               data-testid="trade-convert-rfq-btn"
+              disabled={fxShockActive}
               onClick={() => setRfqConverted(true)}
             >
               <Layers className="h-4 w-4" />
-              {rfqConverted
+              {fxShockActive
                 ? isZh
-                  ? '已生成背靠背自营订单（PO + SO）'
-                  : 'Back-to-Back PO + SO Created'
-                : isZh
-                  ? '确认双边报价并生成背靠背 PO / SO'
-                  : 'Approve & Mint Back-to-Back PO / SO'}
+                  ? '毛利低于红线（已阻断生成）'
+                  : 'Blocked (Margin Below Floor)'
+                : rfqConverted
+                  ? isZh
+                    ? '已生成背靠背自营订单（PO + SO）'
+                    : 'Back-to-Back PO + SO Created'
+                  : isZh
+                    ? '确认双边报价并生成背靠背 PO / SO'
+                    : 'Approve & Mint Back-to-Back PO / SO'}
             </Button>
             {rfqConverted && (
               <Badge tone="moss">
@@ -353,18 +410,42 @@ export const TradeUpstreamPage: React.FC = () => {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
+                variant="secondary"
+                data-testid="trade-sim-customs-hold-btn"
+                onClick={() => {
+                  setCustomsHoldActive((v) => {
+                    const next = !v;
+                    if (next) setIntakedToAssets(false);
+                    return next;
+                  });
+                }}
+              >
+                {customsHoldActive
+                  ? isZh
+                    ? '解除海关查验扣留'
+                    : 'Release Customs Hold'
+                  : isZh
+                    ? '模拟海关查验扣留（CUSTOMS_HOLD）'
+                    : 'Simulate Customs Hold (CUSTOMS_HOLD)'}
+              </Button>
+              <Button
                 variant="primary"
                 data-testid="trade-intake-assets-btn"
+                disabled={customsHoldActive}
                 onClick={() => setIntakedToAssets(true)}
               >
                 <Ship className="h-4 w-4" />
-                {intakedToAssets
+                {customsHoldActive
                   ? isZh
-                    ? '已入库并生成 10 台 SN 台账'
-                    : '10 SN Assets Minted'
-                  : isZh
-                    ? '清关放行并一键生成 SN 台账'
-                    : 'Clear Customs & Mint SN Registry'}
+                    ? '海关查验扣留中（禁止入账）'
+                    : 'Customs Hold (Intake Blocked)'
+                  : intakedToAssets
+                    ? isZh
+                      ? '已入库并生成 10 台 SN 台账'
+                      : '10 SN Assets Minted'
+                    : isZh
+                      ? '清关放行并一键生成 SN 台账'
+                      : 'Clear Customs & Mint SN Registry'}
               </Button>
               <Link to="/telemetry">
                 <Button variant="secondary">
@@ -374,6 +455,21 @@ export const TradeUpstreamPage: React.FC = () => {
               </Link>
             </div>
           </div>
+
+          {customsHoldActive && (
+            <div
+              data-testid="trade-customs-hold-alert"
+              className="mt-4 flex items-start gap-2 rounded-[8px] border border-crimson-alert/40 bg-crimson-alert/10 p-3.5 text-xs text-crimson-alert"
+            >
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <span className="font-mono font-semibold">CUSTOMS_HOLD · INTAKE BLOCKED</span> ·{' '}
+                {isZh
+                  ? '集装箱 MSCU-774120-9 当前处于温哥华港海关查验状态（ocean_shipments.customs_status_id = CUSTOMS_HOLD），系统已禁止生成 fixed_assets 序列号台账及绑定 GPS 终端，防止未清关资产提前流入下游可售库存。'
+                  : 'Container MSCU-774120-9 is under CBSA inspection (ocean_shipments.customs_status_id = CUSTOMS_HOLD). Minting fixed_assets SNs and binding GPS trackers is hard-blocked until customs release.'}
+              </div>
+            </div>
+          )}
 
           {intakedToAssets && (
             <div

@@ -23,6 +23,7 @@ export const OemFactoryPortalPage: React.FC = () => {
   const [factoryDecision, setFactoryDecision] = React.useState<
     'PENDING_OEM_REVIEW' | 'OEM_ACK_ACCEPTED' | 'REQUEST_MORE_EVIDENCE'
   >('PENDING_OEM_REVIEW');
+  const [unmaskedProbeBlocked, setUnmaskedProbeBlocked] = React.useState(false);
 
   const masked = maskingPolicy.maskDownstreamToUpstream;
 
@@ -196,7 +197,28 @@ export const OemFactoryPortalPage: React.FC = () => {
               <FileWarning className="h-4 w-4" />
               {isZh ? '要求补充打码照片 / 故障码日志' : 'Request Redacted Photo / DTC Log'}
             </Button>
+            <Button
+              variant="secondary"
+              data-testid="oem-a-probe-unmasked-btn"
+              onClick={() => setUnmaskedProbeBlocked(true)}
+            >
+              <Lock className="h-4 w-4" />
+              {isZh ? '尝试查看原始 EXIF / 经销商联系方式' : 'Probe Raw EXIF / Dealer Contacts'}
+            </Button>
           </div>
+          {unmaskedProbeBlocked && (
+            <div
+              data-testid="oem-a-probe-blocked-alert"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-crimson-alert/40 bg-crimson-alert/10 px-3 py-2 text-xs text-crimson-alert"
+            >
+              <span className="font-medium">
+                {isZh
+                  ? `HTTP 403 AGENCY_ISOLATION_DENIED：已拦截原厂A 对原始 EXIF 坐标与下游经销商真名的越权访问请求，并写入不可变安全审计日志（policy=${tenant.code}/UPSTREAM_OEM）。`
+                  : `HTTP 403 AGENCY_ISOLATION_DENIED: Blocked OEM Factory A attempt to access raw EXIF GPS & real dealer contacts; immutable security audit logged (policy=${tenant.code}/UPSTREAM_OEM).`}
+              </span>
+              <Badge tone="crimson">403 · AUDIT LOGGED</Badge>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

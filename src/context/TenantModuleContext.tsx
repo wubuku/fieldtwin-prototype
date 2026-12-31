@@ -213,7 +213,18 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
 
   const setTenantId = React.useCallback((nextId: TenantId) => {
     setTenantIdState(nextId);
-    setMaskingPolicy(defaultMaskingForTenant(getTenantById(nextId)));
+    const nextTenant = getTenantById(nextId);
+    setMaskingPolicy(defaultMaskingForTenant(nextTenant));
+    if (nextTenant.businessMode === 'DEALER_OPERATOR') {
+      const mvp = PRODUCT_PRESETS.find((p) => p.id === 'light_tower_mvp')!;
+      setPresetId('light_tower_mvp');
+      setModules({
+        ...mvp.flags,
+        rebateQuota: false,
+        tradeUpstream: false,
+        oemSubrogation: false,
+      });
+    }
   }, []);
 
   const applyPreset = React.useCallback((nextPreset: ProductPresetId) => {

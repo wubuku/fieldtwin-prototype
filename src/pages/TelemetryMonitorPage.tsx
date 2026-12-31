@@ -150,6 +150,7 @@ export const TelemetryMonitorPage: React.FC = () => {
 
   const [selectedSn, setSelectedSn] = React.useState<string>(TELEMATICS_ASSETS[0].sn);
   const [dispatchedClaimSn, setDispatchedClaimSn] = React.useState<string | null>(null);
+  const [anomalyMode, setAnomalyMode] = React.useState<'NORMAL' | 'STALE_OFFLINE' | 'ROLLBACK_TAMPER'>('NORMAL');
 
   const isUpstreamOemViewer = persona.id === 'p8' || persona.id === 'oem_a';
   const locationMasked = isUpstreamOemViewer && maskingPolicy.maskGpsLocationToUpstream;
@@ -233,6 +234,84 @@ export const TelemetryMonitorPage: React.FC = () => {
               {isZh ? '切换至照明灯塔 MVP（开启 GPS）' : 'Switch to Light Tower MVP (Enable GPS)'}
             </Button>
           </div>
+        </Card>
+      )}
+
+      {/* Exception Path Simulation Bar: Stale Heartbeat >72h & Meter Rollback Tamper */}
+      {modules.gpsTelemetry && (
+        <Card
+          data-testid="telemetry-anomaly-bar"
+          className="mb-5 border-hairline bg-paper p-3.5 dark:border-zinc-800 dark:bg-zinc-950"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-ink dark:text-zinc-100">
+              {isZh
+                ? '遥测异常与质保时钟风控演练（Happy Path / 异常路径切换）'
+                : 'Telemetry Exception & Warranty Clock Risk Simulation'}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                size="sm"
+                variant={anomalyMode === 'NORMAL' ? 'primary' : 'secondary'}
+                data-testid="telemetry-sim-normal"
+                onClick={() => setAnomalyMode('NORMAL')}
+              >
+                {isZh ? '正常实时采集' : 'Normal Live Feed'}
+              </Button>
+              <Button
+                size="sm"
+                variant={anomalyMode === 'STALE_OFFLINE' ? 'primary' : 'secondary'}
+                data-testid="telemetry-sim-stale"
+                onClick={() => {
+                  setAnomalyMode('STALE_OFFLINE');
+                  setDispatchedClaimSn(null);
+                }}
+              >
+                {isZh ? '模拟 GPS 离线 >72h（降级 OCR）' : 'Simulate GPS Offline >72h (OCR Fallback)'}
+              </Button>
+              <Button
+                size="sm"
+                variant={anomalyMode === 'ROLLBACK_TAMPER' ? 'primary' : 'secondary'}
+                data-testid="telemetry-sim-rollback"
+                onClick={() => {
+                  setAnomalyMode('ROLLBACK_TAMPER');
+                  setDispatchedClaimSn(null);
+                }}
+              >
+                {isZh ? '模拟小时表倒拨篡改（冻结理赔）' : 'Simulate Meter Rollback (Freeze Claim)'}
+              </Button>
+            </div>
+          </div>
+
+          {anomalyMode === 'STALE_OFFLINE' && (
+            <div
+              data-testid="telemetry-stale-fallback-alert"
+              className="mt-3 flex items-start gap-2 rounded-[6px] border border-amber-signal/40 bg-amber-signal/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-signal" />
+              <div>
+                <span className="font-mono font-semibold">STALE_HEARTBEAT (&gt;72h)</span> ·{' '}
+                {isZh
+                  ? '极寒矿区信号盲区导致心跳超时（telematics_devices.heartbeat_stale_after_hours = 72），系统已自动降级为 meter_source = OCR_PHOTO（需技师移动端拍摄实体小时表并通过 OCR 置信度校验后方可提交理赔）。'
+                  : 'Arctic blind-zone heartbeat timeout (>72h). Auto-degraded to meter_source = OCR_PHOTO (requires field tech physical meter photo + OCR confidence gate).'}
+              </div>
+            </div>
+          )}
+
+          {anomalyMode === 'ROLLBACK_TAMPER' && (
+            <div
+              data-testid="telemetry-rollback-tamper-alert"
+              className="mt-3 flex items-start gap-2 rounded-[6px] border border-crimson-alert/40 bg-crimson-alert/10 px-3 py-2 text-xs text-crimson-alert"
+            >
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <span className="font-mono font-semibold">METER_ROLLBACK_SUSPECTED · CLAIM FROZEN</span> ·{' '}
+                {isZh
+                  ? '检测到最新上报读数 1,610.0 HRS 低于历史已核验峰值 1,842.4 HRS，已写入 telematics_alarms（alarm_category = METER_ROLLBACK_SUSPECTED, severity = CRITICAL）并硬锁一键质保发起，转入工程/质保复核。'
+                  : 'Reported 1,610.0 HRS is below verified peak 1,842.4 HRS. Logged CRITICAL telematics_alarms (METER_ROLLBACK_SUSPECTED) and hard-froze 1-click claim dispatch pending audit.'}
+              </div>
+            </div>
+          )}
         </Card>
       )}
 
@@ -478,10 +557,21 @@ export const TelemetryMonitorPage: React.FC = () => {
                         size="sm"
                         variant="primary"
                         data-testid="telemetry-create-claim-btn"
+                        disabled={anomalyMode === 'ROLLBACK_TAMPER'}
                         onClick={() => setDispatchedClaimSn(selected.sn)}
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
-                        {isZh ? '带入 GPS 小时数发起理赔' : 'Launch Claim w/ GPS Hours'}
+                        {anomalyMode === 'ROLLBACK_TAMPER'
+                          ? isZh
+                            ? '篡改冻结中（禁止发起）'
+                            : 'Frozen (Tamper Audit)'
+                          : anomalyMode === 'STALE_OFFLINE'
+                            ? isZh
+                              ? '降级 OCR 拍照发起理赔'
+                              : 'Launch Claim (OCR Fallback)'
+                            : isZh
+                              ? '带入 GPS 小时数发起理赔'
+                              : 'Launch Claim w/ GPS Hours'}
                       </Button>
                       <Link to="/warranty">
                         <Button size="sm" variant="secondary">
@@ -500,9 +590,13 @@ export const TelemetryMonitorPage: React.FC = () => {
                   className="mt-2.5 flex items-center gap-2 rounded-[6px] border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  {isZh
-                    ? `已生成质保预审草稿 #WC-GPS-2026-0942：直连遥测读数 ${selected.engineHours} HRS（meter_source = GPS_TELEMETRY，免 OCR 低置信度阻断）+ 故障码 ${selected.dtcCode}。`
-                    : `Created Warranty Draft #WC-GPS-2026-0942 with live ${selected.engineHours} HRS (meter_source = GPS_TELEMETRY) + ${selected.dtcCode}.`}
+                  {anomalyMode === 'STALE_OFFLINE'
+                    ? isZh
+                      ? `已生成降级质保草稿 #WC-OCR-2026-0942：因 GPS 心跳超时（>72h），已切换 meter_source = OCR_PHOTO 并附带故障码 ${selected.dtcCode}。`
+                      : `Created Fallback Warranty Draft #WC-OCR-2026-0942 with meter_source = OCR_PHOTO (GPS >72h stale) + ${selected.dtcCode}.`
+                    : isZh
+                      ? `已生成质保预审草稿 #WC-GPS-2026-0942：直连遥测读数 ${selected.engineHours} HRS（meter_source = GPS_TELEMETRY，免 OCR 低置信度阻断）+ 故障码 ${selected.dtcCode}。`
+                      : `Created Warranty Draft #WC-GPS-2026-0942 with live ${selected.engineHours} HRS (meter_source = GPS_TELEMETRY) + ${selected.dtcCode}.`}
                 </div>
               )}
             </div>

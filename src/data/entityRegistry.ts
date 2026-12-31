@@ -4,7 +4,7 @@
  * suitable for external presentations (including upstream factory visits).
  */
 
-export type TenantId = 'blueforce' | 'distributor_b' | 'oem_direct';
+export type TenantId = 'blueforce' | 'distributor_b' | 'oem_direct' | 'dealer_operator';
 export type TenantBusinessMode = 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM' | 'DEALER_OPERATOR';
 
 export interface TenantProfile {
@@ -64,6 +64,20 @@ export const TENANT_PROFILES: readonly TenantProfile[] = [
     regionEn: 'North America · Direct OEM Network',
     descriptionZh: '横向售卖给直营主机厂租户：默认关闭双盲隔离，可直管经销商与按需开启「原厂直采大客户」策略。',
     descriptionEn: 'Direct OEM SaaS tenant: double-blind masking off by default; supports direct dealer visibility and optional House Account Carve-out.',
+  },
+  {
+    id: 'dealer_operator',
+    code: 'TENANT-DLR-04',
+    nameZh: '独立租赁商C（自用）',
+    nameEn: 'Independent Rental Co. C',
+    principalPartyId: 'PARTY_TENANT_DEALER_OP',
+    businessMode: 'DEALER_OPERATOR',
+    modeLabelZh: '独立经销商/租赁商自用模式',
+    modeLabelEn: 'Dealer / Rental Operator Mode',
+    regionZh: '北美 · 自持租赁设备池运营',
+    regionEn: 'North America · Self-Owned Rental Pool',
+    descriptionZh: '横向售卖给独立区域租赁商自用：聚焦自持设备序列号台账、GPS 小时表与质保报修，默认关闭上游双向贸易与多级经销商返利分配。',
+    descriptionEn: 'Horizontal SaaS mode for independent rental houses: focuses on own asset SN registry, GPS hours, and warranty claims without upstream trade or multi-tier dealer rebate distribution.',
   },
 ];
 

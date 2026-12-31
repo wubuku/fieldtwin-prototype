@@ -809,7 +809,7 @@ async function main() {
       };
     });
 
-    await runCheck('D13', 'V6.0 Multi-Tenant Switcher, 4 Product Presets & Tire No-GPS Fallback', async () => {
+    await runCheck('D13', 'V6.0 Multi-Tenant Switcher (4 Tenants / 3 Modes), 4 Presets & Tire No-GPS Fallback', async () => {
       // Restore 1440x900 & Chinese locale after D12 exploratory EN/narrow check
       await dPage.setViewportSize({ width: 1440, height: 900 });
       const langBtn = dPage.locator('aside button').filter({ hasText: /^ZH$/ }).first();
@@ -821,6 +821,10 @@ async function main() {
       await dPage.getByTestId('tenant-module-bar').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('tenant-switch-distributor_b').click();
       await dPage.waitForTimeout(150);
+      // Round 30: Verify 3rd business mode DEALER_OPERATOR (独立租赁商C) auto-configures lean self-use profile
+      await dPage.getByTestId('tenant-switch-dealer_operator').click();
+      await dPage.waitForTimeout(200);
+      await saveManualShot(dPage, '188-v6-dealer-operator-tenant-mode.png');
       await dPage.getByTestId('tenant-switch-blueforce').click();
       await dPage.waitForTimeout(150);
       await dPage.getByTestId('toggle-module-config-btn').click();
@@ -838,16 +842,28 @@ async function main() {
       await dPage.getByTestId('preset-btn-full_enterprise').click();
       await dPage.waitForTimeout(250);
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'Tenant switcher, 4 presets, module drawer & Tire no-GPS fallback verified (178, 179)', overflowPx };
+      return { details: '4 tenants / 3 modes (incl. DEALER_OPERATOR), 4 presets & Tire no-GPS fallback verified (178, 179, 188)', overflowPx };
     });
 
-    await runCheck('D14', 'V6.0 `/telemetry` GPS Core & OEM Sanitized View (v_oem_telemetry_sanitized)', async () => {
+    await runCheck('D14', 'V6.0 `/telemetry` GPS Core, >72h Stale OCR Fallback, Meter Rollback Freeze & OEM Sanitized View', async () => {
       await clickSidebarLink(dPage, /GPS|远程监控|Telemetry/);
       await dPage.getByTestId('telemetry-monitor-page').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('telemetry-live-map').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('telemetry-create-claim-btn').first().click();
       await dPage.getByTestId('telemetry-claim-dispatched-toast').waitFor({ state: 'visible', timeout: 3000 });
       await saveManualShot(dPage, '180-v6-gps-telemetry-monitor-happy.png');
+
+      // Round 30: Verify STALE_OFFLINE (>72h -> OCR_PHOTO) & ROLLBACK_TAMPER (freeze 1-click claim)
+      await dPage.getByTestId('telemetry-sim-stale').click();
+      await dPage.getByTestId('telemetry-stale-fallback-alert').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('telemetry-sim-rollback').click();
+      await dPage.getByTestId('telemetry-rollback-tamper-alert').waitFor({ state: 'visible', timeout: 3000 });
+      if (!(await dPage.getByTestId('telemetry-create-claim-btn').first().isDisabled())) {
+        throw new Error('Telemetry 1-click claim button must be disabled during METER_ROLLBACK_SUSPECTED');
+      }
+      await saveManualShot(dPage, '191-v6-telemetry-stale-and-rollback-anomalies.png');
+      await dPage.getByTestId('telemetry-sim-normal').click();
+      await dPage.waitForTimeout(150);
 
       // Switch to OEM-A and inspect sanitized telemetry (GPS hard-blocked)
       await switchDesktopPersona(dPage, 'OEM-A');
@@ -857,10 +873,10 @@ async function main() {
       await dPage.getByTestId('telemetry-location-masked-box').waitFor({ state: 'visible', timeout: 3000 });
       await saveManualShot(dPage, '181-v6-gps-telemetry-oem-sanitized.png');
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'GPS live map + alarm-to-claim dispatch + OEM sanitized GPS hard-block verified (180, 181)', overflowPx };
+      return { details: 'GPS live map, >72h OCR fallback, rollback freeze & OEM sanitized GPS hard-block verified (180, 181, 191)', overflowPx };
     });
 
-    await runCheck('D15', 'V6.0 Double-Blind Isolation — OEM Factory A (`/role/oem-factory`) & OEM B (`/role/oem-subrogation`)', async () => {
+    await runCheck('D15', 'V6.0 Double-Blind Isolation — OEM Factory A (`/role/oem-factory` + 403 Probe) & OEM B (`/role/oem-subrogation`)', async () => {
       await switchDesktopPersona(dPage, 'OEM-A');
       await dPage.getByTestId('oem-factory-portal-page').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('oem-a-isolation-badge').waitFor({ state: 'visible', timeout: 3000 });
@@ -868,11 +884,16 @@ async function main() {
       await dPage.waitForTimeout(200);
       await saveManualShot(dPage, '182-v6-oem-factory-a-double-blind.png');
 
+      // Round 30: Adversarial probe for raw unredacted EXIF & dealer contact -> HTTP 403 AGENCY_ISOLATION_DENIED
+      await dPage.getByTestId('oem-a-probe-unmasked-btn').click();
+      await dPage.getByTestId('oem-a-probe-blocked-alert').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '192-v6-oem-a-unmasked-probe-403-blocked.png');
+
       await switchDesktopPersona(dPage, 'P8');
       await dPage.getByTestId('p8-double-blind-banner').waitFor({ state: 'visible', timeout: 5000 });
       await saveManualShot(dPage, '183-v6-oem-b-subrogation-double-blind.png');
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'OEM Factory A & OEM B double-blind isolation views verified (182, 183)', overflowPx };
+      return { details: 'OEM Factory A (+ 403 unmasked probe block) & OEM B double-blind isolation views verified (182, 183, 192)', overflowPx };
     });
 
     await runCheck('D16', 'V6.0 P9 Tenant Identity Masking Policy Matrix (`identity_masking_policies`)', async () => {
@@ -887,20 +908,58 @@ async function main() {
       return { details: 'P9 5-policy identity masking matrix interactive toggles verified (184)', overflowPx };
     });
 
-    await runCheck('D17', 'V6.0 Phase D Principal-Led Two-Way Trade Upstream (`/trade`)', async () => {
+    await runCheck('D17', 'V6.0 Phase D Trade Upstream (`/trade`) — Margin Floor Gate, Customs Hold & SN Mint', async () => {
       await switchDesktopPersona(dPage, 'P1');
       await clickSidebarLink(dPage, /双向贸易|Trade/);
       await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('trade-tab-rfq').click();
+      // Round 30: Verify FX spike triggers MARGIN_BELOW_FLOOR (<15%) and disables PO/SO conversion
+      await dPage.getByTestId('trade-sim-fx-shock-btn').click();
+      await dPage.getByTestId('trade-margin-breach-alert').waitFor({ state: 'visible', timeout: 3000 });
+      if (!(await dPage.getByTestId('trade-convert-rfq-btn').isDisabled())) {
+        throw new Error('Trade PO/SO convert button must be disabled when gross margin < 15%');
+      }
+      await dPage.getByTestId('trade-sim-fx-shock-btn').click();
       await dPage.getByTestId('trade-convert-rfq-btn').click();
       await dPage.getByTestId('trade-tab-orders').click();
       await dPage.getByTestId('trade-advance-milestone-btn').click();
       await dPage.getByTestId('trade-tab-logistics').click();
+      // Round 30: Verify CUSTOMS_HOLD blocks SN minting
+      await dPage.getByTestId('trade-sim-customs-hold-btn').click();
+      await dPage.getByTestId('trade-customs-hold-alert').waitFor({ state: 'visible', timeout: 3000 });
+      if (!(await dPage.getByTestId('trade-intake-assets-btn').isDisabled())) {
+        throw new Error('Trade SN intake button must be disabled during CUSTOMS_HOLD');
+      }
+      await saveManualShot(dPage, '193-v6-trade-customs-hold-intake-blocked.png');
+      await dPage.getByTestId('trade-sim-customs-hold-btn').click();
       await dPage.getByTestId('trade-intake-assets-btn').click();
       await dPage.getByTestId('trade-intake-confirmed').waitFor({ state: 'visible', timeout: 3000 });
       await saveManualShot(dPage, '186-v6-trade-upstream-principal-flow.png');
       const overflowPx = await checkNoOverflow(dPage);
-      return { details: 'Phase D catalog -> RFQ -> PO/SO milestone -> ocean/customs -> FixedAsset SN mint verified (186)', overflowPx };
+      return { details: 'Phase D RFQ FX margin gate, CUSTOMS_HOLD block & ocean->SN mint verified (186, 193)', overflowPx };
+    });
+
+    await runCheck('D18', 'V6.0 `/warranty` Upstream Proxy Redaction Gate (HTTP 422 Block & EXIF_STRIPPED Submit)', async () => {
+      await clickSidebarLink(dPage, /理赔|质保|Warranty/);
+      await dPage.getByTestId('warranty-agency-proxy-panel').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('warranty-agency-proxy-panel').scrollIntoViewIfNeeded();
+      await dPage.waitForTimeout(150);
+      // Toggle to unredacted original photo -> HTTP 422 REDACTION_REQUIRED blocks submit button
+      await dPage.getByTestId('warranty-toggle-redaction-btn').click();
+      await dPage.getByTestId('warranty-redaction-blocked-alert').waitFor({ state: 'visible', timeout: 3000 });
+      if (!(await dPage.getByTestId('warranty-proxy-submit-btn').isDisabled())) {
+        throw new Error('Warranty upstream proxy submit button must be disabled when unredacted');
+      }
+      await saveManualShot(dPage, '189-v6-warranty-unredacted-proxy-blocked.png');
+
+      // Re-enable redaction (EXIF_STRIPPED) -> submit succeeds
+      await dPage.getByTestId('warranty-toggle-redaction-btn').click();
+      await dPage.getByTestId('warranty-redaction-preview-bar').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('warranty-proxy-submit-btn').click();
+      await dPage.getByTestId('warranty-proxy-submitted-banner').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '190-v6-warranty-redacted-proxy-submitted.png');
+      const overflowPx = await checkNoOverflow(dPage);
+      return { details: 'Warranty upstream proxy HTTP 422 unredacted block & EXIF_STRIPPED submit verified (189, 190)', overflowPx };
     });
 
     await dCtx.close();

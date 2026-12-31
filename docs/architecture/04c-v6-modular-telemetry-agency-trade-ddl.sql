@@ -54,10 +54,11 @@ CREATE TABLE IF NOT EXISTS telematics_devices (
   owner_party_id       VARCHAR(64) NOT NULL, -- Dynamically bound to active tenant's principal_party_id
   imei_or_esn          VARCHAR(64) NOT NULL,
   provider_code        VARCHAR(32) NOT NULL,
-  status_id            VARCHAR(32) NOT NULL DEFAULT 'ONLINE'
+  status_id                   VARCHAR(32) NOT NULL DEFAULT 'ONLINE'
     CHECK (status_id IN ('ONLINE', 'ALARM', 'OFFLINE', 'DECOMMISSIONED')),
-  last_heartbeat_at    TIMESTAMPTZ,
-  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  heartbeat_stale_after_hours SMALLINT NOT NULL DEFAULT 72 CHECK (heartbeat_stale_after_hours > 0),
+  last_heartbeat_at           TIMESTAMPTZ,
+  created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, imei_or_esn)
 );
 
@@ -82,6 +83,8 @@ CREATE TABLE IF NOT EXISTS telematics_alarms (
   alarm_id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id                UUID NOT NULL REFERENCES tenants(tenant_id),
   fixed_asset_id           VARCHAR(64) NOT NULL,
+  alarm_category           VARCHAR(32) NOT NULL DEFAULT 'DTC_FAULT'
+    CHECK (alarm_category IN ('DTC_FAULT', 'STALE_HEARTBEAT', 'METER_ROLLBACK_SUSPECTED', 'GEOFENCE_BREACH')),
   dtc_code                 VARCHAR(32) NOT NULL,
   severity                 VARCHAR(16) NOT NULL CHECK (severity IN ('INFO', 'WARNING', 'CRITICAL')),
   triggered_at             TIMESTAMPTZ NOT NULL,
@@ -184,6 +187,8 @@ CREATE TABLE IF NOT EXISTS trade_order_pairs (
   downstream_so_no     VARCHAR(64) NOT NULL,
   upstream_factory_id  VARCHAR(64) NOT NULL,
   downstream_dealer_id VARCHAR(64) NOT NULL,
+  min_gross_margin_pct NUMERIC(5,2) NOT NULL DEFAULT 15.00 CHECK (min_gross_margin_pct >= 0),
+  fx_rate_snapshot     NUMERIC(10,4),
   status_id            VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, upstream_po_no),
@@ -212,7 +217,7 @@ CREATE TABLE IF NOT EXISTS ocean_shipments (
   port_of_loading      VARCHAR(64) NOT NULL,
   port_of_discharge    VARCHAR(64) NOT NULL,
   customs_status_id    VARCHAR(32) NOT NULL DEFAULT 'IN_TRANSIT'
-    CHECK (customs_status_id IN ('BOOKED', 'IN_TRANSIT', 'ARRIVED_PORT', 'CUSTOMS_CLEARED', 'INTAKEN_TO_ASSETS')),
+    CHECK (customs_status_id IN ('BOOKED', 'IN_TRANSIT', 'ARRIVED_PORT', 'CUSTOMS_HOLD', 'CUSTOMS_CLEARED', 'INTAKEN_TO_ASSETS')),
   minted_asset_count   INTEGER NOT NULL DEFAULT 0,
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );

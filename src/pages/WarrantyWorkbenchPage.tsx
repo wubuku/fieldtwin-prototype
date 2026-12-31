@@ -299,6 +299,32 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
               </Button>
             </div>
           </div>
+          {!photoRedacted && maskingPolicy.requirePhotoRedactionForUpstream && (
+            <div
+              data-testid="warranty-redaction-blocked-alert"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-crimson-alert/40 bg-crimson-alert/10 px-3 py-2 text-xs text-crimson-alert"
+            >
+              <span className="font-medium">
+                {isZh
+                  ? 'REDACTION_REQUIRED：当前展示未打码原图（含经销商A 车贴与 EXIF 坐标 52.2681°N, 113.8112°W），策略强制阻断转报上游原厂，请先点击「打码脱敏」。'
+                  : 'REDACTION_REQUIRED: Showing unredacted original photo (Dealer A decal + EXIF 52.2681°N, 113.8112°W). Upstream proxy filing is blocked until redaction & EXIF stripping complete.'}
+              </span>
+              <Badge tone="crimson">HTTP 422 · BLOCKED</Badge>
+            </div>
+          )}
+          {photoRedacted && (
+            <div
+              data-testid="warranty-redaction-preview-bar"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-white/80 px-3 py-2 font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-900/70"
+            >
+              <span className="text-ink dark:text-zinc-200">
+                {isZh
+                  ? 'media_redaction_records · 原图(EXIF 52.2681°N) → 打码件(EXIF_STRIPPED · 车贴/工地牌匾高斯模糊 · PG BYTEA 1.42 MiB)'
+                  : 'media_redaction_records · Raw(EXIF 52.2681°N) -> Redacted(EXIF_STRIPPED · Decals/Signage Blurred · PG BYTEA 1.42 MiB)'}
+              </span>
+              <Badge tone="moss">EXIF_STRIPPED</Badge>
+            </div>
+          )}
           {proxySubmitted && (
             <div
               data-testid="warranty-proxy-submitted-banner"

@@ -3,5 +3,6 @@ dist
 .verify
 .DS_Store
 *.local
+*.tsbuildinfo
 .env
 .env.*

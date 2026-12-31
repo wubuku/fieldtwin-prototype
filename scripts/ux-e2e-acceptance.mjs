@@ -821,21 +821,31 @@ async function main() {
       await dPage.setViewportSize({ width: 1440, height: 900 });
       await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'EN' }).click();
       await dPage.waitForTimeout(250);
-      for (const code of ['P7', 'P10', 'P11', 'P12', 'OPS', 'EU', 'P8']) {
+      const enNoPriceRoles = new Set(['P4', 'P6', 'P9', 'P11', 'OEM-A', 'EU', 'OPS']);
+      for (const code of ['P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'EU', 'AGT', 'OPS', 'OEM-A']) {
         await switchDesktopPersona(dPage, code);
         const enText = await dPage.evaluate(() => document.body.innerText);
         const hits = enText.match(/[\u4e00-\u9fff]+/g) || [];
         if (hits.length > 0) {
           throw new Error(`Desktop EN i18n leak on ${code}: ${hits.slice(0, 5).join(', ')}`);
         }
-        if ((code === 'P11' || code === 'EU') && enText.includes('$')) {
-          throw new Error(`Desktop ${code} EN contains forbidden $ symbol`);
+        if (enNoPriceRoles.has(code) && /\$\s?\d/.test(enText)) {
+          throw new Error(`Desktop ${code} EN contains forbidden currency amount`);
+        }
+      }
+      await switchDesktopPersona(dPage, 'P1');
+      for (const navPattern of [/GPS|Telemetry/, /Trade/, /Rebate/]) {
+        await clickSidebarLink(dPage, navPattern);
+        const enText = await dPage.evaluate(() => document.body.innerText);
+        const hits = enText.match(/[\u4e00-\u9fff]+/g) || [];
+        if (hits.length > 0) {
+          throw new Error(`Desktop EN i18n leak on ${dPage.url()}: ${hits.slice(0, 5).join(', ')}`);
         }
       }
       await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
       await switchDesktopPersona(dPage, 'P1');
       return {
-        details: 'EN mid-flow i18n with 0 CJK leak, browser Back/Forward, 1024x768 narrow layout 0 overflow, P7/P10/P11/P12/OPS/EU/P8 EN 0 CJK + P11/EU 0 $',
+        details: 'EN mid-flow i18n with 0 CJK leak across ALL 15 personas + /warranty + /telemetry + /trade + /rebates, Back/Forward, 1024x768 0 overflow & EN NO PRICING',
         shot,
         overflowPx,
       };

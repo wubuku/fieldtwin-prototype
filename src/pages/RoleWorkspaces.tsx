@@ -4561,7 +4561,7 @@ export const ItAdminConsoleView: React.FC = () => {
             {[
               { name: 'NetSuite ERP (AR / Credit Memo)', status: isZh ? '在线 · 延迟 180ms' : 'Online · 180ms', ok: true },
               { name: 'Azure Entra SSO (SAML 2.0)', status: isZh ? '已连接' : 'Connected', ok: true },
-              { name: '原厂B Subrogation EDI (Phase 2)', status: isZh ? '暂用 ZIP 导出' : 'ZIP Export Fallback', ok: false },
+              { name: isZh ? '原厂B 追偿 EDI（二期）' : 'OEM B Subrogation EDI (Phase 2)', status: isZh ? '暂用 ZIP 导出' : 'ZIP Export Fallback', ok: false },
               { name: 'Generator Telematics IoT (Phase 2)', status: isZh ? '规划中（暂走 OCR）' : 'Planned (OCR Active)', ok: false },
             ].map((conn) => (
               <div key={conn.name} className="flex items-center justify-between gap-3 rounded-[6px] border border-hairline bg-canvas px-3.5 py-2.5">
@@ -6381,7 +6381,7 @@ export const SystemAgentPipelineView: React.FC = () => {
       >
         <div className="space-y-0.5">
           <div className="font-mono text-[11px] font-semibold text-ink">
-            MCP_DOUBLE_BLIND_POLICY_ENFORCER · {tenant.nameZh} ({tenant.businessMode})
+            MCP_DOUBLE_BLIND_POLICY_ENFORCER · {isZh ? tenant.nameZh : tenant.nameEn} ({tenant.businessMode})
           </div>
           <div className="text-xs text-slate-muted">
             {isZh

@@ -81,6 +81,8 @@ const App: React.FC = () => {
   const [subJobStatus, setSubJobStatus] = React.useState<'PRTYASGN_ACCEPTED' | 'ON_SITE' | 'SUBCONTRACTOR_HANDOVER_READY'>('PRTYASGN_ACCEPTED');
   const [staleVersionStatus, setStaleVersionStatus] = React.useState<'STALE_CONFLICT_412' | 'REBASED_SYNCED'>('STALE_CONFLICT_412');
   const [mobileDockStatus, setMobileDockStatus] = React.useState<'DOCK_SCAN_PENDING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('DOCK_SCAN_PENDING');
+  const [mobileProductLine, setMobileProductLine] = React.useState<'light_tower' | 'tire'>('light_tower');
+  const [photoRedactionEnabled, setPhotoRedactionEnabled] = React.useState(true);
   const [memoCustom, setMemoCustom] = React.useState<{ en: string; zh: string } | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
   const [exploded, setExploded] = React.useState(false);
@@ -800,7 +802,7 @@ const App: React.FC = () => {
                     </span>
                     <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">RMA-2026-4418</div>
                     <p className="text-xs text-slate-muted">
-                      ST-4420-12V · {isZh ? '启动马达总成' : 'Starter Motor Assembly'} · 经销商A
+                      ST-4420-12V · {isZh ? '启动马达总成 · 经销商A' : 'Starter Motor Assembly · Dealer A'}
                     </p>
                   </div>
                   <span className="rounded bg-well px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
@@ -1040,6 +1042,86 @@ const App: React.FC = () => {
               )}
           {tab === 'capture' && (
             <div className="space-y-3.5">
+              {/* V6.0 Multi-Tenant Double-Blind Redaction & Product-Line GPS Toggle (NO PRICING) */}
+              <section
+                className="space-y-2 rounded-[12px] border border-amber-signal/35 bg-amber-tint/35 p-3"
+                data-testid="mobile-v6-controls"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-signal">
+                    {isZh ? 'V6.0 · 租户 BlueForce · 双盲代理隔离' : 'V6.0 · Tenant BlueForce · Double-Blind'}
+                  </span>
+                  <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-moss border border-moss/30">
+                    {mobileProductLine === 'light_tower'
+                      ? isZh ? 'GPS 小时表 ON' : 'GPS Hours ON'
+                      : isZh ? '无电纯日历模式' : 'Non-Powered Calendar'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileProductLine((v) => (v === 'light_tower' ? 'tire' : 'light_tower'))
+                    }
+                    data-testid="mobile-v6-preset-toggle"
+                    className="rounded-[8px] border border-hairline bg-paper px-2.5 py-2 text-left text-[11px] font-semibold text-ink active:scale-[0.99]"
+                  >
+                    <div className="font-mono text-[9.5px] text-slate-muted">
+                      {isZh ? '品类装配' : 'Category Mode'}
+                    </div>
+                    <div className="mt-0.5 truncate">
+                      {mobileProductLine === 'light_tower'
+                        ? isZh ? '照明灯塔 · 含 GPS' : 'Light Tower · GPS'
+                        : isZh ? '轮胎 · 无电免 GPS' : 'Tires · No GPS'}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoRedactionEnabled((v) => !v)}
+                    data-testid="mobile-v6-redaction-toggle"
+                    className={`rounded-[8px] border px-2.5 py-2 text-left text-[11px] font-semibold active:scale-[0.99] ${
+                      photoRedactionEnabled
+                        ? 'border-moss/40 bg-moss-bg/60 text-moss'
+                        : 'border-hairline bg-paper text-slate-muted'
+                    }`}
+                  >
+                    <div className="font-mono text-[9.5px]">
+                      {isZh ? '代报原厂照片脱敏' : 'OEM Photo Redaction'}
+                    </div>
+                    <div className="mt-0.5 truncate">
+                      {photoRedactionEnabled
+                        ? isZh ? '已开启：打码 + 去 EXIF' : 'ON: Blur + Strip EXIF'
+                        : isZh ? '已关闭（仅直营）' : 'OFF (Direct Mode)'}
+                    </div>
+                  </button>
+                </div>
+                {mobileProductLine === 'tire' && (
+                  <div
+                    className="rounded-[8px] border border-hairline bg-paper px-2.5 py-2 text-[11px] text-ink"
+                    data-testid="mobile-v6-tire-banner"
+                  >
+                    <span className="font-mono text-[10px] font-semibold text-amber-signal">
+                      {isZh ? '无电品类已生效 · requires_gps_hours = false' : 'Non-Powered Active · requires_gps_hours = false'}
+                    </span>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-muted">
+                      {isZh
+                        ? '已隐藏发动机小时表与 GPS 定位校验；仅采集轮胎序列号 SN、安装日期与花纹深度，按纯日历质保规则核定。'
+                        : 'Engine hour-meter and GPS telemetry hidden; capture Tire SN, install date, and tread depth for calendar-only warranty.'}
+                    </p>
+                  </div>
+                )}
+                {photoRedactionEnabled && (
+                  <div
+                    className="rounded-[8px] border border-moss/30 bg-paper px-2.5 py-1.5 font-mono text-[10px] text-moss"
+                    data-testid="mobile-v6-redaction-strip"
+                  >
+                    {isZh
+                      ? '外发原厂前自动高斯模糊客户 Logo/车牌并擦除 GPS EXIF · 仅透传 SN + 故障码'
+                      : 'Auto-blurs customer logos/plates & strips GPS EXIF before OEM relay · SN + DTC only'}
+                  </div>
+                )}
+              </section>
+
               {/* Asset Card */}
               <section className="space-y-3 rounded-[12px] border border-hairline bg-paper p-4">
                 <div className="flex items-start justify-between gap-2">

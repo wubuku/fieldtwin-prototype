@@ -211,7 +211,7 @@ export const ChannelManagerView: React.FC = () => {
                 : isZh ? '发起经销商协议终止与设备交接' : 'Dealer Termination & Fleet Handoff'}
             </Button>
             <Link to="/rebates" className="inline-flex h-8 items-center gap-2 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well/70">
-              {isZh ? '打开 经销商A 返利推演' : 'Open 经销商A Simulator'}
+              {isZh ? '打开 经销商A 返利推演' : 'Open Dealer A Simulator'}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -1503,7 +1503,7 @@ export const EngineeringBomView: React.FC = () => {
     { callout: '#04', code: 'BF-4LTHB7P-ASM04', name: isZh ? 'Kohler KDI1903TCR 柴油发动机 (37 kW)' : 'Kohler KDI1903TCR Diesel Engine (37 kW)', prefixes: 'Engine_ · ColdStart_ · Exhaust_ · Gantry_', owner: 'Kohler Pass-Through', srt: '4.5h', supplierMeta: 'SUPP: KDI1903-TCR · 14d' },
     { callout: '#05', code: 'BF-4LTHB7P-ASM05', name: isZh ? 'Leroy-Somer 无刷发电机 (23 kW)' : 'Nidec Leroy-Somer Alternator (23 kW)', prefixes: 'Alternator_', owner: 'Nidec Leroy-Somer', srt: '3.0h', supplierMeta: 'SUPP: LS-LSA42.3 · 21d' },
     { callout: '#06', code: 'BF-4LTHB7P-ASM06', name: isZh ? '10 kW 内置智能防湿堆假负载' : '10 kW Built-In Smart Load Bank', prefixes: 'LoadBank_', owner: 'Host OEM Direct', srt: '1.5h', supplierMeta: null },
-    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 原厂D IL4-AMF25 控制柜' : 'Left Canopy & 原厂D IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · 原厂D_ · IP44_', owner: '原厂D Pass-Through', srt: '1.5h', supplierMeta: 'SUPP: CMP-IL4-AMF25 · 10d' },
+    { callout: '#07', code: 'BF-4LTHB7P-ASM07', name: isZh ? '左侧机罩与 原厂D IL4-AMF25 控制柜' : 'Left Canopy & OEM D IL4-AMF25 Panel', prefixes: 'Canopy_Left_ · Control_ · OEM D_ · IP44_', owner: 'OEM D Pass-Through', srt: '1.5h', supplierMeta: 'SUPP: CMP-IL4-AMF25 · 10d' },
     { callout: '#08', code: 'BF-4LTHB7P-ASM08', name: isZh ? '右侧机罩与高通流散热方格网' : 'Right Canopy & Cooling Louver Mesh', prefixes: 'Canopy_Right_ · Right_ · Radiator_', owner: 'Host OEM Direct', srt: '1.0h', supplierMeta: null },
     { callout: '#09', code: 'BF-4LTHB7P-ASM09', name: isZh ? '前部三段式快拆机罩面板与锁扣' : 'Front Canopy Panel & T-Latches', prefixes: 'Front_', owner: 'Host OEM Direct', srt: '0.8h', supplierMeta: null },
     { callout: '#10', code: 'BF-4LTHB7P-ASM10', name: isZh ? '后部铰链检修门与 DOT 公路尾灯' : 'Rear Hinged Access Door & Tail Lamps', prefixes: 'Rear_', owner: 'Host OEM Direct', srt: '0.8h', supplierMeta: null },
@@ -1512,7 +1512,7 @@ export const EngineeringBomView: React.FC = () => {
   ];
 
   const g100Parts = [
-    { pin: '01', code: 'OEM-KB-V3800', name: isZh ? '原厂B V3800 柴油发动机本体' : '原厂B V3800 Engine Block', owner: '原厂B Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞', supplierMeta: 'SUPP: KB-V3800-TIE4 · 14d' },
+    { pin: '01', code: 'OEM-KB-V3800', name: isZh ? '原厂B V3800 柴油发动机本体' : 'OEM B V3800 Engine Block', owner: 'OEM B Tier-4F', srt: '4.0h', window: '2024-01-01 → ∞', supplierMeta: 'SUPP: KB-V3800-TIE4 · 14d' },
     { pin: '02', code: 'FT-ECU-402', name: isZh ? '数字控制面板与 ECU 模块' : 'Digital Control Panel & ECU', owner: 'Host OEM Direct', srt: '1.0h', window: '2024-01-01 → ∞', supplierMeta: null },
     { pin: '03', code: 'ST-4420-12V', name: isZh ? '12V 重载启动马达总成' : 'Starter Motor Assembly', owner: 'Host OEM Direct', srt: '1.5h', window: '2024-01-01 → ∞', supplierMeta: null },
     { pin: '04', code: 'FT-BH-1500', name: isZh ? '极寒缸体预热加热器套件' : 'Cold-Weather Block Heater Kit', owner: 'Host OEM Direct', srt: '0.8h', window: '2024-01-01 → ∞', supplierMeta: null },
@@ -2249,14 +2249,14 @@ export const DealerServiceView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P5 · 经销商A 经销商门户（Web）' : 'P5 · 经销商A Dealer Portal (Web)'}
-        title={isZh ? '本店质保索赔、RMA 退件与工时申诉' : '经销商A Claims, RMA & SRT Disputes'}
+        eyebrow={isZh ? 'P5 · 经销商A 经销商门户（Web）' : 'P5 · Dealer A Dealer Portal (Web)'}
+        title={isZh ? '本店质保索赔、RMA 退件与工时申诉' : 'Dealer A Claims, RMA & SRT Disputes'}
         desc={
           isZh
             ? '严格隔离在 经销商A 组织边界内。提交前即可预估核定额与条款依据，对截断工时支持举证申诉。'
             : 'Strictly isolated to Dealer A via PostgreSQL RLS. Preview estimated payouts before submitting, track RMA cores, and dispute capped labor.'
         }
-        badge={isZh ? '仅 经销商A 可见' : 'RLS: 经销商A Only'}
+        badge={isZh ? '仅 经销商A 可见' : 'RLS: Dealer A Only'}
         badgeVariant="moss"
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -3112,8 +3112,8 @@ export const DealerExecView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P7 · 经销商A 经销商老板 / 采购总监' : 'P7 · 经销商A Principal / Procurement VP'}
-        title={isZh ? '本公司年度净采购与阶梯返利冲刺简报' : '经销商A FY26 Rebate & Quota Brief'}
+        eyebrow={isZh ? 'P7 · 经销商A 经销商老板 / 采购总监' : 'P7 · Dealer A Principal / Procurement VP'}
+        title={isZh ? '本公司年度净采购与阶梯返利冲刺简报' : 'Dealer A FY26 Rebate & Quota Brief'}
         desc={
           isZh
             ? '仅展示 经销商A 自身的采购净额、距第 3 档全额追溯返利差额与应收贷项单，绝对不可见其他经销商数据。'
@@ -3190,7 +3190,7 @@ export const DealerExecView: React.FC = () => {
             </Button>
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
-            RLS · {isZh ? 'P7 仅可见 经销商A 自身续约条款与 DEALER_NET 净价，不可见其他经销商或 OEM 内部成本。' : 'P7 sees only 经销商A terms & DEALER_NET pricing — no other dealers or OEM internal costs.'}
+            RLS · {isZh ? 'P7 仅可见 经销商A 自身续约条款与 DEALER_NET 净价，不可见其他经销商或 OEM 内部成本。' : 'P7 sees only Dealer A terms & DEALER_NET pricing — no other dealers or OEM internal costs.'}
           </p>
         </div>
       )}
@@ -3407,7 +3407,7 @@ export const EngineOemSubrogationView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P8 · 核心外购件原厂（原厂B）· 追偿协同' : 'P8 · Tier-1 Component OEM (原厂B) · Subrogation'}
+        eyebrow={isZh ? 'P8 · 核心外购件原厂（原厂B）· 追偿协同' : 'P8 · Tier-1 Component OEM (OEM B) · Subrogation'}
         title={isZh ? '授权代位追偿证据包（只读视图）' : 'Authorized Pass-Through Subrogation Packets'}
         desc={
           isZh
@@ -3618,7 +3618,7 @@ export const EngineOemSubrogationView: React.FC = () => {
               </div>
               <div className="rounded-[8px] border border-amber-signal/40 bg-amber-tint/45 p-3.5 text-xs">
                 <span className="font-mono text-[10px] uppercase tracking-wider text-amber-signal">
-                  {isZh ? '原厂B 认赔 70%' : '原厂B 70% Share'}
+                  {isZh ? '原厂B 认赔 70%' : 'OEM B 70% Share'}
                 </span>
                 <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-amber-signal">$994.00 CAD</p>
                 <p className="mt-1 font-mono text-[10px] text-ink">SUBROGATION_RECOVERY_CREDIT</p>
@@ -3644,7 +3644,7 @@ export const EngineOemSubrogationView: React.FC = () => {
                 </div>
                 <div className="mt-2 space-y-1.5 font-mono text-[11px]">
                   <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 text-ink">
-                    COMM-2026-0918 · 2026-12-30 09:40 · {isZh ? '原厂B 反报价 70/30 折让分摊，豁免旧件寄回复检' : '原厂B counter-offer 70/30 split; core teardown waived'}
+                    COMM-2026-0918 · 2026-12-30 09:40 · {isZh ? '原厂B 反报价 70/30 折让分摊，豁免旧件寄回复检' : 'OEM B counter-offer 70/30 split; core teardown waived'}
                   </div>
                   <div className="rounded-[5px] border border-moss/35 bg-moss-bg/50 px-2.5 py-1.5 text-moss">
                     COMM-2026-0919 · 2026-12-30 10:15 · {isZh ? '主机厂接受 70/30 部分追偿结案，无需 VENDOR_RETURN' : 'Host OEM accepted 70/30 partial settlement; no VENDOR_RETURN'}
@@ -4139,7 +4139,7 @@ export const ItAdminConsoleView: React.FC = () => {
             <div className="rounded-[6px] border border-hairline bg-paper p-3">
               <div className="font-mono text-[10px] font-semibold text-ink">FAC-COEM-KB-ON</div>
               <div className="mt-1 text-[11px] font-medium text-ink">
-                {isZh ? '原厂B 加拿大退件口' : '原厂B Canada Return Dock'}
+                {isZh ? '原厂B 加拿大退件口' : 'OEM B Canada Return Dock'}
               </div>
               <div className="mt-1 space-y-0.5 font-mono text-[10px] text-slate-muted">
                 <div>EMAIL subrogation@kubota.ca</div>
@@ -4536,7 +4536,7 @@ export const RmaInspectorView: React.FC = () => {
       rma: 'RMA-2026-4418',
       returnType: 'CUSTOMER_RETURN' as const,
       part: isZh ? 'ST-4420-12V · 启动马达总成' : 'ST-4420-12V · Starter Motor Assembly',
-      dealer: isZh ? '经销商A 经销商' : '经销商A',
+      dealer: isZh ? '经销商A 经销商' : 'Dealer A',
       facility: isZh ? 'FAC-OEM-RMA-EDM · 埃德蒙顿 RMA 检验中心' : 'FAC-OEM-RMA-EDM · Edmonton RMA Inspection Center',
       shipmentNo: 'SHP-2026-4418',
       routeSeg: 'GROUND_FREIGHT · TRK#1Z999AA101 · SHIPMENT_DELIVERED',
@@ -4548,9 +4548,9 @@ export const RmaInspectorView: React.FC = () => {
     {
       rma: 'RMA-2026-4392',
       returnType: 'VENDOR_RETURN' as const,
-      part: isZh ? 'KB-V3800-FR09 · 原厂B 燃油导轨（追偿）' : 'KB-V3800-FR09 · 原厂B Fuel Rail (Subrogation)',
-      dealer: isZh ? '原厂B Canada（一级配套原厂）' : '原厂B Canada (Tier-1 OEM)',
-      facility: isZh ? 'FAC-COEM-KB-ON · 原厂B 加拿大退件口' : 'FAC-COEM-KB-ON · 原厂B Canada Return Dock',
+      part: isZh ? 'KB-V3800-FR09 · 原厂B 燃油导轨（追偿）' : 'KB-V3800-FR09 · OEM B Fuel Rail (Subrogation)',
+      dealer: isZh ? '原厂B Canada（一级配套原厂）' : 'OEM B Canada (Tier-1 OEM)',
+      facility: isZh ? 'FAC-COEM-KB-ON · 原厂B 加拿大退件口' : 'FAC-COEM-KB-ON · OEM B Canada Return Dock',
       shipmentNo: 'SHP-2026-4392',
       routeSeg: 'VENDOR_RETURN_FREIGHT · TRK#9400111899 · SHIPMENT_DELIVERED',
       receiptNo: 'RCPT-2026-8795',
@@ -5017,7 +5017,7 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'KB-V3800-FR09',
-      name: isZh ? '原厂B V3800 高压燃油导轨' : '原厂B V3800 High-Pressure Fuel Rail',
+      name: isZh ? '原厂B V3800 高压燃油导轨' : 'OEM B V3800 High-Pressure Fuel Rail',
       facility: 'FAC-AB-REDDEER-14',
       locationSeqId: 'B02-S01-L02',
       lotCode: 'LOT-2026-KB09',
@@ -5030,7 +5030,7 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'STM-AVR-MX341',
-      name: isZh ? '原厂C MX341 自动调压器' : '原厂C MX341 Automatic Voltage Regulator',
+      name: isZh ? '原厂C MX341 自动调压器' : 'OEM C MX341 Automatic Voltage Regulator',
       facility: 'FAC-AB-CALGARY-YARD',
       locationSeqId: 'A03-S01-L01',
       lotCode: 'LOT-2026-MX34',
@@ -5056,7 +5056,7 @@ export const DealerFinancePartsView: React.FC = () => {
     },
     {
       sku: 'CMP-CTRL-IG200',
-      name: isZh ? '原厂D InteliGen 200 控制模块' : '原厂D InteliGen 200 Controller',
+      name: isZh ? '原厂D InteliGen 200 控制模块' : 'OEM D InteliGen 200 Controller',
       facility: 'FAC-AB-CALGARY-YARD',
       locationSeqId: 'A01-S01-L03',
       lotCode: 'LOT-2025-CM20',
@@ -5073,7 +5073,7 @@ export const DealerFinancePartsView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        eyebrow={isZh ? 'P12 · 经销商A 经销商 · 财务与配件主管' : 'P12 · 经销商A · Finance & Parts Mgr'}
+        eyebrow={isZh ? 'P12 · 经销商A 经销商 · 财务与配件主管' : 'P12 · Dealer A · Finance & Parts Mgr'}
         title={isZh ? '贷项单对账与最低备件库存考核' : `AR Memo Reconciliation & ${formatCadCompact(DEALER_CONTEXT.partsStockRequiredCad)} Parts Stock`}
         desc={
           isZh
@@ -5602,7 +5602,7 @@ export const EndUserQrView: React.FC = () => {
               {isExpired
                 ? isZh ? 'Apex G100T4F 100kW 静音发电机 · 格兰德普雷里 07 号井场' : 'Apex G100T4F 100kW Generator · Grande Prairie Pad #07'
                 : isHouseAccount
-                  ? isZh ? 'Apex G250T4F 250kW 主力电站 · 终端大客户Y Horizon 油砂矿区' : 'Apex G250T4F 250kW Prime Power · 终端大客户Y Horizon Oil Sands'
+                  ? isZh ? 'Apex G250T4F 250kW 主力电站 · 终端大客户Y Horizon 油砂矿区' : 'Apex G250T4F 250kW Prime Power · Key Account Y Horizon Oil Sands'
                   : isZh
                     ? `${DEALER_CONTEXT.assetModelZh} · 红鹿 14 号井场`
                     : `${DEALER_CONTEXT.assetModel} · Red Deer Pad #14`}

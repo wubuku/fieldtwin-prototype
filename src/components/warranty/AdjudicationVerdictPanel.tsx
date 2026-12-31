@@ -562,7 +562,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
                     ? '大额超限 + RMA'
                     : 'High-Value + RMA',
               },
-              { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 原厂C' : '原厂C Manual Split' },
+              { id: 'manual_split_alternator' as const, label: isZh ? '电机人工拆单 原厂C' : 'OEM C Manual Split' },
               { id: 'missing_srt' as const, label: isZh ? '缺失 SRT 兜底' : 'Missing SRT Fallback' },
             ]).map((opt) => (
               <button

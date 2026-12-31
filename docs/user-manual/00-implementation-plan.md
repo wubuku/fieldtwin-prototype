@@ -48,7 +48,7 @@
 ## 4. Round 2 深度场景扩容（`cd18223` · 20 → 38 张实机截图）
 
 针对 Round 1 20 张截图覆盖广度仍不足的复盘，Round 2 完成了全量状态机深度补齐：
-- [x] **R2-1**：补齐第 6 种质保仿真模式 `late_submission`（R41 `30 天` 提交窗口超期 `45d > 30d` 拦截）、Q4 退货返利扣回仿真（`-$450K CREDIT_RETURN → DEBIT_MEMO CLAWBACK`）、P8 Kubota 三态代位追偿交互（`AWAITING_RECOVERY` / `RECOVERY_APPROVED` / `DISPUTED_REQUEST_CORE`）。
+- [x] **R2-1**：补齐第 6 种质保仿真模式 `late_submission`（R41 `30 天` 提交窗口超期 `45d > 30d` 拦截）、Q4 退货返利扣回仿真（`-$450K CREDIT_RETURN → DEBIT_MEMO CLAWBACK`）、P8 原厂B 三态代位追偿交互（`AWAITING_RECOVERY` / `RECOVERY_APPROVED` / `DISPUTED_REQUEST_CORE`）。
 - [x] **R2-2**：新增 18 张实机中文截图（`21`–`38`，总计 **38 张**），覆盖 3D 全屏爆炸图与 BOM 联动、P1/P2/P3/P5/P7/P8/P9/P10/P11/P12/EU/AGT/OPS 全部异常态与移动端 4 角色全流程。
 - [x] **R2-3**：全量文档同步嵌入并完成 `38/38` 零断链校验，提交 `cd18223` 推送至 `origin/main`。
 
@@ -57,12 +57,12 @@
 ## 5. Round 3 空杯深挖与审阅版打包（已完成 · 38 → 42 张实机截图 + 单文件 HTML/PDF）
 
 以空杯心态继续深挖协议切片只读归档、实验室复检扣回闭环与离线审阅分发体验：
-- [x] **R3-1（P2 激活 `ACTIVE` 后的历史快照只读态）**：当 P2 完成 `AGR-CA-2026-PH01 v2.2` 条款溯源核验并签批激活为 `ACTIVE` 后，看板中 PowerHaus 生效版本自动切换至 `v2.2 (ACTIVE)`，同时在界面内冻结展示 `v2.1` 的 `SUPERSEDED` 只读历史快照卡片（严格对应 V5.4 DDL `agreement_versions.status_id IN ('DRAFT','ACTIVE','SUPERSEDED')`、`EXCLUDE USING gist` 防时间窗重叠、`activated_by_user_login_id` 与 `row_version` 乐观锁）。
-- [x] **R3-2（P11 `NO_FAULT_FOUND` 实验室复检流转）**：在 `RmaInspectorView` 中为挂起复检的 `RMA-2026-4392`（Kubota 燃油导轨 `VENDOR_RETURN`）补齐交互式**实验室台架复检面板**（160 MPa 保压测试数据 + 一键流转 `INSPECTION_ON_HOLD → NO_FAULT_FOUND` 或 `VERIFIED_DEFECTIVE`），实时写入 `inspected_by_user_login_id`、`row_version`、`return_statuses` 只追加流水并驱动 P3 `DEBIT_MEMO` 扣回队列计数（`1 → 2 件`）。
+- [x] **R3-1（P2 激活 `ACTIVE` 后的历史快照只读态）**：当 P2 完成 `AGR-CA-2026-PH01 v2.2` 条款溯源核验并签批激活为 `ACTIVE` 后，看板中 经销商A 生效版本自动切换至 `v2.2 (ACTIVE)`，同时在界面内冻结展示 `v2.1` 的 `SUPERSEDED` 只读历史快照卡片（严格对应 V5.4 DDL `agreement_versions.status_id IN ('DRAFT','ACTIVE','SUPERSEDED')`、`EXCLUDE USING gist` 防时间窗重叠、`activated_by_user_login_id` 与 `row_version` 乐观锁）。
+- [x] **R3-2（P11 `NO_FAULT_FOUND` 实验室复检流转）**：在 `RmaInspectorView` 中为挂起复检的 `RMA-2026-4392`（原厂B 燃油导轨 `VENDOR_RETURN`）补齐交互式**实验室台架复检面板**（160 MPa 保压测试数据 + 一键流转 `INSPECTION_ON_HOLD → NO_FAULT_FOUND` 或 `VERIFIED_DEFECTIVE`），实时写入 `inspected_by_user_login_id`、`row_version`、`return_statuses` 只追加流水并驱动 P3 `DEBIT_MEMO` 扣回队列计数（`1 → 2 件`）。
 - [x] **R3-3（新增 4 张深度场景实机截图 `39`–`42`，总计 42 张）**：
   - `39-desktop-p2-active-snapshot-readonly.png`：P2 激活 `v2.2 ACTIVE` 后的 `v2.1 SUPERSEDED` 只读归档快照态；
   - `40-desktop-p11-lab-nofault-clawback.png`：P11 实验室复检流转 `NO_FAULT_FOUND` 并触发 2 件 `DEBIT_MEMO` 扣回；
-  - `41-desktop-p8-kubota-approved.png`：P8 Kubota 确认代位追偿赔付（`RECOVERY_APPROVED` 绿色闭环态，与图 33 争议态构成完整双态闭环）；
+  - `41-desktop-p8-kubota-approved.png`：P8 原厂B 确认代位追偿赔付（`RECOVERY_APPROVED` 绿色闭环态，与图 33 争议态构成完整双态闭环）；
   - `42-desktop-warranty-comeback-escalated.png`：P1 60 天 / 200 小时内重复返修命中（`FLAG_FOR_HUMAN_REVIEW` / `PENDING_HUMAN_REVIEW`）升级复核态。
 - [x] **R3-4（单文件带图 HTML & PDF 审阅版编译）**：将 `docs/user-manual/` 全部章节（`README.md` + `00`–`07`）与 42 张实机截图编译为：
   - `docs/user-manual/dist/FieldTwin-用户手册-审阅版.html`（离线单文件带侧边目录、打印样式与内联图，7.58 MB）；
@@ -96,7 +96,7 @@
   - `53-desktop-p5-new-claim-component-submitted.png`：P5 经销商服务经理新建标准部件索赔（`BOM_MATCHED`）预审通过（`PRE-SCREEN PASS · $607.50 CAD`）并提交草稿 `#WC-2026-0935`（Happy Path，与图 43 整机阻断形成完整双态）；
   - `54-desktop-warranty-ocr-lightbox.png`：P1 质保工作台「大图核验 OCR」`EvidenceLightbox` 模态框（石英模拟小时表 `01842.4 HRS · OCR 99.4%` 原图放大核验）；
   - `55-desktop-p11-warranty-readonly-nopricing.png`：跨角色权限隔离——P11 仓库/RMA 质检员只读联查 `/warranty`（琥珀色只读横幅 + `canSeePricing=false` 全面屏蔽配件净价与核定金额，锁死覆写与签发）；
-  - `56-desktop-p11-lab-verified-defective.png`：P11 实验室复检 Happy Path（`INSPECTION_ON_HOLD → VERIFIED_DEFECTIVE`，`return_statuses` 闭环 `RETURN_COMPLETED`，放行 Kubota `SUB-KB-9921` 追偿结案，异常旧件计数回落至 1 件）；
+  - `56-desktop-p11-lab-verified-defective.png`：P11 实验室复检 Happy Path（`INSPECTION_ON_HOLD → VERIFIED_DEFECTIVE`，`return_statuses` 闭环 `RETURN_COMPLETED`，放行 原厂B `SUB-KB-9921` 追偿结案，异常旧件计数回落至 1 件）；
   - `60-desktop-en-i18n-warranty.png`：北美油田原厂/经销商双语 i18n 实机验证（桌面端切换至英文 `EN` 界面，侧边栏、规则校验与角色切换器全链路无缝切换）。
 - [x] **R5-2（移动端 3 处降级与弱网/在线同步态 `57`–`59`）**：
   - `57-mobile-p6-l2-bom-fallback.png`：移动端 P6 切换至 L2 无 3D 设备（`LT20-LED` 20kW LED 照明灯塔）自动降级为「2D BOM 清单选件」（与 L3 3D 图 36、L0 直报图 51 构成完整的 L0/L2/L3 移动端渐进成熟度矩阵）；
@@ -138,7 +138,7 @@
   3. **`mobile-app/src/App.tsx` 离线冲突裁决状态机一致性修复**：`handleResolveConflict` 改为校验 `canSyncNow`（`Wi-Fi` 或未开 `仅 Wi-Fi` 的 `LTE`），断网或 `LTE + 仅 Wi-Fi` 下裁决后写入 `status: 'ready'` / `custRequestStatus: 'DRAFT'` 等待联网同步，在线态下即时同步为 `SUBMITTED`；重拍并目视验收 `Wi-Fi` 在线态图 `68`。
 - [x] **R7-B（空杯再审计 Schema `v1.1.0` & 确定性引擎，补齐 3 个已实现但 UI 未暴露的规则路径，总计 71 张实机截图）**：
   1. **`high_value_cap`（图 `69`）**：演示 `approval_thresholds.auto_approve_max_amount = $1,500.00 CAD` 阻断自动核准（`$1,867.50 → PENDING_HUMAN_REVIEW / FIRST_LINE_P1`）并同步触发 `rma_required_above_part_cost = $250.00` 强制旧件返厂（`rma_required = true`）；
-  2. **`manual_split_alternator`（图 `70`）**：演示 R41 `pass_through_oems[ALTERNATOR · Stamford]` 的 `MANUAL_SPLIT_CLAIM` 人工拆单路由——外购发电机配件行标为 `PASS_THROUGH`（原厂赔付 `$0`），同时独立核定保留人工费 `$187.50 CAD`；
+  2. **`manual_split_alternator`（图 `70`）**：演示 R41 `pass_through_oems[ALTERNATOR · 原厂C]` 的 `MANUAL_SPLIT_CLAIM` 人工拆单路由——外购发电机配件行标为 `PASS_THROUGH`（原厂赔付 `$0`），同时独立核定保留人工费 `$187.50 CAD`；
   3. **`appeal_window_expired`（图 `71`）**：演示 `coverage_clock.appeal_window_days = 15` 逾期拦截——即使首次申诉额度未消耗（`appeal_count = 0`），超过 15 天（`21d > 15d`）仍返回 `eligible = false · APPEAL_WINDOW_EXPIRED`。
 - [x] **R7-C（全量验证、71/71 零断链检查、重编本地审阅版 HTML/PDF 与推送）**：`npm run typecheck`、移动端 `typecheck`、`npm test`（28/28 PASS）、`npm run manual:check`（71/71 零断链零孤儿）全部通过，本地重编 71 图离线 HTML 与 A4 PDF 至 `docs/user-manual/dist/`，提交 `7686f3b`。
 
@@ -183,7 +183,7 @@
 - [x] **R10-8（移动端双语 `EN` 与新建离线草稿 `OF-2026-023` 入队终极补齐 · `85 → 87` 张实机截图）**：补齐移动端 `EN` 双语实机验证（图 `86`，与桌面端图 `60` 构成双端完整双语验证）及移动端「采集 → 随车领料 `ItemIssuance` + 极寒覆写 → 保存至离线队列（`OF-2026-023`，待同步 `3 → 4`）」端到端入队闭环（图 `87`），`npm run manual:check` 87/87 零断链零孤儿。
 
 ### 第 11 轮空杯终极全分支闭环与可重复构建技能升级（R11：`87 → 92` 图 + SKILL 同步）
-- [x] **R11-1 · 全状态去重与 5 个高价值缺失分支补录（`88`–`92`）**：逐视图反查全部 `React.useState` 分支并肉眼比对历史截图，剔除重复态、将第 `14` 张 P9 熔断图升级为无裁切全页视图，同时补录 5 张零重复实机状态图——P8 Kubota 真实争议退回旧件态（`88`，`DISPUTED_REQUEST_CORE`，修正原图 33 实为 `AWAITING_RECOVERY` 基线的图注偏差）、P5 点击登记 RMA 发运后进入 `RETURN_IN_TRANSIT · UPS 1Z999AA101` 态（`89`）、P5 经销商协作视角联查 `/warranty`（`90`，与 P1/P11 构成同一工作台三重权限对比）、移动端 P11 实验室挂起复检 `INSPECTION_ON_HOLD`（`91`）及移动端 P6 外协技师「设备台账」单机隔离视图（`92`，仅 1 台已派工设备 `PH-G100-2024-88412`）；同步修正第 5 章 `/role/end-user` → `/role/end-user-qr` 路由拼写偏差。
+- [x] **R11-1 · 全状态去重与 5 个高价值缺失分支补录（`88`–`92`）**：逐视图反查全部 `React.useState` 分支并肉眼比对历史截图，剔除重复态、将第 `14` 张 P9 熔断图升级为无裁切全页视图，同时补录 5 张零重复实机状态图——P8 原厂B 真实争议退回旧件态（`88`，`DISPUTED_REQUEST_CORE`，修正原图 33 实为 `AWAITING_RECOVERY` 基线的图注偏差）、P5 点击登记 RMA 发运后进入 `RETURN_IN_TRANSIT · UPS 1Z999AA101` 态（`89`）、P5 经销商协作视角联查 `/warranty`（`90`，与 P1/P11 构成同一工作台三重权限对比）、移动端 P11 实验室挂起复检 `INSPECTION_ON_HOLD`（`91`）及移动端 P6 外协技师「设备台账」单机隔离视图（`92`，仅 1 台已派工设备 `PH-G100-2024-88412`）；同步修正第 5 章 `/role/end-user` → `/role/end-user-qr` 路由拼写偏差。
 - [x] **R11-2 · 可重复手册构建技能升级（`.agents/skills/build-user-manual/SKILL.md`）**：同步更新仓库内置 `build-user-manual` SKILL，完整固化文首两栏可点击目录（`#doc-toc`）、章节 `↑ 返回目录`、原生 PDF 书签大纲（`outline=True`）、6 项自动门禁校验以及 Playwright 无头浏览器双端截图采集标准。
 
 ### 第 12 轮跨角色视图补齐、四态枚举闭环与 35/35 可执行 DDL（R12：`92 → 97` 图）
@@ -207,7 +207,7 @@
 
 ### 第 15 轮全量 82 表映射、数据库核心触发器/排他约束实机演练与移动端 EU 齐平（R15：`108 → 114` 图 · `41/41` 追踪 · `82/82` 全表映射）
 - [x] **R15-1 · 四大核心数据库约束/触发器实机演练（`src/pages/RoleWorkspaces.tsx`）**：
-  - **P2 (`ChannelManagerView`)**：新增 `EXCLUDE USING gist` 独家区域/有效期重叠冲突拦截（`SQLSTATE 23P01 · agreements × agreement_geographical_appls`，保护 PowerHaus `CA-AB` 独家权益）；
+  - **P2 (`ChannelManagerView`)**：新增 `EXCLUDE USING gist` 独家区域/有效期重叠冲突拦截（`SQLSTATE 23P01 · agreements × agreement_geographical_appls`，保护 经销商A `CA-AB` 独家权益）；
   - **P3 (`FinanceLedgerView`)**：新增已过账历史账本防篡改拦截（`prevent_ledger_mutation() · SQLSTATE P0001`）及按 Append-Only 会计规范实时追加红冲调账凭证（`REV-2026-4418` + `CM-2026-4418-R1`）；
   - **P4 (`EngineeringBomView`)**：新增工程变更通知 ECN 时态 BOM 切版（`ECN-2026-1231 · product_assocs.from_date / thru_date` 归档旧边 `ST-4420-12V` 并启用 `ST-4420-12V-REV2`、`SRT 2.0h → 1.5h`，历史理赔零破坏）；
   - **P5 (`DealerServiceView`)**：新增门户内发起 15 天首次申诉（`#WC-2026-0874 · REJECTED → APPEALED`）与越权修改核定金额触发器拦截（`guard_warranty_claim_dealer_mutation() · HTTP 403`）。
@@ -215,11 +215,11 @@
 - [x] **R15-3 · 全量 82/82 张核心表 + Phase-2 表级可追溯总览（第 07 章 §7.2）与 6 张新实机截图（`109`–`114`）**：补齐全部 82 张 DDL 表的领域映射矩阵，6 张新图经逐图视觉验收后嵌入手册并重新编译单文件 HTML/PDF 审阅版。
 
 ### 第 16 轮双端最终交互入口与高频现场态收口（R16：`114 → 119` 图 · 零重复全穷尽）
-- [x] **R16-1 · 5 张双端高频交互态最终收口（`115`–`119`，主动剔除与 `47` 重复的全屏 3D 截图）**：补齐桌面端三层 15 类主体切换器展开态（`115`，第 01 章）、P5 门户内合法发起 15 天首次申诉 `APPEALED (1/1)` 正向路径（`116`，第 05 章）、移动端 P6 极寒 `-26°C` 语音听写 + 追加多图 + 服务车备件领用 `ItemIssuance` 采证态（`117`，第 05 章）、移动端 P6 3D 爆炸图 `100%` 展开与 ComAp 控制柜热点选件态（`118`，第 05 章），以及移动端 EU 免登录 H5 超保设备自动生成付费维保报价 `#SQ-2026-4108` 态（`119`，第 05 章）。
+- [x] **R16-1 · 5 张双端高频交互态最终收口（`115`–`119`，主动剔除与 `47` 重复的全屏 3D 截图）**：补齐桌面端三层 15 类主体切换器展开态（`115`，第 01 章）、P5 门户内合法发起 15 天首次申诉 `APPEALED (1/1)` 正向路径（`116`，第 05 章）、移动端 P6 极寒 `-26°C` 语音听写 + 追加多图 + 服务车备件领用 `ItemIssuance` 采证态（`117`，第 05 章）、移动端 P6 3D 爆炸图 `100%` 展开与 原厂D 控制柜热点选件态（`118`，第 05 章），以及移动端 EU 免登录 H5 超保设备自动生成付费维保报价 `#SQ-2026-4108` 态（`119`，第 05 章）。
 - [x] **R16-2 · 全册 119/119 零重复验收与单文件 HTML/PDF 重新编译**：确认 `npm run manual:check` 0 断链 / 0 孤立、119/119 SHA256 唯一、双端端口释放并推送 `origin/main`。
 
 ### 第 17 轮空杯深度异常路径、防舞弊与 ERP 死信闭环（R17：`119 → 124` 图 · `46/46` UX→DDL 闭环）
-- [x] **R17-1 · 5 处双端深度异常路径代码增强与逐图视觉验收（`120`–`124`）**：补齐桌面端 P8 Kubota 70%/30% 部分追偿折让分摊与 `communication_events` 协商拆分（`120`，第 06 章）、AGT 只读 MCP 沙箱 403 越权写库硬拦截与 `agent_runs` 实时审计行（`121`，第 06 章）、P3 `erp_sync_outbox` 死信队列复用原幂等键重推至 `RECONCILED (0 DUPLICATE POSTINGS)`（`122`，第 06 章）、P11 30 天超期未寄回与 `shipment_receipts` 收货破损差异自动追缴且严格 `NO PRICING`（`123`，第 06 章），以及移动端 P11 仓库扫码验真第 5 态 `SN_MISMATCH` 序列号调包反舞弊拦截（`124`，第 05 章）。
+- [x] **R17-1 · 5 处双端深度异常路径代码增强与逐图视觉验收（`120`–`124`）**：补齐桌面端 P8 原厂B 70%/30% 部分追偿折让分摊与 `communication_events` 协商拆分（`120`，第 06 章）、AGT 只读 MCP 沙箱 403 越权写库硬拦截与 `agent_runs` 实时审计行（`121`，第 06 章）、P3 `erp_sync_outbox` 死信队列复用原幂等键重推至 `RECONCILED (0 DUPLICATE POSTINGS)`（`122`，第 06 章）、P11 30 天超期未寄回与 `shipment_receipts` 收货破损差异自动追缴且严格 `NO PRICING`（`123`，第 06 章），以及移动端 P11 仓库扫码验真第 5 态 `SN_MISMATCH` 序列号调包反舞弊拦截（`124`，第 05 章）。
 - [x] **R17-2 · 双端回归验证与全册 124/124 重编推送**：桌面端与移动端 `tsc --noEmit` 0 错误、`npm test` 28/28 PASS、第 07 章 UX→DDL 追踪矩阵升级至 **46/46 项**，`npm run manual:check` 124/124 零断链零孤立、124/124 SHA256 零重复，重编单文件 HTML/PDF 审阅版并推送 `origin/main`。
 
 ### 第 18 轮空杯核心 DDL 业务表全交互化闭环（R18：`124 → 129` 图 · `51/51` UX→DDL 闭环）
@@ -253,7 +253,7 @@
 ### 第 25 轮空杯深挖：双端 i18n 零残留、4 大经销异常闭环与零后门 UX E2E 全覆盖（R25：`157 → 162` 图 · `81/81` UX→DDL · `16/16` UX E2E · `32/32` 单测）
 - [x] **R25-1 · 双端 i18n 与移动端角色专属页头彻底修复**：修复 `mobile-app/src/App.tsx` 页头 `<h1>` 忽略 `mobileRole` 的缺陷（`eu_qr` → `EU 免登录扫码` / `End-User QR Portal`，`p11_rma` → `移动 RMA 验真` / `Mobile RMA Inspection`），并清除移动端 6 处、桌面端 `RoleWorkspaces.tsx` / `RebatesQuotaPage.tsx` / `SidebarRail.tsx` 共 12+ 处英文模式硬编码中文残留，经 22 组双端英文运行时扫描确认 `0 中文字符残留`。
 - [x] **R25-2 · 4 项高价值油田经销异常路径闭环（`158`–`162`）**：
-  - **P2 经销商解约与孤儿在管设备池无中断交接（`158`）**：`agreements.status = TERMINATED` → 选择继任托管方（`Northern Ridge Fleet Services` / `OEM Direct Warranty Desk`）无缝转交 14 台在保设备与未结理赔/RMA，`0 warranty blackout`；
+  - **P2 经销商解约与孤儿在管设备池无中断交接（`158`）**：`agreements.status = TERMINATED` → 选择继任托管方（`经销商C Fleet Services` / `OEM Direct Warranty Desk`）无缝转交 14 台在保设备与未结理赔/RMA，`0 warranty blackout`；
   - **P3 60 天+ 逾期 AR 信用冻结与只追加返利抵应收（`159`）**：`AR_CREDIT_HOLD` 冻结整机发货但保留安全质保，追加 `OFFSET-2026-1201 (REBATE_OFFSET_AGAINST_AR -$18,500)` 将逾期 AR `$48,200 → $29,700`，历史行不可变；
   - **P12 借项单对账争议申诉（`160`）**：`DM-2026-0087 → DISP-2026-0087 · DISPUTED (Routed to P3/P10 Arbitration)`，原过账借项单行保持不可变；
   - **P8 追偿 50%/50% 反报价与实验室复检协商（`161`）**：追加 `communication_events (COMM-2026-0920)` 并明确 `PRICING REDACTED · SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界；
@@ -281,8 +281,19 @@
 ### 第 28 轮空杯深水区 DDL 闭环：OPS TTL 一次撤销、EU 保管与 PDI 档案、P8 约束性仲裁、移动 412 变基与码头危废齐平（R28：`172 → 177` 图 · `96/96` UX→DDL · `16/16` UX E2E · `32/32` 单测）
 - [x] **R28-1 · 5 项锚定 V5.4 / Phase-2 DDL 的深度交互闭环（`173`–`177`）**：
   - **桌面端 OPS (`/role/platform-ops`) 临时提权 TTL 倒计时过期与一次性撤销守卫（`173`）**：演练 `platform_support_elevations` 从 `ACTIVE (29m) → EXPIRING (02m) → EXPIRED (00m)` 到期及一次性撤销（记录 `revoked_at` 与 `revoked_by_user_login_id = OPS_JMORGAN`），二次重复撤销触发 `guard_platform_support_elevation_mutation() → HTTP 409` 硬拦截；
-  - **桌面端 EU (`/role/end-user-qr`) 跨井场保管交接与 PDI 调试档案归档（`174`）**：支持 `Pad-14B Clearwater Operating → Pad-22N Northern Ridge Operating`（`party_fixed_asset_assignments`）保管交接（`CUSTODY_TRANSFERRED`）及含扭矩/冷启动/铭牌 `PG BYTEA` SHA256 校验的 `PDI_COMMISSIONING` 调试档案归档（`DOSSIER_ARCHIVED`），严格执行 `NO PRICING`（`0 $`）；
-  - **桌面端 P8 (`/role/oem-subrogation`) 约束性仲裁升级与多单联合追偿结算（`175`）**：针对 `ARB-2026-0419` 汇总 3 笔关联 Kubota 理赔（`$3,840.00 CAD` 分摊基数），支持 `IN_ARBITRATION → ARBITRATION_FINAL_LOCKED` 按 `60% Co-OEM ($2,304.00) / 40% OEM ($1,536.00)` 生成只追加 `settlement_documents` 批次 `SUB-ARB-2026-0419-A/B`，坚持 `Dealer Wholesale & Retail Pricing Redacted` 边界；
+  - **桌面端 EU (`/role/end-user-qr`) 跨井场保管交接与 PDI 调试档案归档（`174`）**：支持 `Pad-14B 工地-14B Operating → Pad-22N 经销商C Operating`（`party_fixed_asset_assignments`）保管交接（`CUSTODY_TRANSFERRED`）及含扭矩/冷启动/铭牌 `PG BYTEA` SHA256 校验的 `PDI_COMMISSIONING` 调试档案归档（`DOSSIER_ARCHIVED`），严格执行 `NO PRICING`（`0 $`）；
+  - **桌面端 P8 (`/role/oem-subrogation`) 约束性仲裁升级与多单联合追偿结算（`175`）**：针对 `ARB-2026-0419` 汇总 3 笔关联 原厂B 理赔（`$3,840.00 CAD` 分摊基数），支持 `IN_ARBITRATION → ARBITRATION_FINAL_LOCKED` 按 `60% Co-OEM ($2,304.00) / 40% OEM ($1,536.00)` 生成只追加 `settlement_documents` 批次 `SUB-ARB-2026-0419-A/B`，坚持 `Dealer Wholesale & Retail Pricing Redacted` 边界；
   - **移动端 P6 自有技师 (`p6_inhouse`) 离线同步 `HTTP 412 STALE_ROW_VERSION` 乐观锁变基裁决（`176`）**：演示 `WE-2026-0891 (work_efforts · expectedVersion: v3 ≠ server row_version: v4)` 拦截与无损变基重传（`REBASED_SYNCED (v5)`），与 `409` 读数冲突严格区分，严守 `NO PRICING`；
   - **移动端 P11 RMA (`p11_rma`) 收货码头序列号不符拦截与危废隔离仓 `BIN-HAZ-04` 齐平（`177`）**：实拍 `DOCK-SCAN-2026-0419`（`quantity_accepted=0 / quantity_rejected=1`、`TRANSIT_DAMAGED`、`BIN-HAZ-04 / QR-2026-0118`），达成双端码头防调包与危废处置 100% 齐平，严守 `NO PRICING`。
 - [x] **R28-2 · 全量零后门 UX E2E 扩充、177/177 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 覆盖上述 5 项新交互并实跑 **16/16 PASS**（`0 console.error`、`0 pageerror`、`0px` 溢出），双端 `tsc --noEmit && npm run build` 0 错误、`npm test` **32/32 PASS**、第 07 章升级至 **96/96 项**，`npm run manual:check` 177/177 零断链零孤立与 177/177 SHA256 唯一，重编离线 HTML & A4 PDF 审阅版并推送 `origin/main`。
+
+### 第 29 轮空杯战略升级（V6.0）：多租户 SaaS、核心模块化、GPS 远程监控、双盲代理隔离、Phase D 自营双向贸易与全量脱敏（R29：`177 → 187` 图 · `110/110` UX→DDL · `22/22` UX E2E · `34/34` 单测）
+- [x] **R29-1 · V6.0 多租户架构与增量 DDL（`04c` 脚本）**：确立 `BlueForce = 1号总代租户 (MASTER_DISTRIBUTOR)` 多租户 SaaS 架构，新增 13 张 `FORCE RLS` 增量表及原厂脱敏视图 `v_oem_telemetry_sanitized`，实现全量 `82 + 1 + 13` 表 + 脱敏视图 100% UX→DDL 闭环（110/110）。
+- [x] **R29-2 · 桌面与移动端 V6.0 全场景原型实现与全量公司名脱敏（`178`–`187`）**：
+  - 顶栏多租户切换（`BlueForce` / `示范总代B` / `示范原厂（直营）`）、4 套品类预设（含「轮胎 · 极简质保」无电关闭 GPS/小时表降级）与单项模块热开关；
+  - `/telemetry` GPS 定位与远程监控核心模块（实时位置、运行小时数、DTC 报警一键转质保工单、`GPS_TELEMETRY` 直喂规则引擎，以及 `v_oem_telemetry_sanitized` 原厂脱敏硬屏蔽视图）；
+  - `/role/oem-factory` 原厂A（整机工厂）只读视角、`/role/oem-subrogation` 原厂B 双盲隔离横幅、`/role/it-admin` P9 5 项对方身份屏蔽策略矩阵配置台（`identity_masking_policies`）、`/rebates` 总代模式锁定大客户直采通道；
+  - `/trade` Phase D 轻量可开关的自营双向贸易前半段（目录 → 双边询报价 → 背靠背 PO/SO 与付款节点 → 海运清关 → 一键铸造序列号台账）；
+  - 移动端 P6 采集页 V6.0 对齐（轮胎无电纯日历模式 + 代报原厂照片自动打码去 EXIF 开关，严守 `NO PRICING`）；
+  - 桌面端、移动端与用户手册全量真实公司名脱敏（0 残留）。
+- [x] **R29-3 · 零后门真实浏览器 UX E2E 扩充（22/22）、第 08 章编写、187/187 手册重编与推送**：扩充 `scripts/ux-e2e-acceptance.mjs` 新增 D13–D17 与 M05（同步实拍 `178`–`187` 10 张手册截图），执行 `npm run test:ux-e2e`、`npm test`（34/34）、双端 `npm run build`、`npm run manual:check` 与 `npm run manual:build`（离线 HTML + A4 PDF 带可点击目录），验证通过后提交并推送 `origin/main`。

@@ -50,6 +50,7 @@ CHAPTERS: list[tuple[str, str, str]] = [
     ("ch-05", "05-dealer-and-mobile-field-ops.md", "05 · 经销商门户与离线移动外勤"),
     ("ch-06", "06-finance-rma-subrogation-and-governance.md", "06 · 财务账本、RMA 扣回与治理"),
     ("ch-07", "07-ux-to-data-model-traceability.md", "07 · UX → 规则引擎 → DDL 校验"),
+    ("ch-08", "08-v6-multitenant-telemetry-agency-and-trade.md", "08 · 多租户模块化、GPS 监控、双盲隔离与双向贸易"),
 ]
 
 # Matches either figure with italic caption on next line, or standalone asset image.

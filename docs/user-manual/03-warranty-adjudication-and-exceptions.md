@@ -50,18 +50,18 @@
 在左侧顶部案件选择器中，P1 审核员可切换系统内置的 5 类代表性油田理赔工单，覆盖从 L3 3D 数字孪生到 L0 无 BOM 冷启动、以及外购发动机原厂穿透的完整业务谱系：
 
 1. **实时 Three.js 3D 爆炸图与同单混合拆单（`WC-2026-0912` · BF-4LTHB7P 移动照明灯塔）**：
-   - 左侧内嵌原生 Three.js WebGL 画布（零 `<iframe>`），支持拖曳旋转、部件点击高亮与爆炸视图展开，直接定位 `ComAp InteliLite4` 控制器故障点。
+   - 左侧内嵌原生 Three.js WebGL 画布（零 `<iframe>`），支持拖曳旋转、部件点击高亮与爆炸视图展开，直接定位 `原厂D InteliLite4` 控制器故障点。
    - 同一理赔单内同时包含「在保主控模块」与「非保易损件/超限工时」时，确定性引擎逐行自动拆分核准与拒赔明细，避免整单驳回导致经销商反复重提。
 
 ![BF-4LTHB7P 移动照明灯塔实时 3D 爆炸图与控制器拆单](./assets/23-desktop-warranty-3d-lighttower.png)
-*图 3-2：照明灯塔理赔案（`WC-2026-0912`），展示原生 Three.js 实时 3D 爆炸图选件与 ComAp 控制器明细行自动拆单核定。*
+*图 3-2：照明灯塔理赔案（`WC-2026-0912`），展示原生 Three.js 实时 3D 爆炸图选件与 原厂D 控制器明细行自动拆单核定。*
 
-2. **一级配套原厂质保穿透路由（`WC-2026-0904` · Kubota V3800 柴油发动机）**：
-   - 整机虽为 24 个月 / 2,000 小时质保，但外购一级配套件（Kubota 发动机）遵循 `36 个月 / 3,000 小时` 独立质保政策。
-   - 当引擎识别故障件属于 `component_oem_passthrough` 范围时，自动签发 `ROUTE_TO_OEM_PARTNER` 穿透裁决，同步生成脱敏追偿数据包推送至 P8（Kubota 原厂门户），避免整机厂错误自担发动机成本。
+2. **一级配套原厂质保穿透路由（`WC-2026-0904` · 原厂B V3800 柴油发动机）**：
+   - 整机虽为 24 个月 / 2,000 小时质保，但外购一级配套件（原厂B 发动机）遵循 `36 个月 / 3,000 小时` 独立质保政策。
+   - 当引擎识别故障件属于 `component_oem_passthrough` 范围时，自动签发 `ROUTE_TO_OEM_PARTNER` 穿透裁决，同步生成脱敏追偿数据包推送至 P8（原厂B 原厂门户），避免整机厂错误自担发动机成本。
 
 ![Kubota 发动机 OEM 质保穿透路由裁决](./assets/24-desktop-warranty-kubota-passthrough.png)
-*图 3-3：Kubota OEM 发动机理赔案（`WC-2026-0904`），引擎识别 `36m / 3000h` 外购件独立条款并自动路由至 `ROUTE_TO_OEM_PARTNER` 追偿链路。*
+*图 3-3：原厂B OEM 发动机理赔案（`WC-2026-0904`），引擎识别 `36m / 3000h` 外购件独立条款并自动路由至 `ROUTE_TO_OEM_PARTNER` 追偿链路。*
 
 3. **L0 无 BOM / 无 3D 冷启动兜底与反哺闭环（`WC-2026-0920` · LH-750K 无焰加热器）**：
    - 老旧机型或新引入产线在尚未建模（`L0` 成熟度，无 3D 模型、无结构化 BOM）时仍可直接受理理赔。
@@ -93,7 +93,7 @@
 | **OCR 低置信 (`<0.92`)** | 现场铭牌/小时表受泥浆冰霜遮挡，`ocr_min_confidence = 0.78 < 0.92` | 阻断自动免审，强制转 `PENDING_HUMAN_REVIEW` | 弹出人工肉眼核验提示，核对原图后方可继续流转 |
 | **应急四眼 + `480km` 差旅封顶** | 命中第 2 条例外策略 `EX_EMERGENCY_NO_PREAUTH`（追加 `$600 > $250`）且往返 `480 km > 400 km` | 同步触发 `PENDING_SECOND_APPROVAL`（`FOUR_EYES_P10`）与差旅里程 `480km → 200km` 计费封顶（核定 `$170`） | 锁死一线签批，自动推送 P10 总监四眼复核并截断超额差旅里程 |
 | **高额人工复核 + RMA (`>$1,500` / `>$250`)** | 配件净价 `$1,680 CAD` 超过 `rma_required_above_part_cost ($250)`，且总额 `$1,867.50` 超过 `auto_approve_max_amount ($1,500)` | 阻断自动核准，转 `PENDING_HUMAN_REVIEW`（`FIRST_LINE_P1`），并签发 `rma_required = true` | 要求 P1 人工审核放行，同时联动 P11 强制追回故障旧件验真 |
-| **外购件人工拆单 (`Stamford`)** | 故障部件为 `ALTERNATOR · Stamford`（R41 `pass_through_oems`），路由策略为 `MANUAL_SPLIT_CLAIM` | 配件行标记 `PASS_THROUGH [Stamford · MANUAL_SPLIT_CLAIM]`（原厂赔付 `$0`），同步保留并核定整机厂人工 `$187.50 CAD` | 由 P1 核定人工费并拆分电机旧件交由经销商向 Stamford 单独索赔 |
+| **外购件人工拆单 (`原厂C`)** | 故障部件为 `ALTERNATOR · 原厂C`（R41 `pass_through_oems`），路由策略为 `MANUAL_SPLIT_CLAIM` | 配件行标记 `PASS_THROUGH [原厂C · MANUAL_SPLIT_CLAIM]`（原厂赔付 `$0`），同步保留并核定整机厂人工 `$187.50 CAD` | 由 P1 核定人工费并拆分电机旧件交由经销商向 原厂C 单独索赔 |
 | **15 天申诉窗逾期 (`21d > 15d`)** | 首次申诉（`appeal_count = 0 < 1`）但距拒赔已过去 `21 天 > appeal_window_days (15)` | 确定性引擎返回 `eligible = false · APPEAL_WINDOW_EXPIRED` 硬拦截 | 即使尚余 `1/1` 申诉次数也禁止流转至 `APPEALED`，维持终审拒赔 |
 | **缺失 SRT 兜底复核 (`missing_srt`)** | 故障工时行缺少 `standard_repair_times` 基线（`srt_standard_hours = undefined`），申报 `3.0h` 超出兜底上限 `2.0h` | 确定性引擎命中 `FALLBACK_MISSING_SRT_REVIEW` / `APPLY_DEFAULT_CAP_THEN_REVIEW`，自动截断至 `2.0h`（核定 `$550.00 CAD`）并转 `PENDING_HUMAN_REVIEW` | 阻断自动核准并强制人工复核，同时驱动 P4 补建标准工时基线 |
 
@@ -122,7 +122,7 @@
 *图 3-7f：切换至「高额人工复核 + RMA」后，因总核定额 `$1,867.50 > $1,500.00`（`auto_approve_max_amount`）且配件净价 `$1,680.00 > $250.00`（`rma_required_above_part_cost`），引擎同步阻断自动核准（转 `PENDING_HUMAN_REVIEW`）并签发 `rma_required = true` 强制旧件返厂标记。*
 
 ![P1 质保理赔分账路径：Stamford 外购发电机 MANUAL_SPLIT_CLAIM 人工拆单](./assets/70-desktop-p1-stamford-manual-split.png)
-*图 3-7g：切换至「Stamford 人工拆单」后，引擎命中 R41 `pass_through_oems[ALTERNATOR · Stamford]`（`MANUAL_SPLIT_CLAIM`），将外购发电机配件行标为穿透 `$0`（不计入整机厂赔付），同时独立核定保留人工费 `$187.50 CAD`。*
+*图 3-7g：切换至「原厂C 人工拆单」后，引擎命中 R41 `pass_through_oems[ALTERNATOR · 原厂C]`（`MANUAL_SPLIT_CLAIM`），将外购发电机配件行标为穿透 `$0`（不计入整机厂赔付），同时独立核定保留人工费 `$187.50 CAD`。*
 
 - **混合行项部分核准（`PARTIALLY_APPROVED` · `claim_line_items` 独立裁决）**：当同一张理赔单同时申报在保核心件（如 `ST-4420-12V` 启动马达）与易损件黑名单耗材（如 `FLT-G100-PM500` 机油滤芯）时，确定性引擎对 `claim_line_items` 逐行独立裁决——行 1 `LINE_APPROVED (+$607.50 CAD)`、行 2 `LINE_REJECTED · WEAR_AND_TEAR_EXCLUDED ($0.00 CAD)`，整单输出 **`PARTIALLY_APPROVED`** 净核定 `$607.50 CAD`，避免因单条耗材误报导致整单驳回重提。
 

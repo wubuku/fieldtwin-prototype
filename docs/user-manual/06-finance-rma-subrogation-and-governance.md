@@ -42,7 +42,7 @@ P3 财务结算经理（`/role/finance`）管理所有经 P1/P10 核准的质保
 ![P3 月末多单轧差批量结算与无跳号连续单号锁定 BAT-2026-12-0041](./assets/128-desktop-p3-batch-netting-settlement.png)
 *图 6-2f：P3 月末批量轧差态——展示 `3× CREDIT_MEMO (+$4,820.00)` 与 `1× RMA DEBIT_CLAWBACK (-$630.00)` 净轧差 `+$4,190.00 CAD`，并锁定无跳号序列 `BAT-2026-12-0041`。*
 
-- **跨境多币种 `USD → CAD` 汇兑结算与已实现汇兑差异（`uom_conversions_dated`）**：面对美国一级配套原厂（如 Kubota USD 追偿单 `SUB-KB-9921 · $1,420.00 USD`）的跨境结算，P3 点击 **「锁定 USD→CAD 汇率并试算汇兑差异」**，系统依据 `uom_conversions_dated`（`BOC 2026-12-30` 即期汇率 `1.3850`）折算入账 `$1,966.70 CAD`，并与原预估汇率 `1.3950`（`$1,980.90 CAD`）自动比对，只追加生成 **`FX_REALIZED_VARIANCE (-$14.20 CAD)`** 汇兑差异分录。
+- **跨境多币种 `USD → CAD` 汇兑结算与已实现汇兑差异（`uom_conversions_dated`）**：面对美国一级配套原厂（如 原厂B USD 追偿单 `SUB-KB-9921 · $1,420.00 USD`）的跨境结算，P3 点击 **「锁定 USD→CAD 汇率并试算汇兑差异」**，系统依据 `uom_conversions_dated`（`BOC 2026-12-30` 即期汇率 `1.3850`）折算入账 `$1,966.70 CAD`，并与原预估汇率 `1.3950`（`$1,980.90 CAD`）自动比对，只追加生成 **`FX_REALIZED_VARIANCE (-$14.20 CAD)`** 汇兑差异分录。
 
 ![P3 多币种 USD 转 CAD 汇率锁定与已实现汇兑差异分录视图](./assets/138-desktop-p3-fx-usd-cad-settlement.png)
 *图 6-2g：P3 多币种汇兑结算态——基于 `uom_conversions_dated` 锁定 `BOC 2026-12-30 · 1.3850` 即期汇率，将 `$1,420.00 USD` 折算为 `$1,966.70 CAD` 并自动追加 `FX_REALIZED_VARIANCE (-$14.20 CAD)`。*
@@ -58,7 +58,7 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 - **四态质检枚举（`return_items.inspection_status`）**：
   1. `VERIFIED_DEFECTIVE`（确认原厂缺陷）：正常结案，维持已核赔的 Credit Memo。
-  2. `INSPECTION_ON_HOLD`（实验室复检挂起）：例如 `RMA-2026-4392`（Kubota 燃油导轨追偿件）需拆解复检，暂不触发扣回。
+  2. `INSPECTION_ON_HOLD`（实验室复检挂起）：例如 `RMA-2026-4392`（原厂B 燃油导轨追偿件）需拆解复检，暂不触发扣回。
   3. `NO_FAULT_FOUND`（检测无故障）：自动向 P3 账本队列推送 `DEBIT_MEMO` 扣回。
   4. `NON_OEM_PART`（发现非原厂副厂件）：例如 `RMA-2026-4310`，顶部立即亮起红色横幅提示「当前有 1 件异常旧件已自动推送财务 (P3) 生成 `DEBIT_MEMO` 扣回队列」，并支持联动追踪承运 `Shipment` 与 `ShipmentReceipt` 不可变收货单。
 - **职责分离（SoD）**：P11 严守 `NO PRICING` 隔离，仅提交物理质检结论，无权直接修改财务赔付金额。
@@ -66,12 +66,12 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P11 仓库与 RMA 质检员双向退件验真工作台](./assets/12-desktop-p11-rma-clawback.png)
 *图 6-3：P11 双向 RMA 质检工作台基线态，展示 `CUSTOMER_RETURN` / `VENDOR_RETURN` 队列、四态验真按钮与 `NON_OEM_PART` 自动推送 `DEBIT_MEMO` 扣回的实时告警。*
 
-- **实验室复检流转（`INSPECTION_ON_HOLD` 双态闭环）**：针对挂起复检的 `RMA-2026-4392`（Kubota 燃油导轨 `VENDOR_RETURN`），质检员在页面上方的「实验室复检流转工单」核对台架 `160 MPa / 30 min` 实测数据后，可执行两条确定性路径：
-  - **Happy Path（确认原厂制造缺陷 `VERIFIED_DEFECTIVE`）**：解除挂起，`return_statuses` 闭环为 `RETURN_COMPLETED`，自动放行 Kubota 代位追偿（`SUB-KB-9921`）结案，顶部扣回横幅维持 1 件异常旧件；
+- **实验室复检流转（`INSPECTION_ON_HOLD` 双态闭环）**：针对挂起复检的 `RMA-2026-4392`（原厂B 燃油导轨 `VENDOR_RETURN`），质检员在页面上方的「实验室复检流转工单」核对台架 `160 MPa / 30 min` 实测数据后，可执行两条确定性路径：
+  - **Happy Path（确认原厂制造缺陷 `VERIFIED_DEFECTIVE`）**：解除挂起，`return_statuses` 闭环为 `RETURN_COMPLETED`，自动放行 原厂B 代位追偿（`SUB-KB-9921`）结案，顶部扣回横幅维持 1 件异常旧件；
   - **Exception Path（判定无故障 `NO_FAULT_FOUND` 触发扣回）**：写入 `inspected_by_user_login_id = P11_LAB_EDM` 与 `inspected_at`（满足 DDL 非空约束）、推进 `return_items.row_version = 2`、追加不可变 `return_statuses` 审计流水（受 `trg_return_statuses_append_only` 保护），并将顶部红色扣回横幅实时递增为 **「2 件异常旧件已自动推送财务（P3）生成 `DEBIT_MEMO` 扣回队列」**。
 
 ![P11 实验室复检流转 VERIFIED_DEFECTIVE 解除挂起并放行 Kubota 追偿结案](./assets/56-desktop-p11-lab-verified-defective.png)
-*图 6-3a：P11 实验室复检 Happy Path——`RMA-2026-4392` 确认制造缺陷（`VERIFIED_DEFECTIVE`）并闭环为 `RETURN_COMPLETED`，放行 Kubota 追偿结案，不触发额外扣回。*
+*图 6-3a：P11 实验室复检 Happy Path——`RMA-2026-4392` 确认制造缺陷（`VERIFIED_DEFECTIVE`）并闭环为 `RETURN_COMPLETED`，放行 原厂B 追偿结案，不触发额外扣回。*
 
 ![P11 实验室复检流转 NO_FAULT_FOUND 并递增 DEBIT_MEMO 扣回队列](./assets/40-desktop-p11-lab-nofault-clawback.png)
 *图 6-3b：P11 实验室复检 Exception Path——`RMA-2026-4392` 从 `INSPECTION_ON_HOLD` 跃迁为 `NO_FAULT_FOUND`，写入 `P11_LAB_EDM` 与 `row_version=2`，顶部自动更新为 2 件异常旧件排队生成 `DEBIT_MEMO` 扣回单。*
@@ -81,7 +81,7 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P11 30天超期未寄回与收货破损差异触发自动追缴且严格隐藏金额](./assets/123-desktop-p11-overdue-receipt-clawback.png)
 *图 6-3c：P11 超期与收货差异 Exception Path——展示 `RMA-2026-0842` 的 `shipment_receipts` 拒收差异（`quantity_rejected=1`）流转 `OVERDUE_CLAWBACK_QUEUED` 并递增 P3 扣回队列，全程严守 `NO PRICING`。*
 
-- **双向 RMA 多段物流路由追踪（`return_headers × shipment_items × shipment_route_segments × shipment_statuses`）**：针对需跨省中转并最终回寄一级配套原厂（Co-OEM）的高值核心件（如 `SHP-2026-4392 · 1 PC · 18.4 KG`），P11 点击 **「查看多段 RMA 物流路由」** 可完整追踪三段物理承运轨迹（`Leg 1: Grande Prairie Dealer → Edmonton Hub` / `Leg 2: Edmonton Hub → Apex QA Lab` / `Leg 3: Apex QA Lab → Kubota Ontario Co-OEM`），全程仅呈现物理路由、状态、件数与运单号，严守 `NO PRICING`。
+- **双向 RMA 多段物流路由追踪（`return_headers × shipment_items × shipment_route_segments × shipment_statuses`）**：针对需跨省中转并最终回寄一级配套原厂（Co-OEM）的高值核心件（如 `SHP-2026-4392 · 1 PC · 18.4 KG`），P11 点击 **「查看多段 RMA 物流路由」** 可完整追踪三段物理承运轨迹（`Leg 1: Grande Prairie Dealer → Edmonton Hub` / `Leg 2: Edmonton Hub → Apex QA Lab` / `Leg 3: Apex QA Lab → 原厂B Ontario Co-OEM`），全程仅呈现物理路由、状态、件数与运单号，严守 `NO PRICING`。
 
 ![P11 双向 RMA 多段物流路由追踪面板且严格隐藏金额](./assets/145-desktop-p11-rma-multi-leg-shipment-route.png)
 *图 6-3d：P11 多段 RMA 物理物流追踪——展示 `shipment_route_segments` 三段承运状态与 `shipment_items` 件数/毛重校验，严守 `NO PRICING` 隔离。*
@@ -93,21 +93,21 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 
 ## 6.3 P8 一级配套原厂（Co-OEM）脱敏追偿
 
-当故障件属于外购核心总成（如 Kubota 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
+当故障件属于外购核心总成（如 原厂B 柴油发动机、斯坦福发电机头），确定性引擎在理赔核定阶段依据 `pass_through_routing_action` 自动路由生成面向一级配套原厂（P8，`/role/oem-subrogation`）的追偿包：
 
 - **脱敏边界（`NO PRICING` + `OEM_INTERNAL` 隔离）**：向 P8 导出的追偿包（含 3D 定位、小时表照片、序列号与 `VENDOR_RETURN` RMA 运单）自动剥离终端租赁客户身份、经销商商业折扣以及标注为 `OEM_INTERNAL` 的原厂内部审校批注，保障商业机密不外泄。
-- **三态追偿交互流转**：Kubota 追偿审核员可在门户内对每笔追偿单执行 **`待追偿 (AWAITING_RECOVERY)` → `核准追偿赔付 (RECOVERY_APPROVED)`** 或 **异常路径：`提出争议 · 要求寄回旧件 (DISPUTED_REQUEST_CORE)`**，触发 `VENDOR_RETURN`（如 `RMA-2026-4392`）强制回寄核心旧件至 Kubota 实验室。
+- **三态追偿交互流转**：原厂B 追偿审核员可在门户内对每笔追偿单执行 **`待追偿 (AWAITING_RECOVERY)` → `核准追偿赔付 (RECOVERY_APPROVED)`** 或 **异常路径：`提出争议 · 要求寄回旧件 (DISPUTED_REQUEST_CORE)`**，触发 `VENDOR_RETURN`（如 `RMA-2026-4392`）强制回寄核心旧件至 原厂B 实验室。
 
 ![P8 一级配套原厂脱敏追偿门户：待 Kubota 确认回款基线态（AWAITING_RECOVERY）](./assets/33-desktop-p8-kubota-subrogation.png)
-*图 6-4a：P8 一级配套原厂（Kubota）初始基线态（`待 KUBOTA 确认回款`），展示 `KB-V3800-FR09` 高压共轨燃油导轨故障明细与 `1,842.4 HRS · OCR 99.4%` 小时表证据，并自动剥离主机厂返利、经销商结算价与人工覆写额。*
+*图 6-4a：P8 一级配套原厂（原厂B）初始基线态（`待 KUBOTA 确认回款`），展示 `KB-V3800-FR09` 高压共轨燃油导轨故障明细与 `1,842.4 HRS · OCR 99.4%` 小时表证据，并自动剥离主机厂返利、经销商结算价与人工覆写额。*
 
 ![P8 一级配套原厂脱敏追偿门户：确认代位追偿赔付（Happy Path）](./assets/41-desktop-p8-kubota-approved.png)
-*图 6-4b：P8 一级配套原厂（Kubota）Happy Path——点击「确认追偿赔付」后进入 `RECOVERY_APPROVED` 绿色闭环态，自动通知主机厂财务（P3）核销应收追偿单，全程保持 `NO PRICING` 与终端客户屏蔽边界。*
+*图 6-4b：P8 一级配套原厂（原厂B）Happy Path——点击「确认追偿赔付」后进入 `RECOVERY_APPROVED` 绿色闭环态，自动通知主机厂财务（P3）核销应收追偿单，全程保持 `NO PRICING` 与终端客户屏蔽边界。*
 
 ![P8 一级配套原厂脱敏追偿门户：争议并要求寄回旧件（Exception Path · DISPUTED_REQUEST_CORE）](./assets/88-desktop-p8-kubota-disputed-core.png)
-*图 6-4c：P8 一级配套原厂（Kubota）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态（徽章切换为 `争议 · 需寄回 VENDOR_RETURN`），自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
+*图 6-4c：P8 一级配套原厂（原厂B）Exception Path——点击「争议：要求寄回旧件复检」后进入 `DISPUTED_REQUEST_CORE` 红色争议态（徽章切换为 `争议 · 需寄回 VENDOR_RETURN`），自动联动 P11 生成发往 `FAC-COEM-KB-ON` 的 `VENDOR_RETURN`（`RMA-2026-4392`）。*
 
-- **反报价部分追偿折让分摊（`PARTIAL_RECOVERY` · 70%/30% Split）**：当 Kubota 提出折让分摊结案（如索赔原额 `$1,420.00 CAD` → Kubota 认赔 70% `$994.00 CAD`、主机厂吸收 30% `$426.00 CAD` 并豁免旧件回寄）时，点击 **「Kubota 70% 折让分摊」** 可实时预览 `communication_events` 双边协商记录（`COMM-2026-0918` / `COMM-2026-0919`）与 `settlement_documents` 双分录拆分（`SUBROGATION_RECOVERY_CREDIT +$994.00 CAD` + `MANUFACTURER_ABSORBED_VARIANCE $426.00 CAD`）。
+- **反报价部分追偿折让分摊（`PARTIAL_RECOVERY` · 70%/30% Split）**：当 原厂B 提出折让分摊结案（如索赔原额 `$1,420.00 CAD` → 原厂B 认赔 70% `$994.00 CAD`、主机厂吸收 30% `$426.00 CAD` 并豁免旧件回寄）时，点击 **「原厂B 70% 折让分摊」** 可实时预览 `communication_events` 双边协商记录（`COMM-2026-0918` / `COMM-2026-0919`）与 `settlement_documents` 双分录拆分（`SUBROGATION_RECOVERY_CREDIT +$994.00 CAD` + `MANUFACTURER_ABSORBED_VARIANCE $426.00 CAD`）。
 
 ![P8 一级配套原厂 Kubota 70%/30% 折让分摊与协商拆分预览](./assets/120-desktop-p8-kubota-partial-recovery.png)
 *图 6-4c2：P8 部分追偿折让分摊态（`PARTIAL_RECOVERY`）——完整呈现 70% 追偿贷记、30% 厂商吸收差异、`communication_events` 协商轨迹与双边 `settlement_documents` 拆分明细。*
@@ -117,12 +117,12 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 ![P8 一级配套原厂发起 50%/50% 反报价协商与脱敏边界说明](./assets/161-desktop-p8-counter-offer-negotiation.png)
 *图 6-4c3：P8 双边反报价协商 Exception Path——展示 `COUNTER_OFFER_50_50_PROPOSED (PENDING_HOST_OEM)` 只追加协商记录（`COMM-2026-0920`）与 `PRICING REDACTED · SUBROGATION_SPLIT_BASIS_ONLY` 脱敏边界声明。*
 
-- **脱敏证据 ZIP 一键导出（Phase-1 邮件/离线协同模式）**：在未开通直连 EDI 的早期协同阶段，Kubota 追偿审核员在 `AWAITING_RECOVERY` 状态下点击右上角 **「导出脱敏证据 ZIP」**，按钮即时切换为绿色 **`已导出证据 ZIP`**，导出包内仅包含 `KB-V3800-FR09` 配件明细、故障码 `SPN-157 FMI-18` 与 `1,842.4 HRS` 小时表 OCR 证据，严格剔除主机厂返利、经销商结算价与人工覆写额。
+- **脱敏证据 ZIP 一键导出（Phase-1 邮件/离线协同模式）**：在未开通直连 EDI 的早期协同阶段，原厂B 追偿审核员在 `AWAITING_RECOVERY` 状态下点击右上角 **「导出脱敏证据 ZIP」**，按钮即时切换为绿色 **`已导出证据 ZIP`**，导出包内仅包含 `KB-V3800-FR09` 配件明细、故障码 `SPN-157 FMI-18` 与 `1,842.4 HRS` 小时表 OCR 证据，严格剔除主机厂返利、经销商结算价与人工覆写额。
 
 ![P8 一级配套原厂脱敏证据 ZIP 一键导出态](./assets/85-desktop-p8-kubota-export-sanitized-zip.png)
 *图 6-4d：P8 脱敏证据 ZIP 导出态——点击导出后按钮切换为绿色 `已导出证据 ZIP`，在 `AWAITING_RECOVERY` 状态下完成离线脱敏取证包下载，全程坚守 `NO PRICING` 与 `OEM_INTERNAL` 隔离边界。*
 
-- **僵局绑定仲裁升级与多理赔终局追偿结算（`ARB-2026-0419 · ARBITRATION_FINAL_LOCKED`）**：当双边 70/30 折让与 50/50 反报价协商陷入僵局时，P8 可将 3 笔关联 Kubota 启动马达理赔（追偿分摊基准合计 `$3,840.00 CAD`）一键升级至绑定仲裁（`IN_ARBITRATION`），并在仲裁员下达终局比例（`60% Co-OEM $2,304.00 CAD / 40% OEM $1,536.00 CAD`）后锁定不可变只追加 `settlement_documents` 结算批次（`SUB-ARB-2026-0419-A/B · ARBITRATION_FINAL_LOCKED`），全程严守 **`Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only`** 脱敏红线。
+- **僵局绑定仲裁升级与多理赔终局追偿结算（`ARB-2026-0419 · ARBITRATION_FINAL_LOCKED`）**：当双边 70/30 折让与 50/50 反报价协商陷入僵局时，P8 可将 3 笔关联 原厂B 启动马达理赔（追偿分摊基准合计 `$3,840.00 CAD`）一键升级至绑定仲裁（`IN_ARBITRATION`），并在仲裁员下达终局比例（`60% Co-OEM $2,304.00 CAD / 40% OEM $1,536.00 CAD`）后锁定不可变只追加 `settlement_documents` 结算批次（`SUB-ARB-2026-0419-A/B · ARBITRATION_FINAL_LOCKED`），全程严守 **`Dealer Wholesale & Retail Pricing Redacted — Subrogation Split Basis Only`** 脱敏红线。
 
 ![P8 一级配套原厂僵局绑定仲裁升级与多理赔终局追偿结算锁定视图](./assets/175-desktop-p8-binding-arbitration-locked.png)
 *图 6-4e：P8 终局仲裁与批量追偿结算态——完成 `ARB-2026-0419` 60/40 绑定裁决并锁定 3 笔关联理赔的只追加 `settlement_documents` 批次（`ARBITRATION_FINAL_LOCKED`），严守经销商底价脱敏边界。*
@@ -132,7 +132,7 @@ FieldTwin 基于 Apache OFBiz 的 `ReturnHeader`（区分 `CUSTOMER_RETURN` 经�
 P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_id` 内，与 SaaS 平台运维（OPS）完全物理隔离：
 
 1. **安全底盘健康度总览**：集中核验 `81 / 81` 租户表启用读写分离 `FORCE RLS`（324 条离散策略，`0 FOR ALL`）、12 个数据库守卫触发器、12 张 `row_version` 乐观锁表及零 LLM 确定性引擎回归状态（`28 TESTS`）。
-2. **连接器健康探活（Happy Path）**：点击右上角 **「探活连接器」** 后，按钮即时刷新为 **`已探活 · 142ms`**，实时呈现 `NetSuite ERP (AR / Credit Memo) 在线 · 延迟 180ms`、`Azure Entra SSO (SAML 2.0) 已连接`，以及 Phase-2 规划中的 `Kubota Subrogation EDI（暂用 ZIP 导出）` 与 `Generator Telematics IoT（暂走 OCR）` 状态。
+2. **连接器健康探活（Happy Path）**：点击右上角 **「探活连接器」** 后，按钮即时刷新为 **`已探活 · 142ms`**，实时呈现 `NetSuite ERP (AR / Credit Memo) 在线 · 延迟 180ms`、`Azure Entra SSO (SAML 2.0) 已连接`，以及 Phase-2 规划中的 `原厂B Subrogation EDI（暂用 ZIP 导出）` 与 `Generator Telematics IoT（暂走 OCR）` 状态。
 3. **外协账号即时熔断（Exception Path）**：若某名外部承包商技师（如 `user_login_id=sub_tech_09`）离场或出现异常访问，P9 点击 **「模拟熔断外协账号」** 即可将 `user_logins.enabled` 置为 `N`，该账号的所有离线同步与 API 请求将在 PostgreSQL RLS 层立即返回 `403` 拒绝访问（见第 01 章图 1-3）。
 
 ![P9 租户系统管理员单租户 FORCE RLS 健康基线与连接器探活（142ms）](./assets/83-desktop-p9-it-admin-connectors-healthy.png)
@@ -148,12 +148,12 @@ P9 租户系统管理员（`/role/it-admin`）被严格限定在单一 `tenant_i
 ![P9 Phase-2 IoT CAN-Bus 遥测小时表与人工低读数倒拨拦截告警](./assets/131-desktop-p9-iot-canbus-rollback-alert.png)
 *图 6-4f：P9 Phase-2 IoT 遥测防舞弊校验——权威 CAN-Bus `1,842.4 HRS` 自动拦截人工低报 `1,210.0 HRS` 并返回 `METER_ROLLBACK_BLOCKED`，全程严守 `NO PRICING`。*
 
-6. **租户组织、仓网与最小权限映射拓扑（`party_relationships × facility_assocs × facility_locations × user_logins × work_effort_party_assignments`）**：P9 点击 **「查看租户仓网拓扑」** 可在单一 `tenant_id` 内直观核查「`Apex Power OEM → PowerHaus HQ → Red Deer 中心库 (BIN-A3) → 服务车 TRK-04`」组织与多级仓网隶属关系，以及 `ACTIVE USER_LOGINS` 与外协技师 `sub_tech_09` 的单机派工授权边界（`PRTYASGN_ACCEPTED`），严守 `NO PRICING`。
+6. **租户组织、仓网与最小权限映射拓扑（`party_relationships × facility_assocs × facility_locations × user_logins × work_effort_party_assignments`）**：P9 点击 **「查看租户仓网拓扑」** 可在单一 `tenant_id` 内直观核查「`示范总代B OEM → 经销商A HQ → Red Deer 中心库 (BIN-A3) → 服务车 TRK-04`」组织与多级仓网隶属关系，以及 `ACTIVE USER_LOGINS` 与外协技师 `sub_tech_09` 的单机派工授权边界（`PRTYASGN_ACCEPTED`），严守 `NO PRICING`。
 
 ![P9 单租户组织仓网拓扑与外协最小权限映射视图](./assets/146-desktop-p9-org-facility-topology.png)
 *图 6-4g：P9 租户组织与仓网拓扑治理——集中核查 `party_relationships`、`facility_assocs`、`facility_locations`、`user_logins` 与 `work_effort_party_assignments` 映射，全程零金额泄露。*
 
-7. **仓库通讯路由与场站值守干系人目录（`contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties`）**：P9 点击 **「查看仓库通讯与值守目录」** 可在单一租户内维护所有关键场站（Red Deer 中心库 `FAC-AB-REDDEER-14`、Edmonton OEM 质检仓 `FAC-OEM-RMA-EDM`、Kubota Ontario 一级配套返修中心 `FAC-COEM-KB-ON`）的物理收发货地址、紧急调度电话、RMA 回执邮箱及场站负责人绑定关系，支撑多段 RMA 物流与工单派发精准触达，全程严守 `NO PRICING`。
+7. **仓库通讯路由与场站值守干系人目录（`contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties`）**：P9 点击 **「查看仓库通讯与值守目录」** 可在单一租户内维护所有关键场站（Red Deer 中心库 `FAC-AB-REDDEER-14`、Edmonton OEM 质检仓 `FAC-OEM-RMA-EDM`、原厂B Ontario 一级配套返修中心 `FAC-COEM-KB-ON`）的物理收发货地址、紧急调度电话、RMA 回执邮箱及场站负责人绑定关系，支撑多段 RMA 物流与工单派发精准触达，全程严守 `NO PRICING`。
 
 ![P9 仓库通讯地址与场站值守干系人路由目录视图（NO PRICING）](./assets/156-desktop-p9-facility-contacts-routing.png)
 *图 6-4h：P9 通讯路由与值守目录——集中展示 `contact_mechs × party_contact_mechs × facility_contact_mechs × facility_parties` 绑定关系，全程严格执行 `NO PRICING`。*

@@ -9,14 +9,14 @@
 
 1. **`DRAFT`（AI 代做草案）**：由 AGT 系统主体或外部 MCP Agent 解析合同 PDF 生成结构化规则 JSON（Schema `v1.1.0`），每条变更必须附带 `clause_provenance_json`（PDF 页码、条款编号、原文逐字引文与 OCR 置信度）。此阶段禁止参与任何返利或理赔计算。
 2. **`PROVENANCE_VERIFIED`（条款溯源已核验）**：P2 渠道经理在「渠道配额预警」工作台点击 **「1. 核验条款溯源」**，人工比对 PDF 原文与编译后的 JSON 阈值，系统写入 `reviewed_by_user_login_id` 审计印记。
-3. **`ACTIVE`（人工签批生效）与 `SUPERSEDED` 只读历史快照归档**：溯源核验通过后，点击 **「2. 人工签批激活 (ACTIVE)」**，协议正式切换为 `v2.2 (ACTIVE)` 生效切片（`row_version = 4`），PowerHaus 看板生效版本实时刷新为 `AGR-CA-2026-PH01 v2.2 (ACTIVE)`；同时前序版本 `v2.1` 自动归档为 **`SUPERSEDED` 只读历史快照卡片**（`row_version = 3 (LOCKED)`，受 PostgreSQL `EXCLUDE USING gist` 排他约束保证同一协议时间窗 `2026-01-01 → 2026-12-28` 与 `2026-12-29 → 2027-12-31` 零重叠），确保 2026-12-28 前产生的历史工单（含 `#WC-2026-0891`）永久锁定 `v2.1` 切片而不受新版本回溯篡改。
+3. **`ACTIVE`（人工签批生效）与 `SUPERSEDED` 只读历史快照归档**：溯源核验通过后，点击 **「2. 人工签批激活 (ACTIVE)」**，协议正式切换为 `v2.2 (ACTIVE)` 生效切片（`row_version = 4`），经销商A 看板生效版本实时刷新为 `AGR-CA-2026-PH01 v2.2 (ACTIVE)`；同时前序版本 `v2.1` 自动归档为 **`SUPERSEDED` 只读历史快照卡片**（`row_version = 3 (LOCKED)`，受 PostgreSQL `EXCLUDE USING gist` 排他约束保证同一协议时间窗 `2026-01-01 → 2026-12-28` 与 `2026-12-29 → 2027-12-31` 零重叠），确保 2026-12-28 前产生的历史工单（含 `#WC-2026-0891`）永久锁定 `v2.1` 切片而不受新版本回溯篡改。
 
 ![P2 激活 v2.2 ACTIVE 后的 v2.1 SUPERSEDED 只读历史快照](./assets/39-desktop-p2-active-snapshot-readonly.png)
-*图 2-1a：P2 完成条款溯源核验并人工签批激活 `AGR-CA-2026-PH01 v2.2` 后，系统自动冻结展示 `v2.1 SUPERSEDED · 只读历史快照`（标注 `EXCLUDE USING gist`、`row_version=3 (LOCKED)` 与新旧极寒覆写上限差异），并将看板中 PowerHaus 当前生效版本切换为 `v2.2 (ACTIVE)`。*
+*图 2-1a：P2 完成条款溯源核验并人工签批激活 `AGR-CA-2026-PH01 v2.2` 后，系统自动冻结展示 `v2.1 SUPERSEDED · 只读历史快照`（标注 `EXCLUDE USING gist`、`row_version=3 (LOCKED)` 与新旧极寒覆写上限差异），并将看板中 经销商A 当前生效版本切换为 `v2.2 (ACTIVE)`。*
 
 ### 异常路径：AI 尝试绕过人工直接激活协议与独家区域 GiST 冲突拦截
 - **AI 越权直激拦截**：若内置或外部 Agent 调用 `fieldtwin_prepare_agreement_draft_diff` 时传入 `requested_status: "ACTIVE"`，确定性引擎直接抛出 `FORBIDDEN_DIRECT_ACTIVATION`，拒绝落库并记录审计日志（见第 01 章图 1-2）。
-- **独家区域 / 有效期重叠硬拦截（`EXCLUDE USING gist`）**：当 P2 试图在同一省份/大区（如 `CA-AB`）与重叠有效期（`2026-07-01 ~ 2026-12-31`）为竞品经销商（如 *NorthStar Oilfield Rentals*）签批生效另一份 `EXCLUSIVE` 协议时，PostgreSQL `agreements × agreement_geographical_appls` 排他约束直接返回 `SQLSTATE 23P01` 硬拦截，保护现有 PowerHaus 独家区域权益。
+- **独家区域 / 有效期重叠硬拦截（`EXCLUDE USING gist`）**：当 P2 试图在同一省份/大区（如 `CA-AB`）与重叠有效期（`2026-07-01 ~ 2026-12-31`）为竞品经销商（如 *经销商B Oilfield Rentals*）签批生效另一份 `EXCLUSIVE` 协议时，PostgreSQL `agreements × agreement_geographical_appls` 排他约束直接返回 `SQLSTATE 23P01` 硬拦截，保护现有 经销商A 独家区域权益。
 
 ![P2 独家区域与有效期重叠触发 PostgreSQL EXCLUDE USING gist 硬拦截](./assets/109-desktop-p2-gist-territory-conflict.png)
 *图 2-1b：P2 独家区域冲突 Exception Path——触发 `EXCLUDE USING gist (SQLSTATE 23P01)` 拦截竞品在 `CA-AB` 重叠有效期内的独家协议激活。*
@@ -40,8 +40,8 @@
 
 P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的独家代理商数据（受 PostgreSQL `FORCE RLS` 区域隔离保护）：
 
-- **健康超额**：如 *Northern Ridge Fleet Services*（YTD 净采购额 `$1,910,000 CAD` / 年度配额 `$1,600,000 CAD`，进度 `119.4%`），已锁死第 3 档返利。
-- **临近返利悬崖**：如 *PowerHaus Equipment Rentals*（YTD 净额 `$1,420,000 CAD`，距第 3 档 `$1,500,000 CAD` 悬崖仅差 `$80,000 CAD`），系统高亮橙色提醒，支持一键跳转至「返利推演器」开展 Q4 催单。
+- **健康超额**：如 *经销商C Fleet Services*（YTD 净采购额 `$1,910,000 CAD` / 年度配额 `$1,600,000 CAD`，进度 `119.4%`），已锁死第 3 档返利。
+- **临近返利悬崖**：如 *经销商A Equipment Rentals*（YTD 净额 `$1,420,000 CAD`，距第 3 档 `$1,500,000 CAD` 悬崖仅差 `$80,000 CAD`），系统高亮橙色提醒，支持一键跳转至「返利推演器」开展 Q4 催单。
 - **低于配额节奏（异常路径）**：如 *PrairieLine Field Power*（YTD 净额 `$640,000 CAD` / 年度配额 `$1,200,000 CAD`，仅 `53.3%`），触发独家经销权违约风险。P2 可在看板中点击 **「发起 30 天宽限期」**，系统自动签发 `已发 30 天宽限函`（对应 DDL `agreements.cure_period` 规则），并在宽限期决策面板中提供两条确定性处置路径：
   - **`Buy-up` 差额保底（维持 `EXCLUSIVE`）**：经销商在 30 天内补单或支付差额保底，保留区域独家代理权；
   - **逾期未履约降级（`REVOKE_EXCLUSIVITY → NON_EXCLUSIVE` + `FORFEIT_ANNUAL_REBATE`）**：依据协议 `non_compliance_actions` 条款，自动将协议 `exclusivity_type` 降级为 `NON_EXCLUSIVE` 并取消年度追溯返利资格，同时遵循职责分离（SoD）提示法务/商务独立复核。
@@ -58,10 +58,10 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 ![P2 宽限期逾期未履约降级：REVOKE_EXCLUSIVITY 降级为 NON_EXCLUSIVE 并取消年度返利](./assets/65-desktop-p2-cure-period-revoked.png)
 *图 2-1c：P2 宽限期逾期处置 Exception Path——点击「逾期未履约降级」后，系统明确展示 `NON_EXCLUSIVE` 降级横幅与 `REVOKE_EXCLUSIVITY` / `FORFEIT_ANNUAL_REBATE` 合同影响摘要。*
 
-- **经销商协议终止与孤儿在管设备池无中断交接（`agreements.status = TERMINATED` → `party_fixed_asset_assignments` Exception Path）**：当某区域经销商因严重违约或退出市场而终止经销协议（如 *Apex Oilfield Equipment Ltd.*，`AGR-CA-2026-APEX-01`）时，P2 点击 **「模拟经销商解约与孤儿设备交接」**，系统自动识别其名下 **14 台在保在管设备（`fixed_assets`）** 与 **3 笔未结理赔 / 1 笔未结 RMA**，支持一键指定继任托管方（区域继任经销商 **Northern Ridge Fleet Services** 或 **OEM Direct Warranty Desk** 原厂直管兜底），以 Append-Only 方式批量追加 `party_fixed_asset_assignments` 归属记录并无缝转交未结单据，确保终端油田用户的 24 月 / 2,000h 质保时钟 **零中断（`0 warranty blackout`）**。
+- **经销商协议终止与孤儿在管设备池无中断交接（`agreements.status = TERMINATED` → `party_fixed_asset_assignments` Exception Path）**：当某区域经销商因严重违约或退出市场而终止经销协议（如 *Apex Oilfield Equipment Ltd.*，`AGR-CA-2026-APEX-01`）时，P2 点击 **「模拟经销商解约与孤儿设备交接」**，系统自动识别其名下 **14 台在保在管设备（`fixed_assets`）** 与 **3 笔未结理赔 / 1 笔未结 RMA**，支持一键指定继任托管方（区域继任经销商 **经销商C Fleet Services** 或 **OEM Direct Warranty Desk** 原厂直管兜底），以 Append-Only 方式批量追加 `party_fixed_asset_assignments` 归属记录并无缝转交未结单据，确保终端油田用户的 24 月 / 2,000h 质保时钟 **零中断（`0 warranty blackout`）**。
 
 ![P2 经销商协议终止与 14 台孤儿在管设备池无中断交接至继任托管方](./assets/158-desktop-p2-dealer-termination-orphan-handoff.png)
-*图 2-1f：P2 经销商解约与孤儿在管设备池交接 Exception Path——协议终止（`DEALER_TERMINATED`）后选择 `Northern Ridge Fleet Services` 托管，14 台在保设备与 3 笔理赔 / 1 笔 RMA 无缝转交，终端用户质保零中断且只追加审计留痕。*
+*图 2-1f：P2 经销商解约与孤儿在管设备池交接 Exception Path——协议终止（`DEALER_TERMINATED`）后选择 `经销商C Fleet Services` 托管，14 台在保设备与 3 笔理赔 / 1 笔 RMA 无缝转交，终端用户质保零中断且只追加审计留痕。*
 
 - **区域不可抗力与极寒野火批量豁免声明（`FM-2026-AB-COLD` · `FORCE_MAJEURE_ACTIVE` Exception Path）**：北美油田突发野火疏散或 `-45°C` 极端冻灾道路管制时，P2 点击 **「声明区域不可抗力豁免」** 即可对 `CA-AB` 全区授权经销商一键启用确定性批量宽限——将索赔提交窗口（`claim_submission_window_days`）与旧件 RMA 退回窗口同步由 `30d` 展期至 `60d`，并暂停 30 天宽限期违约罚则（`cure_period_penalty: PAUSED`），同时以 Append-Only 方式写入 `agreement_terms` 审计覆写记录。
 
@@ -91,13 +91,13 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 *图 2-4：Exception Path 演示——同时触发 `-$450,000 CAD` 退货冲销降档（顶部红色 `DEBIT_MEMO CLAWBACK` 警示）与线性均摊 25% 模式下的 Q2 误报标红对比。*
 
 3. **大客户直采例外条款（House Account Carve-out）折算演练**：
-   - 北美跨国油气巨头（如 Suncor）常绕过区域经销商直接向原厂采购设备。在推演台开启 **「大客户直采折算演练（`$400,000 CAD`）」** 开关后，确定性引擎同步执行三条硬口径：
-     - **配额折算（`50%`）**：按 `house_account_attainment_credit_pct = 50%` 折算 `+$200,000 CAD` 计入 PowerHaus 年度独家配额（达成率由 `78.9%` 跃升至 `90.0%`）；
+   - 北美跨国油气巨头（如 终端大客户X）常绕过区域经销商直接向原厂采购设备。在推演台开启 **「大客户直采折算演练（`$400,000 CAD`）」** 开关后，确定性引擎同步执行三条硬口径：
+     - **配额折算（`50%`）**：按 `house_account_attainment_credit_pct = 50%` 折算 `+$200,000 CAD` 计入 经销商A 年度独家配额（达成率由 `78.9%` 跃升至 `90.0%`）；
      - **排除返利基数（`EXCLUDED`）**：依据 `exclude_house_accounts_from_rebate = true`，直采订单严格不计入经销商阶梯返利基数（返利基数维持 `$1,420,000 CAD`、档位保持第 2 档 `4.0%`，防止误触发返利跳档）；
      - **区域售后支持分佣（`3.0%`）**：按 `house_account_commission_pct = 3.0%` 自动计提 `$12,000 CAD` 区域服务分佣（对应财务 `settlement_documents` 的 `HOUSE_ACCOUNT_COMMISSION` 凭证类型）。
 
 ![阶梯返利与配额推演器：大客户直采 Carve-out 50% 配额折算、排除返利基数与 3.0% 服务分佣](./assets/64-desktop-rebate-house-account-carveout.png)
-*图 2-5：House Account Carve-out 演练——开启 Suncor `$400,000 CAD` 直采开关后，年度配额折算 `+$200,000`（`78.9% → 90.0%`），返利基数严格排除保持第 2 档，并自动计提 `3.0%`（`$12,000 CAD`）区域服务分佣。*
+*图 2-5：House Account Carve-out 演练——开启 终端大客户X `$400,000 CAD` 直采开关后，年度配额折算 `+$200,000`（`78.9% → 90.0%`），返利基数严格排除保持第 2 档，并自动计提 `3.0%`（`$12,000 CAD`）区域服务分佣。*
 
 4. **超额累进（`INCREMENTAL`）算法对比与「达额缺台」双条件门控（`min_units` Gate）**：
    - 在顶部模式切换栏点击 **「超额累进 (`INCREMENTAL`)」**，推演台实时切换为分段超额累进算法（第 1 档 `$750K × 2.0%` + 第 2 档超额部分 `× 4.0%`），并与 `CLIFF_RETROACTIVE` 同步展示精确差额（`较超额累进多得返利：$15,000.00 CAD`）。
@@ -113,7 +113,7 @@ P2 渠道销售总监仅能看到其管辖大区（例如 `AB / BC / SK`）的�
 ![返利治理卡片与实时可执行规则 Schema v1.1.0 JSON 审计面板](./assets/84-desktop-rebate-rule-json-audit.png)
 *图 2-7：点击「可执行规则 JSON」展开的实时审计视图——上方呈现独家代理治理条款与 `AgreementProductAppl`（`G100-T4F` / `BF-4LTHB7P` / `DEMO_UNIT`）SKU 净价与返利资格，下方实时输出带 `source_document_sha256` 指纹的 Schema `v1.1.0` 可执行规则 JSON。*
 
-- **跨角色组织隔离视角（P7 经销商老板 / P12 财务 / P3 原厂财务访问 `/rebates`）**：当经销商老板（P7）或财务主管（P12）进入 `/rebates` 进行补单与退货推演时，页面顶部自动弹出琥珀色 **`DEALER RLS · READ-ONLY`** 隔离横幅，明确限定仅可见本组织（PowerHaus）签约条款与自有采购台账，允许自由试算但严禁修改协议规则或签发贷项单。
+- **跨角色组织隔离视角（P7 经销商老板 / P12 财务 / P3 原厂财务访问 `/rebates`）**：当经销商老板（P7）或财务主管（P12）进入 `/rebates` 进行补单与退货推演时，页面顶部自动弹出琥珀色 **`DEALER RLS · READ-ONLY`** 隔离横幅，明确限定仅可见本组织（经销商A）签约条款与自有采购台账，允许自由试算但严禁修改协议规则或签发贷项单。
 
 ![P7 经销商老板在 /rebates 页面的本组织 RLS 只读沙盒视角](./assets/94-desktop-p7-rebates-dealer-sandbox.png)
 *图 2-6a：经销商老板（P7）访问 `/rebates` 时的 `DEALER RLS · READ-ONLY` 本组织只读沙盒视图，与原厂渠道总监（P2）全局管理视图形成清晰的租户组织边界。*

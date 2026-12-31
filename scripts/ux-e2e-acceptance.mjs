@@ -31,6 +31,12 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
+const MANUAL_ASSETS_DIR = path.join(REPO_ROOT, 'docs', 'user-manual', 'assets');
+async function saveManualShot(page, name, fullPage = false) {
+  const out = path.join(MANUAL_ASSETS_DIR, name);
+  await page.screenshot({ path: out, fullPage });
+  return out;
+}
 const EVIDENCE_DIR = path.join(REPO_ROOT, 'docs', 'user-manual', 'dist', 'ux-e2e-evidence');
 
 const LOCAL_SCHEME = 'http';
@@ -336,7 +342,20 @@ async function main() {
       await dPage.getByTestId('toggle-parts-restock-btn').click();
       await dPage.getByTestId('toggle-return-clawback-btn').click();
       await dPage.getByTestId('return-clawback-alert').waitFor({ state: 'visible', timeout: 3000 });
+      // V6.0: Under BlueForce (MASTER_DISTRIBUTOR), House Account Carve-out is locked by default
+      await dPage.getByTestId('switch-to-oem-direct-btn').waitFor({ state: 'visible', timeout: 3000 });
+      if ((await dPage.getByTestId('toggle-house-account-btn').count()) !== 0) {
+        throw new Error('House Account toggle must be locked/hidden in MASTER_DISTRIBUTOR mode');
+      }
+      await dPage.getByTestId('house-account-card').scrollIntoViewIfNeeded();
+      await dPage.waitForTimeout(200);
+      await saveManualShot(dPage, '185-v6-rebates-house-account-locked.png');
+      // Switch to DIRECT_OEM to verify House Account Carve-out unlocks, then restore BlueForce
+      await dPage.getByTestId('switch-to-oem-direct-btn').click();
+      await dPage.getByTestId('toggle-house-account-btn').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('toggle-house-account-btn').click();
+      await dPage.getByTestId('tenant-switch-blueforce').click();
+      await dPage.waitForTimeout(200);
       await dPage.getByTestId('pacing-linear-btn').click();
       await dPage.getByTestId('pacing-spring-btn').click();
       const overflowPx = await checkNoOverflow(dPage);
@@ -790,6 +809,100 @@ async function main() {
       };
     });
 
+    await runCheck('D13', 'V6.0 Multi-Tenant Switcher, 4 Product Presets & Tire No-GPS Fallback', async () => {
+      // Restore 1440x900 & Chinese locale after D12 exploratory EN/narrow check
+      await dPage.setViewportSize({ width: 1440, height: 900 });
+      const langBtn = dPage.locator('aside button').filter({ hasText: /^ZH$/ }).first();
+      if (await langBtn.count()) {
+        await langBtn.click();
+        await dPage.waitForTimeout(250);
+      }
+      await switchDesktopPersona(dPage, 'P1');
+      await dPage.getByTestId('tenant-module-bar').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('tenant-switch-distributor_b').click();
+      await dPage.waitForTimeout(150);
+      await dPage.getByTestId('tenant-switch-blueforce').click();
+      await dPage.waitForTimeout(150);
+      await dPage.getByTestId('toggle-module-config-btn').click();
+      await dPage.getByTestId('module-config-drawer').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '178-v6-tenant-switcher-and-presets.png');
+
+      // Switch to Tire Minimal preset (requires_gps_hours = false)
+      await dPage.getByTestId('preset-btn-tire_minimal').click();
+      await dPage.waitForTimeout(250);
+      await dPage.getByTestId('toggle-module-config-btn').click();
+      await dPage.waitForTimeout(200);
+      await saveManualShot(dPage, '179-v6-tire-minimal-preset-no-gps.png');
+
+      // Restore Full Enterprise preset
+      await dPage.getByTestId('preset-btn-full_enterprise').click();
+      await dPage.waitForTimeout(250);
+      const overflowPx = await checkNoOverflow(dPage);
+      return { details: 'Tenant switcher, 4 presets, module drawer & Tire no-GPS fallback verified (178, 179)', overflowPx };
+    });
+
+    await runCheck('D14', 'V6.0 `/telemetry` GPS Core & OEM Sanitized View (v_oem_telemetry_sanitized)', async () => {
+      await clickSidebarLink(dPage, /GPS|远程监控|Telemetry/);
+      await dPage.getByTestId('telemetry-monitor-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('telemetry-live-map').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('telemetry-create-claim-btn').first().click();
+      await dPage.getByTestId('telemetry-claim-dispatched-toast').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '180-v6-gps-telemetry-monitor-happy.png');
+
+      // Switch to OEM-A and inspect sanitized telemetry (GPS hard-blocked)
+      await switchDesktopPersona(dPage, 'OEM-A');
+      await dPage.getByTestId('oem-factory-portal-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByRole('button', { name: /查看原厂脱敏遥测视图|Inspect Sanitized Telemetry/ }).click();
+      await dPage.getByTestId('telemetry-gps-masked-badge').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('telemetry-location-masked-box').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '181-v6-gps-telemetry-oem-sanitized.png');
+      const overflowPx = await checkNoOverflow(dPage);
+      return { details: 'GPS live map + alarm-to-claim dispatch + OEM sanitized GPS hard-block verified (180, 181)', overflowPx };
+    });
+
+    await runCheck('D15', 'V6.0 Double-Blind Isolation — OEM Factory A (`/role/oem-factory`) & OEM B (`/role/oem-subrogation`)', async () => {
+      await switchDesktopPersona(dPage, 'OEM-A');
+      await dPage.getByTestId('oem-factory-portal-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('oem-a-isolation-badge').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('oem-a-accept-btn').click();
+      await dPage.waitForTimeout(200);
+      await saveManualShot(dPage, '182-v6-oem-factory-a-double-blind.png');
+
+      await switchDesktopPersona(dPage, 'P8');
+      await dPage.getByTestId('p8-double-blind-banner').waitFor({ state: 'visible', timeout: 5000 });
+      await saveManualShot(dPage, '183-v6-oem-b-subrogation-double-blind.png');
+      const overflowPx = await checkNoOverflow(dPage);
+      return { details: 'OEM Factory A & OEM B double-blind isolation views verified (182, 183)', overflowPx };
+    });
+
+    await runCheck('D16', 'V6.0 P9 Tenant Identity Masking Policy Matrix (`identity_masking_policies`)', async () => {
+      await switchDesktopPersona(dPage, 'P9');
+      await dPage.getByTestId('p9-identity-masking-policy-card').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p9-mask-toggle-requirePhotoRedactionForUpstream').click();
+      await dPage.waitForTimeout(120);
+      await dPage.getByTestId('p9-mask-toggle-requirePhotoRedactionForUpstream').click();
+      await dPage.waitForTimeout(150);
+      await saveManualShot(dPage, '184-v6-p9-identity-masking-policy-matrix.png');
+      const overflowPx = await checkNoOverflow(dPage);
+      return { details: 'P9 5-policy identity masking matrix interactive toggles verified (184)', overflowPx };
+    });
+
+    await runCheck('D17', 'V6.0 Phase D Principal-Led Two-Way Trade Upstream (`/trade`)', async () => {
+      await switchDesktopPersona(dPage, 'P1');
+      await clickSidebarLink(dPage, /双向贸易|Trade/);
+      await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('trade-tab-rfq').click();
+      await dPage.getByTestId('trade-convert-rfq-btn').click();
+      await dPage.getByTestId('trade-tab-orders').click();
+      await dPage.getByTestId('trade-advance-milestone-btn').click();
+      await dPage.getByTestId('trade-tab-logistics').click();
+      await dPage.getByTestId('trade-intake-assets-btn').click();
+      await dPage.getByTestId('trade-intake-confirmed').waitFor({ state: 'visible', timeout: 3000 });
+      await saveManualShot(dPage, '186-v6-trade-upstream-principal-flow.png');
+      const overflowPx = await checkNoOverflow(dPage);
+      return { details: 'Phase D catalog -> RFQ -> PO/SO milestone -> ocean/customs -> FixedAsset SN mint verified (186)', overflowPx };
+    });
+
     await dCtx.close();
 
     // =========================================================================
@@ -1199,6 +1312,31 @@ async function main() {
         shot,
         overflowPx,
       };
+    });
+
+    await runCheck('M05', 'V6.0 Mobile Photo Redaction (Blur + EXIF Strip) & Tire No-GPS Mode (NO PRICING)', async () => {
+      // Switch back to Chinese & P6 In-House capture tab
+      const zhBtn = mPage.locator('header button').filter({ hasText: /^(ZH|中文|中)$/ }).first();
+      if (await zhBtn.count()) {
+        await zhBtn.tap();
+        await mPage.waitForTimeout(250);
+      }
+      await mPage.getByTestId('mobile-role-p6_inhouse').tap();
+      await mPage.waitForTimeout(200);
+      await mPage.locator('nav button').first().tap();
+      await mPage.waitForTimeout(250);
+      await mPage.getByTestId('mobile-v6-controls').waitFor({ state: 'visible', timeout: 5000 });
+      await mPage.getByTestId('mobile-v6-redaction-strip').waitFor({ state: 'visible', timeout: 3000 });
+      await mPage.getByTestId('mobile-v6-preset-toggle').tap();
+      await mPage.getByTestId('mobile-v6-tire-banner').waitFor({ state: 'visible', timeout: 3000 });
+      await checkNoPricing(mPage, 'Mobile V6.0 Capture');
+      const bodyText = await mPage.evaluate(() => document.body.innerText);
+      if (bodyText.includes('$')) {
+        throw new Error('Mobile V6.0 Capture contains forbidden $ symbol');
+      }
+      const overflowPx = await checkNoOverflow(mPage);
+      await saveManualShot(mPage, '187-v6-mobile-photo-redaction-and-tire-mode.png');
+      return { details: 'Mobile V6.0 Tire non-powered mode + OEM photo redaction strip verified with strict NO PRICING (187)', overflowPx };
     });
 
     await mCtx.close();

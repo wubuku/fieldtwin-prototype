@@ -6,7 +6,7 @@
 ## 5.1 经销商桌面门户（P5 / P7 / P12）
 
 ### 5.1.1 P5 经销商服务经理：理赔追踪与 RMA 发运
-P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerHaus Equipment Rentals*）名下的在管设备池（`FixedAsset`）与理赔单据：
+P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *经销商A Equipment Rentals*）名下的在管设备池（`FixedAsset`）与理赔单据：
 - **Happy Path**：查看待补证或已核赔单据，针对要求旧件返厂的理赔单点击 **「登记 RMA 发运」**，回填承运商与运单号（`Shipment`），系统实时将物流状态同步至原厂 P11 仓库收货队列。
 - **Exception Path（防越权保护）**：数据库触发器 `guard_warranty_claim_dealer_mutation()` 硬性禁止经销商直接篡改 `approved_amount` 或跳过审校流转状态；仅允许在 `AUTO_REJECTED` 后 15 天内发起一次 `APPEALED` 并追加证据。
 
@@ -31,7 +31,7 @@ P5 登录 `/role/dealer-service` 后，仅可查看本经销商（例如 *PowerH
 ![P5 在库设备转入自持租赁池 IN_RENTAL_FLEET 锁死质保时钟](./assets/66-desktop-p5-rental-fleet-clock-locked.png)
 *图 5-1d：P5 在库设备转入自持租赁池——点击转入后状态切换为绿色 `IN_RENTAL_FLEET`，自动锁定起保日 `2026-12-30` 并写入 `party_fixed_asset_assignments` 审计记录。*
 
-- **外协技师单机派工与 48h TTL 作用域授权/一键撤销（`work_effort_party_assignments` × `party_fixed_asset_assignments`）**：当经销商需要临时委派第三方外协承包商（`sub_tech_09 · NorthStar Field Contractors`）抢修单台设备（`PH-G100-2024-88412 / WE-2026-0891`）时，P5 点击 **「派工并授予单机作用域」**，系统以 `is_subcontractor=true`、`thru_date=2027-01-02 (48h TTL)` 与 `warehouse_draw=FORBIDDEN` 签发最小权限授权（`ASSIGNED_SCOPED`），并与移动端 P6 外协执行及 P9 一键熔断形成完整外协闭环；任务结束或异常时可随时点击 **「立即撤销作用域授权」**（`REVOKED`）实时回收。
+- **外协技师单机派工与 48h TTL 作用域授权/一键撤销（`work_effort_party_assignments` × `party_fixed_asset_assignments`）**：当经销商需要临时委派第三方外协承包商（`sub_tech_09 · 经销商B Field Contractors`）抢修单台设备（`PH-G100-2024-88412 / WE-2026-0891`）时，P5 点击 **「派工并授予单机作用域」**，系统以 `is_subcontractor=true`、`thru_date=2027-01-02 (48h TTL)` 与 `warehouse_draw=FORBIDDEN` 签发最小权限授权（`ASSIGNED_SCOPED`），并与移动端 P6 外协执行及 P9 一键熔断形成完整外协闭环；任务结束或异常时可随时点击 **「立即撤销作用域授权」**（`REVOKED`）实时回收。
 
 ![P5 经销商服务经理外协技师单机派工与 48h TTL 作用域授权](./assets/165-desktop-p5-subcontractor-scoped-dispatch.png)
 *图 5-1d1：P5 外协单机派工上游授权态——展示 `sub_tech_09` 绑定单台设备 `PH-G100-2024-88412`、`48h TTL` 自动回收、`warehouse_draw=FORBIDDEN` 与一键撤销按钮。*
@@ -175,7 +175,7 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 *图 5-5a：移动端 P6「3D 选件」标签页，支持在井场离线环境中直接旋转爆炸图并点选故障子件（零 `<iframe>`、原生 Three.js 渲染）。*
 
 ![移动端 P6 3D 爆炸图 100% 展开与 ComAp 控制柜热点选件态](./assets/118-mobile-p6-3d-exploded-picker.png)
-*图 5-5b：移动端 P6 将 3D 爆炸滑块拉至 `100%` 展开态——清晰分离 12 组机身部件并点选 `#07 左侧机罩与 ComAp 控制柜`（提示 `ComAp 原厂穿透 · SRT 1.5 HRS · 必退 RETURN_REQUESTED`），单手即可完成精准选件。*
+*图 5-5b：移动端 P6 将 3D 爆炸滑块拉至 `100%` 展开态——清晰分离 12 组机身部件并点选 `#07 左侧机罩与 原厂D 控制柜`（提示 `原厂D 原厂穿透 · SRT 1.5 HRS · 必退 RETURN_REQUESTED`），单手即可完成精准选件。*
 
 ![移动端 P6 在管设备池台账与离线缓存列表](./assets/37-mobile-p6-assets-fleet.png)
 *图 5-6a：移动端 P6「设备池」标签页，展示经销商在管设备池（严禁译为车队）的铭牌序列号、双维时钟进度与 L0/L2/L3 离线包就绪态。*
@@ -266,16 +266,16 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 
 - **异常与例外场景路由（超保付费维保 / 大客户直采 OEM 直服）**：
   - **超保 + 逾期保养（Exception Path）**：若扫码设备已超小时表上限且逾期未做大保（如 `PH-G100-2022-51009 · 2,180 / 2,000 HRS (+180 OVER) · PM_OVERDUE`），门户自动标红「已超保 · 付费维保」，停机报修不再进入免费质保通道，而是自动路由生成付费维修报价单（`#SQ-2026-4108`），同时全程严守 `NO PRICING` 不泄露经销商进价。
-  - **大客户直采（House Account Carve-out）**：对于经销协议明确豁免的油砂矿区大客户直采设备（如 `CNRL-G250-2025-00412 · agreement_terms: HOUSE_ACCOUNT_CARVEOUT`），门户标注「大客户直采 · OEM 直服」，停机报修绕过区域经销商直派 **Apex Power OEM 总部直服中心**（`#WO-OEM-2026-308`）。
+  - **大客户直采（House Account Carve-out）**：对于经销协议明确豁免的油砂矿区大客户直采设备（如 `终端大客户Y-G250-2025-00412 · agreement_terms: HOUSE_ACCOUNT_CARVEOUT`），门户标注「大客户直采 · OEM 直服」，停机报修绕过区域经销商直派 **示范总代B OEM 总部直服中心**（`#WO-OEM-2026-308`）。
 
 ![桌面端 EU 超保与逾期保养设备路由至付费维保报价](./assets/105-eu-out-of-warranty-overdue-pm.png)
 *图 5-11c：EU 扫码查保 Exception Path——超保且 2,000h 保养逾期设备自动标记 `已超保 · 付费维保` 与 `PM_OVERDUE`，点击报修生成付费维修报价 `#SQ-2026-4108` 且不暴露经销商底价。*
 
 ![桌面端 EU 大客户直采设备绕过经销商直派 OEM 总部](./assets/106-eu-house-account-oem-direct.png)
-*图 5-11d：EU 大客户直采例外场景（`HOUSE_ACCOUNT_CARVEOUT`）——展示 `CNRL-G250-2025-00412` 在保状态并一键直派 OEM 总部紧急工单 `#WO-OEM-2026-308`。*
+*图 5-11d：EU 大客户直采例外场景（`HOUSE_ACCOUNT_CARVEOUT`）——展示 `终端大客户Y-G250-2025-00412` 在保状态并一键直派 OEM 总部紧急工单 `#WO-OEM-2026-308`。*
 
 ![移动端 EU 免登录扫码 H5 大客户直采直派 OEM 总部](./assets/114-mobile-eu-house-account-oem-direct.png)
-*图 5-11e：移动端 EU 免登录 H5 与桌面端 100% 场景对齐——切换至「大客户直服」后直接识别 `CNRL-G250-2025-00412 (HOUSE_ACCOUNT_CARVEOUT)` 并一键直派 OEM 总部 `#WO-OEM-2026-308`，全程严守 `NO PRICING`。*
+*图 5-11e：移动端 EU 免登录 H5 与桌面端 100% 场景对齐——切换至「大客户直服」后直接识别 `终端大客户Y-G250-2025-00412 (HOUSE_ACCOUNT_CARVEOUT)` 并一键直派 OEM 总部 `#WO-OEM-2026-308`，全程严守 `NO PRICING`。*
 
 ![移动端 EU 免登录扫码 H5 超保设备自动生成付费维保报价](./assets/119-mobile-eu-out-of-warranty-paid-quote.png)
 *图 5-11f：移动端 EU 免登录 H5 超保场景——切换至「超保付费」后标红 `PH-G100-2022-51009 · 已超保·付费 · 2,180 / 2,000 (+180)`，一键点击生成付费维保报价 `#SQ-2026-4108` 且严格执行 `NO PRICING`。*
@@ -285,7 +285,7 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 ![移动端 EU 免登录扫码 H5 停机报修工单进度时间线与离线井场同步兜底](./assets/172-mobile-eu-ticket-timeline-offline-sync.png)
 *图 5-11g：移动端 EU 工单进度与离线兜底态——展示 `#WO-2026-9914` 三段进度时间线与弱网暂存→恢复联网同步完成态（`SYNCED_DISPATCHED`），严守 `NO PRICING`。*
 
-- **跨井场保管交接与 PDI 调试档案归档（`party_fixed_asset_assignments` × `fixed_asset_maints · PDI_COMMISSIONING`）**：在桌面端 EU 免登录门户（`/role/end-user-qr`）中，工地管理员可直接将设备由 `Pad-14B Clearwater Operating` 交接至 `Pad-22N Northern Ridge Operating`（写入只追加保管交接流水 `CUSTODY_TRANSFERRED`），并一键归档包含扭矩核验、冷启动曲线与铭牌实拍（`PG BYTEA · SHA256` 校验）的 PDI 调试档案（`DOSSIER_ARCHIVED`），全程严格遵循 **`NO PRICING`**（零金额泄露）。
+- **跨井场保管交接与 PDI 调试档案归档（`party_fixed_asset_assignments` × `fixed_asset_maints · PDI_COMMISSIONING`）**：在桌面端 EU 免登录门户（`/role/end-user-qr`）中，工地管理员可直接将设备由 `Pad-14B 工地-14B Operating` 交接至 `Pad-22N 经销商C Operating`（写入只追加保管交接流水 `CUSTODY_TRANSFERRED`），并一键归档包含扭矩核验、冷启动曲线与铭牌实拍（`PG BYTEA · SHA256` 校验）的 PDI 调试档案（`DOSSIER_ARCHIVED`），全程严格遵循 **`NO PRICING`**（零金额泄露）。
 
 ![桌面端 EU 免登录门户跨井场保管交接与 PDI 调试档案归档](./assets/174-desktop-eu-custody-transfer-dossier.png)
 *图 5-11h：桌面端 EU 保管交接与 PDI 档案态——完成 `Pad-14B → Pad-22N` 跨井场保管交接（`party_fixed_asset_assignments`）与 `PDI_COMMISSIONING` 调试档案 SHA256 归档（`DOSSIER_ARCHIVED`），全程严守 `NO PRICING`。*
@@ -314,7 +314,7 @@ P12 在 `/role/dealer-finance` 中管理应收返利/理赔 Credit Memo 与扣�
 - **移动端角色专属页头与英文 `EN` 零中文残留验证**：在英文模式（`EN`）下切换至 `EU QR` 与 `P11 RMA` 时，顶部页头 `<h1>` 动态切换为对应角色专属标题（`End-User QR Portal` / `Mobile RMA Inspection`），且全屏副标题、工时/换表/缺货卡片与按钮保持 **0 中文字符残留** 与严格 `NO PRICING` 隔离。
 
 ![移动端 P11 英文模式角色专属页头 Mobile RMA Inspection 与零中文残留验证](./assets/162-mobile-p11-en-fixed-header.png)
-*图 5-12f：移动端 P11 英文实机验证——页头正确渲染 `Mobile RMA Inspection`，配件副标题（`ST-4420-12V · Starter Motor Assembly · PowerHaus`）与 5 态质检按钮实现全屏零中文残留且严守 `NO PRICING`。*
+*图 5-12f：移动端 P11 英文实机验证——页头正确渲染 `Mobile RMA Inspection`，配件副标题（`ST-4420-12V · Starter Motor Assembly · 经销商A`）与 5 态质检按钮实现全屏零中文残留且严守 `NO PRICING`。*
 
 - **移动收货码头序列号不符拦截与危废/油污隔离仓齐平（`DOCK-SCAN-2026-0419` · `shipment_receipts` × `BIN-HAZ-04`）**：移动端 P11 现已与桌面端收货码头防调包与危废隔离能力完全齐平：当实扫条码（`PH-G100-2023-77105`）与运单清单（`PH-G100-2024-88412`）不符时触发 `SN_MISMATCH_BLOCKED`（`quantity_accepted = 0 / quantity_rejected = 1`），遇油污泄漏或破损旧件时一键标记 `TRANSIT_DAMAGED` 并路由危废隔离仓 `BIN-HAZ-04`（`QR-2026-0118 · HAZMAT_QUARANTINE`），全程严守移动端 **`NO PRICING`** 物理隔离。
 

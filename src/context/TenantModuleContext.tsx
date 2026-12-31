@@ -257,7 +257,7 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
       if (isUpstreamViewer && maskingPolicy.maskDownstreamToUpstream) {
         return isZh ? `工地编号 ${siteCode}（已脱敏）` : `${siteCode} (Redacted)`;
       }
-      if (siteCode === 'SITE-022N') return isZh ? '工地-22N（北岭作业区）' : 'Site-22N (经销商C)';
+      if (siteCode === 'SITE-022N') return isZh ? '工地-22N（北岭作业区）' : 'Site-22N (Dealer C)';
       return isZh ? '工地-14B（红鹿北区）' : 'Site-14B (North Red Deer)';
     },
     [maskingPolicy.maskDownstreamToUpstream],

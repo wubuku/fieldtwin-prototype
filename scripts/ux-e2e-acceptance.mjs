@@ -706,11 +706,17 @@ async function main() {
           }
           await dPage.locator('button', { hasText: /大客户直采 \(House Account\)/ }).click();
           await dPage.waitForTimeout(120);
+          // Under BlueForce Master Distributor mode, OEM-Direct House Account is blocked; switch to oem_direct to verify OEM Direct dispatch
+          await dPage.getByTestId('eu-house-account-blocked').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('eu-switch-oem-direct-btn').click();
+          await dPage.waitForTimeout(150);
           await dPage.locator('button', { hasText: /直连 OEM 总部紧急派单/ }).click();
           await dPage.waitForTimeout(120);
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('#WO-OEM-2026-308')) {
             throw new Error('Desktop EU house account OEM direct missing #WO-OEM-2026-308');
           }
+          await dPage.getByTestId('tenant-switch-blueforce').click();
+          await dPage.waitForTimeout(150);
           await dPage.getByTestId('eu-custody-dossier-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('eu-custody-transfer-btn').click();
           if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('CUSTODY_TRANSFERRED')) {
@@ -1039,6 +1045,71 @@ async function main() {
       await saveManualShot(dPage, '190-v6-warranty-redacted-proxy-submitted.png');
       const overflowPx = await checkNoOverflow(dPage);
       return { details: 'Warranty upstream proxy HTTP 422 unredacted block & EXIF_STRIPPED submit verified (189, 190)', overflowPx };
+    });
+
+    await runCheck('D19', 'V6.0 Round 33 Runtime Module Guards (Home/P4 parts3dTwin, P6 mobileOffline), EU Agency Guard & OPS 4-Tenant Matrix', async () => {
+      // 1. Ensure P1 is on Home (`/`) under full_enterprise first, then switch to tire_minimal preset (parts3dTwin=false, mobileOffline=false)
+      await switchDesktopPersona(dPage, 'P1');
+      await dPage.locator('aside a[href="/"]').first().click();
+      await dPage.waitForTimeout(250);
+      await dPage.getByTestId('preset-btn-tire_minimal').click();
+      await dPage.waitForTimeout(250);
+
+      // 2. Assert Home (`/`) live transitions to parts3dTwin=false 2D serial fallback guard & capture 202
+      await dPage.getByTestId('home-3d-disabled-guard').waitFor({ state: 'visible', timeout: 5000 });
+      await assertNoRealBrandLeaks(dPage, 'D19 Home 2D Fallback');
+      await saveManualShot(dPage, '202-v6-home-3d-disabled-2d-fallback.png');
+
+      // 3. Switch to P4 (/role/bom) -> assert 2D BOM fallback (NO PRICING) & capture 203
+      await switchDesktopPersona(dPage, 'P4');
+      await dPage.getByTestId('p4-3d-disabled-fallback').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('p4-3d-disabled-fallback').scrollIntoViewIfNeeded();
+      await dPage.waitForTimeout(150);
+      await checkNoPricing(dPage, 'D19 P4 2D BOM Fallback');
+      await assertNoRealBrandLeaks(dPage, 'D19 P4 2D BOM Fallback');
+      await saveManualShot(dPage, '203-v6-p4-bom-2d-fallback-no-pricing.png');
+
+      // 4. Switch to P6 (/role/field-mobile) -> assert mobileOffline=false guard (NO PRICING) & capture 204
+      await switchDesktopPersona(dPage, 'P6');
+      await dPage.getByTestId('p6-mobile-offline-guard').waitFor({ state: 'visible', timeout: 5000 });
+      await checkNoPricing(dPage, 'D19 P6 mobileOffline Guard');
+      await assertNoRealBrandLeaks(dPage, 'D19 P6 mobileOffline Guard');
+      await saveManualShot(dPage, '204-v6-p6-mobile-offline-disabled-guard.png');
+      // Verify 1-click enable restores P6 offline mobile frame
+      await dPage.getByTestId('p6-enable-mobile-btn').click();
+      await dPage.waitForTimeout(200);
+      if ((await dPage.getByTestId('p6-mobile-offline-guard').count()) !== 0) {
+        throw new Error('P6 mobileOffline guard did not clear after 1-click enable');
+      }
+
+      // 5. Switch to EU (/role/end-user-qr) under BlueForce (disableHouseAccountCarveout=true) -> click House Account -> assert AGENCY_ISOLATION_GUARD & capture 205
+      await switchDesktopPersona(dPage, 'EU');
+      await dPage.getByTestId('eu-tenant-branding-banner').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.locator('button', { hasText: /大客户直采|House Account/ }).first().click();
+      await dPage.getByTestId('eu-house-account-blocked').waitFor({ state: 'visible', timeout: 3000 });
+      if (!(await dPage.getByTestId('eu-downtime-dispatch-btn').isDisabled())) {
+        throw new Error('EU House Account OEM-Direct dispatch button must be disabled under Master Distributor mode');
+      }
+      await checkNoPricing(dPage, 'D19 EU Agency Guard');
+      await assertNoRealBrandLeaks(dPage, 'D19 EU Agency Guard');
+      await saveManualShot(dPage, '205-v6-eu-house-account-agency-guard.png');
+
+      // 6. Switch to OPS (/role/platform-ops) -> assert 4-tenant provisioning matrix & capture 206
+      await switchDesktopPersona(dPage, 'OPS');
+      await dPage.getByTestId('ops-tenant-provisioning-matrix').waitFor({ state: 'visible', timeout: 5000 });
+      await checkNoPricing(dPage, 'D19 OPS 4-Tenant Matrix');
+      await assertNoRealBrandLeaks(dPage, 'D19 OPS 4-Tenant Matrix');
+      await saveManualShot(dPage, '206-v6-ops-four-tenant-provisioning-matrix.png');
+
+      // Restore default BlueForce + full_enterprise preset cleanly
+      await dPage.getByTestId('tenant-switch-blueforce').click();
+      await dPage.getByTestId('preset-btn-full_enterprise').click();
+      await dPage.waitForTimeout(200);
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: 'Home/P4 parts3dTwin=false 2D fallback, P6 mobileOffline=false guard + restore, EU House-Account agency isolation block & OPS 4-tenant matrix verified (202-206)',
+        overflowPx,
+      };
     });
 
     await dCtx.close();

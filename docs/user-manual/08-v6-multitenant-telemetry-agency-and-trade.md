@@ -205,3 +205,32 @@ V6.0 将 **GPS 定位、运行小时数与故障码（DTC）监控**提升为与
 
 ![P5 UTV 交车验收通过并正式激活质保时钟](./assets/199-v6-p5-utv-pdi-warranty-activated.png)
 *图 8-22：P5 完成全部 3 项 PDI 核验后提交，系统将 UTV-800 状态推进至 PDI_COMPLETED 并正式激活 24 月 / 2,000 小时质保时钟。*
+
+---
+
+## 8.7 全路由模块化运行时降级守卫、终端扫码双盲拦截与 OPS 多租户开通矩阵
+
+除 `/trade`、`/rebates`、P8、P11 与 P3 外，平台在首页（`/`）、工程 BOM（P4）、技师离线采集（P6）、终端扫码门户（EU）以及 SaaS 平台治理平面（OPS）实现了全链路的模块化降级与双盲隔离一致性：
+
+1. **首页与工程 BOM 的 `parts3dTwin = false` 2D 降级模式（`/` & `/role/bom`）**：当租户选用「轮胎极简（无电）」「灯塔 MVP」等未开通 3D 备件数字孪生的预设时，首页自动切换至 **2D 序列号与核心备件台账回退视图**，P4 工程 BOM 同步隐藏 WebGL 3D 画布并保留 L0→L3 2D 目录、ECN 切替与标准工时（SRT）维护（严格 `NO PRICING`），管理员均可一键恢复 3D 模块。
+
+![首页关闭 3D 备件孪生模块后的 2D 序列号台账回退视图](./assets/202-v6-home-3d-disabled-2d-fallback.png)
+*图 8-23：关闭 parts3dTwin 后，首页触发 MODULE_NOT_ENTITLED 守卫并自动呈现 2D 序列号与核心备件台账回退表。*
+
+![P4 工程 BOM 在 parts3dTwin=false 下的 2D 目录降级模式](./assets/203-v6-p4-bom-2d-fallback-no-pricing.png)
+*图 8-24：P4 工程 BOM 在 parts3dTwin=false 下免加载 WebGL，保持 2D BOM 维护与严格 NO PRICING 隔离。*
+
+2. **技师离线 App 模块未开通守卫（P6 `/role/field-mobile`）**：在 `mobileOffline = false`（如轮胎极简预设）时，P6 视图即时展示 `MODULE_NOT_ENTITLED` 守卫卡片，引导改由经销商服务门户（Web）提交序列号/DOT 编码，并支持租户管理员一键启用离线 App（严格 `NO PRICING`）。
+
+![P6 技师端关闭 mobileOffline 模块触发运行期守卫与 Web 提报引导](./assets/204-v6-p6-mobile-offline-disabled-guard.png)
+*图 8-25：P6 技师视图在 mobileOffline=false 下触发运行期守卫，提示转由 Web 门户提报或一键恢复离线 App。*
+
+3. **终端用户扫码门户双盲防绕行护栏（EU `/role/end-user-qr`）**：在总代隔离模式（如 BlueForce，`maskUpstreamToDownstream = true` 且 `houseAccountsEnabled = false`）下，扫码页顶部明确宣告总代为唯一服务供货方并隐藏上游原厂；若触发「大客户直采（House Account）」分支，系统弹出 `AGENCY_ISOLATION_GUARD (HOUSE_ACCOUNT_DISABLED)` 红色硬拦截并禁用原厂直连派单按钮，防止上游原厂绕过总代直接对接终端客户（仅「示范原厂（直营）」租户允许开启原厂直服）。
+
+![EU 终端扫码页在总代隔离模式下硬拦截大客户原厂直连绕行](./assets/205-v6-eu-house-account-agency-guard.png)
+*图 8-26：BlueForce 总代租户下，EU 扫码页隐藏上游原厂身份并在大客户直采分支触发 AGENCY_ISOLATION_GUARD 硬拦截。*
+
+4. **SaaS 平台治理平面四租户开通矩阵（OPS `/role/platform-ops`）**：OPS 运维控制台在严格保持零业务明细（Zero Business Rows）与 `NO PRICING` 的前提下，展示 4 个 SaaS 租户的商业模式（`GENERAL_DISTRIBUTOR` / `OEM_DIRECT` / `FLEET_SELF_USE`）、双盲屏蔽开关、大客户直采策略与默认开通模块数，支持控制面一键切换巡检。
+
+![OPS 平台治理平面 V6.0 四租户开通与双盲策略矩阵](./assets/206-v6-ops-four-tenant-provisioning-matrix.png)
+*图 8-27：OPS 控制台新增 V6.0 四租户 SaaS 开通与双盲策略矩阵（纯控制面元数据，零业务明细与零价格暴露）。*

@@ -1434,6 +1434,7 @@ export const FinanceLedgerView: React.FC = () => {
 export const EngineeringBomView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { modules, toggleModule, tenant } = useTenantModule();
   const [inboxStatus, setInboxStatus] = React.useState<'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   const [selectedModel, setSelectedModel] = React.useState<'BF-4LTHB7P' | 'G100-T4F'>('BF-4LTHB7P');
   const [activeCallout, setActiveCallout] = React.useState<string>('#04');
@@ -1989,24 +1990,60 @@ export const EngineeringBomView: React.FC = () => {
                   <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
                     BF-4LTHB7P · BlueForce 4LTHB7+
                   </span>
-                  <Badge tone="moss">L3 · Live GLB</Badge>
+                  <Badge tone={modules.parts3dTwin ? 'moss' : 'amber'}>
+                    {modules.parts3dTwin ? 'L3 · Live GLB' : '2D BOM ONLY (parts3dTwin=false)'}
+                  </Badge>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => setFullscreen3D(true)}>
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  {isZh ? '全屏检视' : 'Fullscreen'}
-                </Button>
+                {modules.parts3dTwin ? (
+                  <Button variant="secondary" size="sm" onClick={() => setFullscreen3D(true)}>
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    {isZh ? '全屏检视' : 'Fullscreen'}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => toggleModule('parts3dTwin')}
+                    data-testid="p4-enable-3d-btn"
+                  >
+                    {isZh ? '启用 3D 孪生模块' : 'Enable 3D Twin'}
+                  </Button>
+                )}
               </div>
-              <BlueForceThreeViewer
-                activeCallout={activeCallout}
-                onSelectCallout={(c) => setActiveCallout(c)}
-                compact
-                isZh={isZh}
-                className="h-[390px] w-full"
-              />
+              {modules.parts3dTwin ? (
+                <BlueForceThreeViewer
+                  activeCallout={activeCallout}
+                  onSelectCallout={(c) => setActiveCallout(c)}
+                  compact
+                  isZh={isZh}
+                  className="h-[390px] w-full"
+                />
+              ) : (
+                <div
+                  className="flex h-[260px] flex-col items-center justify-center gap-3 bg-canvas px-6 text-center"
+                  data-testid="p4-3d-disabled-fallback"
+                >
+                  <Badge tone="amber">MODULE_NOT_ENTITLED · parts3dTwin = false</Badge>
+                  <p className="max-w-md text-xs font-medium text-ink">
+                    {isZh
+                      ? `当前租户（${tenant.nameZh}）未开通 3D 备件数字孪生模块，已自动降级为 2D L0→L3 工程 BOM 目录模式。`
+                      : `3D Parts Twin module is disabled for ${tenant.nameEn}. Operating in 2D L0-L3 Engineering BOM fallback mode.`}
+                  </p>
+                  <p className="max-w-md font-mono text-[10px] text-slate-muted">
+                    {isZh
+                      ? 'NO PRICING · 右侧 2D 备件目录、ECN 生效切替与外购追偿归属仍可正常维护，无需加载 GLB 模型。'
+                      : 'NO PRICING · Right-hand 2D BOM catalog, ECN cutover & OEM subrogation tagging remain fully active without WebGL.'}
+                  </p>
+                </div>
+              )}
               <div className="border-t border-hairline bg-canvas px-4 py-2 text-[11px] text-slate-muted">
-                {isZh
-                  ? '点击右侧 BOM 分组行或直接点选 3D 部件，均可双向高亮联动并同步展示标准工时与外购追偿归属。'
-                  : 'Click any BOM row on the right or a 3D mesh in the viewport for bidirectional highlight sync.'}
+                {modules.parts3dTwin
+                  ? isZh
+                    ? '点击右侧 BOM 分组行或直接点选 3D 部件，均可双向高亮联动并同步展示标准工时与外购追偿归属。'
+                    : 'Click any BOM row on the right or a 3D mesh in the viewport for bidirectional highlight sync.'
+                  : isZh
+                    ? '2D 工程 BOM 降级视图：点选右侧 BOM 分组行可检视标准工时（SRT）与外购追偿归属。'
+                    : '2D BOM fallback mode: select any BOM row on the right to inspect SRT & OEM subrogation tags.'}
               </div>
             </Card>
 
@@ -2988,6 +3025,7 @@ export const DealerServiceView: React.FC = () => {
 export const FieldTechMobileView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { modules, toggleModule, tenant, presetId } = useTenantModule();
   const [coldFlag, setColdFlag] = React.useState(true);
   const [saved, setSaved] = React.useState(false);
   const [p6ConflictResolved, setP6ConflictResolved] = React.useState(false);
@@ -3008,6 +3046,45 @@ export const FieldTechMobileView: React.FC = () => {
         badgeVariant="amber"
       />
 
+      {!modules.mobileOffline ? (
+        <Card className="mb-6 border-amber-signal/40 p-6" data-testid="p6-mobile-offline-guard">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="amber">MODULE_NOT_ENTITLED · mobileOffline = false</Badge>
+                <Badge tone="neutral">{isZh ? tenant.nameZh : tenant.nameEn}</Badge>
+                <Badge tone="neutral">{presetId}</Badge>
+              </div>
+              <h2 className="mt-2 font-display text-base font-semibold text-ink">
+                {isZh
+                  ? '技师离线 App 模块未开通（当前为桌面 Web 提报模式）'
+                  : 'Field Tech Mobile Offline App Module Disabled (Web Portal Fallback)'}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-muted">
+                {isZh
+                  ? '例如轮胎极简（无电）等轻量品类无需部署现场离线 App，可直接通过经销商服务门户（Web）提交序列号/DOT 编码与现场照片；商业价格仍严格隐藏（NO PRICING）。'
+                  : 'Lightweight categories such as Tire Minimal submit serial/DOT and inspection photos directly via the Dealer Service Web Portal without deploying the offline mobile app. Strict NO PRICING remains enforced.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => toggleModule('mobileOffline')}
+                data-testid="p6-enable-mobile-btn"
+              >
+                {isZh ? '一键启用技师离线 App' : 'Enable Mobile Offline App'}
+              </Button>
+              <Link
+                to="/role/dealer-service"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-hairline bg-paper px-3 text-xs font-medium text-ink transition-colors hover:bg-well"
+              >
+                {isZh ? '跳转经销商服务门户' : 'Open Dealer Service Portal'}
+              </Link>
+            </div>
+          </div>
+        </Card>
+      ) : (
       <div className="flex flex-col items-center justify-center gap-8 lg:flex-row lg:items-start">
         {/* Phone Frame */}
         <div className="w-full max-w-[390px] overflow-hidden rounded-[28px] border-[6px] border-rail bg-canvas shadow-[0_20px_50px_rgba(20,20,22,0.18)]">
@@ -3259,6 +3336,7 @@ export const FieldTechMobileView: React.FC = () => {
           </Card>
         </div>
       </div>
+      )}
     </div>
   );
 };
@@ -5800,6 +5878,7 @@ export const DealerFinancePartsView: React.FC = () => {
 export const EndUserQrView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, setTenantId, maskingPolicy } = useTenantModule();
   const [scenario, setScenario] = React.useState<'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT'>('IN_WARRANTY');
   const [pdiSigned, setPdiSigned] = React.useState(true);
   const [downtimeReported, setDowntimeReported] = React.useState(false);
@@ -5850,6 +5929,48 @@ export const EndUserQrView: React.FC = () => {
         }
       />
       <Card className={cn('mx-auto max-w-xl p-6', isExpired && 'border-crimson/40', isHouseAccount && 'border-amber-signal/45')}>
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-well/60 px-3 py-2 text-[11px]"
+          data-testid="eu-tenant-branding-banner"
+        >
+          <span className="font-medium text-ink">
+            {maskingPolicy.maskUpstreamToDownstream
+              ? isZh
+                ? `唯一服务与供货方：${tenant.nameZh}（双盲隔离已开启 · 上游原厂身份对终端隐藏）`
+                : `Sole Service & Supply Contact: ${tenant.nameEn} (Double-Blind ON · Upstream OEM Hidden)`
+              : isZh
+                ? `当前服务租户：${tenant.nameZh}（${tenant.businessMode} · 支持原厂直服）`
+                : `Active Service Tenant: ${tenant.nameEn} (${tenant.businessMode} · OEM Direct Allowed)`}
+          </span>
+          <Badge tone={maskingPolicy.maskUpstreamToDownstream ? 'moss' : 'amber'}>
+            {maskingPolicy.maskUpstreamToDownstream ? 'UPSTREAM_MASKED' : 'OEM_DIRECT'}
+          </Badge>
+        </div>
+        {isHouseAccount && maskingPolicy.disableHouseAccountCarveout && (
+          <div
+            className="mb-4 rounded-[8px] border border-crimson/40 bg-crimson-bg/40 p-3.5 text-xs"
+            data-testid="eu-house-account-blocked"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold text-crimson">
+                AGENCY_ISOLATION_GUARD · HOUSE_ACCOUNT_DISABLED
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setTenantId('oem_direct')}
+                data-testid="eu-switch-oem-direct-btn"
+              >
+                {isZh ? '切换至原厂直营租户演示' : 'Switch to OEM Direct Tenant'}
+              </Button>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-ink">
+              {isZh
+                ? `当前租户「${tenant.nameZh}」处于总代代理隔离模式（disableHouseAccountCarveout=true），严禁上游原厂绕过总代直接对接终端大客户。所有停机报修须经总代及授权经销商受理。`
+                : `${tenant.nameEn} runs in Master Distributor isolation mode (disableHouseAccountCarveout=true). Upstream OEMs cannot bypass the distributor to service end users directly.`}
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between border-b border-hairline pb-4">
           <div>
             <p className="font-mono text-xs font-semibold text-ink">
@@ -5923,7 +6044,13 @@ export const EndUserQrView: React.FC = () => {
             <CheckCircle2 className="h-3.5 w-3.5" />
             {pdiSigned ? (isZh ? 'PDI 已签收 (PDI_SIGNED)' : 'PDI Signed') : (isZh ? '签署 PDI 交付启保' : 'Sign PDI Handover')}
           </Button>
-          <Button size="sm" variant={downtimeReported ? 'secondary' : 'amber'} onClick={() => setDowntimeReported((v) => !v)}>
+          <Button
+            size="sm"
+            variant={downtimeReported ? 'secondary' : 'amber'}
+            disabled={isHouseAccount && maskingPolicy.disableHouseAccountCarveout}
+            onClick={() => setDowntimeReported((v) => !v)}
+            data-testid="eu-downtime-dispatch-btn"
+          >
             <Wrench className="h-3.5 w-3.5" />
             {downtimeReported
               ? isExpired
@@ -6348,6 +6475,7 @@ export const SystemAgentPipelineView: React.FC = () => {
 export const PlatformOpsView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+  const { tenant, tenants, setTenantId } = useTenantModule();
   const [elevationActive, setElevationActive] = React.useState(false);
   const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
   const [ttlState, setTtlState] = React.useState<'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'REVOKED'>('ACTIVE');
@@ -6402,6 +6530,81 @@ export const PlatformOpsView: React.FC = () => {
           </div>
         }
       />
+      {/* Round 33: V6.0 Multi-Tenant SaaS Provisioning & Double-Blind Matrix (Control Plane Only · Zero Business Rows) */}
+      <Card className="mb-4 overflow-hidden" data-testid="ops-tenant-provisioning-matrix">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-well/60 px-4 py-3">
+          <div>
+            <h2 className="font-display text-sm font-semibold text-ink">
+              {isZh
+                ? 'V6.0 多租户 SaaS 开通与双盲策略矩阵（控制面元数据 · 零业务明细）'
+                : 'V6.0 Multi-Tenant SaaS Provisioning & Double-Blind Matrix (Control-Plane Only)'}
+            </h2>
+            <p className="font-mono text-[10px] text-slate-muted">
+              tenants × tenant_module_subscriptions × tenant_isolation_policies · NO PRICING · ZERO BUSINESS ROWS
+            </p>
+          </div>
+          <Badge tone="moss">{tenants.length} TENANTS</Badge>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-hairline bg-canvas font-mono text-[10px] uppercase tracking-wider text-slate-muted">
+              <tr>
+                <th className="px-4 py-2">{isZh ? '租户名称' : 'Tenant'}</th>
+                <th className="px-4 py-2">{isZh ? '商业模式' : 'Business Mode'}</th>
+                <th className="px-4 py-2">{isZh ? '屏蔽下游→原厂' : 'Mask Down→OEM'}</th>
+                <th className="px-4 py-2">{isZh ? '屏蔽原厂→下游' : 'Mask OEM→Down'}</th>
+                <th className="px-4 py-2">{isZh ? '大客户直采' : 'House Acct'}</th>
+                <th className="px-4 py-2">{isZh ? '默认开通模块' : 'Default Modules'}</th>
+                <th className="px-4 py-2 text-right">{isZh ? '切换视角' : 'Switch'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline bg-paper">
+              {tenants.map((t) => {
+                const isMasterDist = t.businessMode === 'MASTER_DISTRIBUTOR';
+                const isDirectOem = t.businessMode === 'DIRECT_OEM';
+                const defaultModuleSummary = isMasterDist ? '10 / 10' : isDirectOem ? '9 / 10' : '5 / 10';
+                const isCurrent = t.id === tenant.id;
+                return (
+                  <tr key={t.id} className={cn(isCurrent && 'bg-well/40')}>
+                    <td className="px-4 py-2.5 font-medium text-ink">
+                      {isZh ? t.nameZh : t.nameEn}
+                      <span className="ml-1.5 font-mono text-[10px] text-slate-muted">({t.code})</span>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-ink">{t.businessMode}</td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isMasterDist ? 'moss' : 'neutral'}>
+                        {isMasterDist ? 'ON' : 'OFF'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isMasterDist ? 'moss' : 'neutral'}>
+                        {isMasterDist ? 'ON' : 'OFF'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={isDirectOem ? 'amber' : 'crimson'}>
+                        {isDirectOem ? 'ALLOWED' : 'BLOCKED'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-muted">{defaultModuleSummary}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Button
+                        size="sm"
+                        variant={isCurrent ? 'secondary' : 'primary'}
+                        disabled={isCurrent}
+                        onClick={() => setTenantId(t.id)}
+                        data-testid={`ops-switch-tenant-${t.id}`}
+                      >
+                        {isCurrent ? (isZh ? '当前租户' : 'Active') : (isZh ? '切换' : 'Switch')}
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
       {/* Round 28: Break-Glass Elevation TTL Expiry & One-Time Revocation Guard */}
       <Card className="mb-4 p-4" data-testid="ops-elevation-ttl-card">
         <div className="flex flex-wrap items-start justify-between gap-3">

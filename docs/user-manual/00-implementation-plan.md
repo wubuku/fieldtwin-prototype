@@ -323,3 +323,11 @@
   - **跨经销商遥测行级 RLS 隔离（`/telemetry`）**：P5/P7/P12 访问 `/telemetry` 时按 `dealerCode === 'DLR-001'` 严格行级过滤并置顶 `FORCE RLS` 横幅，彻底屏蔽跨经销商 `DLR-002` 与 `BF-UTV800-2026-0318` 设备及坐标（图 `200`）；
   - **全量可开关模块运行期守卫补齐（P8 / P11 / P3）**：为 `/role/oem-subrogation`（`oemSubrogation`，图 `201`）与 `/role/rma-inspector`（`rmaInspection`）补齐 `MODULE_NOT_ENTITLED` 运行期守卫及一键启用恢复；为 `/role/finance`（`erpIntegration`）补齐未开通时自动降级为手工 CSV 对账模式提示横幅。
 - [x] **R32-2 · 全量零后门 UX E2E（23/23 PASS）、201/201 手册重编与推送**：验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 生产构建、`npm run test:ux-e2e`（23/23 PASS + 零品牌泄漏）、`npm run manual:check`（201/201 唯一 SHA256 截图、0 断链/0 孤儿）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。
+
+### 第 33 轮空杯深度防漏走查（首页/P4/P6 模块运行期降级守卫、EU 扫码双盲防绕行护栏与 OPS 四租户开通矩阵 · `201 → 206` 图 · `128/128` UX→DDL · `24/24` UX E2E · `34/34` 单测）
+- [x] **R33-1 · 5 项全路由模块化与双盲隔离收口（`202`–`206`）**：
+  - **首页（`/`）与 P4 工程 BOM 的 `parts3dTwin=false` 2D 降级守卫**：关闭 3D 备件数字孪生（如「轮胎极简」「灯塔 MVP」预设）时自动隐藏 WebGL 3D 视口，切换至 2D 序列号台账 / 2D L0→L3 工程 BOM 模式并提供一键启用恢复，严守 `NO PRICING`（图 `202`、`203`）；
+  - **P6 技师离线 App 模块守卫（`mobileOffline=false`）**：未开通离线 App 模块时阻断离线手机框并提示改由经销商 Web 门户提报，支持一键恢复，严守 `NO PRICING`（图 `204`）；
+  - **EU 终端扫码页双盲防绕行拦截**：总代隔离模式（`houseAccountsEnabled=false`）下顶部明确宣告总代唯一供货服务身份并隐藏上游原厂，触发大客户直采分支时弹出 `AGENCY_ISOLATION_GUARD` 红色硬拦截并禁用原厂直连派单（图 `205`）；
+  - **OPS 平台治理平面 V6.0 四租户开通矩阵**：以纯控制面元数据（零业务明细、零价格）呈现 4 租户 × 3 商业模式 × 双盲策略 × 默认模块数并支持一键切换巡检（图 `206`）。
+- [x] **R33-2 · 全量零后门 UX E2E（24/24 PASS）、206/206 手册重编与推送**：扩展 `scripts/ux-e2e-acceptance.mjs` 新增 D19，验证双端 `tsc --noEmit`、`npm test`（34/34）、双端 Vite 构建、`npm run test:ux-e2e`（24/24 PASS + 零品牌泄漏）、`npm run manual:check`（206/206 唯一 SHA256 截图）、`npm run manual:build`（离线 HTML + A4 PDF）并推送 `origin/main`。

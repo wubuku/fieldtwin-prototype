@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T18:19:12.605Z",
+  "executedAt": "2027-01-01T18:23:21.490Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -46,6 +46,11 @@
       "method": "POST",
       "url": "/api/v1/guardrails/four-eyes-check",
       "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/rma/inspections/RMA-2026-0318/dock",
+      "status": 409
     },
     {
       "method": "POST",
@@ -110,17 +115,17 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 616,
+    "desktop": 617,
     "mobile": 18,
-    "total": 634,
-    "uniqueEndpoints": 105,
+    "total": 635,
+    "uniqueEndpoints": 106,
     "server5xx": 0,
     "statusDistribution": {
       "200": 609,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 2,
+      "409": 3,
       "413": 1,
       "422": 1
     }
@@ -173,6 +178,7 @@
     "/api/v1/inventory/transfers",
     "/api/v1/lots",
     "/api/v1/lots/LOT-2026-ST44-B09/acknowledge",
+    "/api/v1/lots/LOT-2026-ST44-B09/recall",
     "/api/v1/media/resources",
     "/api/v1/media/resources/DR-PHOTO-0891",
     "/api/v1/media/resources/DR-PHOTO-0891/redact",

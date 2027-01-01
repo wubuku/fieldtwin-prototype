@@ -224,6 +224,31 @@ public class CatalogInventoryMediaController {
         return lotRepo.save(lot);
     }
 
+    @PostMapping("/lots/{lotCode}/recall")
+    @Transactional
+    public ProductLotEntity setLotRecall(
+            @PathVariable String lotCode,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        String tenantId = RequestContext.current().tenantId();
+        ProductLotEntity lot = lotRepo.findById(lotCode)
+                .filter(l -> tenantId.equals(l.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
+        boolean published = body == null || !body.containsKey("published")
+                || Boolean.TRUE.equals(body.get("published"));
+        lot.setRecallStatus(published ? "RECALLED" : "CLEAR");
+        if (published) {
+            if (lot.getFsbCampaignCode() == null || lot.getFsbCampaignCode().isBlank()) {
+                lot.setFsbCampaignCode("FSB-2026-014");
+            }
+            lot.setAckStatus("PENDING_ACK");
+        }
+        lot.setUpdatedAt(Instant.now());
+        ProductLotEntity saved = lotRepo.save(lot);
+        workflowWriter.recordLotRecall(tenantId, lotCode, published);
+        return saved;
+    }
+
     @GetMapping("/products/bom-inbox")
     public Map<String, Object> listBomInboxCandidates() {
         RequestContext.ContextData ctx = RequestContext.current();

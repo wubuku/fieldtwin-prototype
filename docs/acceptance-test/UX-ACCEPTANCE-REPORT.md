@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–28 · 全量业务操作持久化 + 100/100 规范表运行时引用与真实水合 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–29 · 全量业务操作持久化 + 100/100 规范表运行时引用与真实水合 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-02
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -37,7 +37,8 @@
 | **Wave 25** | **规范表业务覆盖扩展**：保单生命周期（settle/override/appeal/proxy-submit/compliance-hold）写 `cust_request_statuses` / `cust_request_parties`；代报写 `claim_contents` / `claim_assocs`；PDI 写 `good_identifications` / `work_effort_good_standards`；RMA 码头/实验室写 `shipment_items` / `shipment_statuses` / `return_statuses`；盘点写 `physical_inventories`；Outbox 对账写 `integration_import_batches` / `integration_staging_rows`；新租户开通写 `parties` / `party_roles` / `facilities` / `facility_locations`；仅种子规范表从 42 降至 **26** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 26 张，74/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `168824c` |
 | **Wave 26** | **规范表业务覆盖再扩展**：租户开通写 `geos` / `geo_assocs` / `contact_mechs` / `party_contact_mechs` / `party_external_aliases` / `facility_parties` / `facility_contact_mechs` / `facility_assocs`；外协写 `party_relationships`；PDI 写 `product_categories` / `product_category_members` / `product_maints` / `warranty_policy_templates` / `product_facilities`；调拨写 `item_issuances`；结算写 `document_number_generators`；媒体上传写 `product_contents`；返利汇总/台账读写 `annual_quotas`；仅种子规范表从 26 降至 **8** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 8 张，92/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `d840bcf` |
 | **Wave 27** | **仅种子规范表归零**：协议核验/激活/宽限期/会签等操作写 `agreement_terms` / `agreement_product_appls` / `agreement_geographical_appls`；PDI 写 `product_features` / `product_feature_appls` / `supplier_products`；租户开通写 `uom_conversions_dated` / `product_line_module_profiles`；**100/100 规范表均具运行时业务引用（仅种子表 0 张）** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表 0 张） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `248000d` |
-| **Wave 28** | **剩余只读接口真实水合**：P4 消费 `GET /products` / `GET /lots` 展示实时产品/批次计数；P8 追偿导出刷新 `GET /subrogation/cases` 计数；P11 消费 `GET /canonical/tables/shipment_route_segments` 的 `rowCount` 实时显示；OPS 挂载并消费 `GET /auth/bindings`（`live_bindings`）；AGT 越权探针后消费 `GET /agent/runs` 判断 BLOCKED 决策 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
+| **Wave 28** | **剩余只读接口真实水合**：P4 消费 `GET /products` / `GET /lots` 展示实时产品/批次计数；P8 追偿导出刷新 `GET /subrogation/cases` 计数；P11 消费 `GET /canonical/tables/shipment_route_segments` 的 `rowCount` 实时显示；OPS 挂载并消费 `GET /auth/bindings`（`live_bindings`）；AGT 越权探针后消费 `GET /agent/runs` 判断 BLOCKED 决策 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `ed95e9c` |
+| **Wave 29** | **P4 批次召回发布真实持久化**：新增 `POST /api/v1/lots/{lotCode}/recall`（租户校验、更新 `product_lots.recall_status` / `fsb_campaign_code` / `ack_status`，同步 upsert 规范 `lots` 表）；种子批次基线改为 `CLEAR` 以支持真实发布；P4 前端从 `GET /lots` 水合 `recallPublished` 并调用召回发布接口；Suite B `UX-06` 增加真实响应 200 断言 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -228,3 +229,18 @@
 - 真 PG16 双套件（重置数据库分别运行）：`ux-e2e-acceptance.mjs` **31/31 PASS**（634 calls / 105 unique / 0 5xx / 0 console / 0 page error）；`ux-live-backend-acceptance.mjs` **19/19 PASS**（242 calls / 0 console / 0 page error）。
 - 肉眼确认：`docs/acceptance-test/screenshots/06-desktop-p4-bom-3d-no-pricing.png` 显示 P4 徽章 `PG16 LIVE · 3D 清单 · 1 候选BOM · 7 产品 · 1 批次` 且全程 NO PRICING；`docs/user-manual/assets/219-ops-cross-tenant-sso-bindings.png` 显示 `tenant_db_rows=0 · live_bindings=1`，排版正常、0 溢出。
 - 后续 backlog：规则引擎裁决回写、PG 非超级用户 RLS 运行态、真实图片 EXIF/像素脱敏、剩余模拟型演示按钮（Reset/Demo 类）与部署凭据策略。
+
+---
+
+## 十二、Wave 29 实施与验收记录（2027-01-02）
+
+### 12.1 本轮落地
+- 新增 `POST /api/v1/lots/{lotCode}/recall`（`CatalogInventoryMediaController`）：租户过滤查找 `ProductLotEntity`，按 `published` 更新 `recall_status`（`RECALLED`/`CLEAR`）、`fsb_campaign_code` 与 `ack_status`；经 `CanonicalWorkflowWriteService.recordLotRecall` 同步更新规范表 `lots`（不存在时插入 `lot_id=LOT-<tenant>-<lotCode>` 行）。
+- `Wave4CatalogMediaSeeder`：种子批次 `LOT-2026-ST44-B09` 基线由 `RECALLED` 改为 `CLEAR`，使 P4 发布召回成为真实可执行的业务动作。
+- 前端：`fieldtwinApi.setLotRecall`；P4 从 `listLots` 水合 `recallPublished`（`recallStatus=RECALLED`）并通过新接口发布/撤销召回；`ux-live-backend-acceptance.mjs` UX-06 断言召回 POST 返回 200。
+
+### 12.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **38/38 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` 与 `vite build` 0 error。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（635 calls / 106 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（243 calls / 0 console / 0 page error）。
+- 实库核验：`product_lots` 中 `LOT-2026-ST44-B09` 为 `RECALLED / FSB-2026-014`；规范 `lots` 表新增行 `LOT-blueforce-LOT-2026-ST44-B09`（`recall_status=RECALLED`），确认发布动作已真实持久化。
+- 肉眼确认：`docs/acceptance-test/screenshots/06-desktop-p4-bom-3d-no-pricing.png` 显示 P4 批次召回发布态与实时产品/批次计数，排版正常、严格 NO PRICING。

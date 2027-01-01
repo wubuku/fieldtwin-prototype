@@ -606,6 +606,14 @@ export const fieldtwinApi = {
     );
   },
 
+  setLotRecall(lotCode: string, published: boolean, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/lots/${encodeURIComponent(lotCode)}/recall`,
+      { method: 'POST', body: JSON.stringify({ published }) },
+      ctx,
+    );
+  },
+
   listInventoryItems(ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>('/inventory/items', { method: 'GET' }, ctx);
   },

@@ -93,7 +93,7 @@ public class Wave4CatalogMediaSeeder implements CommandLineRunner {
             lot.setTenantId("blueforce");
             lot.setProductCode("ST-4420-12V");
             lot.setSupplierCode("OEM-B");
-            lot.setRecallStatus("RECALLED");
+            lot.setRecallStatus("CLEAR");
             lot.setFsbCampaignCode("FSB-2026-014");
             lot.setAffectedUnits(18);
             lot.setAckStatus("PENDING_ACK");

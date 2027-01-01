@@ -435,7 +435,11 @@ async function main() {
         dPage.getByTestId('p4-ecn-cutover-btn').click(),
       ]);
       await checkWebglCanvas(dPage, 'UX-06 P4 Engineering');
-      await dPage.getByTestId('p4-lot-recall-btn').click();
+      const [recallRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/recall') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('p4-lot-recall-btn').click(),
+      ]);
+      if (recallRes.status() !== 200) throw new Error(`P4 lot recall publish failed: ${recallRes.status()}`);
       const approveBtn = dPage.locator('button', { hasText: /批准并沉淀为 L2 BOM|Approve & Promote to L2/ }).first();
       await approveBtn.scrollIntoViewIfNeeded();
       await approveBtn.click();

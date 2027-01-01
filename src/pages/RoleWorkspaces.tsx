@@ -1732,6 +1732,8 @@ export const EngineeringBomView: React.FC = () => {
     void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
       if (!active || !res.ok || !Array.isArray(res.data)) return;
       setLiveLotCount(res.data.length);
+      const fsbLot = res.data.find((row) => String(row.lotCode) === 'LOT-2026-ST44-B09');
+      if (fsbLot) setRecallPublished(String(fsbLot.recallStatus ?? '').toUpperCase() === 'RECALLED');
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -1889,10 +1891,14 @@ export const EngineeringBomView: React.FC = () => {
               size="sm"
               variant={recallPublished ? 'primary' : 'danger'}
               onClick={() => {
-                setRecallPublished((v) => !v);
-                void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
-                  if (res.ok && Array.isArray(res.data)) setLiveLotCount(res.data.length);
-                });
+                const next = !recallPublished;
+                setRecallPublished(next);
+                void fieldtwinApi
+                  .setLotRecall('LOT-2026-ST44-B09', next, { tenantId: tenant.id, personaId: 'p4' })
+                  .then(() => fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' }))
+                  .then((res) => {
+                    if (res.ok && Array.isArray(res.data)) setLiveLotCount(res.data.length);
+                  });
               }}
               data-testid="p4-lot-recall-btn"
             >

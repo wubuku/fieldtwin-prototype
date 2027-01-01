@@ -653,6 +653,19 @@ public class CanonicalWorkflowWriteService {
         }
     }
 
+    public void recordLotRecall(String tenantId, String lotCode, boolean published) {
+        String status = published ? "RECALLED" : "CLEAR";
+        int updated = jdbc.update("UPDATE lots SET recall_status = ? WHERE tenant_id = ? AND lot_code = ?",
+                status, tenantId, lotCode);
+        if (updated == 0) {
+            jdbc.update("INSERT INTO lots (lot_id, tenant_id, lot_code, product_id, supplier_party_id, quantity, creation_date, expiration_date, recall_status, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    mk("LOT-" + tenantId + "-" + lotCode, 64), tenantId, lotCode, "ST-4420-12V", "OEM-B",
+                    new BigDecimal("18.00"), Date.valueOf(LocalDate.now()), null, status,
+                    published ? "FSB-2026-014 recall published via P4" : "Recall cleared via P4",
+                    Timestamp.from(Instant.now()));
+        }
+    }
+
     private BigDecimal decimalOf(Object raw, BigDecimal fallback) {
         if (raw == null) return fallback;
         try {

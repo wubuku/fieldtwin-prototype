@@ -299,3 +299,20 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（636 calls / 107 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（243 calls / 0 console / 0 page error）。
 - 关键截图肉眼确认无回归（首页 100/100 DDL、P2/P3/P4/P5/P7/P9/OPS、移动端 4 角色），全部 0 溢出、0 真实品牌词、严格 NO PRICING。
 - 记录归档：`docs/acceptance-test/R32-HERDR-REVIEW.md` 与本报告第十五节。
+
+---
+
+## 十六、Wave 33 实施、独立复核修复与验收记录（2027-01-02）
+
+### 16.1 本轮落地
+- **租户控制面边界收口**：`GET /api/v1/tenants` 非 OPS 仅返回自身租户（`findById` + `findByTenantCodeIgnoreCase` 回退）；`PATCH /api/v1/tenants/{tenantId}/modules` 增加 `requireTenantScope`（跨租户 403 `TENANT_SCOPE_VIOLATION`，严格模式仅 P9/OPS 可改）；`RequestContextFilter` 运行时 RLS 角色仅对真正 `ops` 设为 `platform_ops`，其余统一 `tenant_user`。
+- **IoT 倒拨探针真实化**（`POST /api/v1/telemetry/anomalies/iot-rollback-probe`）：仅 `p9`/`ops` 可调用（其余 403 `RBAC_PERSONA_DENIED`）；按当前租户校验 `fixed_assets` 归属（不存在/跨租户 404 `ASSET_NOT_FOUND`）；权威读数取自资产 `engine_hours`，请求 `submittedReading` 校验为正数（非法 400 `INVALID_READING`），实时计算 `deltaHours`，倒拨时写入带 `work_order_no` 的 `METER_ROLLBACK_BLOCKED` 告警并同步规范 `telematics_snapshots`（`IOT_ROLLBACK`），正常读数返回 `NO_ROLLBACK_DETECTED` 且不落告警。
+- **OPS 提权会话状态机与一次性撤销**：`expire`/`reactivate` 增加 `@Transactional`；`REVOKED` 会话不可 `reactivate`/`expire`/重新 `request`（409 `REVOCATION_IRREVERSIBLE`），`write-probe` 显式识别 `REVOKED`（403 `ELEVATION_SESSION_REVOKED`）与 `EXPIRED`（403 `ELEVATION_SESSION_EXPIRED`）；规范表 `platform_support_elevations` 同步不再清空 `revoked_at/revoked_by`，`EXPIRED/REVOKED` 时 `expires_at` 锚定会话更新时间而非未来时间；撤销兜底插入使用真实租户。
+- **前端真实接线与重载水合**：P9 IoT 按钮仅在接口成功响应后展示卡片并渲染后端返回的读数/告警号/工单号，页面挂载时从 `GET /telemetry/assets` 的告警反向水合；OPS 挂载时从 `GET /ops/elevations` 水合 `ttlState`，`expire`/`reactivate`/`revoke` 均检查响应（撤销后重置保留 `REVOKED` 并显示不可逆错误）；E2E 脚本同步一次性撤销语义。
+- 新增集成测试 `wave33OpsRevocationIrreversibleAndIotRollbackProbeValidation`：覆盖 OPS 过期/规范 `expires_at`/重新激活/撤销/不可逆 409/写探针状态/规范 `revoked_at` 保留，以及 IoT 角色 403、未知与跨租户资产 404、非法读数 400、真实读数与倒拨告警落库、正常读数不落告警。Maven 测试 39 → **40**。
+- 归档 `docs/acceptance-test/R33-HERDR-REVIEW.md`（`w45:p2` 对 Wave 33 的只读复核，全部缺陷均已闭环）。
+
+### 16.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **40/40 PASS**（0 failures/0 errors）；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit`、`vite build`、移动端 `tsc -b && vite build`、`npm test`、`docs:lint` 全部通过。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（648 calls / 110 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（245 calls / 0 console / 0 page error）。非 2xx 调用均为预期守卫（含 OPS `request` 400、`write-probe` 403、`revoke` 409、`reactivate` 409 与 IoT 探针成功 200）。
+- 肉眼确认：`docs/user-manual/assets/226-p9-iot-rollback-live-probe.png` 显示真实告警号 `ALM-IOT-...`、工单号 `WO-IOT-...`、`1,842.4 HRS` 权威读数与 `1,210.0 HRS`（`-632.4 HRS`）倒拨拦截，严格 NO PRICING；`docs/user-manual/assets/227-ops-elevation-revocation-irreversible.png` 显示 `REVOKED` 状态、重复撤销 409 与撤销后重置被拒的不可逆提示，排版正常、0 溢出。

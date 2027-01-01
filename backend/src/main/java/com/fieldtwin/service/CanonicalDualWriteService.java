@@ -186,14 +186,16 @@ public class CanonicalDualWriteService {
     }
 
     public void syncSupportElevation(OpsElevationSessionEntity session, String tenantId, String approvedByAdmin) {
-        Timestamp now = Timestamp.from(Instant.now());
-        Timestamp expires = Timestamp.from(now.toInstant().plusSeconds(session.getTtlMinutes() * 60L));
+        Instant anchor = session.getUpdatedAt() != null ? session.getUpdatedAt() : Instant.now();
+        Timestamp now = Timestamp.from(anchor);
+        boolean terminated = "EXPIRED".equalsIgnoreCase(session.getStatus()) || "REVOKED".equalsIgnoreCase(session.getStatus());
+        Timestamp expires = Timestamp.from(terminated ? anchor : anchor.plusSeconds(session.getTtlMinutes() * 60L));
         String elevationId = "ELEV-" + session.getSessionId();
         if (elevationId.length() > 64) {
             elevationId = elevationId.substring(0, 64);
         }
         if (exists("platform_support_elevations", "elevation_id", elevationId)) {
-            jdbc.update("UPDATE platform_support_elevations SET access_mode = ?, expires_at = ?, revoked_at = NULL, revoked_by_user_login_id = NULL WHERE elevation_id = ?",
+            jdbc.update("UPDATE platform_support_elevations SET access_mode = ?, expires_at = ? WHERE elevation_id = ?",
                     session.getMode(), expires, elevationId);
         } else {
             jdbc.update("INSERT INTO platform_support_elevations (elevation_id, tenant_id, ops_user_login_id, target_tenant_id, support_ticket_code, approved_by_tenant_admin_id, access_mode, reason_summary, granted_at, expires_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -202,7 +204,7 @@ public class CanonicalDualWriteService {
         }
     }
 
-    public void revokeSupportElevation(String sessionId, String actor) {
+    public void revokeSupportElevation(String sessionId, String tenantId, String actor) {
         Timestamp now = Timestamp.from(Instant.now());
         String elevationId = "ELEV-" + sessionId;
         if (elevationId.length() > 64) {
@@ -212,7 +214,7 @@ public class CanonicalDualWriteService {
                 now, actor, elevationId);
         if (updated == 0) {
             jdbc.update("INSERT INTO platform_support_elevations (elevation_id, tenant_id, ops_user_login_id, target_tenant_id, support_ticket_code, approved_by_tenant_admin_id, access_mode, reason_summary, granted_at, expires_at, revoked_at, revoked_by_user_login_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    elevationId, "blueforce", actor, "blueforce", sessionId, "UL-P9-ADMIN",
+                    elevationId, tenantId, actor, tenantId, sessionId, "UL-P9-ADMIN",
                     "READ_ONLY_AUDIT", "Revoked support elevation", now, now, now, actor, now);
         }
     }

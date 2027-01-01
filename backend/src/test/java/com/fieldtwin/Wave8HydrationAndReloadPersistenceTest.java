@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -80,6 +81,23 @@ class Wave8HydrationAndReloadPersistenceTest {
                 .andExpect(jsonPath("$.mobile.queueItems", hasSize(2)))
                 .andExpect(jsonPath("$.mobile.fieldEventTypes", hasSize(5)))
                 .andExpect(jsonPath("$.mobile.euPdiSigned", is(true)));
+
+        // Non-OPS persona can only enumerate its own tenant via GET /api/v1/tenants
+        mockMvc.perform(get("/api/v1/tenants")
+                        .header("X-Tenant-Id", TENANT)
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].code", is("blueforce")));
+
+        // Cross-tenant module mutation is rejected by tenant ownership guard
+        mockMvc.perform(patch("/api/v1/tenants/dealer_operator/modules")
+                        .header("X-Tenant-Id", TENANT)
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tradeUpstream\":false}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("TENANT_SCOPE_VIOLATION")));
 
         // 1) Trade mutations
         mockMvc.perform(post("/api/v1/trade/rfq/convert")

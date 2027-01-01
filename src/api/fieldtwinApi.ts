@@ -165,6 +165,14 @@ export const fieldtwinApi = {
     );
   },
 
+  runIotRollbackProbe(serialNo = 'BF-G100-2024-88412', submittedReading = 1210.0, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/telemetry/anomalies/iot-rollback-probe',
+      { method: 'POST', body: JSON.stringify({ serialNo, submittedReading }) },
+      ctx,
+    );
+  },
+
   dispatchGeofenceRecovery(serialNo: string, reason?: string, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       '/telemetry/alarms/geofence-dispatch',
@@ -475,6 +483,22 @@ export const fieldtwinApi = {
   probeOpsWrite(sessionId: string, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/ops/elevations/${encodeURIComponent(sessionId)}/write-probe`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  expireOpsElevation(sessionId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/ops/elevations/${encodeURIComponent(sessionId)}/expire`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  reactivateOpsElevation(sessionId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/ops/elevations/${encodeURIComponent(sessionId)}/reactivate`,
       { method: 'POST' },
       ctx,
     );

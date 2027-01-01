@@ -6,6 +6,7 @@ import com.fieldtwin.domain.entity.OpsElevationSessionEntity;
 import com.fieldtwin.repository.OpsElevationSessionRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +43,7 @@ public class OpsGovernanceController {
     }
 
     @PostMapping("/request")
+    @Transactional
     public OpsElevationSessionEntity requestElevation(@RequestBody Map<String, Object> body) {
         RequestContext.requirePlatformOps();
         int ttlMinutes = body.get("ttlMinutes") instanceof Number n ? n.intValue() : 30;
@@ -53,9 +55,17 @@ public class OpsGovernanceController {
             );
         }
         String sessionId = String.valueOf(body.getOrDefault("sessionId", "TICKET-2026-0412"));
-        OpsElevationSessionEntity session = opsRepo.findById(sessionId)
+        OpsElevationSessionEntity existing = opsRepo.findById(sessionId)
                 .filter(s -> RequestContext.current().tenantId().equals(s.getTenantId()))
-                .orElseGet(OpsElevationSessionEntity::new);
+                .orElse(null);
+        if (existing != null && ("REVOKED".equalsIgnoreCase(existing.getStatus()) || existing.isRevokedOnce())) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "REVOCATION_IRREVERSIBLE",
+                    "Revoked support elevation cannot be re-requested or reactivated (one-time revocation is irreversible)."
+            );
+        }
+        OpsElevationSessionEntity session = existing != null ? existing : new OpsElevationSessionEntity();
         session.setSessionId(sessionId);
         session.setTenantId(RequestContext.current().tenantId());
         session.setOperatorCode(String.valueOf(body.getOrDefault("operatorCode", "ops_sre_01")));
@@ -76,10 +86,17 @@ public class OpsGovernanceController {
         OpsElevationSessionEntity session = opsRepo.findById(sessionId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Elevation session not found: " + sessionId));
-        if (!"REVOKED".equalsIgnoreCase(session.getStatus()) && isExpired(session)) {
-            session.setStatus("EXPIRED");
-            session.setUpdatedAt(Instant.now());
-            opsRepo.save(session);
+        if ("REVOKED".equalsIgnoreCase(session.getStatus())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ELEVATION_SESSION_REVOKED",
+                    "Support elevation session has been revoked.");
+        }
+        if ("EXPIRED".equalsIgnoreCase(session.getStatus()) || isExpired(session)) {
+            if (!"EXPIRED".equalsIgnoreCase(session.getStatus())) {
+                session.setStatus("EXPIRED");
+                session.setUpdatedAt(Instant.now());
+                opsRepo.save(session);
+                dualWriteService.syncSupportElevation(session, tenantId, "OPS_TTL_EXPIRED");
+            }
             throw new ApiException(HttpStatus.FORBIDDEN, "ELEVATION_SESSION_EXPIRED",
                     "Support elevation session expired (max 30 minutes TTL).");
         }
@@ -93,7 +110,55 @@ public class OpsGovernanceController {
         return Map.of("sessionId", sessionId, "writeAllowed", true);
     }
 
+    @PostMapping("/{sessionId}/expire")
+    @Transactional
+    public OpsElevationSessionEntity expireSession(@PathVariable String sessionId) {
+        RequestContext.requirePlatformOps();
+        String tenantId = RequestContext.current().tenantId();
+        OpsElevationSessionEntity session = opsRepo.findById(sessionId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Elevation session not found: " + sessionId));
+        if ("REVOKED".equalsIgnoreCase(session.getStatus()) || session.isRevokedOnce()) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "REVOCATION_IRREVERSIBLE",
+                    "Revoked support elevation cannot transition to EXPIRED (one-time revocation is irreversible)."
+            );
+        }
+        if ("EXPIRED".equalsIgnoreCase(session.getStatus())) {
+            return session;
+        }
+        session.setStatus("EXPIRED");
+        session.setUpdatedAt(Instant.now());
+        OpsElevationSessionEntity saved = opsRepo.save(session);
+        dualWriteService.syncSupportElevation(saved, tenantId, "OPS_TTL_EXPIRED");
+        return saved;
+    }
+
+    @PostMapping("/{sessionId}/reactivate")
+    @Transactional
+    public OpsElevationSessionEntity reactivateSession(@PathVariable String sessionId) {
+        RequestContext.requirePlatformOps();
+        String tenantId = RequestContext.current().tenantId();
+        OpsElevationSessionEntity session = opsRepo.findById(sessionId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Elevation session not found: " + sessionId));
+        if ("REVOKED".equalsIgnoreCase(session.getStatus()) || session.isRevokedOnce()) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "REVOCATION_IRREVERSIBLE",
+                    "Revoked support elevation cannot be reactivated (one-time revocation is irreversible)."
+            );
+        }
+        session.setStatus("ACTIVE");
+        session.setUpdatedAt(Instant.now());
+        OpsElevationSessionEntity saved = opsRepo.save(session);
+        dualWriteService.syncSupportElevation(saved, tenantId, "OPS_TTL_REACTIVATED");
+        return saved;
+    }
+
     @PostMapping("/{sessionId}/revoke")
+    @Transactional
     public OpsElevationSessionEntity revokeSession(@PathVariable String sessionId) {
         RequestContext.requirePlatformOps();
         String tenantId = RequestContext.current().tenantId();
@@ -111,7 +176,7 @@ public class OpsGovernanceController {
         session.setRevokedOnce(true);
         session.setUpdatedAt(Instant.now());
         OpsElevationSessionEntity saved = opsRepo.save(session);
-        dualWriteService.revokeSupportElevation(sessionId, RequestContext.current().personaId());
+        dualWriteService.revokeSupportElevation(sessionId, tenantId, RequestContext.current().personaId());
         return saved;
     }
 

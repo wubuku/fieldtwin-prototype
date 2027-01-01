@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T19:12:49.062Z",
+  "executedAt": "2027-01-01T19:29:42.546Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -73,6 +73,11 @@
       "status": 409
     },
     {
+      "method": "POST",
+      "url": "/api/v1/ops/elevations/TICKET-2026-0412/reactivate",
+      "status": 409
+    },
+    {
       "method": "GET",
       "url": "/api/v1/oem-factory/probe/raw-exif",
       "status": 403
@@ -110,17 +115,17 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 618,
+    "desktop": 630,
     "mobile": 18,
-    "total": 636,
-    "uniqueEndpoints": 107,
+    "total": 648,
+    "uniqueEndpoints": 110,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 611,
+      "200": 622,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 2,
+      "409": 3,
       "413": 1,
       "422": 1
     }
@@ -189,6 +194,8 @@
     "/api/v1/oem-factory/probe/raw-exif",
     "/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage",
     "/api/v1/ops/elevations",
+    "/api/v1/ops/elevations/TICKET-2026-0412/expire",
+    "/api/v1/ops/elevations/TICKET-2026-0412/reactivate",
     "/api/v1/ops/elevations/TICKET-2026-0412/revoke",
     "/api/v1/ops/elevations/TICKET-2026-0412/write-probe",
     "/api/v1/ops/elevations/request",
@@ -222,6 +229,7 @@
     "/api/v1/subrogation/cases/ARB-2026-0419/arbitrate",
     "/api/v1/subrogation/cases/ARB-2026-0419/counter-offer",
     "/api/v1/telemetry/alarms/geofence-dispatch",
+    "/api/v1/telemetry/anomalies/iot-rollback-probe",
     "/api/v1/telemetry/assets",
     "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
     "/api/v1/telemetry/claims/dispatch",

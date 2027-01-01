@@ -31,20 +31,60 @@ public class TenantController {
     private final TenantRepository tenantRepository;
     private final CanonicalDualWriteService dualWriteService;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final boolean allowDemoHeaders;
 
     public TenantController(
             TenantRepository tenantRepository,
             CanonicalDualWriteService dualWriteService,
-            CanonicalWorkflowWriteService workflowWriter
+            CanonicalWorkflowWriteService workflowWriter,
+            @org.springframework.beans.factory.annotation.Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders
     ) {
         this.tenantRepository = tenantRepository;
         this.dualWriteService = dualWriteService;
         this.workflowWriter = workflowWriter;
+        this.allowDemoHeaders = allowDemoHeaders;
+    }
+
+    private void requireTenantScope(String tenantId, String... allowedPersonasInStrictMode) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (!ctx.isPlatformOps() && !tenantId.equalsIgnoreCase(ctx.tenantId())) {
+            TenantEntity current = tenantRepository.findById(ctx.tenantId())
+                    .or(() -> tenantRepository.findByTenantCodeIgnoreCase(ctx.tenantId()))
+                    .orElse(null);
+            if (current == null || !tenantId.equalsIgnoreCase(current.getTenantId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "TENANT_SCOPE_VIOLATION",
+                        "Tenant-scoped persona cannot modify tenant: " + tenantId);
+            }
+        }
+        if (!allowDemoHeaders && !ctx.isPlatformOps()) {
+            boolean allowed = false;
+            for (String persona : allowedPersonasInStrictMode) {
+                if (persona.equalsIgnoreCase(ctx.personaId())) {
+                    allowed = true;
+                    break;
+                }
+            }
+            if (!allowed) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
+                        "Persona " + ctx.personaId() + " cannot modify tenant configuration in strict mode.");
+            }
+        }
     }
 
     @GetMapping
     public List<Map<String, Object>> listTenants() {
-        return tenantRepository.findAll().stream()
+        RequestContext.ContextData ctx = RequestContext.current();
+        List<TenantEntity> rows;
+        if (ctx.isPlatformOps()) {
+            rows = tenantRepository.findAll();
+        } else {
+            rows = tenantRepository.findById(ctx.tenantId())
+                    .or(() -> tenantRepository.findByTenantCodeIgnoreCase(ctx.tenantId()))
+                    .map(List::of)
+                    .orElse(List.of());
+        }
+        return rows.stream()
+                .sorted(java.util.Comparator.comparing(TenantEntity::getTenantId))
                 .map(this::toDto)
                 .toList();
     }
@@ -120,6 +160,7 @@ public class TenantController {
             @PathVariable String tenantId,
             @RequestBody Map<String, Boolean> modules
     ) {
+        requireTenantScope(tenantId, "p9");
         TenantEntity entity = findTenantOrThrow(tenantId);
         if (modules.containsKey("gpsTelemetry")) entity.setGpsTelemetry(Boolean.TRUE.equals(modules.get("gpsTelemetry")));
         if (modules.containsKey("requiresGpsHours")) entity.setRequiresGpsHours(Boolean.TRUE.equals(modules.get("requiresGpsHours")));
@@ -144,6 +185,7 @@ public class TenantController {
             @RequestBody Map<String, Boolean> masking
     ) {
         RequestContext.requirePersona("p9", "ops");
+        requireTenantScope(tenantId, "p9");
         TenantEntity entity = findTenantOrThrow(tenantId);
         if (masking.containsKey("maskDownstreamToUpstream")) {
             entity.setMaskDownstreamToUpstream(Boolean.TRUE.equals(masking.get("maskDownstreamToUpstream")));

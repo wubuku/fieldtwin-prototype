@@ -4761,6 +4761,23 @@ export const EngineOemSubrogationView: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 /* P9: Tenant IT Admin Console                                                */
 /* -------------------------------------------------------------------------- */
+function parseIotRollbackReadings(message?: string): {
+  authoritativeReading?: number;
+  submittedReading?: number;
+  deltaHours?: number;
+} {
+  if (!message) return {};
+  const m = message.match(
+    /authoritative\s+([-\d.,]+)\s+HRS intercepted MANUAL_OCR\s+([-\d.,]+)\s+HRS \(delta\s+(-?[\d.,]+)\s+HRS\)/i,
+  );
+  if (!m) return {};
+  const num = (raw: string) => Number(raw.replace(/,/g, ''));
+  return {
+    authoritativeReading: num(m[1]),
+    submittedReading: num(m[2]),
+    deltaHours: num(m[3]),
+  };
+}
 export const ItAdminConsoleView: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
@@ -4769,6 +4786,14 @@ export const ItAdminConsoleView: React.FC = () => {
   const [connectorPinged, setConnectorPinged] = React.useState(false);
   const [rlsProbeRun, setRlsProbeRun] = React.useState(false);
   const [iotRollbackDemo, setIotRollbackDemo] = React.useState(false);
+  const [iotRollbackInfo, setIotRollbackInfo] = React.useState<{
+    alarmId?: string;
+    workOrderNo?: string;
+    message?: string;
+    authoritativeReading?: number;
+    submittedReading?: number;
+    deltaHours?: number;
+  } | null>(null);
   const [topologyOpen, setTopologyOpen] = React.useState(false);
   const [contactsRoutingOpen, setContactsRoutingOpen] = React.useState(false);
   const [loginStatusDemo, setLoginStatusDemo] = React.useState<'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REVOKED' | 'MERGED'>('ACTIVE');
@@ -4809,6 +4834,21 @@ export const ItAdminConsoleView: React.FC = () => {
         setLoginStatusDemo(st);
       }
       if (res.data.identity.subcontractorLoginStatus === 'SUSPENDED') setDealerSuspended(true);
+    });
+    void fieldtwinApi.getTelemetryAssets({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const alarms = (res.data as { alarms?: Array<Record<string, unknown>> }).alarms;
+      if (!Array.isArray(alarms)) return;
+      const hit = alarms.find((a) => String(a.alarmType) === 'METER_ROLLBACK_BLOCKED');
+      if (!hit) return;
+      const message = String(hit.message ?? '');
+      setIotRollbackInfo({
+        alarmId: String(hit.alarmId ?? ''),
+        workOrderNo: String(hit.workOrderNo ?? ''),
+        message,
+        ...parseIotRollbackReadings(message),
+      });
+      setIotRollbackDemo(true);
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -4867,7 +4907,28 @@ export const ItAdminConsoleView: React.FC = () => {
             <Button
               size="sm"
               variant={iotRollbackDemo ? 'primary' : 'secondary'}
-              onClick={() => setIotRollbackDemo((v) => !v)}
+              onClick={() => {
+                if (iotRollbackDemo) {
+                  setIotRollbackDemo(false);
+                  setIotRollbackInfo(null);
+                  return;
+                }
+                void fieldtwinApi
+                  .runIotRollbackProbe('BF-G100-2024-88412', 1210.0, { tenantId: tenant.id, personaId: 'p9' })
+                  .then((res) => {
+                    if (!res.ok || !res.data) return;
+                    const d = res.data as Record<string, unknown>;
+                    setIotRollbackInfo({
+                      alarmId: d.alarmId ? String(d.alarmId) : undefined,
+                      workOrderNo: d.workOrderNo ? String(d.workOrderNo) : undefined,
+                      message: d.message ? String(d.message) : undefined,
+                      authoritativeReading: Number(d.authoritativeReading),
+                      submittedReading: Number(d.submittedReading),
+                      deltaHours: Number(d.deltaHours),
+                    });
+                    setIotRollbackDemo(true);
+                  });
+              }}
               data-testid="p9-iot-rollback-btn"
             >
               <Cpu className="h-3.5 w-3.5" />
@@ -5045,18 +5106,26 @@ export const ItAdminConsoleView: React.FC = () => {
             <Badge tone="crimson">METER_ROLLBACK_BLOCKED</Badge>
           </div>
           <p className="font-medium">
-            {isZh
-              ? "fixed_asset_meters · source_type = 'IOT_CANBUS' 实时上报 1,842.4 HRS，拦截人工提交的异常低读数 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) → 返回 METER_ROLLBACK_BLOCKED 并推送 P1 异常审计队列。"
-              : "fixed_asset_meters · source_type = 'IOT_CANBUS' reports 1,842.4 HRS; manual low reading 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) intercepted → METER_ROLLBACK_BLOCKED and pushed to P1 anomaly audit queue."}
+            {iotRollbackInfo?.message
+              ? iotRollbackInfo.message
+              : isZh
+                ? "fixed_asset_meters · source_type = 'IOT_CANBUS' 实时上报 1,842.4 HRS，拦截人工提交的异常低读数 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) → 返回 METER_ROLLBACK_BLOCKED 并推送 P1 异常审计队列。"
+                : "fixed_asset_meters · source_type = 'IOT_CANBUS' reports 1,842.4 HRS; manual low reading 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) intercepted → METER_ROLLBACK_BLOCKED and pushed to P1 anomaly audit queue."}
           </p>
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] md:grid-cols-2">
             <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
-              iot_canbus_reading = 1,842.4 HRS (authoritative) · source_type = &apos;IOT_CANBUS&apos;
+              iot_canbus_reading = {(iotRollbackInfo?.authoritativeReading ?? 1842.4).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} HRS (authoritative) · source_type = &apos;IOT_CANBUS&apos;
             </div>
             <div className="rounded-[5px] border border-crimson/30 bg-paper px-2.5 py-1.5 text-crimson">
-              manual_submission = 1,210.0 HRS (MANUAL_OCR · -632.4 HRS) → METER_ROLLBACK_BLOCKED
+              manual_submission = {(iotRollbackInfo?.submittedReading ?? 1210.0).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} HRS (MANUAL_OCR · {(iotRollbackInfo?.deltaHours ?? -632.4).toFixed(1)} HRS) → METER_ROLLBACK_BLOCKED
             </div>
           </div>
+          {iotRollbackInfo?.alarmId && (
+            <p className="font-mono text-[10px] text-slate-muted" data-testid="p9-iot-rollback-audit">
+              alarm_id = {iotRollbackInfo.alarmId}
+              {iotRollbackInfo.workOrderNo ? ` · work_order_no = ${iotRollbackInfo.workOrderNo}` : ''}
+            </p>
+          )}
           <p className="font-mono text-[10px] text-slate-muted">
             NO PRICING · {isZh ? 'P9 仅显示遥测读数与审计状态，不出现任何金额' : 'P9 shows telemetry readings & audit status only — zero monetary amounts'}
           </p>
@@ -7588,6 +7657,7 @@ export const PlatformOpsView: React.FC = () => {
   const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
   const [ttlState, setTtlState] = React.useState<'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'REVOKED'>('ACTIVE');
   const [revokeRejected, setRevokeRejected] = React.useState(false);
+  const [opsActionError, setOpsActionError] = React.useState<string | null>(null);
   const [newTenantCode, setNewTenantCode] = React.useState('northstar-rental');
   const [newTenantName, setNewTenantName] = React.useState('北美租赁示范租户D');
   const [newBusinessMode, setNewBusinessMode] = React.useState<'DEALER_OPERATOR' | 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM'>('DEALER_OPERATOR');
@@ -7602,7 +7672,21 @@ export const PlatformOpsView: React.FC = () => {
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.listOpsElevations({ tenantId: tenant.id, personaId: 'ops' }).then((res) => {
-      if (active && res.ok && Array.isArray(res.data)) setLiveOpsElevationCount(res.data.length);
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      setLiveOpsElevationCount(res.data.length);
+      const session = res.data.find((row) => String(row.sessionId) === 'TICKET-2026-0412');
+      if (!session) return;
+      const st = String(session.status ?? '').toUpperCase();
+      if (st === 'REVOKED') {
+        setTtlState('REVOKED');
+        setElevationActive(false);
+      } else if (st === 'EXPIRED') {
+        setTtlState('EXPIRED');
+        setElevationActive(false);
+      } else if (st === 'ACTIVE') {
+        setTtlState('ACTIVE');
+        setElevationActive(true);
+      }
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'ops' }).then((res) => {
       if (!active || !res.ok || !res.data?.tenants) return;
@@ -7713,9 +7797,30 @@ export const PlatformOpsView: React.FC = () => {
               variant={elevationActive ? 'danger' : 'secondary'}
               onClick={() => {
                 if (!elevationActive) {
-                  void fieldtwinApi.requestOpsElevation(30, 'READ_ONLY', { tenantId: tenant.id, personaId: 'ops' });
+                  void fieldtwinApi
+                    .requestOpsElevation(30, 'READ_ONLY', { tenantId: tenant.id, personaId: 'ops' })
+                    .then((res) => {
+                      if (!res.ok) {
+                        setOpsActionError(res.error?.message ?? 'request elevation failed');
+                        return;
+                      }
+                      setOpsActionError(null);
+                      setElevationActive(true);
+                      setTtlState('ACTIVE');
+                    });
+                } else {
+                  void fieldtwinApi
+                    .revokeOpsElevation('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' })
+                    .then((res) => {
+                      if (!res.ok) {
+                        setOpsActionError(res.error?.message ?? 'revoke elevation failed');
+                        return;
+                      }
+                      setOpsActionError(null);
+                      setElevationActive(false);
+                      setTtlState('REVOKED');
+                    });
                 }
-                setElevationActive((v) => !v);
                 setGuardrailTest('NONE');
               }}
             >
@@ -7740,7 +7845,6 @@ export const PlatformOpsView: React.FC = () => {
               variant="danger"
               onClick={() => {
                 void fieldtwinApi.probeOpsWrite('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' });
-                setElevationActive(true);
                 setGuardrailTest((v) => (v === 'WRITE_MUTATION_BLOCKED' ? 'NONE' : 'WRITE_MUTATION_BLOCKED'));
               }}
             >
@@ -8029,7 +8133,26 @@ export const PlatformOpsView: React.FC = () => {
               size="sm"
               variant="secondary"
               disabled={ttlState === 'EXPIRED' || ttlState === 'REVOKED'}
-              onClick={() => setTtlState((s) => (s === 'ACTIVE' ? 'EXPIRING' : s === 'EXPIRING' ? 'EXPIRED' : s))}
+              onClick={() => {
+                if (ttlState === 'ACTIVE') {
+                  setTtlState('EXPIRING');
+                  setOpsActionError(null);
+                  return;
+                }
+                if (ttlState === 'EXPIRING') {
+                  void fieldtwinApi
+                    .expireOpsElevation('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' })
+                    .then((res) => {
+                      if (!res.ok) {
+                        setOpsActionError(res.error?.message ?? 'expire elevation failed');
+                        return;
+                      }
+                      setOpsActionError(null);
+                      setTtlState('EXPIRED');
+                      setElevationActive(false);
+                    });
+                }
+              }}
               data-testid="ops-ttl-advance-btn"
             >
               <Clock className="h-3.5 w-3.5" />
@@ -8039,14 +8162,22 @@ export const PlatformOpsView: React.FC = () => {
               size="sm"
               variant="danger"
               onClick={() => {
-                void fieldtwinApi.revokeOpsElevation('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' });
-                if (ttlState === 'REVOKED') {
-                  setRevokeRejected(true);
-                  return;
-                }
-                setRevokeRejected(false);
-                setTtlState('REVOKED');
-                setElevationActive(false);
+                void fieldtwinApi
+                  .revokeOpsElevation('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' })
+                  .then((res) => {
+                    if (res.ok) {
+                      setRevokeRejected(false);
+                      setOpsActionError(null);
+                      setTtlState('REVOKED');
+                      setElevationActive(false);
+                      return;
+                    }
+                    if (res.status === 409) {
+                      setRevokeRejected(true);
+                      return;
+                    }
+                    setOpsActionError(res.error?.message ?? 'revoke elevation failed');
+                  });
               }}
               data-testid="ops-revoke-btn"
             >
@@ -8057,8 +8188,18 @@ export const PlatformOpsView: React.FC = () => {
               size="sm"
               variant="secondary"
               onClick={() => {
-                setTtlState('ACTIVE');
-                setRevokeRejected(false);
+                void fieldtwinApi
+                  .reactivateOpsElevation('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' })
+                  .then((res) => {
+                    if (!res.ok) {
+                      setOpsActionError(res.error?.message ?? 'reactivate elevation failed');
+                      return;
+                    }
+                    setOpsActionError(null);
+                    setRevokeRejected(false);
+                    setTtlState('ACTIVE');
+                    setElevationActive(true);
+                  });
               }}
               data-testid="ops-ttl-reset-btn"
             >
@@ -8087,6 +8228,14 @@ export const PlatformOpsView: React.FC = () => {
             data-testid="ops-revoke-rejection"
           >
             guard_platform_support_elevation_mutation(): Only one-time revocation allowed — HTTP 409
+          </div>
+        )}
+        {opsActionError && (
+          <div
+            className="mt-3 rounded-[6px] border border-crimson/40 bg-crimson-bg px-3 py-2 font-mono text-[10px] font-semibold text-crimson"
+            data-testid="ops-action-error"
+          >
+            {opsActionError}
           </div>
         )}
       </Card>

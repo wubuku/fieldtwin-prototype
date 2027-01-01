@@ -986,4 +986,153 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
     }
+
+    @Test
+    void wave33OpsRevocationIrreversibleAndIotRollbackProbeValidation() throws Exception {
+        // --- OPS elevation lifecycle: expire / reactivate / one-time revocation irreversible ---
+        mockMvc.perform(post("/api/v1/ops/elevations/request")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"TICKET-2026-0412\",\"ttlMinutes\":30,\"operatorCode\":\"ops_sre_01\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ACTIVE")));
+
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/expire")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("EXPIRED")));
+
+        java.sql.Timestamp expiresAfterExpire = jdbcTemplate.queryForObject(
+                "SELECT expires_at FROM platform_support_elevations WHERE elevation_id = 'ELEV-TICKET-2026-0412'",
+                java.sql.Timestamp.class);
+        assertTrue(expiresAfterExpire != null
+                && !expiresAfterExpire.toInstant().isAfter(java.time.Instant.now().plusSeconds(1)));
+
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/write-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("ELEVATION_SESSION_EXPIRED")));
+
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/reactivate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ACTIVE")));
+        java.sql.Timestamp expiresAfterReactivate = jdbcTemplate.queryForObject(
+                "SELECT expires_at FROM platform_support_elevations WHERE elevation_id = 'ELEV-TICKET-2026-0412'",
+                java.sql.Timestamp.class);
+        assertTrue(expiresAfterReactivate != null
+                && expiresAfterReactivate.toInstant().isAfter(java.time.Instant.now().plusSeconds(25 * 60)));
+
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/revoke")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("REVOKED")));
+        java.sql.Timestamp revokedAt = jdbcTemplate.queryForObject(
+                "SELECT revoked_at FROM platform_support_elevations WHERE elevation_id = 'ELEV-TICKET-2026-0412'",
+                java.sql.Timestamp.class);
+        assertTrue(revokedAt != null);
+
+        // Revocation is one-time and irreversible: reactivate / expire / request all rejected 409
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/reactivate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("REVOCATION_IRREVERSIBLE")));
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/expire")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("REVOCATION_IRREVERSIBLE")));
+        mockMvc.perform(post("/api/v1/ops/elevations/request")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"TICKET-2026-0412\",\"ttlMinutes\":30,\"operatorCode\":\"ops_sre_01\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("REVOCATION_IRREVERSIBLE")));
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/write-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("ELEVATION_SESSION_REVOKED")));
+        java.sql.Timestamp revokedAtAfter = jdbcTemplate.queryForObject(
+                "SELECT revoked_at FROM platform_support_elevations WHERE elevation_id = 'ELEV-TICKET-2026-0412'",
+                java.sql.Timestamp.class);
+        assertTrue(revokedAtAfter != null);
+
+        // --- IoT rollback probe: persona guard, tenant-scoped asset validation, real readings ---
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"submittedReading\":1210.0}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
+
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"NO-SUCH-ASSET\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode", is("ASSET_NOT_FOUND")));
+
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "dealer_operator")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode", is("ASSET_NOT_FOUND")));
+
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"submittedReading\":-5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode", is("INVALID_READING")));
+
+        Integer alarmsBefore = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM telematics_alarms WHERE tenant_id = 'blueforce' AND alarm_type = 'METER_ROLLBACK_BLOCKED'",
+                Integer.class);
+
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"submittedReading\":1210.0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict", is("METER_ROLLBACK_BLOCKED")))
+                .andExpect(jsonPath("$.authoritativeSource", is("fixed_assets.engine_hours")))
+                .andExpect(jsonPath("$.authoritativeReading", is(1842.4)))
+                .andExpect(jsonPath("$.submittedReading", is(1210.0)))
+                .andExpect(jsonPath("$.deltaHours", is(-632.4)))
+                .andExpect(jsonPath("$.persisted", is(true)))
+                .andExpect(jsonPath("$.workOrderNo").exists());
+
+        Integer alarmsAfter = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM telematics_alarms WHERE tenant_id = 'blueforce' AND alarm_type = 'METER_ROLLBACK_BLOCKED' AND serial_no = 'BF-G100-2024-88412' AND work_order_no IS NOT NULL",
+                Integer.class);
+        assertTrue(alarmsBefore != null && alarmsAfter != null && alarmsAfter == alarmsBefore + 1);
+
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"submittedReading\":1900.0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict", is("NO_ROLLBACK_DETECTED")))
+                .andExpect(jsonPath("$.persisted", is(false)));
+
+        Integer alarmsAfterNoRollback = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM telematics_alarms WHERE tenant_id = 'blueforce' AND alarm_type = 'METER_ROLLBACK_BLOCKED' AND serial_no = 'BF-G100-2024-88412' AND work_order_no IS NOT NULL",
+                Integer.class);
+        assertTrue(alarmsAfterNoRollback != null && alarmsAfterNoRollback == alarmsAfter);
+    }
 }

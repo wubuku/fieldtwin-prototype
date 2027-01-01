@@ -627,6 +627,9 @@ async function main() {
           }
           await dPage.getByTestId('p9-iot-rollback-btn').click();
           await dPage.getByTestId('p9-iot-rollback-card').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p9-iot-rollback-audit').waitFor({ state: 'visible', timeout: 3000 });
+          await dPage.getByTestId('p9-iot-rollback-card').scrollIntoViewIfNeeded();
+          await saveManualShot(dPage, '226-p9-iot-rollback-live-probe.png');
           await dPage.getByTestId('p9-topology-btn').click();
           await dPage.getByTestId('p9-topology-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p9-contacts-routing-btn').click();
@@ -791,14 +794,17 @@ async function main() {
             throw new Error('OPS TTL advance expected EXPIRING');
           }
           await dPage.getByTestId('ops-ttl-advance-btn').click();
-          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('EXPIRED')) {
-            throw new Error('OPS TTL advance expected EXPIRED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="ops-ttl-status"]')?.textContent || '').includes('EXPIRED'),
+          );
           await dPage.getByTestId('ops-ttl-reset-btn').click();
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="ops-ttl-status"]')?.textContent || '').includes('ACTIVE'),
+          );
           await dPage.getByTestId('ops-revoke-btn').click();
-          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('REVOKED')) {
-            throw new Error('OPS revoke expected REVOKED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="ops-ttl-status"]')?.textContent || '').includes('REVOKED'),
+          );
           await dPage.getByTestId('ops-revoke-btn').click();
           await dPage.getByTestId('ops-revoke-rejection').waitFor({ state: 'visible', timeout: 3000 });
           const revokeReject = await dPage.getByTestId('ops-revoke-rejection').innerText();
@@ -806,9 +812,12 @@ async function main() {
             throw new Error(`OPS duplicate revoke rejection mismatch: ${revokeReject}`);
           }
           await dPage.getByTestId('ops-ttl-reset-btn').click();
-          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('ACTIVE')) {
-            throw new Error('OPS TTL reset expected ACTIVE');
+          await dPage.getByTestId('ops-action-error').waitFor({ state: 'visible', timeout: 3000 });
+          if (!(await dPage.getByTestId('ops-ttl-status').innerText()).includes('REVOKED')) {
+            throw new Error('OPS TTL reset after revoke must stay REVOKED (one-time revocation irreversible)');
           }
+          await dPage.getByTestId('ops-elevation-ttl-card').scrollIntoViewIfNeeded();
+          await saveManualShot(dPage, '227-ops-elevation-revocation-irreversible.png');
         }
         if (noPriceRoles.has(code)) {
           await checkNoPricing(dPage, `Desktop ${code}`);

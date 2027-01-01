@@ -141,7 +141,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant', ?, true)", String.class, tenant);
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant_id', ?, true)", String.class, tenant);
                             jdbcTemplate.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenant);
-                            String role = (RequestContext.current().isPlatformOps() || path.startsWith("/api/v1/tenants"))
+                            String role = RequestContext.current().isPlatformOps()
                                     ? "platform_ops" : "tenant_user";
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_role', ?, true)", String.class, role);
                             String scoped = RequestContext.current().isDealerScoped() ? "DLR-001" : "";

@@ -150,6 +150,86 @@ public class TelemetryController {
         return response;
     }
 
+    @PostMapping("/anomalies/iot-rollback-probe")
+    @Transactional
+    public Map<String, Object> iotRollbackProbe(@RequestBody(required = false) Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p9", "ops");
+        String serialNo = body != null && body.get("serialNo") != null && !String.valueOf(body.get("serialNo")).isBlank()
+                ? String.valueOf(body.get("serialNo")).trim() : "BF-G100-2024-88412";
+        TelematicsAssetEntity asset = assetRepository.findById(serialNo)
+                .filter(a -> ctx.tenantId().equals(a.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
+        double authoritativeReading = asset.getEngineHours();
+        if (authoritativeReading <= 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "NO_AUTHORITATIVE_READING",
+                    "Asset has no authoritative IoT engine-hours reading: " + serialNo);
+        }
+        double submittedReading = parseSubmittedReading(body, authoritativeReading);
+        double deltaHours = Math.round((submittedReading - authoritativeReading) * 10.0) / 10.0;
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("serialNo", asset.getSerialNo());
+        res.put("authoritativeSource", "fixed_assets.engine_hours");
+        res.put("authoritativeReading", authoritativeReading);
+        res.put("submittedReading", submittedReading);
+        res.put("deltaHours", deltaHours);
+        if (deltaHours >= 0) {
+            res.put("verdict", "NO_ROLLBACK_DETECTED");
+            res.put("persisted", false);
+            return res;
+        }
+
+        String alarmId = "ALM-IOT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String workOrderNo = "WO-IOT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String message = String.format(
+                java.util.Locale.US,
+                "IOT_CANBUS authoritative %.1f HRS intercepted MANUAL_OCR %.1f HRS (delta %.1f HRS)",
+                authoritativeReading, submittedReading, deltaHours);
+        TelematicsAlarmEntity alarm = new TelematicsAlarmEntity();
+        alarm.setAlarmId(alarmId);
+        alarm.setTenantId(asset.getTenantId());
+        alarm.setSerialNo(asset.getSerialNo());
+        alarm.setAlarmType("METER_ROLLBACK_BLOCKED");
+        alarm.setSeverity("HIGH");
+        alarm.setMessage(message);
+        alarm.setWorkOrderNo(workOrderNo);
+        alarm.setStatus("BLOCKED");
+        alarm.setCreatedAt(Instant.now());
+        alarmRepository.save(alarm);
+        dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "IOT_ROLLBACK", "ALARM");
+
+        res.put("alarmId", alarmId);
+        res.put("workOrderNo", workOrderNo);
+        res.put("message", message);
+        res.put("verdict", "METER_ROLLBACK_BLOCKED");
+        res.put("persisted", true);
+        res.put("recordedAt", Instant.now().toString());
+        return res;
+    }
+
+    private double parseSubmittedReading(Map<String, Object> body, double authoritativeReading) {
+        if (body == null || body.get("submittedReading") == null) {
+            return Math.max(0.0, Math.round((authoritativeReading - 632.4) * 10.0) / 10.0);
+        }
+        Object raw = body.get("submittedReading");
+        double value;
+        if (raw instanceof Number n) {
+            value = n.doubleValue();
+        } else {
+            try {
+                value = Double.parseDouble(String.valueOf(raw).trim());
+            } catch (NumberFormatException ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_READING",
+                        "submittedReading must be a positive number.");
+            }
+        }
+        if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_READING",
+                    "submittedReading must be a positive number.");
+        }
+        return value;
+    }
+
     @PostMapping("/assets/{serialNo}/resale-transfer")
     @Transactional
     public Map<String, Object> recordResaleTransfer(

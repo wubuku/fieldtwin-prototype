@@ -9,6 +9,7 @@ import com.fieldtwin.domain.entity.RuleEvaluationLogEntity;
 import com.fieldtwin.repository.AgreementVersionRepository;
 import com.fieldtwin.repository.RuleEvaluationLogRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,15 +33,18 @@ public class RebateRuleEngineService {
     private final AgreementVersionRepository versionRepo;
     private final RuleEvaluationLogRepository evalLogRepo;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbcTemplate;
 
     public RebateRuleEngineService(
             AgreementVersionRepository versionRepo,
             RuleEvaluationLogRepository evalLogRepo,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            JdbcTemplate jdbcTemplate
     ) {
         this.versionRepo = versionRepo;
         this.evalLogRepo = evalLogRepo;
         this.objectMapper = objectMapper;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -173,11 +177,31 @@ public class RebateRuleEngineService {
         log.setCreatedAt(Instant.now());
         evalLogRepo.save(log);
 
+        boolean persistToQuota = Boolean.TRUE.equals(input.get("persistToQuota"))
+                || "true".equalsIgnoreCase(String.valueOf(input.get("persistToQuota")));
+        boolean persistedToQuota = false;
+        if (persistToQuota) {
+            double totalQualifying = 0.0;
+            int totalUnits = 0;
+            for (Map<String, Object> rp : reqPrograms) {
+                totalQualifying += Math.max(0.0, toDouble(rp.get("qualifyingAmount"), 0.0));
+                if (rp.get("qualifyingUnits") != null) {
+                    totalUnits += Math.max(0, toInt(rp.get("qualifyingUnits"), 0));
+                }
+            }
+            int updated = jdbcTemplate.update(
+                    "UPDATE annual_quotas SET ytd_qualifying_amount = ytd_qualifying_amount + ?, ytd_qualifying_units = ytd_qualifying_units + ? WHERE tenant_id = ? AND status_id = 'ACTIVE'",
+                    BigDecimal.valueOf(round2(totalQualifying)), totalUnits, ctx.tenantId());
+            persistedToQuota = updated > 0;
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("evalId", log.getEvalId());
         result.put("agreementNo", agreementNo);
         result.put("currency", version.getCurrency());
         result.put("verdict", "EVALUATED");
+        result.put("persistRequested", persistToQuota);
+        result.put("persistedToQuota", persistedToQuota);
         result.put("pricingRedacted", ctx.isNoPricingPersona());
         result.put("programs", evaluatedPrograms);
         if (!ctx.isNoPricingPersona()) {

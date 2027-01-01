@@ -9,6 +9,7 @@ import com.fieldtwin.domain.entity.RuleEvaluationLogEntity;
 import com.fieldtwin.repository.AgreementVersionRepository;
 import com.fieldtwin.repository.RuleEvaluationLogRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,15 +34,18 @@ public class WarrantyRuleEngineService {
     private final AgreementVersionRepository versionRepo;
     private final RuleEvaluationLogRepository evalLogRepo;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbcTemplate;
 
     public WarrantyRuleEngineService(
             AgreementVersionRepository versionRepo,
             RuleEvaluationLogRepository evalLogRepo,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            JdbcTemplate jdbcTemplate
     ) {
         this.versionRepo = versionRepo;
         this.evalLogRepo = evalLogRepo;
         this.objectMapper = objectMapper;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -362,9 +366,39 @@ public class WarrantyRuleEngineService {
         log.setCreatedAt(Instant.now());
         evalLogRepo.save(log);
 
+        boolean persistToClaim = Boolean.TRUE.equals(input.get("persistToClaim"))
+                || "true".equalsIgnoreCase(String.valueOf(input.get("persistToClaim")));
+        boolean persistedToClaim = false;
+        String persistedClaimStatus = null;
+        if (persistToClaim) {
+            persistedClaimStatus = switch (verdict) {
+                case "AUTO_APPROVED" -> "APPROVED";
+                case "AUTO_REJECTED" -> "REJECTED";
+                case "OEM_PASS_THROUGH" -> "UPSTREAM_SUBMITTED";
+                case "PENDING_SECOND_APPROVAL" -> "PENDING_SECOND_APPROVAL";
+                default -> "PENDING_REVIEW";
+            };
+            Instant now = Instant.now();
+            int updated = jdbcTemplate.update(
+                    "UPDATE warranty_claims SET status = ?, approved_amount_cad = ?, row_version = row_version + 1, updated_at = ? WHERE tenant_id = ? AND claim_no = ?",
+                    persistedClaimStatus, BigDecimal.valueOf(totalApprovedAmount), java.sql.Timestamp.from(now),
+                    ctx.tenantId(), claimNo);
+            if (updated > 0) {
+                persistedToClaim = true;
+                jdbcTemplate.update(
+                        "INSERT INTO cust_request_statuses (cust_request_status_id, tenant_id, claim_id, claim_line_id, status_id, status_date, change_by_user_login_id, reason_code, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        "CRS-EVAL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                        ctx.tenantId(), claimNo, null, persistedClaimStatus, java.sql.Timestamp.from(now),
+                        ctx.personaId(), "RULE_ENGINE_" + verdict, "Deterministic warranty rule engine evaluation " + log.getEvalId(), java.sql.Timestamp.from(now));
+            }
+        }
+
         boolean stripPricing = ctx.isNoPricingPersona();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("evalId", log.getEvalId());
+        result.put("persistRequested", persistToClaim);
+        result.put("persistedToClaim", persistedToClaim);
+        if (persistedClaimStatus != null) result.put("persistedClaimStatus", persistedClaimStatus);
         result.put("claimNumber", claimNo);
         result.put("agreementNo", agreementNo);
         result.put("verdict", verdict);

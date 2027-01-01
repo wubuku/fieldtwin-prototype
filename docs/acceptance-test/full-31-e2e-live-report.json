@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T18:44:54.327Z",
+  "executedAt": "2027-01-01T19:03:16.809Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -110,13 +110,13 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 617,
+    "desktop": 618,
     "mobile": 18,
-    "total": 635,
-    "uniqueEndpoints": 106,
+    "total": 636,
+    "uniqueEndpoints": 107,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 610,
+      "200": 611,
       "201": 5,
       "400": 1,
       "403": 15,
@@ -172,6 +172,7 @@
     "/api/v1/inventory/items",
     "/api/v1/inventory/transfers",
     "/api/v1/lots",
+    "/api/v1/lots/LOT-2026-ST44-B09/ack-reset",
     "/api/v1/lots/LOT-2026-ST44-B09/acknowledge",
     "/api/v1/lots/LOT-2026-ST44-B09/recall",
     "/api/v1/media/resources",

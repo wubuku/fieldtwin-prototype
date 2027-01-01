@@ -11,7 +11,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.UnexpectedRollbackException;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -36,17 +40,29 @@ public class RequestContextFilter extends OncePerRequestFilter {
     private final JwtTokenService jwtTokenService;
     private final ObjectMapper objectMapper;
     private final boolean allowDemoHeaders;
+    private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
+    private final String dbEngine;
+    private final boolean rlsRuntimeRoleEnabled;
 
     public RequestContextFilter(
             TenantRepository tenantRepository,
             JwtTokenService jwtTokenService,
             ObjectMapper objectMapper,
-            @Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders
+            @Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders,
+            JdbcTemplate jdbcTemplate,
+            PlatformTransactionManager transactionManager,
+            @Value("${fieldtwin.db-engine:H2_POSTGRES_MODE}") String dbEngine,
+            @Value("${fieldtwin.rls.runtime-role-enabled:true}") boolean rlsRuntimeRoleEnabled
     ) {
         this.tenantRepository = tenantRepository;
         this.jwtTokenService = jwtTokenService;
         this.objectMapper = objectMapper;
         this.allowDemoHeaders = allowDemoHeaders;
+        this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.dbEngine = dbEngine;
+        this.rlsRuntimeRoleEnabled = rlsRuntimeRoleEnabled;
     }
 
     @Override
@@ -109,7 +125,45 @@ public class RequestContextFilter extends OncePerRequestFilter {
                     return;
                 }
             }
-            filterChain.doFilter(request, response);
+            boolean applyRuntimeRls = rlsRuntimeRoleEnabled
+                    && "POSTGRESQL_16".equalsIgnoreCase(dbEngine)
+                    && path.startsWith("/api/v1/")
+                    && !path.startsWith("/api/v1/auth/")
+                    && !path.equals("/api/v1/health")
+                    && !"OPTIONS".equals(method);
+            if (applyRuntimeRls) {
+                final IOException[] ioErr = new IOException[1];
+                final ServletException[] servletErr = new ServletException[1];
+                try {
+                    transactionTemplate.executeWithoutResult(status -> {
+                        try {
+                            jdbcTemplate.execute("SET LOCAL ROLE fieldtwin_app");
+                            String tenant = RequestContext.current().tenantId();
+                            jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant', ?, true)", String.class, tenant);
+                            jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant_id', ?, true)", String.class, tenant);
+                            jdbcTemplate.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenant);
+                            String role = (RequestContext.current().isPlatformOps() || path.startsWith("/api/v1/tenants"))
+                                    ? "platform_ops" : "tenant_user";
+                            jdbcTemplate.queryForObject("SELECT set_config('app.current_role', ?, true)", String.class, role);
+                            String scoped = RequestContext.current().isDealerScoped() ? "DLR-001" : "";
+                            jdbcTemplate.queryForObject("SELECT set_config('app.scoped_party_id', ?, true)", String.class, scoped);
+                            filterChain.doFilter(request, response);
+                        } catch (IOException e) {
+                            ioErr[0] = e;
+                        } catch (ServletException e) {
+                            servletErr[0] = e;
+                        }
+                    });
+                } catch (UnexpectedRollbackException rollbackOnly) {
+                    if (response.getStatus() < 400 && !response.isCommitted()) {
+                        throw rollbackOnly;
+                    }
+                }
+                if (ioErr[0] != null) throw ioErr[0];
+                if (servletErr[0] != null) throw servletErr[0];
+            } else {
+                filterChain.doFilter(request, response);
+            }
         } finally {
             RequestContext.clear();
         }

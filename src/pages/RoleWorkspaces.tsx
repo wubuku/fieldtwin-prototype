@@ -4038,7 +4038,10 @@ export const DealerExecView: React.FC = () => {
               size="sm"
               variant="secondary"
               disabled={fsbAckStatus === 'PENDING_ACK'}
-              onClick={() => setFsbAckStatus('PENDING_ACK')}
+              onClick={() => {
+                void fieldtwinApi.resetFsbAck('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p7' });
+                setFsbAckStatus('PENDING_ACK');
+              }}
               data-testid="p7-fsb-reset-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />

@@ -606,6 +606,14 @@ export const fieldtwinApi = {
     );
   },
 
+  resetFsbAck(lotCode: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/lots/${encodeURIComponent(lotCode)}/ack-reset`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
   setLotRecall(lotCode: string, published: boolean, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/lots/${encodeURIComponent(lotCode)}/recall`,

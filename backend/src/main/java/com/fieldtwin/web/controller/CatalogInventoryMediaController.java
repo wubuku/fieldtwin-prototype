@@ -238,6 +238,19 @@ public class CatalogInventoryMediaController {
         return lotRepo.save(lot);
     }
 
+    @PostMapping("/lots/{lotCode}/ack-reset")
+    @Transactional
+    public ProductLotEntity resetLotAck(@PathVariable String lotCode) {
+        String tenantId = RequestContext.current().tenantId();
+        ProductLotEntity lot = lotRepo.findById(lotCode)
+                .filter(l -> tenantId.equals(l.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
+        lot.setAckStatus("PENDING_ACK");
+        lot.setAcknowledgedBy(null);
+        lot.setUpdatedAt(Instant.now());
+        return lotRepo.save(lot);
+    }
+
     @PostMapping("/lots/{lotCode}/recall")
     @Transactional
     public ProductLotEntity setLotRecall(

@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–29 · 全量业务操作持久化 + 100/100 规范表运行时引用与真实水合 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–30 · 全量业务操作持久化 + 100/100 规范表运行时引用 + 真实图片脱敏 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-02
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -38,7 +38,8 @@
 | **Wave 26** | **规范表业务覆盖再扩展**：租户开通写 `geos` / `geo_assocs` / `contact_mechs` / `party_contact_mechs` / `party_external_aliases` / `facility_parties` / `facility_contact_mechs` / `facility_assocs`；外协写 `party_relationships`；PDI 写 `product_categories` / `product_category_members` / `product_maints` / `warranty_policy_templates` / `product_facilities`；调拨写 `item_issuances`；结算写 `document_number_generators`；媒体上传写 `product_contents`；返利汇总/台账读写 `annual_quotas`；仅种子规范表从 26 降至 **8** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 8 张，92/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `d840bcf` |
 | **Wave 27** | **仅种子规范表归零**：协议核验/激活/宽限期/会签等操作写 `agreement_terms` / `agreement_product_appls` / `agreement_geographical_appls`；PDI 写 `product_features` / `product_feature_appls` / `supplier_products`；租户开通写 `uom_conversions_dated` / `product_line_module_profiles`；**100/100 规范表均具运行时业务引用（仅种子表 0 张）** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表 0 张） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `248000d` |
 | **Wave 28** | **剩余只读接口真实水合**：P4 消费 `GET /products` / `GET /lots` 展示实时产品/批次计数；P8 追偿导出刷新 `GET /subrogation/cases` 计数；P11 消费 `GET /canonical/tables/shipment_route_segments` 的 `rowCount` 实时显示；OPS 挂载并消费 `GET /auth/bindings`（`live_bindings`）；AGT 越权探针后消费 `GET /agent/runs` 判断 BLOCKED 决策 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `ed95e9c` |
-| **Wave 29** | **P4 批次召回发布真实持久化**：新增 `POST /api/v1/lots/{lotCode}/recall`（租户校验、更新 `product_lots.recall_status` / `fsb_campaign_code` / `ack_status`，同步 upsert 规范 `lots` 表）；种子批次基线改为 `CLEAR` 以支持真实发布；P4 前端从 `GET /lots` 水合 `recallPublished` 并调用召回发布接口；Suite B `UX-06` 增加真实响应 200 断言 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
+| **Wave 29** | **P4 批次召回发布真实持久化**：新增 `POST /api/v1/lots/{lotCode}/recall`（租户校验、更新 `product_lots.recall_status` / `fsb_campaign_code` / `ack_status`，同步 upsert 规范 `lots` 表）；种子批次基线改为 `CLEAR` 以支持真实发布；P4 前端从 `GET /lots` 水合 `recallPublished` 并调用召回发布接口；Suite B `UX-06` 增加真实响应 200 断言 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `014bcf8` |
+| **Wave 30** | **真实图片脱敏 + `w45:p2` 独立复核缺陷修复**：`CatalogInventoryMediaController` 的脱敏改为 ImageIO 解码真实图片、按 `blurRegionsJson.regions` 解析区域执行像素马赛克并重新编码（EXIF 丢弃、限制 20 MiB/40MP 防解压炸弹、非法字节回退占位）；按 `w45:p2` 复核修复 `countersignAgreement` 跨租户 IDOR、协议规范版本键/地理 `geo_id` 对齐真实 `geos`、召回状态/确认状态一致性、规范 `lots` 种子基线、前端召回失败回滚，并为多表写入控制器增加类级 `@Transactional` | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -244,3 +245,21 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（635 calls / 106 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（243 calls / 0 console / 0 page error）。
 - 实库核验：`product_lots` 中 `LOT-2026-ST44-B09` 为 `RECALLED / FSB-2026-014`；规范 `lots` 表新增行 `LOT-blueforce-LOT-2026-ST44-B09`（`recall_status=RECALLED`），确认发布动作已真实持久化。
 - 肉眼确认：`docs/acceptance-test/screenshots/06-desktop-p4-bom-3d-no-pricing.png` 显示 P4 批次召回发布态与实时产品/批次计数，排版正常、严格 NO PRICING。
+
+---
+
+## 十三、Wave 30 实施、独立复核缺陷修复与验收记录（2027-01-02）
+
+### 13.1 本轮落地
+- **真实图片脱敏**（`CatalogInventoryMediaController.java`）：`redactMediaResource` 改为读取原图 blob，经 `ImageIO`/`ImageReader` 解码（限制源 ≤20 MiB、像素 ≤40,000,000 防解压炸弹）；解析请求 `regions` 或 `blurRegionsJson.regions`（修复原先只读 `regions` 导致忽略前端参数的问题）；按区域 8×8 马赛克覆盖，重新编码 JPEG/PNG 以丢弃 EXIF；非法/占位字节回退 `EXIF_STRIPPED_BLURRED:` 占位；`media_redaction_records.blur_regions_json` 写入实际解析区域 JSON。
+- **`w45:p2` 独立复核（`/tmp/herdr_review_w30.md`）缺陷修复**：
+  1. 召回状态一致性：发布时若已是 `RECALLED` 或已有确认则保留 `ackStatus`；撤销时清空 `fsbCampaignCode`/`acknowledgedBy`；规范 `lots` 种子改为 `CLEAR` 与 `product_lots` 一致；前端 `setLotRecall` 失败时回滚 `recallPublished`。
+  2. `ChannelFinanceController.countersignAgreement` 改为租户校验（跨租户返回 404，不再允许借协议号创建/改写他租户协议）。
+  3. 类级 `@Transactional` 覆盖多表写入控制器：`ChannelFinanceController`、`ServiceRmaPartsController`、`MobileSyncController`、`IdentityAuthAgentController`，避免 JPA 与规范表 JdbcTemplate 写入半提交。
+  4. 协议规范表键值：`ensureAgreementCanonical` 按 `agreementNo` 生成版本键；地理授权改为引用真实 `geos`（`GEO-CA-AB`/`GEO-<tenant>-AB/BC/SK`），并补齐省份 `geos`/`geo_assocs`。
+
+### 13.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **38/38 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` 与 `vite build` 0 error。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（635 calls / 106 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（243 calls / 0 console / 0 page error）。
+- 肉眼确认：沿用最新 `06-desktop-p4-bom-3d-no-pricing.png` 确认 P4 召回发布态与实时产品/批次计数排版正常；真实脱敏路径通过 Maven 集成测试 `media/resources/DR-PHOTO-0891/redact`（非法占位字节安全回退）。
+- 后续 backlog：规则引擎裁决回写业务表（当前为 what-if 评估 + 审计日志，避免覆盖人工裁决）；PG16 业务流量改走非超级用户角色并逐事务设置 `app.tenant_id`；演示模式严格关闭与部署密钥策略；剩余演示 Reset 按钮语义与模拟开关。

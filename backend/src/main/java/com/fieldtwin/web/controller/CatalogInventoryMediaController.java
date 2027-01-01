@@ -24,6 +24,7 @@ import com.fieldtwin.repository.ProductAssocRepository;
 import com.fieldtwin.repository.ProductLotRepository;
 import com.fieldtwin.repository.ProductRepository;
 import com.fieldtwin.repository.StandardRepairTimeRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -37,13 +38,23 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +83,7 @@ public class CatalogInventoryMediaController {
     private final BomInboxCandidateRepository bomInboxRepo;
     private final InventoryVarianceRepository varianceRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final ObjectMapper objectMapper;
 
     public CatalogInventoryMediaController(
             ProductRepository productRepo,
@@ -85,7 +97,8 @@ public class CatalogInventoryMediaController {
             MediaRedactionRecordRepository redactionRepo,
             BomInboxCandidateRepository bomInboxRepo,
             InventoryVarianceRepository varianceRepo,
-            CanonicalWorkflowWriteService workflowWriter
+            CanonicalWorkflowWriteService workflowWriter,
+            ObjectMapper objectMapper
     ) {
         this.productRepo = productRepo;
         this.assocRepo = assocRepo;
@@ -99,6 +112,7 @@ public class CatalogInventoryMediaController {
         this.bomInboxRepo = bomInboxRepo;
         this.varianceRepo = varianceRepo;
         this.workflowWriter = workflowWriter;
+        this.objectMapper = objectMapper;
     }
 
     // --- 1. Unified Products & 3D Twin Manifest (with ETag / 304 & NO PRICING) ---
@@ -236,12 +250,18 @@ public class CatalogInventoryMediaController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
         boolean published = body == null || !body.containsKey("published")
                 || Boolean.TRUE.equals(body.get("published"));
+        String previousStatus = lot.getRecallStatus() == null ? "CLEAR" : lot.getRecallStatus().toUpperCase();
         lot.setRecallStatus(published ? "RECALLED" : "CLEAR");
         if (published) {
-            if (lot.getFsbCampaignCode() == null || lot.getFsbCampaignCode().isBlank()) {
-                lot.setFsbCampaignCode("FSB-2026-014");
+            lot.setFsbCampaignCode("FSB-2026-014");
+            if (!"RECALLED".equals(previousStatus) || lot.getAckStatus() == null || lot.getAckStatus().isBlank()) {
+                lot.setAckStatus("PENDING_ACK");
+                lot.setAcknowledgedBy(null);
             }
+        } else {
+            lot.setFsbCampaignCode(null);
             lot.setAckStatus("PENDING_ACK");
+            lot.setAcknowledgedBy(null);
         }
         lot.setUpdatedAt(Instant.now());
         ProductLotEntity saved = lotRepo.save(lot);
@@ -550,7 +570,8 @@ public class CatalogInventoryMediaController {
                 .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
 
-        byte[] redactedBytes = ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+        List<Map<String, Object>> regions = parseRedactionRegions(body);
+        byte[] redactedBytes = redactMediaBytes(src, regions);
         String redactedId = "DR-RED-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
         DataResourceEntity redactedDr = new DataResourceEntity();
@@ -579,9 +600,15 @@ public class CatalogInventoryMediaController {
         rec.setSourceResourceId(src.getResourceId());
         rec.setRedactedResourceId(redactedId);
         rec.setExifStripped(true);
-        rec.setBlurRegionsJson(body != null && body.get("blurRegionsJson") != null
-                ? String.valueOf(body.get("blurRegionsJson"))
-                : "[{\"label\":\"DEALER_LOGO\",\"x\":10,\"y\":10,\"w\":120,\"h\":40}]");
+        String regionsJson;
+        try {
+            Map<String, Object> envelope = new LinkedHashMap<>();
+            envelope.put("regions", regions);
+            regionsJson = objectMapper.writeValueAsString(envelope);
+        } catch (Exception ex) {
+            regionsJson = "{\"regions\":[]}";
+        }
+        rec.setBlurRegionsJson(regionsJson);
         rec.setStatus("EXIF_STRIPPED");
         rec.setRedactedBy(ctx.personaId());
         rec.setCreatedAt(Instant.now());
@@ -599,6 +626,117 @@ public class CatalogInventoryMediaController {
         try {
             return new BigDecimal(String.valueOf(value));
         } catch (NumberFormatException ex) {
+            return fallback;
+        }
+    }
+
+    private List<Map<String, Object>> parseRedactionRegions(Map<String, Object> body) {
+        List<Map<String, Object>> regions = new ArrayList<>();
+        Object raw = null;
+        if (body != null) {
+            if (body.get("regions") instanceof List<?> direct) {
+                raw = direct;
+            } else if (body.get("blurRegionsJson") != null) {
+                try {
+                    Map<?, ?> parsed = objectMapper.readValue(String.valueOf(body.get("blurRegionsJson")), Map.class);
+                    if (parsed.get("regions") instanceof List<?> parsedRegions) raw = parsedRegions;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        if (raw instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> rawMap) {
+                    Map<String, Object> region = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> e : rawMap.entrySet()) {
+                        region.put(String.valueOf(e.getKey()), e.getValue());
+                    }
+                    regions.add(region);
+                }
+            }
+        }
+        return regions;
+    }
+
+    private byte[] redactMediaBytes(DataResourceEntity src, List<Map<String, Object>> regions) {
+        byte[] source = blobRepo.findById(src.getResourceId())
+                .map(DataResourceBlobEntity::getContentBytes)
+                .orElse(null);
+        if (source == null || source.length == 0 || source.length > 20_971_520) {
+            return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+        }
+        try {
+            BufferedImage image;
+            try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(source))) {
+                if (iis == null) {
+                    return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+                }
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+                if (!readers.hasNext()) {
+                    return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+                }
+                ImageReader reader = readers.next();
+                try {
+                    reader.setInput(iis);
+                    long pixels = (long) reader.getWidth(0) * (long) reader.getHeight(0);
+                    if (pixels > 40_000_000L) {
+                        return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+                    }
+                    image = reader.read(0);
+                } finally {
+                    reader.dispose();
+                }
+            }
+            if (image == null) {
+                return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+            }
+            if (regions == null) regions = new ArrayList<>();
+            if (regions.isEmpty()) {
+                Map<String, Object> fallback = new LinkedHashMap<>();
+                fallback.put("x", 0);
+                fallback.put("y", 0);
+                fallback.put("w", Math.min(120, image.getWidth()));
+                fallback.put("h", Math.min(40, image.getHeight()));
+                regions.add(fallback);
+            }
+            Graphics2D g = image.createGraphics();
+            try {
+                for (Map<String, Object> region : regions) {
+                    int x = Math.max(0, numberToInt(region.get("x"), 0));
+                    int y = Math.max(0, numberToInt(region.get("y"), 0));
+                    int w = Math.max(1, numberToInt(region.get("w"), Math.max(1, image.getWidth() / 4)));
+                    int h = Math.max(1, numberToInt(region.get("h"), Math.max(1, image.getHeight() / 6)));
+                    if (x >= image.getWidth() || y >= image.getHeight()) continue;
+                    w = Math.min(w, image.getWidth() - x);
+                    h = Math.min(h, image.getHeight() - y);
+                    int block = 8;
+                    for (int by = y; by < y + h; by += block) {
+                        for (int bx = x; bx < x + w; bx += block) {
+                            int rgb = image.getRGB(Math.min(bx, x + w - 1), Math.min(by, y + h - 1));
+                            g.setColor(new Color(rgb));
+                            g.fillRect(bx, by, Math.min(block, x + w - bx), Math.min(block, y + h - by));
+                        }
+                    }
+                }
+            } finally {
+                g.dispose();
+            }
+            String format = src.getMimeType() != null && src.getMimeType().toLowerCase().contains("png") ? "png" : "jpg";
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (!ImageIO.write(image, format, out)) {
+                return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+            }
+            return out.toByteArray();
+        } catch (Exception ex) {
+            return ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+        }
+    }
+
+    private int numberToInt(Object raw, int fallback) {
+        if (raw == null) return fallback;
+        try {
+            return new BigDecimal(String.valueOf(raw)).intValue();
+        } catch (Exception ex) {
             return fallback;
         }
     }

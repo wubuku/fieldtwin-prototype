@@ -1891,13 +1891,20 @@ export const EngineeringBomView: React.FC = () => {
               size="sm"
               variant={recallPublished ? 'primary' : 'danger'}
               onClick={() => {
-                const next = !recallPublished;
+                const previous = recallPublished;
+                const next = !previous;
                 setRecallPublished(next);
                 void fieldtwinApi
                   .setLotRecall('LOT-2026-ST44-B09', next, { tenantId: tenant.id, personaId: 'p4' })
-                  .then(() => fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' }))
+                  .then((mutation) => {
+                    if (!mutation.ok) {
+                      setRecallPublished(previous);
+                      return null;
+                    }
+                    return fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' });
+                  })
                   .then((res) => {
-                    if (res.ok && Array.isArray(res.data)) setLiveLotCount(res.data.length);
+                    if (res && res.ok && Array.isArray(res.data)) setLiveLotCount(res.data.length);
                   });
               }}
               data-testid="p4-lot-recall-btn"

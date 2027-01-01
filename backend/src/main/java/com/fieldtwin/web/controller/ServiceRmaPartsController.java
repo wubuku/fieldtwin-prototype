@@ -18,6 +18,7 @@ import com.fieldtwin.repository.SubrogationCaseRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,6 +38,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/v1")
+@Transactional
 public class ServiceRmaPartsController {
 
     private final PdiInspectionRepository pdiRepo;

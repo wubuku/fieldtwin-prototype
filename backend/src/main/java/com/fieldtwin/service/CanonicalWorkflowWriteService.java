@@ -580,9 +580,10 @@ public class CanonicalWorkflowWriteService {
 
     public void ensureAgreementCanonical(String tenantId, String agreementNo, String personaId) {
         Timestamp now = Timestamp.from(Instant.now());
-        String versionId = "blueforce".equalsIgnoreCase(tenantId)
+        String agreementCode = (agreementNo == null || agreementNo.isBlank()) ? "AGR-CA-2026-DLR001" : agreementNo;
+        String versionId = ("blueforce".equalsIgnoreCase(tenantId) && "AGR-CA-2026-DLR001".equals(agreementCode))
                 ? "AGR-CA-2026-DLR001-V2"
-                : "AGR-CA-2026-DLR001-V2-" + tenantId;
+                : mk(agreementCode + "-V2-" + tenantId, 64);
         String[][] terms = {
                 {"MIN_ANNUAL_QUOTA", "MINIMUM_PURCHASE", "75000", "Annual minimum purchase quota CAD"},
                 {"REBATE_TIER_2", "REBATE", "4.0", "Tier-2 gold rebate percentage"},
@@ -604,12 +605,33 @@ public class CanonicalWorkflowWriteService {
                         applId, tenantId, versionId, product, null, "CAD", true, "Covered by " + agreementNo, now);
             }
         }
-        String[] regions = {"CA-AB", "CA-BC", "CA-SK"};
-        for (String region : regions) {
-            String geoApplId = mk("AGGA-" + tenantId + "-" + region, 64);
+        String tenantUpper = tenantId.toUpperCase();
+        boolean bf = "blueforce".equalsIgnoreCase(tenantId);
+        String countryGeoId = bf ? "GEO-CA" : mk("GEO-" + tenantUpper + "-CA", 64);
+        if (!exists("geos", "geo_id", countryGeoId)) {
+            jdbc.update("INSERT INTO geos (geo_id, tenant_id, geo_type_id, geo_name, geo_code, abbreviation, created_at) VALUES (?,?,?,?,?,?,?)",
+                    countryGeoId, tenantId, "COUNTRY", "Canada", "CA", "CA", now);
+        }
+        String[][] regions = {
+                {"AB", "CA-AB", "Alberta"},
+                {"BC", "CA-BC", "British Columbia"},
+                {"SK", "CA-SK", "Saskatchewan"}
+        };
+        for (String[] region : regions) {
+            String geoId = bf ? "GEO-CA-" + region[0] : mk("GEO-" + tenantUpper + "-" + region[0], 64);
+            if (!exists("geos", "geo_id", geoId)) {
+                jdbc.update("INSERT INTO geos (geo_id, tenant_id, geo_type_id, geo_name, geo_code, abbreviation, created_at) VALUES (?,?,?,?,?,?,?)",
+                        geoId, tenantId, "STATE_PROVINCE", region[2], region[1], region[0], now);
+            }
+            String geoAssocId = mk("GA-" + tenantUpper + "-" + region[0] + "-CA", 64);
+            if (!exists("geo_assocs", "geo_assoc_id", geoAssocId)) {
+                jdbc.update("INSERT INTO geo_assocs (geo_assoc_id, tenant_id, geo_id, geo_id_to, geo_assoc_type_id, created_at) VALUES (?,?,?,?,?,?)",
+                        geoAssocId, tenantId, geoId, countryGeoId, "PROVINCE_OF_COUNTRY", now);
+            }
+            String geoApplId = mk("AGGA-" + tenantId + "-" + region[1], 64);
             if (!exists("agreement_geographical_appls", "appl_id", geoApplId)) {
                 jdbc.update("INSERT INTO agreement_geographical_appls (appl_id, tenant_id, version_id, geo_id, created_at) VALUES (?,?,?,?,?)",
-                        geoApplId, tenantId, versionId, region, now);
+                        geoApplId, tenantId, versionId, geoId, now);
             }
         }
     }

@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T18:24:14.342Z",
+  "executedAt": "2027-01-01T18:45:38.589Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T18:23:41.807861Z"
+    "serverTime": "2027-01-01T18:45:07.243220Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 19,
@@ -37,12 +37,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -137,26 +137,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/warranty/claims",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/media/resources/DR-PHOTO-0891",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
       "status": 200
     },
@@ -167,12 +147,32 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/media/resources/DR-PHOTO-0891",
       "status": 200
     },
     {
       "method": "GET",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/warranty/claims",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891",
       "status": 200
     },
     {
@@ -287,17 +287,27 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/lots",
       "status": 200
     },
     {
       "method": "GET",
+      "url": "/api/v1/products",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/products/BF-4LTHB7P/twin-manifest",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/lots",
       "status": 200
     },
     {
@@ -312,17 +322,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/lots",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/products/BF-4LTHB7P/twin-manifest",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -362,17 +362,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/guardrails/audit-logs",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/identity/logins",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/identity/party-identifications",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/guardrails/audit-logs",
       "status": 200
     },
     {
@@ -427,11 +427,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/auth/bindings",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/ops/elevations",
       "status": 200
     },
@@ -443,6 +438,11 @@
     {
       "method": "GET",
       "url": "/api/v1/ops/elevations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/bindings",
       "status": 200
     },
     {
@@ -477,17 +477,22 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/ops/elevations",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/ops/elevations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -502,11 +507,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
@@ -532,12 +532,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/channel/agreements",
+      "url": "/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions",
+      "url": "/api/v1/channel/agreements",
       "status": 200
     },
     {
@@ -832,12 +832,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/parts/backorders",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/parts/backorders",
       "status": 200
     },
     {
@@ -877,27 +877,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/parts/backorders",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/parts/backorders",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/parts/backorders",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -908,6 +898,16 @@
     {
       "method": "GET",
       "url": "/api/v1/inventory/items",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/parts/backorders",
       "status": 200
     },
     {
@@ -1027,17 +1027,22 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -1058,11 +1063,6 @@
     {
       "method": "GET",
       "url": "/api/v1/canonical/home-pulse",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -1107,12 +1107,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {

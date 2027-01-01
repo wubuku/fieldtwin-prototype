@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T18:23:21.490Z",
+  "executedAt": "2027-01-01T18:44:54.327Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -46,11 +46,6 @@
       "method": "POST",
       "url": "/api/v1/guardrails/four-eyes-check",
       "status": 403
-    },
-    {
-      "method": "POST",
-      "url": "/api/v1/rma/inspections/RMA-2026-0318/dock",
-      "status": 409
     },
     {
       "method": "POST",
@@ -121,11 +116,11 @@
     "uniqueEndpoints": 106,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 609,
+      "200": 610,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 3,
+      "409": 2,
       "413": 1,
       "422": 1
     }

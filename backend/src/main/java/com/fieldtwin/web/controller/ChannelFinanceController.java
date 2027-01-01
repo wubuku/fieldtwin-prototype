@@ -31,6 +31,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/v1")
+@Transactional
 public class ChannelFinanceController {
 
     private final ChannelAgreementRepository agreementRepo;
@@ -178,19 +179,26 @@ public class ChannelFinanceController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COUNTERSIGN_DECISION",
                     "Unsupported countersign decision: " + decision);
         }
-        ChannelAgreementEntity agr = agreementRepo.findById(agreementNo).orElseGet(() -> {
-            ChannelAgreementEntity created = new ChannelAgreementEntity();
-            created.setAgreementNo(agreementNo);
-            created.setTenantId(RequestContext.current().tenantId());
-            created.setDealerCode(body != null && body.get("dealerCode") != null
+        String activeTenant = RequestContext.current().tenantId();
+        ChannelAgreementEntity existingAgr = agreementRepo.findById(agreementNo).orElse(null);
+        if (existingAgr != null && !activeTenant.equals(existingAgr.getTenantId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "AGREEMENT_NOT_FOUND", "Agreement not found: " + agreementNo);
+        }
+        ChannelAgreementEntity agr;
+        if (existingAgr != null) {
+            agr = existingAgr;
+        } else {
+            agr = new ChannelAgreementEntity();
+            agr.setAgreementNo(agreementNo);
+            agr.setTenantId(activeTenant);
+            agr.setDealerCode(body != null && body.get("dealerCode") != null
                     ? String.valueOf(body.get("dealerCode")) : "DLR-001");
-            created.setVersionTag(body != null && body.get("versionTag") != null
+            agr.setVersionTag(body != null && body.get("versionTag") != null
                     ? String.valueOf(body.get("versionTag")) : "FY27");
-            created.setProvenanceVerified(true);
-            created.setWcbHold(false);
-            created.setForceMajeureActive(false);
-            return created;
-        });
+            agr.setProvenanceVerified(true);
+            agr.setWcbHold(false);
+            agr.setForceMajeureActive(false);
+        }
         agr.setStatus(decision);
         agr.setUpdatedAt(Instant.now());
         return saveAgreement(agr);

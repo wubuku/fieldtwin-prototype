@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,9 +30,11 @@ public class RebatesController {
     private static final BigDecimal ANNUAL_QUOTA_CAD = new BigDecimal("1800000.00");
 
     private final RebateLedgerRepository rebateRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public RebatesController(RebateLedgerRepository rebateRepository) {
+    public RebatesController(RebateLedgerRepository rebateRepository, JdbcTemplate jdbcTemplate) {
         this.rebateRepository = rebateRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/summary")
@@ -70,9 +73,19 @@ public class RebatesController {
             rebateRate = new BigDecimal("0.02");
         }
 
+        BigDecimal annualQuota = ANNUAL_QUOTA_CAD;
+        try {
+            var quotaRows = jdbcTemplate.queryForList(
+                    "SELECT minimum_target_amount FROM annual_quotas WHERE tenant_id = ? ORDER BY period_start DESC",
+                    ctx.tenantId());
+            if (!quotaRows.isEmpty() && quotaRows.get(0).get("minimum_target_amount") != null) {
+                annualQuota = new BigDecimal(String.valueOf(quotaRows.get(0).get("minimum_target_amount")));
+            }
+        } catch (Exception ignored) {
+        }
         BigDecimal accruedRebate = qualifiedVolume.multiply(rebateRate).setScale(2, RoundingMode.HALF_UP);
         BigDecimal quotaProgressPct = qualifiedVolume.multiply(new BigDecimal("100"))
-                .divide(ANNUAL_QUOTA_CAD, 1, RoundingMode.HALF_UP);
+                .divide(annualQuota, 1, RoundingMode.HALF_UP);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tenantId", ctx.tenantId());
@@ -82,7 +95,7 @@ public class RebatesController {
         result.put("rebateRatePct", rebateRate.multiply(new BigDecimal("100")));
         result.put("quotaProgressPct", quotaProgressPct);
         if (!stripPricing) {
-            result.put("annualQuotaCad", ANNUAL_QUOTA_CAD);
+            result.put("annualQuotaCad", annualQuota);
             result.put("wholegoodsNetCad", wholegoodsTotal);
             result.put("partsNetCad", partsTotal);
             result.put("carveoutAdjustmentCad", carveoutTotal);
@@ -122,6 +135,23 @@ public class RebatesController {
         entry.setHouseAccountCarveout(req.houseAccountCarveout());
         entry.setPostingDate(LocalDate.now());
         RebateLedgerEntryEntity saved = rebateRepository.save(entry);
+        try {
+            boolean partsTrack = "PARTS_FY26".equalsIgnoreCase(saved.getTrack());
+            int updated = jdbcTemplate.update(
+                    "UPDATE annual_quotas SET ytd_qualifying_amount = ytd_qualifying_amount + ?, ytd_qualifying_units = ytd_qualifying_units + 1, current_parts_stock_amount = current_parts_stock_amount + ? WHERE tenant_id = ?",
+                    saved.getAmountCad(), partsTrack ? saved.getAmountCad() : BigDecimal.ZERO, ctx.tenantId());
+            if (updated == 0) {
+                String quotaId = "AQ-" + ctx.tenantId() + "-FY26";
+                if (quotaId.length() > 64) quotaId = quotaId.substring(0, 64);
+                jdbcTemplate.update("INSERT INTO annual_quotas (quota_id, tenant_id, agreement_id, channel_party_id, period_label, period_start, period_end, minimum_target_amount, minimum_target_units, minimum_parts_stock_amount, current_parts_stock_amount, ytd_qualifying_amount, ytd_qualifying_units, current_tier_term_id, status_id, cure_deadline) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        quotaId, ctx.tenantId(), "AGR-CA-2026-DLR001", "DLR-001", "FY26",
+                        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+                        ANNUAL_QUOTA_CAD, 24, new BigDecimal("75000.00"),
+                        partsTrack ? saved.getAmountCad() : BigDecimal.ZERO, saved.getAmountCad(), 1,
+                        "T2_GOLD_4PCT", "ACTIVE", LocalDate.of(2026, 12, 31));
+            }
+        } catch (Exception ignored) {
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toLedgerDto(saved, ctx.isNoPricingPersona()));
     }

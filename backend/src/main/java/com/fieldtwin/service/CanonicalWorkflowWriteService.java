@@ -99,6 +99,40 @@ public class CanonicalWorkflowWriteService {
                     wegsId, pdi.getTenantId(), weId, "G100-T4F", "REQUIRED_PART", today, null, "CLOSED",
                     new BigDecimal("1.00"), BigDecimal.ZERO, now);
         }
+        String catId = mk("PC-" + pdi.getTenantId() + "-SERIALIZED", 64);
+        if (!exists("product_categories", "product_category_id", catId)) {
+            jdbc.update("INSERT INTO product_categories (product_category_id, tenant_id, product_category_code, product_category_type_id, primary_parent_category_id, category_name, description, show_in_select, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    catId, pdi.getTenantId(), "SERIALIZED_GOODS", "CATALOG", null, "Serialized Equipment",
+                    "Commissioned serialized equipment with warranty coverage", true, now);
+        }
+        String memberId = mk("PCM-" + pdi.getTenantId() + "-G100-T4F", 64);
+        if (!exists("product_category_members", "product_category_member_id", memberId)) {
+            jdbc.update("INSERT INTO product_category_members (product_category_member_id, tenant_id, product_category_id, product_id, from_date, thru_date, sequence_num, quantity, comments, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    memberId, pdi.getTenantId(), catId, "G100-T4F", today, null, 1, new BigDecimal("1.00"), "Auto-linked on PDI commissioning", now);
+        }
+        String[] pmTypes = {"PREVENTIVE_250H", "PREVENTIVE_500H", "PREVENTIVE_1000H"};
+        String[] pmNames = {"250h PM Service", "500h PM Service", "1000h PM Service"};
+        int[] pmIntervals = {250, 500, 1000};
+        for (int i = 0; i < pmTypes.length; i++) {
+            String pmId = mk("PMT-" + pdi.getTenantId() + "-G100-" + pmTypes[i], 64);
+            if (!exists("product_maints", "product_maint_id", pmId)) {
+                jdbc.update("INSERT INTO product_maints (product_maint_id, tenant_id, product_id, product_maint_seq_id, product_maint_type_id, maint_name, interval_quantity, interval_uom_id, interval_meter_type_id, repeat_count, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        pmId, pdi.getTenantId(), "G100-T4F", i + 1, pmTypes[i], pmNames[i],
+                        new BigDecimal(pmIntervals[i]), "HRS", "ENGINE_HOURS", 4, now);
+            }
+        }
+        String wptId = mk("WPT-" + pdi.getTenantId() + "-STANDARD", 64);
+        if (!exists("warranty_policy_templates", "template_id", wptId)) {
+            jdbc.update("INSERT INTO warranty_policy_templates (template_id, tenant_id, policy_code, duration_months, max_engine_hours, stock_grace_months, wear_exclusion_json, pass_through_oems_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    wptId, pdi.getTenantId(), "STANDARD_24M_2000H", 24, 2000, 6,
+                    "{\"wear_items\":[\"BRAKE_PAD\",\"FILTER\"]}", "{\"oems\":[\"OEM-A\",\"OEM-B\"]}", now);
+        }
+        String pfId = mk("PF-" + pdi.getTenantId() + "-G100-REDDEER", 64);
+        if (!exists("product_facilities", "product_facility_id", pfId)) {
+            jdbc.update("INSERT INTO product_facilities (product_facility_id, tenant_id, product_id, facility_id, minimum_stock, reorder_quantity, days_to_ship, replenish_method_enum_id, last_inventory_count, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    pfId, pdi.getTenantId(), "G100-T4F", "FAC-AB-REDDEER-14",
+                    new BigDecimal("5.00"), new BigDecimal("4.00"), 2, "MIN_MAX", today, now);
+        }
     }
 
     public void recordSubcontractorStatus(SubcontractorAssignmentEntity sub, String personaId) {
@@ -138,6 +172,12 @@ public class CanonicalWorkflowWriteService {
         } else {
             jdbc.update("UPDATE party_fixed_asset_assignments SET status_id = ? WHERE tenant_id = ? AND party_fixed_asset_assignment_id = ?",
                     sub.getStatus(), sub.getTenantId(), pfaaId);
+        }
+        String relId = mk("REL-SUB-" + sub.getAssignmentId(), 64);
+        if (!exists("party_relationships", "relationship_id", relId)) {
+            jdbc.update("INSERT INTO party_relationships (relationship_id, tenant_id, party_id_from, party_id_to, role_type_id_from, role_type_id_to, party_relationship_type_id, is_subcontractor, from_date, thru_date, status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    relId, sub.getTenantId(), "DLR-001", sub.getSubcontractorName(), "DEALER", "SUBCONTRACTOR",
+                    "SUBCONTRACTOR", true, today, thru, "ACTIVE", now);
         }
     }
 
@@ -334,8 +374,14 @@ public class CanonicalWorkflowWriteService {
                 v.getVarianceQty(), v.getVarianceQty(), null, null, null, null, null, v.getCountPlanNo(), null, null, null, now);
     }
 
-    public void recordInventoryTransfer(String tenantId, String transferId, String invItemId, String destInvItemId, BigDecimal quantity, Timestamp now) {
+    public void recordInventoryTransfer(String tenantId, String transferId, String invItemId, String destInvItemId, BigDecimal quantity, Timestamp now, String personaId) {
         Timestamp ts = now == null ? Timestamp.from(Instant.now()) : now;
+        String issuanceId = mk("ISS-" + transferId, 64);
+        if (!exists("item_issuances", "item_issuance_id", issuanceId)) {
+            jdbc.update("INSERT INTO item_issuances (item_issuance_id, tenant_id, inventory_item_id, fixed_asset_id, maint_hist_seq_id, work_effort_id, issued_date_time, issued_by_user_login_id, quantity, cancel_quantity, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    issuanceId, tenantId, invItemId, null, null, null, ts, personaId, quantity, BigDecimal.ZERO,
+                    "Inventory transfer " + transferId + " outbound issuance", ts);
+        }
         int seqOut = nextSeq("inventory_item_details", "inventory_item_detail_id", "inventory_item_id", invItemId);
         jdbc.update("INSERT INTO inventory_item_details (inventory_item_detail_id, tenant_id, inventory_item_id, inventory_item_detail_seq_id, effective_date, quantity_on_hand_diff, available_to_promise_diff, unit_cost, fixed_asset_id, maint_hist_seq_id, item_issuance_id, inventory_transfer_id, physical_inventory_id, receipt_id, return_id, return_item_seq_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 mk("IID-" + transferId + "-OUT-" + seqOut, 64), tenantId, invItemId, seqOut, ts,
@@ -356,6 +402,24 @@ public class CanonicalWorkflowWriteService {
         jdbc.update("INSERT INTO erp_sync_outbox (outbox_id, tenant_id, settlement_doc_id, erp_target, sync_status, attempt_count, next_retry_at, external_erp_doc_id, erp_reconciled_amount, discrepancy_amount, last_error_message, row_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 outboxId, doc.getTenantId(), doc.getDocNo(), "NETSUITE", "PENDING", 0, null, null,
                 BigDecimal.ZERO, doc.getAmountCad() == null ? BigDecimal.ZERO : doc.getAmountCad(), null, 1, now, now);
+        String generatorId = mk("DNG-" + doc.getTenantId() + "-SETTLEMENT", 64);
+        if (!exists("document_number_generators", "generator_id", generatorId)) {
+            jdbc.update("INSERT INTO document_number_generators (generator_id, tenant_id, generator_code, prefix, date_format, time_zone_id, sequence_length, last_generated_date, current_sequence, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    generatorId, doc.getTenantId(), "SETTLEMENT", "STL", "yyyyMMdd", "America/Edmonton", 6,
+                    Date.valueOf(LocalDate.now()), 1, now);
+        } else {
+            jdbc.update("UPDATE document_number_generators SET current_sequence = current_sequence + 1, last_generated_date = ?, updated_at = ? WHERE tenant_id = ? AND generator_id = ?",
+                    Date.valueOf(LocalDate.now()), now, doc.getTenantId(), generatorId);
+        }
+    }
+
+    public void recordProductContent(String tenantId, String productId, String dataResourceId, String contentType, String personaId) {
+        if (productId == null || productId.isBlank() || dataResourceId == null || dataResourceId.isBlank()) return;
+        String id = mk("PCNT-" + productId + "-" + dataResourceId, 64);
+        if (exists("product_contents", "product_content_id", id)) return;
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.update("INSERT INTO product_contents (product_content_id, tenant_id, product_id, data_resource_id, product_content_type_id, is_primary, from_date, thru_date, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                id, tenantId, productId, dataResourceId, contentType, false, Date.valueOf(LocalDate.now()), null, now);
     }
 
     public void recordClaimStatus(String tenantId, String claimNo, String statusId, String persona, String reasonCode, String notes) {
@@ -454,6 +518,63 @@ public class CanonicalWorkflowWriteService {
         if (!exists("facility_locations", "facility_location_id", locId)) {
             jdbc.update("INSERT INTO facility_locations (facility_location_id, tenant_id, facility_id, location_seq_id, location_type_enum_id, area_id, aisle_id, section_id, level_id, position_id, geo_point_id, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     locId, tenant.getTenantId(), facilityId, 1, "WAREHOUSE_BIN", "A", "1", "01", "01", "01", null, true, now);
+        }
+        String countryGeo = mk("GEO-" + tenant.getTenantCode().toUpperCase() + "-CA", 64);
+        String provinceGeo = mk("GEO-" + tenant.getTenantCode().toUpperCase() + "-AB", 64);
+        if (!exists("geos", "geo_id", countryGeo)) {
+            jdbc.update("INSERT INTO geos (geo_id, tenant_id, geo_type_id, geo_name, geo_code, abbreviation, created_at) VALUES (?,?,?,?,?,?,?)",
+                    countryGeo, tenant.getTenantId(), "COUNTRY", "Canada", "CA", "CA", now);
+        }
+        if (!exists("geos", "geo_id", provinceGeo)) {
+            jdbc.update("INSERT INTO geos (geo_id, tenant_id, geo_type_id, geo_name, geo_code, abbreviation, created_at) VALUES (?,?,?,?,?,?,?)",
+                    provinceGeo, tenant.getTenantId(), "STATE_PROVINCE", "Alberta", "CA-AB", "AB", now);
+        }
+        String geoAssocId = mk("GA-" + tenant.getTenantCode().toUpperCase() + "-AB-CA", 64);
+        if (!exists("geo_assocs", "geo_assoc_id", geoAssocId)) {
+            jdbc.update("INSERT INTO geo_assocs (geo_assoc_id, tenant_id, geo_id, geo_id_to, geo_assoc_type_id, created_at) VALUES (?,?,?,?,?,?)",
+                    geoAssocId, tenant.getTenantId(), provinceGeo, countryGeo, "PROVINCE_OF_COUNTRY", now);
+        }
+        String emailCid = mk("CM-" + tenant.getTenantCode().toUpperCase() + "-EMAIL", 64);
+        String phoneCid = mk("CM-" + tenant.getTenantCode().toUpperCase() + "-PHONE", 64);
+        if (!exists("contact_mechs", "contact_mech_id", emailCid)) {
+            jdbc.update("INSERT INTO contact_mechs (contact_mech_id, tenant_id, owner_party_id, contact_mech_type_id, info_string, ask_for_name, address1, address2, city, state_province_geo_id, postal_code, country_geo_id, geo_point_id, country_code, area_code, contact_number, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    emailCid, tenant.getTenantId(), orgId, "EMAIL_ADDRESS", "dispatch@" + tenant.getTenantCode() + ".example",
+                    null, null, null, null, provinceGeo, null, countryGeo, null, "CA", null, null, now);
+        }
+        if (!exists("contact_mechs", "contact_mech_id", phoneCid)) {
+            jdbc.update("INSERT INTO contact_mechs (contact_mech_id, tenant_id, owner_party_id, contact_mech_type_id, info_string, ask_for_name, address1, address2, city, state_province_geo_id, postal_code, country_geo_id, geo_point_id, country_code, area_code, contact_number, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    phoneCid, tenant.getTenantId(), orgId, "TELECOM_NUMBER", null, null, null, null, "Edmonton", provinceGeo,
+                    "T5J", countryGeo, null, "CA", "780", "+1-780-555-0100", now);
+        }
+        String pcmEmail = mk("PCM-" + tenant.getTenantCode().toUpperCase() + "-EMAIL", 64);
+        if (!exists("party_contact_mechs", "party_contact_mech_id", pcmEmail)) {
+            jdbc.update("INSERT INTO party_contact_mechs (party_contact_mech_id, tenant_id, party_id, contact_mech_id, contact_mech_purpose_type_id, from_date, thru_date, verified, allow_solicitation, comments, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    pcmEmail, tenant.getTenantId(), orgId, emailCid, "PRIMARY_EMAIL", today, null, true, false, "Tenant onboarding default", now);
+        }
+        String pcmPhone = mk("PCM-" + tenant.getTenantCode().toUpperCase() + "-PHONE", 64);
+        if (!exists("party_contact_mechs", "party_contact_mech_id", pcmPhone)) {
+            jdbc.update("INSERT INTO party_contact_mechs (party_contact_mech_id, tenant_id, party_id, contact_mech_id, contact_mech_purpose_type_id, from_date, thru_date, verified, allow_solicitation, comments, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    pcmPhone, tenant.getTenantId(), orgId, phoneCid, "PRIMARY_PHONE", today, null, true, false, "Tenant onboarding default", now);
+        }
+        String aliasId = mk("PEA-" + tenant.getTenantCode().toUpperCase() + "-UPSTREAM", 120);
+        if (!exists("party_external_aliases", "party_external_alias_id", aliasId)) {
+            jdbc.update("INSERT INTO party_external_aliases (party_external_alias_id, tenant_id, internal_party_id, audience_scope, alias_code, created_at) VALUES (?,?,?,?,?,?)",
+                    aliasId, tenant.getTenantId(), orgId, "UPSTREAM_OEM", "TENANT-" + tenant.getTenantCode().toUpperCase(), now);
+        }
+        String fpId = mk("FP-" + tenant.getTenantCode().toUpperCase() + "-HQ", 64);
+        if (!exists("facility_parties", "facility_party_id", fpId)) {
+            jdbc.update("INSERT INTO facility_parties (facility_party_id, tenant_id, facility_id, party_id, role_type_id, from_date, thru_date, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    fpId, tenant.getTenantId(), facilityId, orgId, "OWNER", today, null, now);
+        }
+        String fcmId = mk("FCM-" + tenant.getTenantCode().toUpperCase() + "-EMAIL", 64);
+        if (!exists("facility_contact_mechs", "facility_contact_mech_id", fcmId)) {
+            jdbc.update("INSERT INTO facility_contact_mechs (facility_contact_mech_id, tenant_id, facility_id, contact_mech_id, contact_mech_purpose_type_id, extension, from_date, thru_date, comments, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    fcmId, tenant.getTenantId(), facilityId, emailCid, "DISPATCH_EMAIL", null, today, null, "Tenant HQ dispatch routing", now);
+        }
+        String fassocId = mk("FASSOC-" + tenant.getTenantCode().toUpperCase() + "-HQ", 64);
+        if (!exists("facility_assocs", "facility_assoc_id", fassocId)) {
+            jdbc.update("INSERT INTO facility_assocs (facility_assoc_id, tenant_id, facility_id, facility_id_to, facility_assoc_type_id, from_date, thru_date, sequence_num, reason, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    fassocId, tenant.getTenantId(), facilityId, facilityId, "SELF_OPERATED_HQ", today, null, 1, "Onboarding HQ facility", now);
         }
     }
 

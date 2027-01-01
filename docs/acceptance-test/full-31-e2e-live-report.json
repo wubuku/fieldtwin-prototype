@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T18:05:55.091Z",
+  "executedAt": "2027-01-01T18:10:38.699Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -31,6 +31,11 @@
       "method": "POST",
       "url": "/api/v1/agent/sandbox-probe",
       "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/finance/outbox/reconcile-all",
+      "status": 409
     },
     {
       "method": "POST",
@@ -66,6 +71,11 @@
       "method": "POST",
       "url": "/api/v1/ops/elevations/TICKET-2026-0412/write-probe",
       "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/ops/elevations/TICKET-2026-0412/revoke",
+      "status": 409
     },
     {
       "method": "GET",
@@ -111,11 +121,11 @@
     "uniqueEndpoints": 105,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 601,
+      "200": 599,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 1,
+      "409": 3,
       "413": 1,
       "422": 1
     }

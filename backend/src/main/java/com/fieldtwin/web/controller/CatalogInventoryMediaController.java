@@ -420,7 +420,7 @@ public class CatalogInventoryMediaController {
         InventoryTransferEntity savedTrf = transferRepo.save(trf);
         workflowWriter.recordInventoryTransfer(
                 ctx.tenantId(), savedTrf.getTransferId(), source.getInvItemId(), destination.getInvItemId(), qty,
-                java.sql.Timestamp.from(savedTrf.getUpdatedAt()));
+                java.sql.Timestamp.from(savedTrf.getUpdatedAt()), ctx.personaId());
         return savedTrf;
     }
 
@@ -484,6 +484,13 @@ public class CatalogInventoryMediaController {
         blob.setContentBytes(contentBytes);
         blob.setCreatedAt(Instant.now());
         blobRepo.save(blob);
+
+        Object requestedProduct = body.get("productCode");
+        String productCode = requestedProduct != null
+                ? String.valueOf(requestedProduct)
+                : (("CATALOG_SHARED".equals(scope) || "TWIN_ASSET".equals(scope)) ? "BF-4LTHB7P" : null);
+        workflowWriter.recordProductContent(ctx.tenantId(), productCode, id,
+                "TWIN_ASSET".equals(scope) ? "TWIN_ASSET_MODEL" : "PRODUCT_DOCUMENT", ctx.personaId());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .eTag("\"" + sha.substring(0, 16) + "\"")

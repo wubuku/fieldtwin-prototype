@@ -352,6 +352,13 @@ async function main() {
     await runCase('UX-03', 'P1 Warranty via Sidebar — Rule Branches & EXIF_STRIPPED Upstream Proxy', async () => {
       await clickSidebarLink(dPage, /理赔|质保|Warranty/);
       await dPage.getByTestId('exception-simulator-bar').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('warranty-live-lines-version-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/rule-engine/claims/WC-2026-0891/lines' && c.status === 200)) {
+        throw new Error('WarrantyWorkbenchPage did not hydrate from live GET /api/v1/rule-engine/claims/WC-2026-0891/lines');
+      }
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/guardrails/claims/WC-2026-0891/version' && c.status === 200)) {
+        throw new Error('WarrantyWorkbenchPage did not hydrate from live GET /api/v1/guardrails/claims/WC-2026-0891/version');
+      }
       await dPage.getByTestId('p1-batch-auto-approve-btn').click();
       await dPage.getByTestId('p1-batch-approve-result').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('warranty-agency-proxy-panel').scrollIntoViewIfNeeded();
@@ -403,6 +410,10 @@ async function main() {
 
     await runCase('UX-06', 'P4 Engineering via Switcher — 3D BOM Twin, BOM Inbox L2 Approve, FSB Recall & NO PRICING', async () => {
       await switchDesktopPersona(dPage, 'P4');
+      await dPage.getByTestId('p4-live-twin-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/products/BF-4LTHB7P/twin-manifest' && c.status === 200)) {
+        throw new Error('P4 EngineeringBomView did not hydrate from live GET /api/v1/products/BF-4LTHB7P/twin-manifest');
+      }
       await checkWebglCanvas(dPage, 'UX-06 P4 Engineering');
       await dPage.getByTestId('p4-lot-recall-btn').click();
       const approveBtn = dPage.locator('button', { hasText: /批准并沉淀为 L2 BOM|Approve & Promote to L2/ }).first();
@@ -436,11 +447,23 @@ async function main() {
     await runCase('UX-08', 'OPS via Switcher — Atomic Tenant Onboarding, 409 Guard, SUSPENDED Freeze & Reload', async () => {
       await switchDesktopPersona(dPage, 'OPS');
       await dPage.getByTestId('ops-tenant-onboarding-card').waitFor({ state: 'visible', timeout: 5000 });
-      await dPage.getByTestId('ops-provision-submit-btn').click();
+      const [provisionRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/tenants') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('ops-provision-submit-btn').click(),
+      ]);
+      if (provisionRes.status() !== 201 && provisionRes.status() !== 200) {
+        throw new Error(`Expected POST /api/v1/tenants 200/201, got ${provisionRes.status()}`);
+      }
       await dPage.getByTestId('ops-provision-receipt').waitFor({ state: 'visible', timeout: 5000 });
-      await dPage.getByTestId('ops-provision-conflict-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/tenants') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('ops-provision-conflict-btn').click(),
+      ]);
       await dPage.getByTestId('ops-provision-conflict-alert').waitFor({ state: 'visible', timeout: 5000 });
-      await dPage.getByTestId('ops-suspend-toggle-northstar-rental').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/tenants/northstar-rental/status') && r.request().method() === 'PATCH', { timeout: 5000 }),
+        dPage.getByTestId('ops-suspend-toggle-northstar-rental').click(),
+      ]);
       await dPage.getByTestId('ops-suspended-banner').waitFor({ state: 'visible', timeout: 5000 });
       await checkNoPricing(dPage, 'UX-08 OPS');
       await assertNoRealBrandLeaks(dPage, 'UX-08 OPS');
@@ -458,6 +481,9 @@ async function main() {
       await dPage.getByTestId('p2-live-agreements-badge').waitFor({ state: 'visible', timeout: 5000 });
       if (!observedApiCalls.some((c) => c.url === '/api/v1/channel/agreements' && c.status === 200)) {
         throw new Error('P2 Channel Manager did not hydrate from live GET /api/v1/channel/agreements');
+      }
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions' && c.status === 200)) {
+        throw new Error('P2 Channel Manager did not hydrate from live GET /api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions');
       }
       await dPage.locator('button', { hasText: /测试独家区域 GiST 冲突拦截|Test Territory GiST Block/ }).first().click();
       await dPage.waitForTimeout(250);

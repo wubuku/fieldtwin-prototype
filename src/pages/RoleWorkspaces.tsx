@@ -86,11 +86,15 @@ export const ChannelManagerView: React.FC = () => {
   const [successorCustodian, setSuccessorCustodian] = React.useState<'NORTHERN_RIDGE' | 'OEM_DIRECT' | null>(null);
   const [forceMajeureActive, setForceMajeureActive] = React.useState(false);
   const [liveAgreementsCount, setLiveAgreementsCount] = React.useState<number | null>(null);
+  const [liveAgreementVersionsCount, setLiveAgreementVersionsCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.listChannelAgreements({ tenantId: tenant.id, personaId: 'p2' }).then((res) => {
       if (active && res.ok && Array.isArray(res.data)) setLiveAgreementsCount(res.data.length);
+    });
+    void fieldtwinApi.listAgreementVersions('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveAgreementVersionsCount(res.data.length);
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p2' }).then((res) => {
       if (!active || !res.ok || !res.data?.channel) return;
@@ -193,7 +197,9 @@ export const ChannelManagerView: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {isZh ? `PG16 LIVE · ${liveAgreementsCount} 协议` : `PG16 LIVE · ${liveAgreementsCount} Agreements`}
+                {isZh
+                  ? `PG16 LIVE · ${liveAgreementsCount} 协议${liveAgreementVersionsCount !== null ? ` · ${liveAgreementVersionsCount} 版本` : ''}`
+                  : `PG16 LIVE · ${liveAgreementsCount} Agreements${liveAgreementVersionsCount !== null ? ` · ${liveAgreementVersionsCount} Versions` : ''}`}
               </span>
             )}
             <Button
@@ -1577,9 +1583,13 @@ export const EngineeringBomView: React.FC = () => {
   const [crossRefPmOpen, setCrossRefPmOpen] = React.useState(false);
   const [featuresMatrixOpen, setFeaturesMatrixOpen] = React.useState(false);
   const [visibilityMatrixOpen, setVisibilityMatrixOpen] = React.useState(false);
+  const [liveTwinManifestReady, setLiveTwinManifestReady] = React.useState(false);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.getProductTwinManifest('BF-4LTHB7P', { tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+      if (active && res.ok && res.data) setLiveTwinManifestReady(true);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
       if (!active || !res.ok || !res.data?.engineering) return;
       const status = res.data.engineering.bomInboxStatus;
@@ -1718,6 +1728,15 @@ export const EngineeringBomView: React.FC = () => {
         badgeVariant={ecnCutover ? 'amber' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveTwinManifestReady && (
+              <span
+                data-testid="p4-live-twin-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? 'PG16 LIVE · 3D 清单已连接' : 'PG16 LIVE · 3D Manifest'}
+              </span>
+            )}
             <Button
               size="sm"
               variant={ecnCutover ? 'primary' : 'secondary'}

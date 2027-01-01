@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T15:37:57.153Z",
+  "executedAt": "2027-01-01T15:53:56.249Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T15:37:27.979051Z"
+    "serverTime": "2027-01-01T15:53:27.466158Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 18,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 145,
+  "observedDesktopApiCallsCount": 153,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 162,
+  "observedApiCallsCount": 170,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -97,12 +97,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -133,11 +133,31 @@
     {
       "method": "GET",
       "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/warranty/claims",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
       "status": 200
     },
     {
@@ -237,12 +257,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/products",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/lots",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
+      "url": "/api/v1/products/BF-4LTHB7P/twin-manifest",
       "status": 200
     },
     {
@@ -258,6 +283,11 @@
     {
       "method": "GET",
       "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/products/BF-4LTHB7P/twin-manifest",
       "status": 200
     },
     {
@@ -328,12 +358,12 @@
     {
       "method": "POST",
       "url": "/api/v1/tenants",
-      "status": 409
+      "status": 201
     },
     {
       "method": "POST",
       "url": "/api/v1/tenants",
-      "status": 201
+      "status": 409
     },
     {
       "method": "PATCH",
@@ -373,6 +403,16 @@
     {
       "method": "GET",
       "url": "/api/v1/channel/agreements",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions",
       "status": 200
     },
     {
@@ -587,7 +627,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -597,7 +637,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -672,12 +712,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
+      "url": "/api/v1/canonical/home-pulse",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -692,12 +732,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {

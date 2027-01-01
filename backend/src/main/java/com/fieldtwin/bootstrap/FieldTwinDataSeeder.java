@@ -99,7 +99,7 @@ public class FieldTwinDataSeeder implements ApplicationRunner {
         blueforce.setMaskUpstreamToDownstream(true);
         blueforce.setMaskGpsLocationToUpstream(true);
         blueforce.setRequirePhotoRedactionForUpstream(true);
-        blueforce.setDisableHouseAccountCarveout(false);
+        blueforce.setDisableHouseAccountCarveout(true);
         blueforce.setUpdatedAt(now);
 
         TenantEntity distB = new TenantEntity();
@@ -126,7 +126,7 @@ public class FieldTwinDataSeeder implements ApplicationRunner {
         distB.setMaskUpstreamToDownstream(true);
         distB.setMaskGpsLocationToUpstream(true);
         distB.setRequirePhotoRedactionForUpstream(true);
-        distB.setDisableHouseAccountCarveout(false);
+        distB.setDisableHouseAccountCarveout(true);
         distB.setUpdatedAt(now);
 
         TenantEntity oemDirect = new TenantEntity();

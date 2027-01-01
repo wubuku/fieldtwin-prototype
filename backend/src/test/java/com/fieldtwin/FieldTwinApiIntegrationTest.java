@@ -41,9 +41,9 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(jsonPath("$.tenantCount", is(4)));
 
         Integer appliedMigrations = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2')",
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3')",
                 Integer.class);
-        assertEquals(2, appliedMigrations);
+        assertEquals(3, appliedMigrations);
 
         Integer sanitizedViewCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM v_oem_telemetry_sanitized WHERE dealer_code = 'MASKED_BY_DISTRIBUTOR'",
@@ -246,5 +246,176 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.intakeCompleted", is(true)))
                 .andExpect(jsonPath("$.mintedSnRange", is("BF-LT20-2026-9001..9010")));
+    }
+
+    @Test
+    void wave2ChannelProvenanceGate409AndFinanceOutboxRedrive() throws Exception {
+        // Activating agreement before provenance verification must fail with 409 PROVENANCE_REQUIRED
+        mockMvc.perform(post("/api/v1/channel/agreements/AGR-CA-2026-DLR001/activate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p2"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("PROVENANCE_REQUIRED")));
+
+        // Verify provenance -> activate succeeds
+        mockMvc.perform(post("/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provenanceVerified", is(true)));
+
+        mockMvc.perform(post("/api/v1/channel/agreements/AGR-CA-2026-DLR001/activate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ACTIVE")));
+
+        // Finance Outbox redrive & AR rebate offset
+        mockMvc.perform(post("/api/v1/finance/outbox/OUTBOX-CM-2026-8839/redrive")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("RECONCILED")))
+                .andExpect(jsonPath("$.retryCount", is(6)));
+
+        mockMvc.perform(post("/api/v1/finance/credit-hold/offset")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"offsetCad\": 18500.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remainingOverdueArCad", is(29700.0)));
+    }
+
+    @Test
+    void wave2Pdi422GuardSubcontractorAndSubrogationArbitration() throws Exception {
+        // Incomplete PDI checklist returns 422 PDI_CHECKLIST_INCOMPLETE
+        mockMvc.perform(post("/api/v1/pdi/inspections/PDI-2026-UTV-0318/submit")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p5")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"checklistCompleted\": false}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode", is("PDI_CHECKLIST_INCOMPLETE")));
+
+        // Completed PDI activates warranty clock
+        mockMvc.perform(post("/api/v1/pdi/inspections/PDI-2026-UTV-0318/submit")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p5")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"checklistCompleted\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("WARRANTY_ACTIVATED")));
+
+        // Subcontractor dispatch -> revoke
+        mockMvc.perform(post("/api/v1/subcontractors/SUB-ASGN-2026-09/dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ASSIGNED_SCOPED")));
+
+        mockMvc.perform(post("/api/v1/subcontractors/SUB-ASGN-2026-09/revoke")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("REVOKED")));
+
+        // P8 Subrogation arbitration escalate -> finalize
+        mockMvc.perform(post("/api/v1/subrogation/cases/ARB-2026-0419/arbitrate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p8")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\": \"FINALIZE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ARBITRATION_FINAL_LOCKED")));
+    }
+
+    @Test
+    void wave2RmaNoPricingPartsAogAndEndUserAgencyIsolation403() throws Exception {
+        // P11 RMA Dock + Lab strictly NO PRICING
+        mockMvc.perform(post("/api/v1/rma/inspections/RMA-2026-0318/dock")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p11")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dockStatus\": \"SN_MISMATCH_BLOCKED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dockStatus", is("SN_MISMATCH_BLOCKED")));
+
+        mockMvc.perform(get("/api/v1/rma/inspections")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricingRedacted", is(true)));
+
+        // P12 Parts AOG + Core Refund + Debit Memo Dispute
+        mockMvc.perform(post("/api/v1/parts/backorders/TRF-2026-0814/aog")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aogStatus", is("DISPATCHED_AOG")));
+
+        mockMvc.perform(post("/api/v1/parts/backorders/TRF-2026-0814/dispute")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\": \"Proof SHP-2026-0087\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disputeStatus", is("DISPUTED")));
+
+        // EU House Account blocked in Master Distributor mode -> 403 AGENCY_ISOLATION_DENIED
+        mockMvc.perform(post("/api/v1/end-user/tickets/dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "eu")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenarioType\": \"HOUSE_ACCOUNT\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("AGENCY_ISOLATION_DENIED")));
+    }
+
+    @Test
+    void wave2OpsElevationGuardsAndMobileOfflineSyncQueue() throws Exception {
+        // >30m elevation rejected -> 400 ELEVATION_MAX_30M_VIOLATION
+        mockMvc.perform(post("/api/v1/ops/elevations/request")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ttlMinutes\": 45}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode", is("ELEVATION_MAX_30M_VIOLATION")));
+
+        // Read-only session write probe -> 403 READ_ONLY_SESSION_WRITE_DENIED
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/write-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("READ_ONLY_SESSION_WRITE_DENIED")));
+
+        // One-time revoke succeeds then second revoke returns 409 REVOCATION_ALREADY_USED
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/revoke")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("REVOKED")));
+
+        mockMvc.perform(post("/api/v1/ops/elevations/TICKET-2026-0412/revoke")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("REVOCATION_ALREADY_USED")));
+
+        // Mobile offline queue rebase-412 and sync-all -> 0 pending, NO PRICING
+        mockMvc.perform(post("/api/v1/mobile/queue/OF-2026-021/rebase-412")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.syncStatus", is("REBASED_SYNCED")))
+                .andExpect(jsonPath("$.clientVersion", is(5)));
+
+        mockMvc.perform(post("/api/v1/mobile/queue/sync-all")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricingRedacted", is(true)))
+                .andExpect(jsonPath("$.pendingCount", is(0)));
     }
 }

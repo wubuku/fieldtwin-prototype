@@ -75,6 +75,7 @@ export const fieldtwinApi = {
     return requestJson<BackendHealth>('/health', { method: 'GET' }, ctx);
   },
 
+  // --- Wave 1: Tenants, Telemetry, Warranty, OEM Factory, Rebates, Trade ---
   listTenants(ctx?: ApiContextHeaders) {
     return requestJson<Array<Record<string, unknown>>>('/tenants', { method: 'GET' }, ctx);
   },
@@ -242,5 +243,214 @@ export const fieldtwinApi = {
       { method: 'POST', body: JSON.stringify({ customsCleared }) },
       ctx,
     );
+  },
+
+  // --- Wave 2: P2 Channel, P3 Finance, P5 PDI & Subcontractors, P8 Subrogation, P11 RMA, P12 Parts, EU, OPS, P6 Mobile ---
+  listChannelAgreements(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/channel/agreements', { method: 'GET' }, ctx);
+  },
+
+  verifyAgreementProvenance(agreementNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/verify-provenance`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  activateChannelAgreement(agreementNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/activate`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  toggleWcbHold(agreementNo: string, hold?: boolean, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/wcb-hold`,
+      { method: 'POST', body: JSON.stringify(hold === undefined ? {} : { hold }) },
+      ctx,
+    );
+  },
+
+  activateForceMajeure(agreementNo: string, code = 'FM-2026-AB-COLD', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/force-majeure`,
+      { method: 'POST', body: JSON.stringify({ code }) },
+      ctx,
+    );
+  },
+
+  terminateDealerAgreement(agreementNo: string, successorDealerCode = 'DLR-NORTHERN-RIDGE', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/terminate-dealer`,
+      { method: 'POST', body: JSON.stringify({ successorDealerCode }) },
+      ctx,
+    );
+  },
+
+  listFinanceOutbox(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/finance/outbox', { method: 'GET' }, ctx);
+  },
+
+  redriveFinanceOutbox(eventId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/finance/outbox/${encodeURIComponent(eventId)}/redrive`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  offsetArWithRebate(offsetCad = 18500, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/finance/credit-hold/offset',
+      { method: 'POST', body: JSON.stringify({ offsetCad }) },
+      ctx,
+    );
+  },
+
+  submitPdiInspection(pdiNo: string, checklistCompleted: boolean, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/pdi/inspections/${encodeURIComponent(pdiNo)}/submit`,
+      { method: 'POST', body: JSON.stringify({ checklistCompleted }) },
+      ctx,
+    );
+  },
+
+  dispatchSubcontractor(assignmentId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/subcontractors/${encodeURIComponent(assignmentId)}/dispatch`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  revokeSubcontractor(assignmentId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/subcontractors/${encodeURIComponent(assignmentId)}/revoke`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  submitSubrogationCounterOffer(caseNo: string, counterOfferCad = 710, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/subrogation/cases/${encodeURIComponent(caseNo)}/counter-offer`,
+      { method: 'POST', body: JSON.stringify({ counterOfferCad }) },
+      ctx,
+    );
+  },
+
+  arbitrateSubrogation(caseNo: string, action: 'ESCALATE' | 'FINALIZE' | 'RESET', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/subrogation/cases/${encodeURIComponent(caseNo)}/arbitrate`,
+      { method: 'POST', body: JSON.stringify({ action }) },
+      ctx,
+    );
+  },
+
+  updateRmaDock(rmaNo: string, dockStatus: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/rma/inspections/${encodeURIComponent(rmaNo)}/dock`,
+      { method: 'POST', body: JSON.stringify({ dockStatus }) },
+      ctx,
+    );
+  },
+
+  updateRmaLab(rmaNo: string, labVerdict: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/rma/inspections/${encodeURIComponent(rmaNo)}/lab`,
+      { method: 'POST', body: JSON.stringify({ labVerdict }) },
+      ctx,
+    );
+  },
+
+  dispatchPartsAog(orderNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/parts/backorders/${encodeURIComponent(orderNo)}/aog`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  queuePartsCoreRefund(orderNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/parts/backorders/${encodeURIComponent(orderNo)}/core-refund`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  submitDebitMemoDispute(orderNo: string, note: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/parts/backorders/${encodeURIComponent(orderNo)}/dispute`,
+      { method: 'POST', body: JSON.stringify({ note }) },
+      ctx,
+    );
+  },
+
+  dispatchEndUserTicket(scenarioType: 'IN_WARRANTY' | 'OUT_OF_WARRANTY' | 'HOUSE_ACCOUNT', serialNo = 'BF-G100-2024-88412', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/end-user/tickets/dispatch',
+      { method: 'POST', body: JSON.stringify({ scenarioType, serialNo }) },
+      ctx,
+    );
+  },
+
+  updateEndUserCustody(ticketNo: string, custodyStatus: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/end-user/tickets/${encodeURIComponent(ticketNo)}/custody`,
+      { method: 'POST', body: JSON.stringify({ custodyStatus }) },
+      ctx,
+    );
+  },
+
+  requestOpsElevation(ttlMinutes: number, mode = 'READ_ONLY', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/ops/elevations/request',
+      { method: 'POST', body: JSON.stringify({ ttlMinutes, mode }) },
+      ctx,
+    );
+  },
+
+  probeOpsWrite(sessionId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/ops/elevations/${encodeURIComponent(sessionId)}/write-probe`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  revokeOpsElevation(sessionId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/ops/elevations/${encodeURIComponent(sessionId)}/revoke`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  listMobileQueue(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/mobile/queue', { method: 'GET' }, ctx);
+  },
+
+  resolveMobileConflict409(queueId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/mobile/queue/${encodeURIComponent(queueId)}/resolve-409`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  rebaseMobileStale412(queueId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/mobile/queue/${encodeURIComponent(queueId)}/rebase-412`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  syncAllMobileQueue(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/mobile/queue/sync-all', { method: 'POST' }, ctx);
   },
 };

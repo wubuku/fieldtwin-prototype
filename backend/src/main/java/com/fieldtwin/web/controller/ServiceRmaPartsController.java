@@ -1,0 +1,288 @@
+package com.fieldtwin.web.controller;
+
+import com.fieldtwin.config.ApiException;
+import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.EndUserTicketEntity;
+import com.fieldtwin.domain.entity.PartsCoreBackorderEntity;
+import com.fieldtwin.domain.entity.PdiInspectionEntity;
+import com.fieldtwin.domain.entity.RmaInspectionEntity;
+import com.fieldtwin.domain.entity.SubcontractorAssignmentEntity;
+import com.fieldtwin.domain.entity.SubrogationCaseEntity;
+import com.fieldtwin.domain.entity.TenantEntity;
+import com.fieldtwin.repository.EndUserTicketRepository;
+import com.fieldtwin.repository.PartsCoreBackorderRepository;
+import com.fieldtwin.repository.PdiInspectionRepository;
+import com.fieldtwin.repository.RmaInspectionRepository;
+import com.fieldtwin.repository.SubcontractorAssignmentRepository;
+import com.fieldtwin.repository.SubrogationCaseRepository;
+import com.fieldtwin.repository.TenantRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Wave 2 Field Service / PDI (P5), Subrogation Arbitration (P8), RMA Dock/Lab (P11 - NO PRICING),
+ * Parts AOG/Core/Disputes (P12), and End-User QR Portal (EU - NO PRICING) endpoints.
+ */
+@RestController
+@RequestMapping("/api/v1")
+public class ServiceRmaPartsController {
+
+    private final PdiInspectionRepository pdiRepo;
+    private final SubcontractorAssignmentRepository subcontractorRepo;
+    private final SubrogationCaseRepository subrogationRepo;
+    private final RmaInspectionRepository rmaRepo;
+    private final PartsCoreBackorderRepository partsRepo;
+    private final EndUserTicketRepository euTicketRepo;
+    private final TenantRepository tenantRepo;
+
+    public ServiceRmaPartsController(
+            PdiInspectionRepository pdiRepo,
+            SubcontractorAssignmentRepository subcontractorRepo,
+            SubrogationCaseRepository subrogationRepo,
+            RmaInspectionRepository rmaRepo,
+            PartsCoreBackorderRepository partsRepo,
+            EndUserTicketRepository euTicketRepo,
+            TenantRepository tenantRepo
+    ) {
+        this.pdiRepo = pdiRepo;
+        this.subcontractorRepo = subcontractorRepo;
+        this.subrogationRepo = subrogationRepo;
+        this.rmaRepo = rmaRepo;
+        this.partsRepo = partsRepo;
+        this.euTicketRepo = euTicketRepo;
+        this.tenantRepo = tenantRepo;
+    }
+
+    // --- P5 PDI Commissioning ---
+    @GetMapping("/pdi/inspections")
+    public List<PdiInspectionEntity> listPdi() {
+        return pdiRepo.findByTenantIdOrderByPdiNoAsc(RequestContext.current().tenantId());
+    }
+
+    @PostMapping("/pdi/inspections/{pdiNo}/submit")
+    public PdiInspectionEntity submitPdi(
+            @PathVariable String pdiNo,
+            @RequestBody Map<String, Object> body
+    ) {
+        PdiInspectionEntity pdi = pdiRepo.findById(pdiNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PDI_NOT_FOUND", "PDI inspection not found: " + pdiNo));
+        boolean completed = Boolean.TRUE.equals(body.get("checklistCompleted"));
+        if (!completed) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "PDI_CHECKLIST_INCOMPLETE",
+                    "All mandatory PDI commissioning checklist items must be completed before activating warranty clock."
+            );
+        }
+        pdi.setChecklistCompleted(true);
+        pdi.setStatus("WARRANTY_ACTIVATED");
+        pdi.setActivatedAt(Instant.now());
+        pdi.setUpdatedAt(Instant.now());
+        return pdiRepo.save(pdi);
+    }
+
+    // --- P5/P6 Subcontractor Scoped Dispatch & Revocation ---
+    @GetMapping("/subcontractors")
+    public List<SubcontractorAssignmentEntity> listSubcontractors() {
+        return subcontractorRepo.findByTenantIdOrderByAssignmentIdAsc(RequestContext.current().tenantId());
+    }
+
+    @PostMapping("/subcontractors/{assignmentId}/dispatch")
+    public SubcontractorAssignmentEntity dispatchSubcontractor(@PathVariable String assignmentId) {
+        SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));
+        sub.setStatus("ASSIGNED_SCOPED");
+        sub.setUpdatedAt(Instant.now());
+        return subcontractorRepo.save(sub);
+    }
+
+    @PostMapping("/subcontractors/{assignmentId}/revoke")
+    public SubcontractorAssignmentEntity revokeSubcontractor(@PathVariable String assignmentId) {
+        SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));
+        sub.setStatus("REVOKED");
+        sub.setUpdatedAt(Instant.now());
+        return subcontractorRepo.save(sub);
+    }
+
+    // --- P8 Upstream Subrogation & Binding Arbitration ---
+    @GetMapping("/subrogation/cases")
+    public List<SubrogationCaseEntity> listSubrogationCases() {
+        return subrogationRepo.findByTenantIdOrderByCaseNoAsc(RequestContext.current().tenantId());
+    }
+
+    @PostMapping("/subrogation/cases/{caseNo}/counter-offer")
+    public SubrogationCaseEntity counterOffer(
+            @PathVariable String caseNo,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
+        BigDecimal counter = body != null && body.get("counterOfferCad") != null
+                ? new BigDecimal(String.valueOf(body.get("counterOfferCad")))
+                : new BigDecimal("710.00");
+        sc.setStatus("COUNTER_50_50");
+        sc.setCounterOfferCad(counter);
+        sc.setPricingRedactedForOem(true);
+        sc.setUpdatedAt(Instant.now());
+        return subrogationRepo.save(sc);
+    }
+
+    @PostMapping("/subrogation/cases/{caseNo}/arbitrate")
+    public SubrogationCaseEntity arbitrate(
+            @PathVariable String caseNo,
+            @RequestBody Map<String, Object> body
+    ) {
+        SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
+        String action = String.valueOf(body.getOrDefault("action", "ESCALATE")).toUpperCase();
+        switch (action) {
+            case "ESCALATE" -> sc.setStatus("IN_ARBITRATION");
+            case "FINALIZE" -> sc.setStatus("ARBITRATION_FINAL_LOCKED");
+            case "RESET" -> sc.setStatus("DEADLOCK_PENDING");
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARBITRATION_ACTION", "Unsupported action: " + action);
+        }
+        sc.setUpdatedAt(Instant.now());
+        return subrogationRepo.save(sc);
+    }
+
+    // --- P11 RMA Dock & Lab Inspection (STRICT NO PRICING) ---
+    @GetMapping("/rma/inspections")
+    public Map<String, Object> listRmaInspections() {
+        List<RmaInspectionEntity> rows = rmaRepo.findByTenantIdOrderByRmaNoAsc(RequestContext.current().tenantId());
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("pricingRedacted", true);
+        res.put("inspections", rows);
+        return res;
+    }
+
+    @PostMapping("/rma/inspections/{rmaNo}/dock")
+    public RmaInspectionEntity updateRmaDock(
+            @PathVariable String rmaNo,
+            @RequestBody Map<String, Object> body
+    ) {
+        RmaInspectionEntity rma = rmaRepo.findById(rmaNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RMA_NOT_FOUND", "RMA not found: " + rmaNo));
+        rma.setDockStatus(String.valueOf(body.getOrDefault("dockStatus", "SN_MISMATCH_BLOCKED")));
+        rma.setUpdatedAt(Instant.now());
+        return rmaRepo.save(rma);
+    }
+
+    @PostMapping("/rma/inspections/{rmaNo}/lab")
+    public RmaInspectionEntity updateRmaLab(
+            @PathVariable String rmaNo,
+            @RequestBody Map<String, Object> body
+    ) {
+        RmaInspectionEntity rma = rmaRepo.findById(rmaNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RMA_NOT_FOUND", "RMA not found: " + rmaNo));
+        rma.setLabVerdict(String.valueOf(body.getOrDefault("labVerdict", "VERIFIED_DEFECTIVE")));
+        rma.setUpdatedAt(Instant.now());
+        return rmaRepo.save(rma);
+    }
+
+    // --- P12 Parts AOG Transfer, Core Refund & Debit Memo Dispute ---
+    @GetMapping("/parts/backorders")
+    public List<PartsCoreBackorderEntity> listBackorders() {
+        return partsRepo.findByTenantIdOrderByOrderNoAsc(RequestContext.current().tenantId());
+    }
+
+    @PostMapping("/parts/backorders/{orderNo}/aog")
+    public PartsCoreBackorderEntity dispatchAog(@PathVariable String orderNo) {
+        PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
+        p.setAogStatus("DISPATCHED_AOG");
+        p.setUpdatedAt(Instant.now());
+        return partsRepo.save(p);
+    }
+
+    @PostMapping("/parts/backorders/{orderNo}/core-refund")
+    public PartsCoreBackorderEntity queueCoreRefund(@PathVariable String orderNo) {
+        PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
+        p.setCoreRefundStatus("CORE_REFUND_PENDING_RMA");
+        p.setUpdatedAt(Instant.now());
+        return partsRepo.save(p);
+    }
+
+    @PostMapping("/parts/backorders/{orderNo}/dispute")
+    public PartsCoreBackorderEntity submitDebitMemoDispute(
+            @PathVariable String orderNo,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
+        p.setDisputeStatus("DISPUTED");
+        p.setDisputeNote(body != null && body.get("note") != null
+                ? String.valueOf(body.get("note"))
+                : "RMA Return Delivery Proof verified");
+        p.setUpdatedAt(Instant.now());
+        return partsRepo.save(p);
+    }
+
+    // --- EU End-User QR Portal (STRICT NO PRICING + Agency Isolation Guard) ---
+    @GetMapping("/end-user/tickets")
+    public Map<String, Object> listEndUserTickets() {
+        List<EndUserTicketEntity> rows = euTicketRepo.findByTenantIdOrderByTicketNoAsc(RequestContext.current().tenantId());
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("pricingRedacted", true);
+        res.put("tickets", rows);
+        return res;
+    }
+
+    @PostMapping("/end-user/tickets/dispatch")
+    public EndUserTicketEntity dispatchEndUserTicket(@RequestBody Map<String, Object> body) {
+        String tenantId = RequestContext.current().tenantId();
+        String scenarioType = String.valueOf(body.getOrDefault("scenarioType", "IN_WARRANTY")).toUpperCase();
+        TenantEntity tenant = tenantRepo.findById(tenantId).orElse(null);
+        if ("HOUSE_ACCOUNT".equals(scenarioType)
+                && tenant != null
+                && (tenant.isDisableHouseAccountCarveout() || "MASTER_DISTRIBUTOR".equals(tenant.getBusinessMode()))) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "AGENCY_ISOLATION_DENIED",
+                    "Master Distributor mode blocks direct OEM House Account bypass."
+            );
+        }
+        String ticketNo = switch (scenarioType) {
+            case "OUT_OF_WARRANTY" -> "SQ-2026-4108";
+            case "HOUSE_ACCOUNT" -> "WO-OEM-2026-308";
+            default -> "WO-2026-9914";
+        };
+        EndUserTicketEntity ticket = euTicketRepo.findById(ticketNo).orElseGet(EndUserTicketEntity::new);
+        ticket.setTicketNo(ticketNo);
+        ticket.setTenantId(tenantId);
+        ticket.setSerialNo(String.valueOf(body.getOrDefault("serialNo", "BF-G100-2024-88412")));
+        ticket.setScenarioType(scenarioType);
+        ticket.setStatus("DISPATCHED");
+        if (ticket.getCustodyStatus() == null) {
+            ticket.setCustodyStatus("PENDING_HANDOVER");
+        }
+        ticket.setUpdatedAt(Instant.now());
+        return euTicketRepo.save(ticket);
+    }
+
+    @PostMapping("/end-user/tickets/{ticketNo}/custody")
+    public EndUserTicketEntity updateCustody(
+            @PathVariable String ticketNo,
+            @RequestBody Map<String, Object> body
+    ) {
+        EndUserTicketEntity ticket = euTicketRepo.findById(ticketNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found: " + ticketNo));
+        ticket.setCustodyStatus(String.valueOf(body.getOrDefault("custodyStatus", "CUSTODY_TRANSFERRED")));
+        ticket.setUpdatedAt(Instant.now());
+        return euTicketRepo.save(ticket);
+    }
+
+    private PartsCoreBackorderEntity getBackorderOr404(String orderNo) {
+        return partsRepo.findById(orderNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BACKORDER_NOT_FOUND", "Backorder not found: " + orderNo));
+    }
+}

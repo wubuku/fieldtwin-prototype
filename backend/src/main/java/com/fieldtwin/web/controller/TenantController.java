@@ -90,7 +90,7 @@ public class TenantController {
         entity.setMaskUpstreamToDownstream(!isDirectOem);
         entity.setMaskGpsLocationToUpstream(!isDirectOem);
         entity.setRequirePhotoRedactionForUpstream(!isDirectOem);
-        entity.setDisableHouseAccountCarveout("DEALER_OPERATOR".equals(businessMode));
+        entity.setDisableHouseAccountCarveout(isMasterDist || "DEALER_OPERATOR".equals(businessMode));
         entity.setUpdatedAt(Instant.now());
 
         TenantEntity saved = tenantRepository.save(entity);

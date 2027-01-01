@@ -36,6 +36,7 @@ import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 
 export interface RebatesQuotaPageProps {
   readonly className?: string;
@@ -48,6 +49,11 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
   const { persona } = usePersona();
   const { tenant, modules, toggleModule, maskingPolicy, setTenantId } = useTenantModule();
   const isZh = locale === 'zh';
+
+  React.useEffect(() => {
+    if (!modules.rebateQuota) return;
+    void fieldtwinApi.getRebatesSummary({ tenantId: tenant.id, personaId: persona.id });
+  }, [tenant.id, persona.id, modules.rebateQuota]);
   const backLabel =
     persona.id === 'p1'
       ? t.rebates.backToHome

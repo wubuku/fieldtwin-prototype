@@ -11,6 +11,7 @@ import { DEALER_CONTEXT } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 
 export interface WarrantyWorkbenchPageProps {
   readonly className?: string;
@@ -26,6 +27,10 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
   const isReadOnlyRole = !persona.canApproveOverride;
   const [photoRedacted, setPhotoRedacted] = React.useState(true);
   const [proxySubmitted, setProxySubmitted] = React.useState(false);
+
+  React.useEffect(() => {
+    void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id });
+  }, [tenant.id, persona.id]);
 
   const backLabel =
     persona.id === 'p1'
@@ -180,7 +185,13 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 size="sm"
                 variant={batchSettled ? 'secondary' : 'primary'}
                 disabled={!canBatchApprove || batchSettled || eligibleCount === 0}
-                onClick={() => setBatchSettled(true)}
+                onClick={() => {
+                  setBatchSettled(true);
+                  void fieldtwinApi.batchAutoApproveClaims({
+                    tenantId: tenant.id,
+                    personaId: persona.id,
+                  });
+                }}
                 data-testid="p1-batch-auto-approve-btn"
               >
                 {batchSettled
@@ -286,7 +297,14 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 variant="primary"
                 data-testid="warranty-proxy-submit-btn"
                 disabled={maskingPolicy.requirePhotoRedactionForUpstream && !photoRedacted}
-                onClick={() => setProxySubmitted(true)}
+                onClick={() => {
+                  setProxySubmitted(true);
+                  void fieldtwinApi.submitUpstreamProxyClaim(
+                    scenario.claimNumber.replace('#', ''),
+                    photoRedacted,
+                    { tenantId: tenant.id, personaId: persona.id },
+                  );
+                }}
               >
                 <Send className="h-3.5 w-3.5" />
                 {proxySubmitted

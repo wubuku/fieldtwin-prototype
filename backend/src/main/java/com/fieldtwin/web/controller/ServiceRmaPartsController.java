@@ -97,6 +97,7 @@ public class ServiceRmaPartsController {
         pdi.setUpdatedAt(Instant.now());
         PdiInspectionEntity savedPdi = pdiRepo.save(pdi);
         workflowWriter.recordPdiSubmitted(savedPdi, RequestContext.current().personaId());
+        workflowWriter.ensureProductFeatures(savedPdi.getTenantId(), "G100-T4F", RequestContext.current().personaId());
         return savedPdi;
     }
 

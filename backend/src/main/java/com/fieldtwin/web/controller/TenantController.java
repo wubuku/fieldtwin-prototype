@@ -110,6 +110,7 @@ public class TenantController {
         dualWriteService.syncTenantEntitlements(saved, actor);
         dualWriteService.syncIdentityMaskingPolicy(saved);
         workflowWriter.recordTenantOnboarded(saved, actor);
+        workflowWriter.ensureUomAndModuleProfile(saved.getTenantId(), saved.getTenantCode(), actor);
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved));
     }
 

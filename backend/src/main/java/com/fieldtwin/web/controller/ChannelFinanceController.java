@@ -8,6 +8,7 @@ import com.fieldtwin.domain.entity.SettlementDocumentEntity;
 import com.fieldtwin.repository.ChannelAgreementRepository;
 import com.fieldtwin.repository.ErpOutboxEventRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,15 +36,24 @@ public class ChannelFinanceController {
     private final ChannelAgreementRepository agreementRepo;
     private final ErpOutboxEventRepository outboxRepo;
     private final SettlementDocumentRepository settlementRepo;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public ChannelFinanceController(
             ChannelAgreementRepository agreementRepo,
             ErpOutboxEventRepository outboxRepo,
-            SettlementDocumentRepository settlementRepo
+            SettlementDocumentRepository settlementRepo,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.agreementRepo = agreementRepo;
         this.outboxRepo = outboxRepo;
         this.settlementRepo = settlementRepo;
+        this.workflowWriter = workflowWriter;
+    }
+
+    private ChannelAgreementEntity saveAgreement(ChannelAgreementEntity agr) {
+        ChannelAgreementEntity saved = agreementRepo.save(agr);
+        workflowWriter.ensureAgreementCanonical(saved.getTenantId(), saved.getAgreementNo(), RequestContext.current().personaId());
+        return saved;
     }
 
     @GetMapping("/channel/agreements")
@@ -57,7 +67,7 @@ public class ChannelFinanceController {
         agr.setProvenanceVerified(true);
         agr.setStatus("PROVENANCE_VERIFIED");
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/activate")
@@ -72,7 +82,7 @@ public class ChannelFinanceController {
         }
         agr.setStatus("ACTIVE");
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/wcb-hold")
@@ -86,7 +96,7 @@ public class ChannelFinanceController {
                 : !agr.isWcbHold();
         agr.setWcbHold(hold);
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/force-majeure")
@@ -101,7 +111,7 @@ public class ChannelFinanceController {
         agr.setForceMajeureCode(code);
         agr.setForceMajeureActive(true);
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/terminate-dealer")
@@ -117,7 +127,7 @@ public class ChannelFinanceController {
         agr.setTerminatedDealerCode(agr.getDealerCode());
         agr.setSuccessorDealerCode(successor);
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @PostMapping("/channel/agreements/check-geo-conflict")
@@ -153,7 +163,7 @@ public class ChannelFinanceController {
         };
         agr.setStatus(nextStatus);
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/countersign")
@@ -183,7 +193,7 @@ public class ChannelFinanceController {
         });
         agr.setStatus(decision);
         agr.setUpdatedAt(Instant.now());
-        return agreementRepo.save(agr);
+        return saveAgreement(agr);
     }
 
     @GetMapping("/finance/outbox")

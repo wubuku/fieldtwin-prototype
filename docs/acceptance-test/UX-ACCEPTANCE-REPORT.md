@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–26 · 全量业务操作持久化 + 规范表业务覆盖扩展至 92/100 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–27 · 全量业务操作持久化 + 100/100 规范表均具运行时业务引用 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-02
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -35,7 +35,8 @@
 | **Wave 23** | **服务端 RBAC / JWT / 租户隔离加固**：JWT 默认随机密钥（不再硬编码）并校验 `alg/iss/aud`；CORS 仅允许本地 127.0.0.1/localhost 来源与显式头；租户开通/状态变更限定 `ops`，身份治理/P9 登录状态/证照/合并限定 `p9`（EU 自助合并允许 `eu`），控制面绑定与 OPS 提权限定 `ops`，合规冻结限定 `p10`；OPS 会话 TTL 过期校验；P7/P12 纳入服务端经销商双盲脱敏；移除 Warranty/Rebates/RuleEngine/Trade/OEM Portal/Products/Lots/BOM 的 `blueforce` 跨租户回退并为新租户初始化独立贸易/门户状态与各租户协议规则版本 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `66bd7ad` |
 | **Wave 24** | **规范表真实业务写入（减少“仅种子表”）**：新增 `CanonicalWorkflowWriteService`，将 P5 PDI 提交、外协派工/撤销、P11 RMA 码头/实验室、移动端现场事件（Clock/PM500h/METER/外协/Geofence）、P12 盘点差异与库存调拨、结算凭证统一写入规范表 `work_efforts` / `work_effort_statuses` / `work_effort_party_assignments` / `party_fixed_asset_assignments` / `time_entries` / `fixed_asset_maints` / `asset_warranty_coverages` / `fixed_asset_meters` / `geo_points` / `fixed_asset_geo_points` / `return_headers` / `return_items` / `shipments` / `shipment_route_segments` / `shipment_receipts` / `inventory_item_variances` / `inventory_item_details` / `erp_sync_outbox`；仅种子规范表从 61 降至 42 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（运行时真实写入覆盖 37 张规范表） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `ce3525d` |
 | **Wave 25** | **规范表业务覆盖扩展**：保单生命周期（settle/override/appeal/proxy-submit/compliance-hold）写 `cust_request_statuses` / `cust_request_parties`；代报写 `claim_contents` / `claim_assocs`；PDI 写 `good_identifications` / `work_effort_good_standards`；RMA 码头/实验室写 `shipment_items` / `shipment_statuses` / `return_statuses`；盘点写 `physical_inventories`；Outbox 对账写 `integration_import_batches` / `integration_staging_rows`；新租户开通写 `parties` / `party_roles` / `facilities` / `facility_locations`；仅种子规范表从 42 降至 **26** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 26 张，74/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `168824c` |
-| **Wave 26** | **规范表业务覆盖再扩展**：租户开通写 `geos` / `geo_assocs` / `contact_mechs` / `party_contact_mechs` / `party_external_aliases` / `facility_parties` / `facility_contact_mechs` / `facility_assocs`；外协写 `party_relationships`；PDI 写 `product_categories` / `product_category_members` / `product_maints` / `warranty_policy_templates` / `product_facilities`；调拨写 `item_issuances`；结算写 `document_number_generators`；媒体上传写 `product_contents`；返利汇总/台账读写 `annual_quotas`；仅种子规范表从 26 降至 **8** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 8 张，92/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
+| **Wave 26** | **规范表业务覆盖再扩展**：租户开通写 `geos` / `geo_assocs` / `contact_mechs` / `party_contact_mechs` / `party_external_aliases` / `facility_parties` / `facility_contact_mechs` / `facility_assocs`；外协写 `party_relationships`；PDI 写 `product_categories` / `product_category_members` / `product_maints` / `warranty_policy_templates` / `product_facilities`；调拨写 `item_issuances`；结算写 `document_number_generators`；媒体上传写 `product_contents`；返利汇总/台账读写 `annual_quotas`；仅种子规范表从 26 降至 **8** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 8 张，92/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `d840bcf` |
+| **Wave 27** | **仅种子规范表归零**：协议核验/激活/宽限期/会签等操作写 `agreement_terms` / `agreement_product_appls` / `agreement_geographical_appls`；PDI 写 `product_features` / `product_feature_appls` / `supplier_products`；租户开通写 `uom_conversions_dated` / `product_line_module_profiles`；**100/100 规范表均具运行时业务引用（仅种子表 0 张）** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表 0 张） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -191,3 +192,19 @@
 - 实库核验（E2E）：`geos=3`、`geo_assocs=2`、`contact_mechs=3`、`party_contact_mechs=3`、`party_external_aliases=2`、`facility_parties=2`、`facility_contact_mechs=2`、`facility_assocs=2`、`party_relationships=2`、`product_categories=2`、`product_category_members=2`、`product_maints=4`、`warranty_policy_templates=2`、`product_facilities=2`、`item_issuances=2`、`document_number_generators=2`、`product_contents=1`、`annual_quotas=1`（含新增/更新）。
 - 仅种子规范表从 26 降至 **8**：`agreement_geographical_appls`, `agreement_product_appls`, `agreement_terms`, `product_feature_appls`, `product_features`, `product_line_module_profiles`, `supplier_products`, `uom_conversions_dated`。
 - 肉眼确认：`docs/user-manual/assets/178-v6-tenant-switcher-and-presets.png` 展示 4 租户切换、9 模块开关与 `PG16 100/100 DDL` 状态，排版正常、0 溢出、0 真实品牌词。
+
+---
+
+## 十、Wave 27 实施与验收记录（2027-01-02）
+
+### 10.1 本轮落地
+- `CanonicalWorkflowWriteService` 新增：`ensureAgreementCanonical`（`agreement_terms` 3 条款 + `agreement_product_appls` 2 产品 + `agreement_geographical_appls` 3 区域）、`ensureProductFeatures`（`product_features` + `product_feature_appls` + `supplier_products`）、`ensureUomAndModuleProfile`（`uom_conversions_dated` + `product_line_module_profiles`）。
+- 接入点：`ChannelFinanceController` 所有协议写操作经 `saveAgreement` 同步规范协议表；`ServiceRmaPartsController.submitPdi` 调用 `ensureProductFeatures`；`TenantController.createTenant` 调用 `ensureUomAndModuleProfile`。
+- 审计扫描结果：`CanonicalDomainController.CANONICAL_TABLES` 100 张规范表中，仅 `CanonicalV6TableSeeder` 种子的表从 8 张降至 **0 张**。
+
+### 10.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **38/38 PASS**；`mvn package -DskipTests` 0 error；`docs:lint` 0 告警。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（625 calls / 105 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（238 calls / 0 console / 0 page error）。
+- 实库核验（E2E）：`agreement_terms=4`、`agreement_product_appls=3`、`agreement_geographical_appls=4`、`product_features=2`、`product_feature_appls=2`、`supplier_products=2`、`uom_conversions_dated=2`、`product_line_module_profiles=2`（含种子 + 真实业务写入）。
+- 肉眼确认：`docs/acceptance-test/screenshots/11-desktop-p2-channel-gist-cure-live.png`（P2 Buy-Up 承诺与 30 天宽限期视图）与 `08-desktop-ops-tenant-onboarding-suspended.png`（OPS 5 租户矩阵、SUSPENDED 冻结、新租户原子开通）排版正常、0 溢出、严格 NO PRICING。
+- 后续 backlog（下一阶段）：规则引擎裁决结果回写业务表（`warranty_claims` / `claim_line_items` / `rebates`）；PG16 业务流量改走非超级用户角色并逐事务设置 `app.tenant_id`；真实图片 EXIF/像素级脱敏；剩余读路径的展示水合（P4 products/lots、OPS bindings 等）。

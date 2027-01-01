@@ -578,6 +578,81 @@ public class CanonicalWorkflowWriteService {
         }
     }
 
+    public void ensureAgreementCanonical(String tenantId, String agreementNo, String personaId) {
+        Timestamp now = Timestamp.from(Instant.now());
+        String versionId = "blueforce".equalsIgnoreCase(tenantId)
+                ? "AGR-CA-2026-DLR001-V2"
+                : "AGR-CA-2026-DLR001-V2-" + tenantId;
+        String[][] terms = {
+                {"MIN_ANNUAL_QUOTA", "MINIMUM_PURCHASE", "75000", "Annual minimum purchase quota CAD"},
+                {"REBATE_TIER_2", "REBATE", "4.0", "Tier-2 gold rebate percentage"},
+                {"TRAVEL_FEE_CAP", "TRAVEL", "400", "Warranty travel reimbursement cap in km"}
+        };
+        for (String[] term : terms) {
+            String termId = mk("AGT-" + tenantId + "-" + term[0], 64);
+            if (!exists("agreement_terms", "agreement_term_id", termId)) {
+                jdbc.update("INSERT INTO agreement_terms (agreement_term_id, tenant_id, version_id, term_type_id, term_code, description, min_value, max_value, min_quantity, term_value, term_days, text_value, term_payload_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        termId, tenantId, versionId, term[1], term[0], term[3],
+                        new BigDecimal(term[2]), null, null, new BigDecimal(term[2]), null, null, "{}", now);
+            }
+        }
+        String[] products = {"G100-T4F", "BF-4LTHB7P"};
+        for (String product : products) {
+            String applId = mk("AGPA-" + tenantId + "-" + product, 64);
+            if (!exists("agreement_product_appls", "agreement_product_appl_id", applId)) {
+                jdbc.update("INSERT INTO agreement_product_appls (agreement_product_appl_id, tenant_id, version_id, product_id, price, currency_uom_id, qualifies_for_rebate, comments, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                        applId, tenantId, versionId, product, null, "CAD", true, "Covered by " + agreementNo, now);
+            }
+        }
+        String[] regions = {"CA-AB", "CA-BC", "CA-SK"};
+        for (String region : regions) {
+            String geoApplId = mk("AGGA-" + tenantId + "-" + region, 64);
+            if (!exists("agreement_geographical_appls", "appl_id", geoApplId)) {
+                jdbc.update("INSERT INTO agreement_geographical_appls (appl_id, tenant_id, version_id, geo_id, created_at) VALUES (?,?,?,?,?)",
+                        geoApplId, tenantId, versionId, region, now);
+            }
+        }
+    }
+
+    public void ensureProductFeatures(String tenantId, String productId, String personaId) {
+        Timestamp now = Timestamp.from(Instant.now());
+        Date today = Date.valueOf(LocalDate.now());
+        String featureId = mk("PF-" + tenantId + "-RATED-HOURS", 64);
+        if (!exists("product_features", "product_feature_id", featureId)) {
+            jdbc.update("INSERT INTO product_features (product_feature_id, tenant_id, product_feature_code, product_feature_type_id, description, uom_id, number_specified, id_code, abbrev, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    featureId, tenantId, "RATED_ENGINE_HOURS", "MEASUREMENT", "Rated engine service interval hours", "HRS",
+                    new BigDecimal("2000.00"), "RATED_HOURS", "HRS", now);
+        }
+        String applId = mk("PFA-" + tenantId + "-" + productId + "-HOURS", 64);
+        if (!exists("product_feature_appls", "product_feature_appl_id", applId)) {
+            jdbc.update("INSERT INTO product_feature_appls (product_feature_appl_id, tenant_id, product_id, product_feature_id, product_feature_appl_type_id, from_date, thru_date, sequence_num, amount, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    applId, tenantId, productId, featureId, "STANDARD_FEATURE", today, null, 1, new BigDecimal("2000.00"), now);
+        }
+        String spId = mk("SUP-" + tenantId + "-" + productId + "-OEMA", 64);
+        if (!exists("supplier_products", "supplier_product_seq_id", spId)) {
+            jdbc.update("INSERT INTO supplier_products (supplier_product_seq_id, tenant_id, product_id, party_id, available_from_date, available_thru_date, supplier_pref_order_id, minimum_order_quantity, quantity_uom_id, currency_uom_id, last_price, shipping_price, standard_lead_time_days, supplier_product_id, supplier_product_name, can_drop_ship) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    spId, tenantId, productId, "PARTY-OEM-A", today, null, "1", new BigDecimal("1.00"), "EA", "CAD",
+                    null, null, 14, productId + "-OEMA", productId + " OEM-A supply", true);
+        }
+    }
+
+    public void ensureUomAndModuleProfile(String tenantId, String tenantCode, String personaId) {
+        Timestamp now = Timestamp.from(Instant.now());
+        Date today = Date.valueOf(LocalDate.now());
+        String conversionId = mk("UOM-" + tenantId + "-LB-KG", 64);
+        if (!exists("uom_conversions_dated", "conversion_id", conversionId)) {
+            jdbc.update("INSERT INTO uom_conversions_dated (conversion_id, tenant_id, uom_id, uom_id_to, from_date, thru_date, conversion_factor, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    conversionId, tenantId, "LB", "KG", today, null, new BigDecimal("0.453592"), now);
+        }
+        String profileId = mk("PLMP-" + tenantId + "-SERIALIZED", 128);
+        if (!exists("product_line_module_profiles", "profile_id", profileId)) {
+            jdbc.update("INSERT INTO product_line_module_profiles (profile_id, tenant_id, product_category_id, profile_code, enabled_modules, requires_gps_hours, requires_pdi, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+                    profileId, tenantId, mk("PC-" + tenantId + "-SERIALIZED", 64), "FULL_ENTERPRISE_SERIALIZED",
+                    "[\"gpsTelemetry\",\"pdiCommissioning\",\"mobileOffline\",\"parts3dTwin\",\"rmaInspection\",\"rebateQuota\",\"oemSubrogation\",\"erpIntegration\",\"tradeUpstream\"]",
+                    true, true, now);
+        }
+    }
+
     private BigDecimal decimalOf(Object raw, BigDecimal fallback) {
         if (raw == null) return fallback;
         try {

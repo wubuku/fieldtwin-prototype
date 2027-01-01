@@ -58,7 +58,9 @@ public class MobileSyncController {
 
     @PostMapping("/queue/{queueId}/resolve-409")
     public MobileOfflineQueueEntity resolveConflict409(@PathVariable String queueId) {
+        String tenantId = RequestContext.current().tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
+                .filter(i -> tenantId.equals(i.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
         item.setSyncStatus("DRAFT_RESOLVED");
         item.setUpdatedAt(Instant.now());
@@ -67,7 +69,9 @@ public class MobileSyncController {
 
     @PostMapping("/queue/{queueId}/rebase-412")
     public MobileOfflineQueueEntity rebaseStaleVersion412(@PathVariable String queueId) {
+        String tenantId = RequestContext.current().tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
+                .filter(i -> tenantId.equals(i.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
         int nextVersion = Math.max(item.getClientVersion(), item.getServerVersion()) + 1;
         item.setClientVersion(nextVersion);
@@ -81,16 +85,31 @@ public class MobileSyncController {
     public Map<String, Object> syncAll() {
         List<MobileOfflineQueueEntity> items = mobileRepo.findByTenantIdOrderByQueueIdAsc(RequestContext.current().tenantId());
         Instant now = Instant.now();
+        int synced = 0;
+        int skipped = 0;
         for (MobileOfflineQueueEntity item : items) {
-            item.setSyncStatus("SUBMITTED");
-            item.setClientVersion(Math.max(item.getClientVersion(), item.getServerVersion()));
-            item.setUpdatedAt(now);
+            String st = item.getSyncStatus() == null ? "" : item.getSyncStatus().toUpperCase();
+            if (st.contains("CONFLICT_409") || st.contains("STALE_CONFLICT_412")) {
+                skipped++;
+                continue;
+            }
+            if (!"SUBMITTED".equalsIgnoreCase(st)) {
+                item.setSyncStatus("SUBMITTED");
+                item.setClientVersion(Math.max(item.getClientVersion(), item.getServerVersion()));
+                item.setUpdatedAt(now);
+                synced++;
+            }
         }
         mobileRepo.saveAll(items);
+        long pending = items.stream()
+                .filter(i -> !"SUBMITTED".equalsIgnoreCase(i.getSyncStatus())
+                        && !"REBASED_SYNCED".equalsIgnoreCase(i.getSyncStatus()))
+                .count();
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("pricingRedacted", true);
-        res.put("pendingCount", 0);
-        res.put("syncedCount", items.size());
+        res.put("pendingCount", pending);
+        res.put("syncedCount", synced);
+        res.put("skippedUnresolvedCount", skipped);
         res.put("items", items);
         return res;
     }
@@ -105,7 +124,12 @@ public class MobileSyncController {
         if (queueId.isBlank()) {
             queueId = "OF-DRAFT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         }
-        MobileOfflineQueueEntity draft = new MobileOfflineQueueEntity();
+        MobileOfflineQueueEntity existingDraft = mobileRepo.findById(queueId).orElse(null);
+        if (existingDraft != null && !ctx.tenantId().equals(existingDraft.getTenantId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "QUEUE_ID_CONFLICT",
+                    "Queue draft ID already belongs to another tenant: " + queueId);
+        }
+        MobileOfflineQueueEntity draft = existingDraft != null ? existingDraft : new MobileOfflineQueueEntity();
         draft.setQueueId(queueId);
         draft.setTenantId(ctx.tenantId());
         draft.setSerialNo(b.get("serialNo") != null

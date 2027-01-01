@@ -41,8 +41,8 @@ const EVIDENCE_DIR = path.join(REPO_ROOT, 'docs', 'user-manual', 'dist', 'ux-e2e
 
 const LOCAL_SCHEME = 'http';
 const LOCAL_HOST = '127.0.0.1';
-const DESKTOP_PORT = 15179;
-const MOBILE_PORT = 15181;
+const DESKTOP_PORT = Number(process.env.FIELDTWIN_DESKTOP_ACCEPTANCE_PORT || 15179);
+const MOBILE_PORT = Number(process.env.FIELDTWIN_MOBILE_ACCEPTANCE_PORT || 15181);
 const DESKTOP_URL = `${LOCAL_SCHEME}://${LOCAL_HOST}:${DESKTOP_PORT}/`;
 const MOBILE_URL = `${LOCAL_SCHEME}://${LOCAL_HOST}:${MOBILE_PORT}/`;
 
@@ -621,8 +621,9 @@ async function main() {
           }
           await dPage.locator('button', { hasText: /探活连接器|Ping Connectors/ }).click();
           await dPage.waitForTimeout(100);
-          if (!(await dPage.evaluate(() => document.body.innerText)).includes('142ms')) {
-            throw new Error('P9 connector ping missing 142ms');
+          const pingText = await dPage.evaluate(() => document.body.innerText);
+          if (!/(已探活 · \d+ms|Pinged · \d+ms)/.test(pingText)) {
+            throw new Error('P9 connector ping missing live latency badge');
           }
           await dPage.getByTestId('p9-iot-rollback-btn').click();
           await dPage.getByTestId('p9-iot-rollback-card').waitFor({ state: 'visible', timeout: 3000 });
@@ -1969,8 +1970,12 @@ async function main() {
       await mPage.getByTestId('mobile-role-eu_qr').tap();
       await mPage.waitForTimeout(200);
       await mPage.getByTestId('mobile-eu-guest-merge-card').waitFor({ state: 'visible', timeout: 5000 });
-      await mPage.getByTestId('mobile-eu-guest-merge-btn').scrollIntoViewIfNeeded();
-      await mPage.getByTestId('mobile-eu-guest-merge-btn').tap();
+      const mergeBtn = mPage.getByTestId('mobile-eu-guest-merge-btn');
+      await mergeBtn.scrollIntoViewIfNeeded();
+      const mergeBadgeBefore = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
+      if (!mergeBadgeBefore.includes('MERGED')) {
+        await mergeBtn.tap();
+      }
       const mergeBadge = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
       if (!mergeBadge.includes('MERGED')) {
         throw new Error(`M06 Mobile EU guest merge badge expected MERGED, got: ${mergeBadge}`);

@@ -10,6 +10,7 @@ import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,10 +19,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/telemetry")
@@ -31,24 +35,26 @@ public class TelemetryController {
     private final TelematicsAlarmRepository alarmRepository;
     private final TenantRepository tenantRepository;
     private final CanonicalDualWriteService dualWriteService;
+    private final JdbcTemplate jdbcTemplate;
 
     public TelemetryController(
             TelematicsAssetRepository assetRepository,
             TelematicsAlarmRepository alarmRepository,
             TenantRepository tenantRepository,
-            CanonicalDualWriteService dualWriteService
+            CanonicalDualWriteService dualWriteService,
+            JdbcTemplate jdbcTemplate
     ) {
         this.assetRepository = assetRepository;
         this.alarmRepository = alarmRepository;
         this.tenantRepository = tenantRepository;
         this.dualWriteService = dualWriteService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/assets")
     public Map<String, Object> listAssets() {
         RequestContext.ContextData ctx = RequestContext.current();
-        String effectiveTenant = assetRepository.findByTenantIdOrderBySerialNoAsc(ctx.tenantId()).isEmpty()
-                ? "blueforce" : ctx.tenantId();
+        String effectiveTenant = ctx.tenantId();
 
         List<TelematicsAssetEntity> assets = ctx.isDealerScoped()
                 ? assetRepository.findByTenantIdAndDealerCodeOrderBySerialNoAsc(effectiveTenant, "DLR-001")
@@ -84,7 +90,9 @@ public class TelemetryController {
     public Map<String, Object> dispatchClaim(@RequestBody DispatchClaimRequest req) {
         String serialNo = (req.serialNo() == null || req.serialNo().isBlank())
                 ? "BF-G100-2024-88412" : req.serialNo().trim();
+        String tenantId = RequestContext.current().tenantId();
         TelematicsAssetEntity asset = assetRepository.findById(serialNo)
+                .filter(a -> tenantId.equals(a.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
 
         String claimNo = "OCR".equalsIgnoreCase(req.sourceMode())
@@ -109,7 +117,9 @@ public class TelemetryController {
     public Map<String, Object> dispatchGeofenceRecovery(@RequestBody GeofenceDispatchRequest req) {
         String serialNo = (req.serialNo() == null || req.serialNo().isBlank())
                 ? "BF-G100-2024-88412" : req.serialNo().trim();
+        String tenantId = RequestContext.current().tenantId();
         TelematicsAssetEntity asset = assetRepository.findById(serialNo)
+                .filter(a -> tenantId.equals(a.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
 
         String workOrderNo = "RECOVERY-2026-0418";
@@ -146,22 +156,38 @@ public class TelemetryController {
             @PathVariable String serialNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         TelematicsAssetEntity asset = assetRepository.findById(serialNo)
+                .filter(a -> tenantId.equals(a.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
         asset.setTelemetryStatus("TERMINATED_ON_RESALE");
         assetRepository.save(asset);
         dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "RESALE", "TERMINATED_ON_RESALE");
         Instant now = Instant.now();
+        String buyerName = body != null && body.get("buyerName") != null
+                ? String.valueOf(body.get("buyerName")) : "Northern Basin Rentals";
+        String registrationNo = body != null && body.get("registrationNo") != null
+                ? String.valueOf(body.get("registrationNo")) : "REG-2026-1201";
+        String regId = "FAR-REG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        jdbcTemplate.update(
+                "INSERT INTO fixed_asset_registrations (fixed_asset_registration_id, tenant_id, fixed_asset_id, registration_type_id, from_date, thru_date, registration_date, gov_agency_party_id, registration_number, license_number, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                regId, asset.getTenantId(), asset.getSerialNo(), "BUYER_RESALE_TRANSFER",
+                java.sql.Date.valueOf(LocalDate.now()), null, java.sql.Date.valueOf(LocalDate.now()),
+                null, registrationNo, null, Timestamp.from(now));
+        jdbcTemplate.update(
+                "INSERT INTO fixed_asset_idents (ident_id, tenant_id, fixed_asset_id, fixed_asset_ident_type_id, id_value, created_at) VALUES (?,?,?,?,?,?)",
+                "FAI-BUYER-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                asset.getTenantId(), asset.getSerialNo(), "RESALE_BUYER", buyerName, Timestamp.from(now));
+
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("serialNo", asset.getSerialNo());
         res.put("status", "TERMINATED_ON_RESALE");
         res.put("telemetryStatus", asset.getTelemetryStatus());
         res.put("warrantyStatus", "TERMINATED_ON_RESALE");
         res.put("exceptionCode", "WARRANTY_VOID_RESALE");
-        res.put("buyerName", body != null && body.get("buyerName") != null
-                ? String.valueOf(body.get("buyerName")) : "Northern Basin Rentals");
-        res.put("registrationNo", body != null && body.get("registrationNo") != null
-                ? String.valueOf(body.get("registrationNo")) : "REG-2026-1201");
+        res.put("buyerName", buyerName);
+        res.put("registrationNo", registrationNo);
+        res.put("registrationRecordId", regId);
         res.put("updatedAt", now.toString());
         return res;
     }

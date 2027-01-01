@@ -224,7 +224,13 @@ class Wave8HydrationAndReloadPersistenceTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"RMA proof attached\"}"))
                 .andExpect(status().isOk());
 
-        // 12) Mobile sync-all + EU PDI field event
+        // 12) Resolve both conflicted mobile drafts, then sync-all + EU PDI field event
+        mockMvc.perform(post("/api/v1/mobile/queue/OF-2026-018/resolve-409")
+                        .header("X-Tenant-Id", TENANT).header("X-Persona-Id", "p6"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/mobile/queue/OF-2026-021/rebase-412")
+                        .header("X-Tenant-Id", TENANT).header("X-Persona-Id", "p6"))
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/mobile/queue/sync-all")
                         .header("X-Tenant-Id", TENANT).header("X-Persona-Id", "p6"))
                 .andExpect(status().isOk());

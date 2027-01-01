@@ -114,8 +114,8 @@ public class Wave6AuthAgentSeeder implements CommandLineRunner {
             wcb.setPartyIdTypeCode("WCB_ACCOUNT");
             wcb.setIdValue("AB-WCB-2025-99412");
             wcb.setEffectiveFrom("2025-01-01");
-            wcb.setEffectiveThru("2026-01-15");
-            wcb.setStatus("EXPIRED");
+            wcb.setEffectiveThru("2027-12-31");
+            wcb.setStatus("VALID");
 
             partyIdentificationRepository.saveAll(List.of(gst, wcb));
         }

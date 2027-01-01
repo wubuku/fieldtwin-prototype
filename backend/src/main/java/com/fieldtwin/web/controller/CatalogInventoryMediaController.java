@@ -325,7 +325,6 @@ public class CatalogInventoryMediaController {
     public Map<String, Object> listInventoryItems() {
         RequestContext.ContextData ctx = RequestContext.current();
         List<InventoryItemEntity> rows = invRepo.findByTenantIdOrderByInvItemIdAsc(ctx.tenantId());
-        if (rows.isEmpty()) rows = invRepo.findByTenantIdOrderByInvItemIdAsc("blueforce");
         boolean strip = ctx.isNoPricingPersona();
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("pricingRedacted", strip);
@@ -355,7 +354,11 @@ public class CatalogInventoryMediaController {
         String toFacility = String.valueOf(body.getOrDefault("toFacilityCode", "FAC-AB-VAN-04"));
         BigDecimal qty = new BigDecimal(String.valueOf(body.getOrDefault("quantity", "1.00")));
 
+        if (qty.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TRANSFER_QUANTITY", "Transfer quantity must be positive.");
+        }
         InventoryItemEntity source = invRepo.findById(invItemId)
+                .filter(i -> ctx.tenantId().equals(i.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "INVENTORY_NOT_FOUND", "Inventory item not found: " + invItemId));
         if (source.getAtp().compareTo(qty) < 0) {
             throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_ATP",
@@ -365,6 +368,31 @@ public class CatalogInventoryMediaController {
         source.setQoh(source.getQoh().subtract(qty));
         source.setUpdatedAt(Instant.now());
         invRepo.save(source);
+
+        // Credit destination facility inventory (create the destination bin row when absent).
+        InventoryItemEntity destination = invRepo.findByTenantIdOrderByInvItemIdAsc(ctx.tenantId()).stream()
+                .filter(i -> source.getProductCode().equals(i.getProductCode())
+                        && toFacility.equals(i.getFacilityCode()))
+                .findFirst()
+                .orElseGet(() -> {
+                    InventoryItemEntity created = new InventoryItemEntity();
+                    created.setInvItemId("INV-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+                    created.setTenantId(ctx.tenantId());
+                    created.setProductCode(source.getProductCode());
+                    created.setFacilityCode(toFacility);
+                    created.setOwnerPartyCode(source.getOwnerPartyCode());
+                    created.setLotCode(source.getLotCode());
+                    created.setQoh(BigDecimal.ZERO);
+                    created.setAtp(BigDecimal.ZERO);
+                    created.setUnitCostCad(source.getUnitCostCad());
+                    created.setMinStockThreshold(BigDecimal.ZERO);
+                    created.setUpdatedAt(Instant.now());
+                    return created;
+                });
+        destination.setQoh(destination.getQoh().add(qty));
+        destination.setAtp(destination.getAtp().add(qty));
+        destination.setUpdatedAt(Instant.now());
+        invRepo.save(destination);
 
         InventoryTransferEntity trf = new InventoryTransferEntity();
         trf.setTransferId("IXF-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
@@ -409,9 +437,11 @@ public class CatalogInventoryMediaController {
         if ("TWIN_ASSET".equals(scope)) {
             limit = MAX_CLAIM_BYTES;
         }
-        if (declaredSize > limit) {
+        long actualSize = contentBytes.length;
+        if (declaredSize > limit || actualSize > limit) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE",
-                    "Zero-S3 PG BYTEA cap exceeded: " + declaredSize + " bytes > " + limit + " bytes for scope " + scope);
+                    "Zero-S3 PG BYTEA cap exceeded: declared=" + declaredSize + ", actual=" + actualSize
+                            + " bytes > " + limit + " bytes for scope " + scope);
         }
 
         String id = "DR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -424,7 +454,7 @@ public class CatalogInventoryMediaController {
         dr.setOwnerPartyCode(ctx.isDealerPersona() ? "DLR-001" : null);
         dr.setResourceName(name);
         dr.setMimeType(mime);
-        dr.setByteSize(declaredSize);
+        dr.setByteSize(body.get("contentBase64") != null ? actualSize : declaredSize);
         dr.setContentSha256(sha);
         dr.setClientSubmissionId(clientSubId);
         dr.setExifStripped(Boolean.TRUE.equals(body.get("exifStripped")));
@@ -448,7 +478,9 @@ public class CatalogInventoryMediaController {
             @PathVariable String resourceId,
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch
     ) {
+        String tenantId = RequestContext.current().tenantId();
         DataResourceEntity dr = resourceRepo.findById(resourceId)
+                .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
         String etag = "\"" + dr.getContentSha256().substring(0, 16) + "\"";
         if (etag.equals(ifNoneMatch)) {
@@ -464,7 +496,9 @@ public class CatalogInventoryMediaController {
             @RequestBody(required = false) Map<String, Object> body
     ) {
         RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = RequestContext.current().tenantId();
         DataResourceEntity src = resourceRepo.findById(resourceId)
+                .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
 
         byte[] redactedBytes = ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);

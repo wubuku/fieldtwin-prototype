@@ -4,10 +4,13 @@ import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.ChannelAgreementEntity;
 import com.fieldtwin.domain.entity.ErpOutboxEventEntity;
+import com.fieldtwin.domain.entity.SettlementDocumentEntity;
 import com.fieldtwin.repository.ChannelAgreementRepository;
 import com.fieldtwin.repository.ErpOutboxEventRepository;
+import com.fieldtwin.repository.SettlementDocumentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +23,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Wave 2 Channel (P2) and Finance ERP Outbox / AR Credit Hold (P3) endpoints.
@@ -30,13 +34,16 @@ public class ChannelFinanceController {
 
     private final ChannelAgreementRepository agreementRepo;
     private final ErpOutboxEventRepository outboxRepo;
+    private final SettlementDocumentRepository settlementRepo;
 
     public ChannelFinanceController(
             ChannelAgreementRepository agreementRepo,
-            ErpOutboxEventRepository outboxRepo
+            ErpOutboxEventRepository outboxRepo,
+            SettlementDocumentRepository settlementRepo
     ) {
         this.agreementRepo = agreementRepo;
         this.outboxRepo = outboxRepo;
+        this.settlementRepo = settlementRepo;
     }
 
     @GetMapping("/channel/agreements")
@@ -188,6 +195,9 @@ public class ChannelFinanceController {
     public ErpOutboxEventEntity redriveOutbox(@PathVariable String eventId) {
         ErpOutboxEventEntity event = outboxRepo.findById(eventId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OUTBOX_NOT_FOUND", "Outbox event not found: " + eventId));
+        if (!RequestContext.current().tenantId().equals(event.getTenantId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "OUTBOX_NOT_FOUND", "Outbox event not found: " + eventId);
+        }
         event.setStatus("RECONCILED");
         event.setRetryCount(event.getRetryCount() + 1);
         event.setUpdatedAt(Instant.now());
@@ -223,8 +233,56 @@ public class ChannelFinanceController {
         return res;
     }
 
+    @PostMapping("/finance/credit-hold")
+    @Transactional
+    public Map<String, Object> setArCreditHold(@RequestBody(required = false) Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_CREDIT_HOLD_DENIED",
+                    "Credit hold mutations are blocked for persona: " + ctx.personaId());
+        }
+        boolean hold = body == null || !body.containsKey("hold") || Boolean.TRUE.equals(body.get("hold"));
+        String dealerCode = body != null && body.get("dealerCode") != null
+                ? String.valueOf(body.get("dealerCode"))
+                : "DLR-001";
+        String reason = body != null && body.get("reason") != null
+                ? String.valueOf(body.get("reason"))
+                : "60d+ overdue AR";
+
+        SettlementDocumentEntity doc = new SettlementDocumentEntity();
+        doc.setDocNo("ARH-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        doc.setTenantId(ctx.tenantId());
+        doc.setDocType(hold ? "AR_CREDIT_HOLD" : "AR_CREDIT_HOLD_RELEASE");
+        doc.setReferenceNo(hold ? "AR_CREDIT_HOLD" : "AR_CREDIT_HOLD_RELEASED");
+        doc.setDealerCode(dealerCode);
+        doc.setCurrency("CAD");
+        doc.setAmountCad(new BigDecimal("0.00"));
+        doc.setFxRateApplied(new BigDecimal("1.0000"));
+        doc.setStatus("POSTED");
+        doc.setMemoNote(hold
+                ? "credit_hold=true; shipment_hold=WHOLE_GOODS; emergency_warranty_claims=ALLOWED; reason=" + reason
+                : "credit_hold=false; shipment hold released; reason=" + reason);
+        doc.setCreatedBy(ctx.personaId());
+        doc.setCreatedAt(Instant.now());
+        SettlementDocumentEntity saved = settlementRepo.save(doc);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("docNo", saved.getDocNo());
+        res.put("hold", hold);
+        res.put("dealerCode", dealerCode);
+        res.put("creditHoldOpen", hold);
+        res.put("shipmentHold", hold ? "WHOLE_GOODS" : "NONE");
+        res.put("emergencyWarrantyClaims", "ALLOWED");
+        res.put("appendOnly", true);
+        return res;
+    }
+
     private ChannelAgreementEntity getAgreementOr404(String agreementNo) {
-        return agreementRepo.findById(agreementNo)
+        ChannelAgreementEntity agreement = agreementRepo.findById(agreementNo)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "AGREEMENT_NOT_FOUND", "Agreement not found: " + agreementNo));
+        if (!RequestContext.current().tenantId().equals(agreement.getTenantId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "AGREEMENT_NOT_FOUND", "Agreement not found: " + agreementNo);
+        }
+        return agreement;
     }
 }

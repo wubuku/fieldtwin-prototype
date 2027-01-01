@@ -360,6 +360,14 @@ export const fieldtwinApi = {
     );
   },
 
+  setFinanceCreditHold(hold: boolean, dealerCode = 'DLR-001', reason = '60d+ overdue AR', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/finance/credit-hold',
+      { method: 'POST', body: JSON.stringify({ hold, dealerCode, reason }) },
+      ctx,
+    );
+  },
+
   submitPdiInspection(pdiNo: string, checklistCompleted: boolean, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/pdi/inspections/${encodeURIComponent(pdiNo)}/submit`,
@@ -689,8 +697,36 @@ export const fieldtwinApi = {
     );
   },
 
+  setUserLoginStatus(userLoginId: string, status: 'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REVOKED', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/identity/logins/${encodeURIComponent(userLoginId)}/status`,
+      { method: 'POST', body: JSON.stringify({ status }) },
+      ctx,
+    );
+  },
+
   listPartyIdentifications(ctx?: ApiContextHeaders) {
     return requestJson<Array<Record<string, unknown>>>('/identity/party-identifications', { method: 'GET' }, ctx);
+  },
+
+  verifyPartyIdentification(identId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/identity/party-identifications/${encodeURIComponent(identId)}/verify`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  expirePartyIdentification(identId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/identity/party-identifications/${encodeURIComponent(identId)}/expire`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  pingIdentityConnectors(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/identity/connectors/ping', { method: 'GET' }, ctx);
   },
 
   listControlPlaneBindings(platformRole?: string, ctx?: ApiContextHeaders) {
@@ -1072,6 +1108,8 @@ export interface WorkspaceStateSnapshot {
     hasBatchNetting?: boolean;
     hasFxSettlement?: boolean;
     hasReversal?: boolean;
+    creditHoldOpen?: boolean;
+    hasRebateOffset?: boolean;
     outboxPendingCount?: number;
   };
   engineering?: {
@@ -1093,6 +1131,7 @@ export interface WorkspaceStateSnapshot {
   };
   identity?: {
     guestLoginStatus?: string;
+    subcontractorLoginStatus?: string;
   };
   rma?: {
     dockStatus?: string;

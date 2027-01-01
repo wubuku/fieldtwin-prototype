@@ -33,9 +33,9 @@ const SHOTS_DIR = path.join(ACCEPTANCE_DIR, 'screenshots');
 
 const LOCAL_SCHEME = 'http';
 const LOCAL_HOST = '127.0.0.1';
-const BACKEND_PORT = 18080;
-const DESKTOP_PORT = 15179;
-const MOBILE_PORT = 15181;
+const BACKEND_PORT = Number(process.env.FIELDTWIN_BACKEND_PORT || 18080);
+const DESKTOP_PORT = Number(process.env.FIELDTWIN_DESKTOP_ACCEPTANCE_PORT || 15179);
+const MOBILE_PORT = Number(process.env.FIELDTWIN_MOBILE_ACCEPTANCE_PORT || 15181);
 const BACKEND_HEALTH_URL = `${LOCAL_SCHEME}://${LOCAL_HOST}:${BACKEND_PORT}/api/v1/health`;
 const DESKTOP_URL = `${LOCAL_SCHEME}://${LOCAL_HOST}:${DESKTOP_PORT}/`;
 const MOBILE_URL = `${LOCAL_SCHEME}://${LOCAL_HOST}:${MOBILE_PORT}/`;
@@ -456,7 +456,42 @@ async function main() {
       await dPage.locator('button', { hasText: /运行跨租户 RLS 隔离探针|Run RLS Isolation Probe/ }).click();
       await dPage.waitForTimeout(200);
       await dPage.getByTestId('p9-rbac-identity-governance-card').scrollIntoViewIfNeeded();
-      await dPage.getByTestId('p9-login-state-merged').click();
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/identity/party-identifications' && c.status === 200)) {
+        throw new Error('P9 IT Admin did not hydrate from live GET /api/v1/identity/party-identifications');
+      }
+      const [suspendRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/identity/logins/UL-EU-GUEST-01/status') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('p9-login-state-suspended').click(),
+      ]);
+      if (suspendRes.status() !== 200) throw new Error(`P9 login SUSPENDED status update failed: ${suspendRes.status()}`);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/identity/logins/UL-EU-GUEST-01/status') && r.request().method() === 'POST' && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p9-login-state-active').click(),
+      ]);
+      const [expireRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/identity/party-identifications/PID-DLR001-WCB/expire') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('p9-toggle-party-id-btn').click(),
+      ]);
+      if (expireRes.status() !== 200) throw new Error(`P9 WCB expire failed: ${expireRes.status()}`);
+      const expiredBadge = await dPage.getByTestId('p9-party-id-badge').innerText();
+      if (!expiredBadge.includes('EXPIRED')) throw new Error(`P9 party ID badge expected EXPIRED after expire, got: ${expiredBadge}`);
+      const [verifyRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/identity/party-identifications/PID-DLR001-WCB/verify') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('p9-toggle-party-id-btn').click(),
+      ]);
+      if (verifyRes.status() !== 200) throw new Error(`P9 WCB verify failed: ${verifyRes.status()}`);
+      const verifiedBadge = await dPage.getByTestId('p9-party-id-badge').innerText();
+      if (!verifiedBadge.includes('VERIFIED')) throw new Error(`P9 party ID badge expected VERIFIED after verify, got: ${verifiedBadge}`);
+      const [pingRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/identity/connectors/ping') && r.status() === 200, { timeout: 5000 }),
+        dPage.locator('button', { hasText: /探活连接器|Ping Connectors/ }).click(),
+      ]);
+      if (pingRes.status() !== 200) throw new Error('P9 connector ping failed');
+      const [mergeRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/identity/logins/UL-EU-GUEST-01/merge') && r.request().method() === 'POST' && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p9-login-state-merged').click(),
+      ]);
+      if (mergeRes.status() !== 200) throw new Error(`P9 guest merge failed: ${mergeRes.status()}`);
       await checkNoPricing(dPage, 'UX-07 P9 IT Admin');
       await assertNoRealBrandLeaks(dPage, 'UX-07 P9 IT Admin');
       const overflowPx = await checkNoOverflow(dPage);
@@ -533,12 +568,18 @@ async function main() {
       await dPage.waitForTimeout(200);
       await dPage.getByTestId('p3-batch-netting-btn').click();
       await dPage.getByTestId('p3-fx-usd-cad-btn').click();
-      await dPage.getByTestId('p3-credit-hold-btn').click();
+      const [creditHoldRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/finance/credit-hold') && r.request().method() === 'POST', { timeout: 5000 }),
+        dPage.getByTestId('p3-credit-hold-btn').click(),
+      ]);
+      if (creditHoldRes.status() !== 200) throw new Error(`P3 credit hold POST failed: ${creditHoldRes.status()}`);
+      await dPage.getByTestId('p3-credit-hold-offset-card').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('p3-rebate-offset-btn').scrollIntoViewIfNeeded();
       await Promise.all([
         dPage.waitForResponse((r) => r.url().endsWith('/api/v1/settlements') && r.request().method() === 'POST' && (r.status() === 200 || r.status() === 201), { timeout: 5000 }),
         dPage.getByTestId('p3-rebate-offset-btn').click(),
       ]);
+      await dPage.getByText('OFFSET-2026-1201').first().waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('fix-staging-rows-btn').scrollIntoViewIfNeeded();
       await Promise.all([
         dPage.waitForResponse((r) => r.url().includes('/api/v1/finance/outbox/reconcile-all') && r.status() === 200, { timeout: 5000 }),
@@ -883,8 +924,16 @@ async function main() {
         mPage.waitForResponse((r) => r.url().includes('/api/v1/end-user/tickets/dispatch') && r.status() === 200, { timeout: 5000 }),
         mPage.getByTestId('mobile-eu-sync-btn').tap(),
       ]);
-      await mPage.getByTestId('mobile-eu-guest-merge-btn').scrollIntoViewIfNeeded();
-      await mPage.getByTestId('mobile-eu-guest-merge-btn').tap();
+      const mobileMergeBtn = mPage.getByTestId('mobile-eu-guest-merge-btn');
+      await mobileMergeBtn.scrollIntoViewIfNeeded();
+      const mobileMergeBadgeBefore = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
+      const alreadyMergedBeforeMobile = mobileMergeBadgeBefore.includes('MERGED');
+      if (!alreadyMergedBeforeMobile) {
+        await Promise.all([
+          mPage.waitForResponse((r) => r.url().includes('/api/v1/identity/logins/UL-EU-GUEST-01/merge') && r.status() === 200, { timeout: 5000 }),
+          mobileMergeBtn.tap(),
+        ]);
+      }
       await mPage.getByTestId('mobile-eu-guest-merge-badge').waitFor({ state: 'visible', timeout: 3000 });
       await mPage.getByTestId('mobile-role-p11_rma').tap();
       await mPage.getByTestId('mobile-p11-rma-view').waitFor({ state: 'visible', timeout: 3000 });
@@ -897,14 +946,17 @@ async function main() {
       await mPage.getByTestId('mobile-p11-sn-mismatch-alert').waitFor({ state: 'visible', timeout: 3000 });
       await mPage.waitForTimeout(300);
       const mobilePaths = observedMobileApiCalls.map((c) => c.url);
-      for (const reqPath of [
+      const requiredMobilePaths = [
         '/api/v1/health',
         '/api/v1/workspace/state',
         '/api/v1/mobile/field-events',
         '/api/v1/mobile/queue/sync-all',
-        '/api/v1/identity/logins/UL-EU-GUEST-01/merge',
         '/api/v1/rma/inspections/RMA-2026-0318/lab',
-      ]) {
+      ];
+      if (!alreadyMergedBeforeMobile) {
+        requiredMobilePaths.push('/api/v1/identity/logins/UL-EU-GUEST-01/merge');
+      }
+      for (const reqPath of requiredMobilePaths) {
         if (!mobilePaths.includes(reqPath)) {
           throw new Error(`Mobile PWA did not call live backend endpoint ${reqPath}; observed=${JSON.stringify(mobilePaths)}`);
         }

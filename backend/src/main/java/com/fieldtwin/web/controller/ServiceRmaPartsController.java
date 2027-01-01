@@ -75,7 +75,9 @@ public class ServiceRmaPartsController {
             @PathVariable String pdiNo,
             @RequestBody Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         PdiInspectionEntity pdi = pdiRepo.findById(pdiNo)
+                .filter(p -> tenantId.equals(p.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PDI_NOT_FOUND", "PDI inspection not found: " + pdiNo));
         boolean completed = Boolean.TRUE.equals(body.get("checklistCompleted"));
         if (!completed) {
@@ -100,7 +102,9 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/subcontractors/{assignmentId}/dispatch")
     public SubcontractorAssignmentEntity dispatchSubcontractor(@PathVariable String assignmentId) {
+        String tenantId = RequestContext.current().tenantId();
         SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));
         sub.setStatus("ASSIGNED_SCOPED");
         sub.setUpdatedAt(Instant.now());
@@ -109,7 +113,9 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/subcontractors/{assignmentId}/revoke")
     public SubcontractorAssignmentEntity revokeSubcontractor(@PathVariable String assignmentId) {
+        String tenantId = RequestContext.current().tenantId();
         SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));
         sub.setStatus("REVOKED");
         sub.setUpdatedAt(Instant.now());
@@ -127,7 +133,9 @@ public class ServiceRmaPartsController {
             @PathVariable String caseNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
+                .filter(c -> tenantId.equals(c.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
         BigDecimal counter = body != null && body.get("counterOfferCad") != null
                 ? new BigDecimal(String.valueOf(body.get("counterOfferCad")))
@@ -144,7 +152,9 @@ public class ServiceRmaPartsController {
             @PathVariable String caseNo,
             @RequestBody Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
+                .filter(c -> tenantId.equals(c.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
         String action = String.valueOf(body.getOrDefault("action", "ESCALATE")).toUpperCase();
         switch (action) {
@@ -172,7 +182,9 @@ public class ServiceRmaPartsController {
             @PathVariable String rmaNo,
             @RequestBody Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         RmaInspectionEntity rma = rmaRepo.findById(rmaNo)
+                .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RMA_NOT_FOUND", "RMA not found: " + rmaNo));
         rma.setDockStatus(String.valueOf(body.getOrDefault("dockStatus", "SN_MISMATCH_BLOCKED")));
         rma.setUpdatedAt(Instant.now());
@@ -184,7 +196,9 @@ public class ServiceRmaPartsController {
             @PathVariable String rmaNo,
             @RequestBody Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         RmaInspectionEntity rma = rmaRepo.findById(rmaNo)
+                .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RMA_NOT_FOUND", "RMA not found: " + rmaNo));
         rma.setLabVerdict(String.valueOf(body.getOrDefault("labVerdict", "VERIFIED_DEFECTIVE")));
         rma.setUpdatedAt(Instant.now());
@@ -230,9 +244,14 @@ public class ServiceRmaPartsController {
     @PostMapping("/parts/replenishment")
     public Map<String, Object> generateMinMaxReplenishment(@RequestBody(required = false) Map<String, Object> body) {
         RequestContext.ContextData ctx = RequestContext.current();
-        PartsCoreBackorderEntity po = partsRepo.findById("PO-REPL-2026-0412").orElseGet(() -> {
+        String replenishmentOrderNo = "blueforce".equalsIgnoreCase(ctx.tenantId())
+                ? "PO-REPL-2026-0412"
+                : "PO-REPL-" + ctx.tenantId() + "-0412";
+        PartsCoreBackorderEntity po = partsRepo.findById(replenishmentOrderNo)
+                .filter(p -> ctx.tenantId().equals(p.getTenantId()))
+                .orElseGet(() -> {
             PartsCoreBackorderEntity created = new PartsCoreBackorderEntity();
-            created.setOrderNo("PO-REPL-2026-0412");
+            created.setOrderNo(replenishmentOrderNo);
             created.setTenantId(ctx.tenantId());
             created.setPartNo(body != null && body.get("partNo") != null
                     ? String.valueOf(body.get("partNo")) : "CMP-CTRL-IG200");
@@ -290,8 +309,9 @@ public class ServiceRmaPartsController {
             case "HOUSE_ACCOUNT" -> "WO-OEM-2026-308";
             default -> "WO-2026-9914";
         };
-        EndUserTicketEntity ticket = euTicketRepo.findById(ticketNo).orElseGet(EndUserTicketEntity::new);
-        ticket.setTicketNo(ticketNo);
+        String tenantTicketNo = "blueforce".equalsIgnoreCase(tenantId) ? ticketNo : ticketNo + "-" + tenantId;
+        EndUserTicketEntity ticket = euTicketRepo.findById(tenantTicketNo).orElseGet(EndUserTicketEntity::new);
+        ticket.setTicketNo(tenantTicketNo);
         ticket.setTenantId(tenantId);
         ticket.setSerialNo(String.valueOf(body.getOrDefault("serialNo", "BF-G100-2024-88412")));
         ticket.setScenarioType(scenarioType);
@@ -308,7 +328,9 @@ public class ServiceRmaPartsController {
             @PathVariable String ticketNo,
             @RequestBody Map<String, Object> body
     ) {
+        String tenantId = RequestContext.current().tenantId();
         EndUserTicketEntity ticket = euTicketRepo.findById(ticketNo)
+                .filter(t -> tenantId.equals(t.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found: " + ticketNo));
         ticket.setCustodyStatus(String.valueOf(body.getOrDefault("custodyStatus", "CUSTODY_TRANSFERRED")));
         ticket.setUpdatedAt(Instant.now());
@@ -316,7 +338,9 @@ public class ServiceRmaPartsController {
     }
 
     private PartsCoreBackorderEntity getBackorderOr404(String orderNo) {
+        String tenantId = RequestContext.current().tenantId();
         return partsRepo.findById(orderNo)
+                .filter(p -> tenantId.equals(p.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BACKORDER_NOT_FOUND", "Backorder not found: " + orderNo));
     }
 }

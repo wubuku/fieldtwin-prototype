@@ -123,9 +123,6 @@ public class RuleEngineController {
                     "Settlement ledger contains commercial amounts and is blocked for persona: " + ctx.personaId());
         }
         List<SettlementDocumentEntity> docs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
-        if (docs.isEmpty()) {
-            docs = settlementRepo.findByTenantIdOrderByCreatedAtDesc("blueforce");
-        }
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("appendOnly", true);
         res.put("documents", docs);
@@ -164,9 +161,12 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
-        return settlementRepo.findById("BAT-2026-12-0041").orElseGet(() -> {
+        String batchDocNo = "blueforce".equalsIgnoreCase(ctx.tenantId())
+                ? "BAT-2026-12-0041"
+                : "BAT-" + ctx.tenantId() + "-2026-12";
+        return settlementRepo.findById(batchDocNo).filter(d -> ctx.tenantId().equals(d.getTenantId())).orElseGet(() -> {
             SettlementDocumentEntity doc = new SettlementDocumentEntity();
-            doc.setDocNo("BAT-2026-12-0041");
+            doc.setDocNo(batchDocNo);
             doc.setTenantId(ctx.tenantId());
             doc.setDocType("BATCH_NETTING");
             doc.setReferenceNo("MONTH_END_NETTING_2026-12");
@@ -190,9 +190,12 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
-        return settlementRepo.findById("FX-2026-1201").orElseGet(() -> {
+        String fxDocNo = "blueforce".equalsIgnoreCase(ctx.tenantId())
+                ? "FX-2026-1201"
+                : "FX-" + ctx.tenantId() + "-2026-1201";
+        return settlementRepo.findById(fxDocNo).filter(d -> ctx.tenantId().equals(d.getTenantId())).orElseGet(() -> {
             SettlementDocumentEntity doc = new SettlementDocumentEntity();
-            doc.setDocNo("FX-2026-1201");
+            doc.setDocNo(fxDocNo);
             doc.setTenantId(ctx.tenantId());
             doc.setDocType("FX_REALIZED_VARIANCE");
             doc.setReferenceNo("SUB-KB-9921");
@@ -213,9 +216,15 @@ public class RuleEngineController {
     public SettlementDocumentEntity reverseSettlement(@PathVariable String docNo) {
         RequestContext.ContextData ctx = RequestContext.current();
         SettlementDocumentEntity orig = settlementRepo.findById(docNo)
+                .filter(d -> ctx.tenantId().equals(d.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SETTLEMENT_NOT_FOUND", "Document not found: " + docNo));
+        String reversalDocNo = "REV-" + docNo;
+        if (settlementRepo.findById(reversalDocNo).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "SETTLEMENT_ALREADY_REVERSED",
+                    "Settlement document already reversed: " + docNo);
+        }
         SettlementDocumentEntity rev = new SettlementDocumentEntity();
-        rev.setDocNo("REV-" + docNo);
+        rev.setDocNo(reversalDocNo);
         rev.setTenantId(orig.getTenantId());
         rev.setDocType("DEBIT_MEMO");
         rev.setReferenceNo("Reversal of " + orig.getDocNo());

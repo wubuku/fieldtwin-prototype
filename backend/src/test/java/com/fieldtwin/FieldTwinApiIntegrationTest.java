@@ -405,7 +405,13 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode", is("REVOCATION_ALREADY_USED")));
 
-        // Mobile offline queue rebase-412 and sync-all -> 0 pending, NO PRICING
+        // Mobile offline queue resolve-409 + rebase-412 and sync-all -> 0 pending, NO PRICING
+        mockMvc.perform(post("/api/v1/mobile/queue/OF-2026-018/resolve-409")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.syncStatus", is("DRAFT_RESOLVED")));
+
         mockMvc.perform(post("/api/v1/mobile/queue/OF-2026-021/rebase-412")
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p6"))

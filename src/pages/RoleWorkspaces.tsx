@@ -955,11 +955,22 @@ export const FinanceLedgerView: React.FC = () => {
   const [creditHoldOpen, setCreditHoldOpen] = React.useState(false);
   const [rebateOffsetExecuted, setRebateOffsetExecuted] = React.useState(false);
   const [liveOutboxCount, setLiveOutboxCount] = React.useState<number | null>(null);
+  const [liveSettlementDocs, setLiveSettlementDocs] = React.useState<Array<Record<string, unknown>> | null>(null);
   const synced = outboxStage !== 'PENDING';
+
+  const loadSettlements = React.useCallback(() => {
+    void fieldtwinApi.listSettlements({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+      if (!res.ok || !res.data) return;
+      const docs = (res.data as { documents?: unknown }).documents;
+      if (Array.isArray(docs)) {
+        setLiveSettlementDocs(docs as Array<Record<string, unknown>>);
+      }
+    });
+  }, [tenant.id]);
 
   React.useEffect(() => {
     let active = true;
-    void fieldtwinApi.listSettlements({ tenantId: tenant.id, personaId: 'p3' });
+    loadSettlements();
     void fieldtwinApi.listFinanceOutbox({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
       if (active && res.ok && Array.isArray(res.data)) setLiveOutboxCount(res.data.length);
     });
@@ -970,9 +981,11 @@ export const FinanceLedgerView: React.FC = () => {
       if (fin.hasFxSettlement) setFxUsdCadLocked(true);
       if (fin.hasBatchNetting) setBatchNettingPosted(true);
       if (fin.hasReversal) setLedgerGuardMode('REVERSAL_POSTED');
+      if (typeof fin.creditHoldOpen === 'boolean') setCreditHoldOpen(fin.creditHoldOpen);
+      if (fin.hasRebateOffset === true) setRebateOffsetExecuted(true);
     });
     return () => { active = false; };
-  }, [tenant.id]);
+  }, [tenant.id, loadSettlements]);
 
   const advanceOutbox = () => {
     void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' });
@@ -981,84 +994,148 @@ export const FinanceLedgerView: React.FC = () => {
     );
   };
 
-  const docs = [
+  const formatLedgerAmount = (value: unknown, currency: unknown, plusSign = false) => {
+    const num = Number(value ?? 0);
+    const cur = typeof currency === 'string' && currency ? currency : 'CAD';
+    const abs = Math.abs(num).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const sign = num < 0 ? '-' : plusSign ? '+' : '';
+    return `${sign}$${abs} ${cur}`;
+  };
+
+  type LedgerRow = {
+    docNo: string;
+    type: string;
+    dealer: string;
+    ref: string;
+    amount: string;
+    fx: string;
+    sync: string;
+    variant: 'moss' | 'amber' | 'crimson' | 'neutral';
+    note: string;
+  };
+
+  const hydrateLedgerRow = (raw: Record<string, unknown>): LedgerRow => {
+    const docNo = String(raw.docNo ?? '');
+    const type = String(raw.docType ?? raw.type ?? 'CREDIT_MEMO');
+    const dealerCode = String(raw.dealerCode ?? 'DLR-001');
+    const currency = String(raw.currency ?? 'CAD');
+    const referenceNo = String(raw.referenceNo ?? raw.ref ?? '');
+    const fxRaw = String(raw.fxRateApplied ?? '1.0000');
+    const fx = `${currency}→CAD ${fxRaw}`;
+    const memo = String(raw.memoNote ?? raw.note ?? '');
+    const amount = formatLedgerAmount(raw.amountCad ?? raw.amount, currency, type === 'CREDIT_MEMO');
+    if (docNo === 'CM-2026-4418') {
+      return {
+        docNo, type,
+        dealer: 'Dealer A',
+        ref: 'Claim #WC-2026-0891',
+        amount: '+$630.00 CAD',
+        fx: 'CAD→CAD 1.0000',
+        sync: synced ? (isZh ? '已同步 NetSuite' : 'Synced to NetSuite') : (isZh ? '待推送 NetSuite' : 'Ready for NetSuite'),
+        variant: synced ? 'moss' : 'amber',
+        note: isZh ? '含极寒人工覆写 +$142.50' : 'Incl. -28°C Override +$142.50',
+      };
+    }
+    if (docNo === 'DM-2026-0087') {
+      return {
+        docNo, type,
+        dealer: 'Dealer A',
+        ref: 'Return #CR-2026-0087',
+        amount: '-$68,500.00 CAD',
+        fx: 'CAD→CAD 1.0000',
+        sync: isZh ? '已入账（不可修改）' : 'Posted (Immutable)',
+        variant: 'moss',
+        note: isZh ? '退货红字冲减 YTD 返利基数' : 'Return clawback reducing YTD net',
+      };
+    }
+    if (docNo === 'RA-2026-Q4-PH') {
+      return {
+        docNo, type,
+        dealer: 'Dealer A',
+        ref: 'Tier-2 (4.0% Accrual)',
+        amount: '$56,800.00 CAD',
+        fx: 'USD→CAD 1.3845',
+        sync: isZh ? '已锁定汇率快照' : 'FX Snapshot Locked',
+        variant: 'moss',
+        note: isZh ? '基于 $1.42M 净采购应计' : 'Accrued on $1.42M net spend',
+      };
+    }
+    if (type === 'AR_CREDIT_HOLD' || type === 'AR_CREDIT_HOLD_RELEASE') {
+      const isRelease = type === 'AR_CREDIT_HOLD_RELEASE';
+      return {
+        docNo, type,
+        dealer: dealerCode === 'DLR-001' ? 'Apex Oilfield Equipment Ltd.' : dealerCode,
+        ref: referenceNo || (isRelease ? 'AR_CREDIT_HOLD_RELEASED' : 'AR_CREDIT_HOLD'),
+        amount: formatLedgerAmount(0, currency),
+        fx,
+        sync: isRelease
+          ? isZh ? '信用冻结已解除' : 'Credit Hold Released'
+          : isZh ? '信用冻结生效（Append-Only）' : 'Credit Hold Active',
+        variant: isRelease ? 'moss' : 'crimson',
+        note: memo || (isZh ? '60d+ 逾期 AR 冻结整机发货，保留紧急安全质保' : '60d+ overdue AR holds whole-goods shipment; emergency warranty allowed'),
+      };
+    }
+    if (type === 'REBATE_OFFSET' || docNo === 'OFFSET-2026-1201') {
+      return {
+        docNo, type,
+        dealer: 'Apex Oilfield Equipment Ltd.',
+        ref: referenceNo || 'REBATE_OFFSET_AGAINST_AR',
+        amount: '-$18,500.00 CAD',
+        fx: 'CAD→CAD 1.0000',
+        sync: isZh ? '已追加抵销（Append-Only）' : 'Offset Appended',
+        variant: 'amber',
+        note: memo || (isZh
+          ? 'FY26 返利应计抵减逾期 AR；已过账凭证保持不可变'
+          : 'FY26 rebate accrual offset against overdue AR; posted rows immutable'),
+      };
+    }
+    if (docNo.startsWith('REV-') || raw.reversedDocNo) {
+      return {
+        docNo, type,
+        dealer: dealerCode === 'DLR-001' ? 'Dealer A' : dealerCode,
+        ref: referenceNo || `Reversal of ${String(raw.reversedDocNo ?? docNo.replace(/^REV-/, ''))}`,
+        amount: formatLedgerAmount(raw.amountCad ?? raw.amount, currency),
+        fx,
+        sync: isZh ? '红冲已追加（Append-Only）' : 'Reversal Appended',
+        variant: 'amber',
+        note: memo || (isZh ? '冲销原错账凭证（不改写历史行）' : 'Counter-entry reversing posted document'),
+      };
+    }
+    return {
+      docNo,
+      type,
+      dealer: dealerCode === 'DLR-001' ? 'Dealer A' : dealerCode,
+      ref: referenceNo || type,
+      amount,
+      fx,
+      sync: isZh ? '已入账（Append-Only）' : 'Posted (Append-Only)',
+      variant: type === 'DEBIT_MEMO' ? 'crimson' : 'moss',
+      note: memo,
+    };
+  };
+
+  const fallbackDocs: LedgerRow[] = [
     {
-      docNo: 'CM-2026-4418',
-      type: 'CREDIT_MEMO',
-      dealer: 'Dealer A',
-      ref: 'Claim #WC-2026-0891',
-      amount: '+$630.00 CAD',
-      fx: 'CAD→CAD 1.0000',
+      docNo: 'CM-2026-4418', type: 'CREDIT_MEMO', dealer: 'Dealer A', ref: 'Claim #WC-2026-0891',
+      amount: '+$630.00 CAD', fx: 'CAD→CAD 1.0000',
       sync: synced ? (isZh ? '已同步 NetSuite' : 'Synced to NetSuite') : (isZh ? '待推送 NetSuite' : 'Ready for NetSuite'),
-      variant: (synced ? 'moss' : 'amber') as 'moss' | 'amber',
+      variant: synced ? 'moss' : 'amber',
       note: isZh ? '含极寒人工覆写 +$142.50' : 'Incl. -28°C Override +$142.50',
     },
     {
-      docNo: 'DM-2026-0087',
-      type: 'DEBIT_MEMO',
-      dealer: 'Dealer A',
-      ref: 'Return #CR-2026-0087',
-      amount: '-$68,500.00 CAD',
-      fx: 'CAD→CAD 1.0000',
-      sync: isZh ? '已入账（不可修改）' : 'Posted (Immutable)',
-      variant: 'moss' as const,
+      docNo: 'DM-2026-0087', type: 'DEBIT_MEMO', dealer: 'Dealer A', ref: 'Return #CR-2026-0087',
+      amount: '-$68,500.00 CAD', fx: 'CAD→CAD 1.0000',
+      sync: isZh ? '已入账（不可修改）' : 'Posted (Immutable)', variant: 'moss',
       note: isZh ? '退货红字冲减 YTD 返利基数' : 'Return clawback reducing YTD net',
     },
     {
-      docNo: 'RA-2026-Q4-PH',
-      type: 'REBATE_ACCRUAL',
-      dealer: 'Dealer A',
-      ref: 'Tier-2 (4.0% Accrual)',
-      amount: '$56,800.00 CAD',
-      fx: 'USD→CAD 1.3845',
-      sync: isZh ? '已锁定汇率快照' : 'FX Snapshot Locked',
-      variant: 'moss' as const,
+      docNo: 'RA-2026-Q4-PH', type: 'REBATE_ACCRUAL', dealer: 'Dealer A', ref: 'Tier-2 (4.0% Accrual)',
+      amount: '$56,800.00 CAD', fx: 'USD→CAD 1.3845',
+      sync: isZh ? '已锁定汇率快照' : 'FX Snapshot Locked', variant: 'moss',
       note: isZh ? '基于 $1.42M 净采购应计' : 'Accrued on $1.42M net spend',
     },
-    ...(ledgerGuardMode === 'REVERSAL_POSTED'
-      ? [
-          {
-            docNo: 'REV-2026-4418',
-            type: 'DEBIT_MEMO',
-            dealer: 'Dealer A',
-            ref: 'Reversal of CM-2026-4418',
-            amount: '-$630.00 CAD',
-            fx: 'CAD→CAD 1.0000',
-            sync: isZh ? '红冲已追加（Append-Only）' : 'Reversal Appended',
-            variant: 'amber' as const,
-            note: isZh ? '冲销原错账凭证（不改写历史行）' : 'Counter-entry reversing CM-2026-4418',
-          },
-          {
-            docNo: 'CM-2026-4418-R1',
-            type: 'CREDIT_MEMO',
-            dealer: 'Dealer A',
-            ref: 'Corrected #WC-2026-0891',
-            amount: '+$580.00 CAD',
-            fx: 'CAD→CAD 1.0000',
-            sync: isZh ? '已追加新凭证待同步' : 'Corrected Memo Appended',
-            variant: 'moss' as const,
-            note: isZh ? '重算后净额贷项单（审计链完整）' : 'Re-issued net credit memo (audit intact)',
-          },
-        ]
-      : []),
-    ...(rebateOffsetExecuted
-      ? [
-          {
-            docNo: 'OFFSET-2026-1201',
-            type: 'REBATE_OFFSET',
-            dealer: 'Apex Oilfield Equipment Ltd.',
-            ref: 'REBATE_OFFSET_AGAINST_AR',
-            amount: '-$18,500.00 CAD',
-            fx: 'CAD→CAD 1.0000',
-            sync: isZh ? '已追加抵销（Append-Only）' : 'Offset Appended',
-            variant: 'amber' as const,
-            note: isZh
-              ? 'FY26 返利应计抵减逾期 AR；已过账凭证保持不可变'
-              : 'FY26 rebate accrual offset against overdue AR; posted rows immutable',
-          },
-        ]
-      : []),
   ];
+  const docs: LedgerRow[] = liveSettlementDocs ? liveSettlementDocs.map(hydrateLedgerRow) : fallbackDocs;
 
   const stagingErrors = [
     {
@@ -1168,7 +1245,15 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant={creditHoldOpen ? 'secondary' : 'danger'}
-              onClick={() => setCreditHoldOpen((v) => !v)}
+              onClick={() => {
+                const next = !creditHoldOpen;
+                setCreditHoldOpen(next);
+                void fieldtwinApi
+                  .setFinanceCreditHold(next, 'DLR-001', '60d+ overdue AR · $48,200.00 CAD', { tenantId: tenant.id, personaId: 'p3' })
+                  .then((res) => {
+                    if (res.ok) loadSettlements();
+                  });
+              }}
               data-testid="p3-credit-hold-btn"
             >
               <Lock className="h-3.5 w-3.5" />
@@ -1312,16 +1397,21 @@ export const FinanceLedgerView: React.FC = () => {
               disabled={rebateOffsetExecuted}
               onClick={() => {
                 void fieldtwinApi.offsetArWithRebate(18500, { tenantId: tenant.id, personaId: 'p3' });
-                void fieldtwinApi.appendSettlement(
-                  {
-                    docType: 'REBATE_OFFSET',
-                    referenceNo: 'AR-2026-DLR001',
-                    dealerCode: 'DLR-001',
-                    currency: 'CAD',
-                    amountCad: -18500,
-                  },
-                  { tenantId: tenant.id, personaId: 'p3' },
-                );
+                void fieldtwinApi
+                  .appendSettlement(
+                    {
+                      docNo: 'OFFSET-2026-1201',
+                      docType: 'REBATE_OFFSET',
+                      referenceNo: 'REBATE_OFFSET_AGAINST_AR',
+                      dealerCode: 'DLR-001',
+                      currency: 'CAD',
+                      amountCad: -18500,
+                      fxRateApplied: 1,
+                      memoNote: 'FY26 rebate accrual offset against overdue AR; posted rows immutable',
+                    },
+                    { tenantId: tenant.id, personaId: 'p3' },
+                  )
+                  .then(() => loadSettlements());
                 setRebateOffsetExecuted(true);
               }}
               data-testid="p3-rebate-offset-btn"
@@ -4653,10 +4743,31 @@ export const ItAdminConsoleView: React.FC = () => {
   const [loginStatusDemo, setLoginStatusDemo] = React.useState<'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REVOKED' | 'MERGED'>('ACTIVE');
   const [partyIdVerified, setPartyIdVerified] = React.useState(true);
   const [liveRlsAuditCount, setLiveRlsAuditCount] = React.useState<number | null>(null);
+  const [connectorLatencyMs, setConnectorLatencyMs] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
-    void fieldtwinApi.listIdentityLogins({ tenantId: tenant.id, personaId: 'p9' });
+    const allowedLoginStates = ['ACTIVE', 'INVITED', 'SUSPENDED', 'REVOKED', 'MERGED'] as const;
+    void fieldtwinApi.listIdentityLogins({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const logins = (res.data as { logins?: Array<Record<string, unknown>> }).logins;
+      if (!Array.isArray(logins)) return;
+      const guest = logins.find((l) => String(l.userLoginId) === 'UL-EU-GUEST-01');
+      const guestState = String(guest?.status ?? '');
+      if ((allowedLoginStates as readonly string[]).includes(guestState)) {
+        setLoginStatusDemo(guestState as typeof allowedLoginStates[number]);
+      }
+      const sub = logins.find((l) => String(l.userLoginId) === 'UL-P6-SUB-01');
+      if (sub) setDealerSuspended(String(sub.status ?? '').toUpperCase() === 'SUSPENDED');
+    });
+    void fieldtwinApi.listPartyIdentifications({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      const wcb = res.data.find((row) => String(row.partyIdTypeCode) === 'WCB_ACCOUNT');
+      if (!wcb) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const thru = String(wcb.effectiveThru ?? '');
+      setPartyIdVerified(String(wcb.status ?? '').toUpperCase() === 'VALID' && (!thru || thru >= today));
+    });
     void fieldtwinApi.listRlsAuditLogs({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
       if (active && res.ok && Array.isArray(res.data)) setLiveRlsAuditCount(res.data.length);
     });
@@ -4666,6 +4777,7 @@ export const ItAdminConsoleView: React.FC = () => {
       if (st === 'ACTIVE' || st === 'INVITED' || st === 'SUSPENDED' || st === 'REVOKED' || st === 'MERGED') {
         setLoginStatusDemo(st);
       }
+      if (res.data.identity.subcontractorLoginStatus === 'SUSPENDED') setDealerSuspended(true);
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -4704,9 +4816,22 @@ export const ItAdminConsoleView: React.FC = () => {
               <Database className="h-3.5 w-3.5" />
               {rlsProbeRun ? (isZh ? 'RLS 探针通过 · 0 越权行' : 'RLS Probe · 0 Leaked') : (isZh ? '运行跨租户 RLS 隔离探针' : 'Run RLS Isolation Probe')}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => setConnectorPinged((v) => !v)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void fieldtwinApi.pingIdentityConnectors({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
+                  if (!res.ok || !res.data) return;
+                  const latency = Number((res.data as { latencyMs?: unknown }).latencyMs ?? 0);
+                  setConnectorLatencyMs(Number.isFinite(latency) ? latency : null);
+                  setConnectorPinged(true);
+                });
+              }}
+            >
               <RefreshCw className="h-3.5 w-3.5" />
-              {connectorPinged ? (isZh ? '已探活 · 142ms' : 'Pinged · 142ms') : (isZh ? '探活连接器' : 'Ping Connectors')}
+              {connectorPinged
+                ? (isZh ? `已探活 · ${connectorLatencyMs ?? 0}ms` : `Pinged · ${connectorLatencyMs ?? 0}ms`)
+                : (isZh ? '探活连接器' : 'Ping Connectors')}
             </Button>
             <Button
               size="sm"
@@ -4741,7 +4866,19 @@ export const ItAdminConsoleView: React.FC = () => {
                 ? isZh ? '收起站点联络路由' : 'Hide Facility Contacts Routing'
                 : isZh ? '查看站点联络与 24×7 升级路由 (contact_mechs)' : 'View Facility Contacts & 24×7 Routing (contact_mechs)'}
             </Button>
-            <Button size="sm" variant={dealerSuspended ? 'primary' : 'danger'} onClick={() => setDealerSuspended((v) => !v)}>
+            <Button
+              size="sm"
+              variant={dealerSuspended ? 'primary' : 'danger'}
+              onClick={() => {
+                const nextSuspended = !dealerSuspended;
+                setDealerSuspended(nextSuspended);
+                void fieldtwinApi.setUserLoginStatus(
+                  'UL-P6-SUB-01',
+                  nextSuspended ? 'SUSPENDED' : 'ACTIVE',
+                  { tenantId: tenant.id, personaId: 'p9' },
+                );
+              }}
+            >
               <Lock className="h-3.5 w-3.5" />
               {dealerSuspended ? (isZh ? '恢复外协账号访问' : 'Restore Subcontractor') : (isZh ? '模拟熔断外协账号' : 'Suspend Subcontractor')}
             </Button>
@@ -5032,6 +5169,8 @@ export const ItAdminConsoleView: React.FC = () => {
                     setLoginStatusDemo(st);
                     if (st === 'MERGED') {
                       void fieldtwinApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-EU-CORP-01', { tenantId: tenant.id, personaId: 'p9' });
+                    } else {
+                      void fieldtwinApi.setUserLoginStatus('UL-EU-GUEST-01', st, { tenantId: tenant.id, personaId: 'p9' });
                     }
                   }}
                   className={cn(
@@ -5047,8 +5186,12 @@ export const ItAdminConsoleView: React.FC = () => {
               size="sm"
               variant="secondary"
               onClick={() => {
-                void fieldtwinApi.listPartyIdentifications({ tenantId: tenant.id, personaId: 'p9' });
-                setPartyIdVerified((v) => !v);
+                const nextVerified = !partyIdVerified;
+                setPartyIdVerified(nextVerified);
+                const request = nextVerified
+                  ? fieldtwinApi.verifyPartyIdentification('PID-DLR001-WCB', { tenantId: tenant.id, personaId: 'p9' })
+                  : fieldtwinApi.expirePartyIdentification('PID-DLR001-WCB', { tenantId: tenant.id, personaId: 'p9' });
+                void request;
               }}
               data-testid="p9-toggle-party-id-btn"
             >

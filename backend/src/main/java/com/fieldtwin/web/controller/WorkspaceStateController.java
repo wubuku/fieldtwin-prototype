@@ -202,6 +202,15 @@ public class WorkspaceStateController {
                 "FX-2026-1201".equals(d.getDocNo()) || "FX_REALIZED_VARIANCE".equalsIgnoreCase(d.getDocType()));
         boolean hasReversal = docs.stream().anyMatch(d ->
                 (d.getDocNo() != null && d.getDocNo().startsWith("REV-")) || d.getReversedDocNo() != null);
+        boolean creditHoldOpen = docs.stream()
+                .filter(d -> "AR_CREDIT_HOLD".equalsIgnoreCase(d.getDocType())
+                        || "AR_CREDIT_HOLD_RELEASE".equalsIgnoreCase(d.getDocType()))
+                .findFirst()
+                .map(d -> "AR_CREDIT_HOLD".equalsIgnoreCase(d.getDocType()))
+                .orElse(false);
+        boolean hasRebateOffset = docs.stream().anyMatch(d ->
+                "OFFSET-2026-1201".equals(d.getDocNo())
+                        || "REBATE_OFFSET".equalsIgnoreCase(d.getDocType()));
 
         List<ErpOutboxEventEntity> outbox = outboxRepo.findByTenantIdOrderByEventIdAsc(tenantId);
         long pending = outbox.stream().filter(e -> !"RECONCILED".equalsIgnoreCase(e.getStatus())).count();
@@ -211,6 +220,8 @@ public class WorkspaceStateController {
         m.put("hasBatchNetting", hasBatchNetting);
         m.put("hasFxSettlement", hasFxSettlement);
         m.put("hasReversal", hasReversal);
+        m.put("creditHoldOpen", creditHoldOpen);
+        m.put("hasRebateOffset", hasRebateOffset);
         m.put("outboxPendingCount", pending);
         return m;
     }
@@ -289,8 +300,12 @@ public class WorkspaceStateController {
         UserLoginEntity login = userLoginRepo.findById("UL-EU-GUEST-01").orElse(null);
         String status = login != null && tenantId.equals(login.getTenantId())
                 ? login.getStatus() : "ACTIVE";
+        UserLoginEntity subLogin = userLoginRepo.findById("UL-P6-SUB-01").orElse(null);
+        String subStatus = subLogin != null && tenantId.equals(subLogin.getTenantId())
+                ? subLogin.getStatus() : "ACTIVE";
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("guestLoginStatus", status);
+        m.put("subcontractorLoginStatus", subStatus);
         return m;
     }
 

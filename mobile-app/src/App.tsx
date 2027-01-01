@@ -162,7 +162,7 @@ const App: React.FC = () => {
         setRmaVerdict(verdict);
       }
       const dock = state.rma?.dockStatus;
-      if (dock === 'SN_MISMATCH_BLOCKED' || dock === 'HAZMAT_QUARANTINE') {
+      if (dock === 'SN_MISMATCH_BLOCKED' || dock === 'HAZMAT_QUARANTINE' || dock === 'DOCK_SCAN_PENDING') {
         setMobileDockStatus(dock);
       }
       const eventTypes = state.mobile?.fieldEventTypes ?? [];
@@ -987,16 +987,18 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   data-testid="mobile-eu-guest-merge-btn"
+                  disabled={euGuestMerged}
                   onClick={() => {
+                    if (euGuestMerged) return;
                     void mobileApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-FLEET-OPS-01');
-                    setEuGuestMerged((v) => !v);
+                    setEuGuestMerged(true);
                   }}
-                  className="flex min-h-[42px] w-full items-center justify-center rounded-[8px] border border-rail bg-rail px-3 font-mono text-[10.5px] font-semibold text-white transition-colors"
+                  className="flex min-h-[42px] w-full items-center justify-center rounded-[8px] border border-rail bg-rail px-3 font-mono text-[10.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {euGuestMerged
                     ? isZh
-                      ? '重置为匿名游客扫码态'
-                      : 'Reset to Guest QR Session'
+                      ? '企业账号已合并 · MERGED'
+                      : 'Corporate Account Merged · MERGED'
                     : isZh
                       ? '升级绑定正式企业账号（MERGED）'
                       : 'Upgrade & Merge Corporate Login (MERGED)'}
@@ -1174,7 +1176,10 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-p11-dock-reset-btn"
                     disabled={mobileDockStatus === 'DOCK_SCAN_PENDING'}
-                    onClick={() => setMobileDockStatus('DOCK_SCAN_PENDING')}
+                    onClick={() => {
+                      void mobileApi.recordRmaDockScan('RMA-2026-0318', 'DOCK_SCAN_PENDING');
+                      setMobileDockStatus('DOCK_SCAN_PENDING');
+                    }}
                     className="min-h-[40px] rounded-[7px] border border-hairline bg-canvas px-1.5 font-mono text-[9px] font-semibold text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isZh ? '重置扫码' : 'Reset Dock Scan'}

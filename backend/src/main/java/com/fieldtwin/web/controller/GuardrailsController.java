@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.sql.Connection;
 import java.sql.Savepoint;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -140,6 +141,12 @@ public class GuardrailsController {
         int newVersion = currentVersion + 1;
         String newEtag = "\"" + newVersion + "\"";
         String note = body != null && body.get("note") != null ? String.valueOf(body.get("note")) : "Updated";
+        Timestamp nowTs = Timestamp.from(Instant.now());
+        jdbcTemplate.update(
+                "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "CE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                tenantId, "CLAIM_NOTE", "COM_COMPLETE", RequestContext.current().personaId(), null,
+                "CLAIM_NOTE:" + claimNo, note, "WARRANTY_CLAIM", claimNo, nowTs, nowTs);
 
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             IdempotencyKeyEntity keyEntity = new IdempotencyKeyEntity();

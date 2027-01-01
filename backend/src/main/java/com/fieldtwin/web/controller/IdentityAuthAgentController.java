@@ -15,6 +15,7 @@ import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.repository.UserLoginSecurityGroupRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,7 @@ public class IdentityAuthAgentController {
     private final PlatformUserTenantBindingRepository bindingRepository;
     private final AgentRunRepository agentRunRepository;
     private final ErpOutboxEventRepository erpOutboxEventRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public IdentityAuthAgentController(
             UserLoginRepository userLoginRepository,
@@ -50,7 +53,8 @@ public class IdentityAuthAgentController {
             PartyIdentificationRepository partyIdentificationRepository,
             PlatformUserTenantBindingRepository bindingRepository,
             AgentRunRepository agentRunRepository,
-            ErpOutboxEventRepository erpOutboxEventRepository
+            ErpOutboxEventRepository erpOutboxEventRepository,
+            JdbcTemplate jdbcTemplate
     ) {
         this.userLoginRepository = userLoginRepository;
         this.securityGroupRepository = securityGroupRepository;
@@ -58,6 +62,7 @@ public class IdentityAuthAgentController {
         this.bindingRepository = bindingRepository;
         this.agentRunRepository = agentRunRepository;
         this.erpOutboxEventRepository = erpOutboxEventRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/identity/logins")
@@ -84,10 +89,74 @@ public class IdentityAuthAgentController {
         if ("MERGED".equalsIgnoreCase(source.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "LOGIN_ALREADY_MERGED", "User login already merged: " + userLoginId);
         }
+        if (targetLoginId.equals(userLoginId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MERGE_TARGET", "Cannot merge a login into itself: " + userLoginId);
+        }
+        userLoginRepository.findByTenantIdAndUserLoginId(tenantId, targetLoginId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TARGET_LOGIN_NOT_FOUND",
+                        "Superseding target login not found in tenant: " + targetLoginId));
         source.setStatus("MERGED");
         source.setSupersededByUserLoginId(targetLoginId);
         source.setUpdatedAt(Instant.now());
         return userLoginRepository.save(source);
+    }
+
+    @PostMapping("/identity/logins/{userLoginId}/status")
+    public UserLoginEntity updateUserLoginStatus(
+            @PathVariable String userLoginId,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        String tenantId = RequestContext.current().tenantId();
+        String nextStatus = body != null && body.get("status") != null
+                ? String.valueOf(body.get("status")).trim().toUpperCase()
+                : "ACTIVE";
+        if (!List.of("ACTIVE", "INVITED", "SUSPENDED", "REVOKED").contains(nextStatus)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_LOGIN_STATUS",
+                    "Unsupported login status: " + nextStatus + " (use merge endpoint for MERGED).");
+        }
+        UserLoginEntity login = userLoginRepository.findByTenantIdAndUserLoginId(tenantId, userLoginId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOGIN_NOT_FOUND", "Login not found: " + userLoginId));
+        if ("MERGED".equalsIgnoreCase(login.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "LOGIN_ALREADY_MERGED",
+                    "Merged login is terminal and cannot change status: " + userLoginId);
+        }
+        login.setStatus(nextStatus);
+        login.setUpdatedAt(Instant.now());
+        return userLoginRepository.save(login);
+    }
+
+    @PostMapping("/identity/party-identifications/{identId}/verify")
+    public PartyIdentificationEntity verifyPartyIdentification(@PathVariable String identId) {
+        return updatePartyIdentificationStatus(identId, "VALID", LocalDate.now().plusYears(1).toString());
+    }
+
+    @PostMapping("/identity/party-identifications/{identId}/expire")
+    public PartyIdentificationEntity expirePartyIdentification(@PathVariable String identId) {
+        return updatePartyIdentificationStatus(identId, "EXPIRED", LocalDate.now().minusDays(1).toString());
+    }
+
+    private PartyIdentificationEntity updatePartyIdentificationStatus(String identId, String status, String effectiveThru) {
+        String tenantId = RequestContext.current().tenantId();
+        PartyIdentificationEntity entity = partyIdentificationRepository.findById(identId)
+                .filter(e -> tenantId.equals(e.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PARTY_IDENTIFICATION_NOT_FOUND",
+                        "Party identification not found: " + identId));
+        entity.setStatus(status);
+        entity.setEffectiveThru(effectiveThru);
+        return partyIdentificationRepository.save(entity);
+    }
+
+    @GetMapping("/identity/connectors/ping")
+    public Map<String, Object> pingIdentityConnectors() {
+        long started = System.nanoTime();
+        Integer probe = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
+        long latencyMs = Math.max(1L, (System.nanoTime() - started) / 1_000_000L);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("status", probe != null && probe == 1 ? "UP" : "DEGRADED");
+        res.put("latencyMs", latencyMs);
+        res.put("databaseRoundTrip", "SELECT 1");
+        res.put("connectors", List.of("POSTGRESQL_16", "ERP_OUTBOX", "JWT_BEARER"));
+        return res;
     }
 
     @GetMapping("/identity/party-identifications")

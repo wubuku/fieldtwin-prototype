@@ -1,5 +1,7 @@
 package com.fieldtwin.config;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,6 +33,26 @@ public class GlobalExceptionHandler {
                 "errorCode", "VALIDATION_ERROR",
                 "status", 400,
                 "message", msg,
+                "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler({NumberFormatException.class, IllegalArgumentException.class})
+    public ResponseEntity<Map<String, Object>> handleBadArgument(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "errorCode", "INVALID_ARGUMENT",
+                "status", 400,
+                "message", ex.getMessage() == null ? "Invalid request argument" : ex.getMessage(),
+                "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "errorCode", "DATA_INTEGRITY_CONFLICT",
+                "status", 409,
+                "message", "Request conflicts with database integrity constraints.",
                 "timestamp", Instant.now().toString()
         ));
     }

@@ -1,14 +1,17 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, ShieldAlert, Smartphone, Monitor, Lock, Users, Bot, QrCode, Server } from 'lucide-react';
+import { Check, ChevronDown, ShieldAlert, Smartphone, Monitor, Lock, Users, Bot, QrCode, Server, KeyRound, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TIER_GROUPS, PERSONAS, type PersonaId } from '@/data/personas';
 import { usePersona } from '@/context/PersonaContext';
 import { useLocale } from '@/i18n/LocaleContext';
+import { useAuth } from '@/context/AuthContext';
+import { AuthLoginModal } from '@/components/layout/AuthLoginModal';
 
 export const PersonaSwitcher: React.FC = () => {
   const { persona, personaId, setPersonaId } = usePersona();
   const { locale } = useLocale();
+  const { user, isJwtAuthenticated, strictAuthMode, setAuthModalOpen } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
 
@@ -70,7 +73,33 @@ export const PersonaSwitcher: React.FC = () => {
         </div>
       </div>
 
-      <div className="relative shrink-0">
+      <div className="relative flex shrink-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setAuthModalOpen(true)}
+          data-testid="auth-open-modal-btn"
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',
+            isJwtAuthenticated
+              ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15'
+              : 'border-hairline bg-canvas text-ink hover:border-ink/40 hover:bg-well',
+          )}
+        >
+          {isJwtAuthenticated ? (
+            <>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span className="max-w-[140px] truncate font-mono text-[11px]">
+                JWT · {user?.username}
+              </span>
+            </>
+          ) : (
+            <>
+              <KeyRound className="h-3.5 w-3.5 text-amber-signal" />
+              <span>{isZh ? '账密登录 (JWT)' : 'Sign In (JWT)'}</span>
+            </>
+          )}
+        </button>
+        {!strictAuthMode && (<>
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
@@ -168,7 +197,9 @@ export const PersonaSwitcher: React.FC = () => {
             </div>
           </>
         )}
+        </>)}
       </div>
+      <AuthLoginModal />
     </div>
   );
 };

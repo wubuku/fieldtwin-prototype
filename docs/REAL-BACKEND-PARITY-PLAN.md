@@ -1,6 +1,6 @@
 # FieldTwin 全业务真后端补齐与用户体验级验收总规划
 
-> **状态**：Completed（Waves 10–12 全部完成并通过 3/3 自审 + `w45:p2` 三轮对抗式终审 `VERDICT: ZERO_SUBSTANTIVE_ISSUES` + 48/48 全量真 PG16 用户体验级验收与视觉肉眼确认）  
+> **状态**：Completed（Waves 10–13 全部完成并通过 3/3 自审 + `w45:p2` 三轮对抗式终审 `VERDICT: ZERO_SUBSTANTIVE_ISSUES` + 38/38 Maven 集成测试 + 49/49 全量真 PG16 用户体验级验收与视觉肉眼确认）  
 > **适用范围**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`（桌面端 `src/`、移动端 `mobile-app/`、Spring Boot 后端 `backend/`、PostgreSQL 16.13 迁移与验收套件 `scripts/`）  
 > **方法论对齐**：严格遵循 `PLANNING-QUALITY.md`（探索先行、自包含六要素、低风险渐进、三轮不同视角自审 + 与 `w45:p2` 多轮对抗式审核直至零实质缺陷）  
 > **真相源基准**：`docs/user-manual/07-ux-to-data-model-traceability.md`（147 项 UX→DDL 追踪、100 表 + 1 脱敏视图）、`docs/architecture/04*.sql`（84 + 2 + 14 = 100 表 + 1 视图）、`docs/architecture/GLOSSARY.md`、`AGENTS.md`
@@ -129,8 +129,8 @@ PostgreSQL 16.13 (Docker `fieldtwin-pg16`, 127.0.0.1:55480)
   2. 重置 `fieldtwin-pg16` → 重启 JAR → 实跑 `node scripts/ux-live-backend-acceptance.mjs`（目标 17/17 PASS、`gotoCount=2`、真实 HTTP 413、4 处 F5 刷新保真）。
   3. 停止临时 `:18080` 进程，逐批使用 `client:view_file` 对验收截图执行“肉眼确认”，更新 `docs/acceptance-test/UX-ACCEPTANCE-REPORT.md` 并将全部文件（含本规划文档）提交推送 `origin/main`。
 
-### 4.5 Wave 13（可选生产加固，按需启动）：真实账密/JWT 登录认证
-- **范围**：新增 `POST /api/v1/auth/login`（校验 `user_logins` 密码哈希与 5 态账号状态，签发 HS256/RS256 JWT）、前端登录页与 `Authorization: Bearer` 拦截器，同时保留受环境变量开关控制的演示快速切换模式以便 QA 回归。
+### 4.5 Wave 13（已完成 · 38/38 Maven + 49/49 真 PG16 UX 验收通过）：真实账密/JWT 登录认证
+- **落盘文件**：`V12__wave13_user_login_credentials.sql`、`JwtTokenService.java`（PBKDF2-HMAC-SHA256 100k + HS256 JWT + `jti` 吊销）、`AuthController.java`（`/auth/login` 五态与 5 次错密自动锁定、`/auth/me`、`/auth/logout`、`/auth/demo-accounts`）、`Wave13AuthCredentialSeeder.java`、`RequestContextFilter.java`（Bearer 防伪造 + `fieldtwin.auth.allow-demo-headers`）、`Wave13AuthJwtIntegrationTest.java`、桌面端 `AuthContext.tsx` / `AuthLoginModal.tsx` / `PersonaSwitcher.tsx` / `fieldtwinApi.ts`（`Authorization: Bearer` + `VITE_STRICT_AUTH`）及 `UX-18` 真浏览器验收用例。
 
 ---
 

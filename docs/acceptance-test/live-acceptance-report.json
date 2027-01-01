@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T13:59:24.794Z",
+  "executedAt": "2027-01-01T14:50:48.540Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,17 +8,17 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T13:58:58.459870Z"
+    "serverTime": "2027-01-01T14:50:18.949298Z"
   },
   "zeroUrlJumpingGotoCount": 2,
-  "total": 17,
-  "passed": 17,
+  "total": 18,
+  "passed": 18,
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 104,
+  "observedDesktopApiCallsCount": 124,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 121,
+  "observedApiCallsCount": 141,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -287,27 +287,27 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/workspace/state",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -492,22 +492,22 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -538,6 +538,106 @@
     {
       "method": "GET",
       "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/demo-accounts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/login",
+      "status": 423
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/login",
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/demo-accounts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/auth/logout",
       "status": 200
     }
   ],
@@ -747,6 +847,14 @@
       "status": "PASS",
       "details": "AGT MCP read-only sandbox + Desktop EU custody workspace (strict NO PRICING) verified",
       "screenshot": "docs/acceptance-test/screenshots/17-desktop-agt-and-eu-custody-no-pricing.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-18",
+      "title": "Wave 13 Real Credential Login (HS256 JWT Bearer) — 5-State LOCKED 423, Wrong PW 401, F5 Reload & Logout Revocation",
+      "status": "PASS",
+      "details": "LOCKED 423 + Wrong PW 401 + Real PBKDF2/HS256 JWT login + F5 reload /auth/me + /auth/logout revocation PASS",
+      "screenshot": "docs/acceptance-test/screenshots/18-desktop-wave13-real-jwt-auth-session.png",
       "overflowPx": 0
     },
     {

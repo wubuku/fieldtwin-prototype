@@ -286,7 +286,7 @@ async function main() {
     dPage.on('console', (msg) => {
       if (
         msg.type() === 'error' &&
-        !/Failed to load resource: the server responded with a status of (400|403|409|412|413|422|423)\b/.test(msg.text())
+        !/Failed to load resource: the server responded with a status of (400|401|403|409|412|413|422|423)\b/.test(msg.text())
       ) {
         consoleErrors.push(`[desktop] ${msg.text()}`);
       }
@@ -539,6 +539,59 @@ async function main() {
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '17-desktop-agt-and-eu-custody-no-pricing.png');
       return { details: 'AGT MCP read-only sandbox + Desktop EU custody workspace (strict NO PRICING) verified', shot, overflowPx };
+    });
+
+    await runCase('UX-18', 'Wave 13 Real Credential Login (HS256 JWT Bearer) — 5-State LOCKED 423, Wrong PW 401, F5 Reload & Logout Revocation', async () => {
+      await dPage.getByTestId('auth-open-modal-btn').click();
+      await dPage.getByTestId('auth-login-modal').waitFor({ state: 'visible', timeout: 5000 });
+      // 1. Test 5-state LOCKED account -> 423 ACCOUNT_LOCKED
+      await dPage.getByTestId('auth-username-input').fill('locked.user@prairie.example');
+      await dPage.getByTestId('auth-password-input').fill('FieldTwin#2026');
+      await dPage.getByTestId('auth-submit-btn').click();
+      await dPage.getByTestId('auth-error-banner').waitFor({ state: 'visible', timeout: 5000 });
+      const lockedErr = await dPage.getByTestId('auth-error-banner').innerText();
+      if (!lockedErr.includes('ACCOUNT_LOCKED')) {
+        throw new Error(`Expected ACCOUNT_LOCKED banner, got: ${lockedErr}`);
+      }
+      // 2. Test wrong password -> 401 INVALID_CREDENTIALS
+      await dPage.getByTestId('auth-username-input').fill('warranty.ops@blueforce.example');
+      await dPage.getByTestId('auth-password-input').fill('WrongPass!');
+      await dPage.getByTestId('auth-submit-btn').click();
+      await dPage.waitForTimeout(250);
+      const badPwErr = await dPage.getByTestId('auth-error-banner').innerText();
+      if (!badPwErr.includes('INVALID_CREDENTIALS')) {
+        throw new Error(`Expected INVALID_CREDENTIALS banner, got: ${badPwErr}`);
+      }
+      // 3. Real login with PBKDF2 hash verification -> issues HS256 JWT Bearer
+      await dPage.getByTestId('auth-password-input').fill('FieldTwin#2026');
+      await dPage.getByTestId('auth-submit-btn').click();
+      await dPage.getByTestId('auth-login-modal').waitFor({ state: 'hidden', timeout: 5000 });
+      await dPage.waitForTimeout(350);
+      const badgeText = await dPage.getByTestId('auth-open-modal-btn').innerText();
+      if (!badgeText.includes('JWT')) {
+        throw new Error(`Expected JWT authenticated badge, got: ${badgeText}`);
+      }
+      // 4. Verify JWT session survives F5 reload via GET /api/v1/auth/me
+      await dPage.reload({ waitUntil: 'networkidle' });
+      await dPage.waitForTimeout(350);
+      const badgeAfterReload = await dPage.getByTestId('auth-open-modal-btn').innerText();
+      if (!badgeAfterReload.includes('warranty.ops@blueforce.example')) {
+        throw new Error(`Expected JWT session to survive F5 reload, got: ${badgeAfterReload}`);
+      }
+      await dPage.getByTestId('auth-open-modal-btn').click();
+      await dPage.getByTestId('auth-session-card').waitFor({ state: 'visible', timeout: 5000 });
+      const overflowPx = await checkNoOverflow(dPage);
+      const shot = await saveShot(dPage, '18-desktop-wave13-real-jwt-auth-session.png');
+      // 5. Logout revokes JWT jti on backend
+      await dPage.getByTestId('auth-logout-btn').click();
+      await dPage.getByTestId('auth-login-modal').waitFor({ state: 'hidden', timeout: 5000 });
+      const loginSeen = observedApiCalls.some((c) => c.url === '/api/v1/auth/login' && c.status === 200);
+      const meSeen = observedApiCalls.some((c) => c.url === '/api/v1/auth/me' && c.status === 200);
+      const logoutSeen = observedApiCalls.some((c) => c.url === '/api/v1/auth/logout' && c.status === 200);
+      if (!loginSeen || !meSeen || !logoutSeen) {
+        throw new Error(`Missing Wave 13 auth API calls: login=${loginSeen}, me=${meSeen}, logout=${logoutSeen}`);
+      }
+      return { details: 'LOCKED 423 + Wrong PW 401 + Real PBKDF2/HS256 JWT login + F5 reload /auth/me + /auth/logout revocation PASS', shot, overflowPx };
     });
 
     await dCtx.close();

@@ -3,8 +3,9 @@ package com.fieldtwin.config;
 import java.util.Set;
 
 /**
- * Per-request multi-tenant and RBAC persona context populated from HTTP headers
- * (X-Tenant-Id, X-Persona-Id). Used by services and controllers to enforce:
+ * Per-request multi-tenant and RBAC persona context populated from either a verified
+ * HS256 JWT Bearer token (Wave 13 production mode) or X-Tenant-Id / X-Persona-Id headers
+ * (demo switcher mode). Used by services and controllers to enforce:
  * - Tenant isolation and SUSPENDED write lock (HTTP 423)
  * - Server-side NO PRICING DTO stripping for restricted personas
  * - Dealer Row-Level Security (RLS) filtering
@@ -13,7 +14,7 @@ import java.util.Set;
 public final class RequestContext {
 
     private static final Set<String> NO_PRICING_PERSONAS = Set.of(
-            "p4", "p6", "p8", "p9", "p11", "eu", "ops"
+            "p4", "p6", "p8", "p9", "p11", "eu", "ops", "oem_a"
     );
 
     private static final Set<String> DEALER_SCOPED_PERSONAS = Set.of(
@@ -22,7 +23,21 @@ public final class RequestContext {
 
     private static final ThreadLocal<ContextData> HOLDER = new ThreadLocal<>();
 
-    public record ContextData(String tenantId, String personaId) {
+    public record ContextData(
+            String tenantId,
+            String personaId,
+            String userLoginId,
+            String username,
+            String authMode
+    ) {
+        public ContextData(String tenantId, String personaId) {
+            this(tenantId, personaId, null, null, "DEMO_HEADER");
+        }
+
+        public boolean isJwtAuthenticated() {
+            return "JWT_BEARER".equals(authMode);
+        }
+
         public boolean isNoPricingPersona() {
             return NO_PRICING_PERSONAS.contains(personaId.toLowerCase());
         }
@@ -36,7 +51,7 @@ public final class RequestContext {
         }
 
         public boolean isOemFactory() {
-            return "p11".equalsIgnoreCase(personaId);
+            return "p11".equalsIgnoreCase(personaId) || "oem_a".equalsIgnoreCase(personaId);
         }
 
         public boolean isPlatformOps() {
@@ -50,7 +65,18 @@ public final class RequestContext {
     public static void set(String tenantId, String personaId) {
         String normalizedTenant = (tenantId == null || tenantId.isBlank()) ? "blueforce" : tenantId.trim();
         String normalizedPersona = (personaId == null || personaId.isBlank()) ? "p1" : personaId.trim().toLowerCase();
-        HOLDER.set(new ContextData(normalizedTenant, normalizedPersona));
+        HOLDER.set(new ContextData(normalizedTenant, normalizedPersona, null, null, "DEMO_HEADER"));
+    }
+
+    public static void setAuthenticated(
+            String tenantId,
+            String personaId,
+            String userLoginId,
+            String username
+    ) {
+        String normalizedTenant = (tenantId == null || tenantId.isBlank()) ? "blueforce" : tenantId.trim();
+        String normalizedPersona = (personaId == null || personaId.isBlank()) ? "p1" : personaId.trim().toLowerCase();
+        HOLDER.set(new ContextData(normalizedTenant, normalizedPersona, userLoginId, username, "JWT_BEARER"));
     }
 
     public static ContextData current() {

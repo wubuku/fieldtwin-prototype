@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T13:58:45.704Z",
+  "executedAt": "2027-01-01T14:50:07.103Z",
   "zeroUrlJumpingGotoCount": 2,
   "total": 31,
   "passed": 31,
@@ -14,11 +14,11 @@
     "uniqueEndpoints": 73,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 384,
+      "200": 383,
       "201": 2,
       "400": 1,
       "403": 14,
-      "409": 2,
+      "409": 3,
       "413": 1,
       "422": 1
     }

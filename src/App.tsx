@@ -4,6 +4,7 @@ import { Lock, ArrowLeft } from 'lucide-react';
 import { LocaleProvider, useLocale } from '@/i18n/LocaleContext';
 import { PersonaProvider, usePersona } from '@/context/PersonaContext';
 import { TenantModuleProvider } from '@/context/TenantModuleContext';
+import { AuthProvider } from '@/context/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -110,9 +111,10 @@ export interface AppProps {
 export const App: React.FC<AppProps> = ({ basename }) => {
   return (
     <LocaleProvider>
-      <TenantModuleProvider>
-        <PersonaProvider>
-          <BrowserRouter basename={basename}>
+      <AuthProvider>
+        <TenantModuleProvider>
+          <PersonaProvider>
+            <BrowserRouter basename={basename}>
             <AppLayout>
               <Routes>
                 <Route
@@ -173,9 +175,10 @@ export const App: React.FC<AppProps> = ({ basename }) => {
                 <Route path="*" element={<FallbackRedirect />} />
               </Routes>
             </AppLayout>
-          </BrowserRouter>
-        </PersonaProvider>
-      </TenantModuleProvider>
+            </BrowserRouter>
+          </PersonaProvider>
+        </TenantModuleProvider>
+      </AuthProvider>
     </LocaleProvider>
   );
 };

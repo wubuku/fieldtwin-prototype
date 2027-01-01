@@ -36,15 +36,47 @@ export interface ApiContextHeaders {
 }
 
 const API_BASE = '/api/v1';
+const JWT_STORAGE_KEY = 'fieldtwin_jwt_access_token';
+
+let inMemoryJwtToken: string | null = null;
+
+export function getStoredJwtToken(): string | null {
+  if (inMemoryJwtToken) return inMemoryJwtToken;
+  try {
+    const saved = localStorage.getItem(JWT_STORAGE_KEY);
+    if (saved) {
+      inMemoryJwtToken = saved;
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function setStoredJwtToken(token: string | null): void {
+  inMemoryJwtToken = token;
+  try {
+    if (token) {
+      localStorage.setItem(JWT_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(JWT_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
   ctx: ApiContextHeaders = {},
 ): Promise<ApiResult<T>> {
+  const token = getStoredJwtToken();
   const headers: Record<string, string> = {
     Accept: 'application/json',
     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(ctx.tenantId ? { 'X-Tenant-Id': ctx.tenantId } : {}),
     ...(ctx.personaId ? { 'X-Persona-Id': ctx.personaId } : {}),
     ...(options.headers as Record<string, string> | undefined),
@@ -774,7 +806,70 @@ export const fieldtwinApi = {
       ctx,
     );
   },
+
+  // --- Wave 13: Real Username/Password Login & HS256 JWT Bearer Auth ---
+  login(payload: { username: string; password: string; tenantId?: string }) {
+    return requestJson<AuthLoginResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getAuthMe(ctx?: ApiContextHeaders) {
+    return requestJson<AuthMeResponse>('/auth/me', { method: 'GET' }, ctx);
+  },
+
+  logout() {
+    return requestJson<{ loggedOut: boolean; tokenRevoked: boolean }>('/auth/logout', {
+      method: 'POST',
+    });
+  },
+
+  listDemoAccounts() {
+    return requestJson<{ allowDemoHeaders: boolean; accounts: DemoAccountSummary[] }>(
+      '/auth/demo-accounts',
+      { method: 'GET' },
+    );
+  },
 };
+
+export interface AuthUserProfile {
+  userLoginId: string;
+  username: string;
+  tenantId: string;
+  personaId: string;
+  partyId: string;
+  status: string;
+  securityGroups: string[];
+  lastLoginAt?: string;
+}
+
+export interface AuthLoginResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  authMode: string;
+  user: AuthUserProfile;
+}
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+  authMode: string;
+  allowDemoHeaders: boolean;
+  tenantId: string;
+  personaId: string;
+  userLoginId?: string | null;
+  username?: string | null;
+  pricingRedacted: boolean;
+}
+
+export interface DemoAccountSummary {
+  userLoginId: string;
+  username: string;
+  tenantId: string;
+  personaId: string;
+  status: string;
+}
 
 export interface CanonicalSchemaAudit {
   totalPlanned: number;

@@ -5,6 +5,7 @@ import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -29,10 +30,16 @@ public class TenantController {
 
     private final TenantRepository tenantRepository;
     private final CanonicalDualWriteService dualWriteService;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
-    public TenantController(TenantRepository tenantRepository, CanonicalDualWriteService dualWriteService) {
+    public TenantController(
+            TenantRepository tenantRepository,
+            CanonicalDualWriteService dualWriteService,
+            CanonicalWorkflowWriteService workflowWriter
+    ) {
         this.tenantRepository = tenantRepository;
         this.dualWriteService = dualWriteService;
+        this.workflowWriter = workflowWriter;
     }
 
     @GetMapping
@@ -102,6 +109,7 @@ public class TenantController {
         String actor = RequestContext.current().personaId();
         dualWriteService.syncTenantEntitlements(saved, actor);
         dualWriteService.syncIdentityMaskingPolicy(saved);
+        workflowWriter.recordTenantOnboarded(saved, actor);
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved));
     }
 

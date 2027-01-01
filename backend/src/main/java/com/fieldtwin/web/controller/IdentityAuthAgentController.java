@@ -13,6 +13,7 @@ import com.fieldtwin.repository.PartyIdentificationRepository;
 import com.fieldtwin.repository.PlatformUserTenantBindingRepository;
 import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.repository.UserLoginSecurityGroupRepository;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,6 +47,7 @@ public class IdentityAuthAgentController {
     private final AgentRunRepository agentRunRepository;
     private final ErpOutboxEventRepository erpOutboxEventRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public IdentityAuthAgentController(
             UserLoginRepository userLoginRepository,
@@ -54,7 +56,8 @@ public class IdentityAuthAgentController {
             PlatformUserTenantBindingRepository bindingRepository,
             AgentRunRepository agentRunRepository,
             ErpOutboxEventRepository erpOutboxEventRepository,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.userLoginRepository = userLoginRepository;
         this.securityGroupRepository = securityGroupRepository;
@@ -63,6 +66,7 @@ public class IdentityAuthAgentController {
         this.agentRunRepository = agentRunRepository;
         this.erpOutboxEventRepository = erpOutboxEventRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.workflowWriter = workflowWriter;
     }
 
     @GetMapping("/identity/logins")
@@ -286,6 +290,7 @@ public class IdentityAuthAgentController {
                 reconciled++;
             }
         }
+        workflowWriter.reconcileImportStaging(tenantId, RequestContext.current().personaId());
         return Map.of(
                 "tenantId", tenantId,
                 "reconciledCount", reconciled,

@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T18:00:45.294Z",
+  "executedAt": "2027-01-01T18:05:55.091Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -68,11 +68,6 @@
       "status": 403
     },
     {
-      "method": "POST",
-      "url": "/api/v1/ops/elevations/TICKET-2026-0412/revoke",
-      "status": 409
-    },
-    {
       "method": "GET",
       "url": "/api/v1/oem-factory/probe/raw-exif",
       "status": 403
@@ -116,11 +111,11 @@
     "uniqueEndpoints": 105,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 600,
+      "200": 601,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 2,
+      "409": 1,
       "413": 1,
       "422": 1
     }

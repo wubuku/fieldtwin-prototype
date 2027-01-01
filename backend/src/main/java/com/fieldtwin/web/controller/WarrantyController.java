@@ -9,6 +9,7 @@ import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,17 +35,20 @@ public class WarrantyController {
     private final TenantRepository tenantRepository;
     private final RlsSecurityAuditLogRepository auditLogRepository;
     private final CanonicalDualWriteService dualWriteService;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public WarrantyController(
             WarrantyClaimRepository claimRepository,
             TenantRepository tenantRepository,
             RlsSecurityAuditLogRepository auditLogRepository,
-            CanonicalDualWriteService dualWriteService
+            CanonicalDualWriteService dualWriteService,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.claimRepository = claimRepository;
         this.tenantRepository = tenantRepository;
         this.auditLogRepository = auditLogRepository;
         this.dualWriteService = dualWriteService;
+        this.workflowWriter = workflowWriter;
     }
 
     @GetMapping
@@ -80,7 +84,9 @@ public class WarrantyController {
         claim.setApprovedAmountCad(approved);
         claim.setStatus("SETTLED");
         claim.setUpdatedAt(Instant.now());
-        return toClaimDto(claimRepository.save(claim), RequestContext.current().isNoPricingPersona());
+        WarrantyClaimEntity savedClaim = claimRepository.save(claim);
+        workflowWriter.recordClaimStatus(claim.getTenantId(), claimNo, "SETTLED", RequestContext.current().personaId(), "SETTLE", "Claim settled");
+        return toClaimDto(savedClaim, RequestContext.current().isNoPricingPersona());
     }
 
     public record OverrideRequest(String reason, BigDecimal approvedAmountCad) {}
@@ -104,6 +110,7 @@ public class WarrantyController {
                 "UL-" + RequestContext.current().personaId().toUpperCase(),
                 "UL-P10-DIRECTOR"
         );
+        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "OVERRIDDEN_APPROVED", RequestContext.current().personaId(), "MANUAL_OVERRIDE", saved.getOverrideReason());
         return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
@@ -119,7 +126,9 @@ public class WarrantyController {
         claim.setStatus("APPEAL_SUBMITTED");
         claim.setAppealNote(req.note() == null ? "Dealer submitted supplemental teardown evidence" : req.note().trim());
         claim.setUpdatedAt(Instant.now());
-        return toClaimDto(claimRepository.save(claim), RequestContext.current().isNoPricingPersona());
+        WarrantyClaimEntity savedAppeal = claimRepository.save(claim);
+        workflowWriter.recordClaimStatus(savedAppeal.getTenantId(), claimNo, "APPEAL_SUBMITTED", RequestContext.current().personaId(), "APPEAL", savedAppeal.getAppealNote());
+        return toClaimDto(savedAppeal, RequestContext.current().isNoPricingPersona());
     }
 
     @PostMapping("/submit-idempotent")
@@ -176,6 +185,7 @@ public class WarrantyController {
         claim.setClientSubmissionId(clientSubmissionId);
         claim.setUpdatedAt(now);
         WarrantyClaimEntity saved = claimRepository.save(claim);
+        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, saved.getStatus(), ctx.personaId(), "IDEMPOTENT_SUBMIT", "clientSubmissionId=" + clientSubmissionId);
 
         Map<String, Object> res = new LinkedHashMap<>(toClaimDto(saved, ctx.isNoPricingPersona()));
         res.put("clientSubmissionId", clientSubmissionId);
@@ -220,6 +230,7 @@ public class WarrantyController {
         claim.setOverrideReason("COMPLIANCE_AUDIT:" + auditCaseNo);
         claim.setUpdatedAt(Instant.now());
         WarrantyClaimEntity saved = claimRepository.save(claim);
+        workflowWriter.recordClaimStatus(saved.getTenantId(), saved.getClaimNo(), nextStatus, ctx.personaId(), auditCaseNo, "Compliance audit " + nextStatus);
 
         RlsSecurityAuditLogEntity audit = new RlsSecurityAuditLogEntity();
         audit.setAuditId("COMP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
@@ -305,6 +316,10 @@ public class WarrantyController {
                 "GPS_TELEMETRY",
                 new BigDecimal("1842.40")
         );
+        String persona = RequestContext.current().personaId();
+        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "UPSTREAM_SUBMITTED", persona, "PROXY_SUBMIT", "Upstream proxy claim " + saved.getUpstreamProxyClaimNo());
+        workflowWriter.recordClaimContent(saved.getTenantId(), claimNo, "DR-PHOTO-0891", "PHOTO_EVIDENCE", persona, null);
+        workflowWriter.recordClaimAssoc(saved.getTenantId(), claimNo, saved.getUpstreamProxyClaimNo(), "UPSTREAM_PROXY", persona);
         return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
     }
 

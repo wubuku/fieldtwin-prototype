@@ -334,10 +334,13 @@ public class WorkspaceStateController {
         boolean hasReplenishmentPo = parts.stream().anyMatch(p -> "PO-REPL-2026-0412".equals(p.getOrderNo()));
         PartsCoreBackorderEntity trf = parts.stream()
                 .filter(p -> "TRF-2026-0814".equals(p.getOrderNo())).findFirst().orElse(null);
+        boolean reconciledMemos = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+                .anyMatch(d -> "AR_RECONCILIATION".equalsIgnoreCase(d.getDocType()));
 
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("varianceCount", varianceCount);
         m.put("hasReplenishmentPo", hasReplenishmentPo);
+        m.put("reconciledMemos", reconciledMemos);
         m.put("aogDispatched", trf != null && "DISPATCHED_AOG".equalsIgnoreCase(trf.getAogStatus()));
         m.put("coreRefundQueued", trf != null && "CORE_REFUND_PENDING_RMA".equalsIgnoreCase(trf.getCoreRefundStatus()));
         m.put("disputeSubmitted", trf != null && "DISPUTED".equalsIgnoreCase(trf.getDisputeStatus()));

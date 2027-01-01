@@ -285,6 +285,45 @@ public class RuleEngineController {
         });
     }
 
+    @PostMapping("/settlements/{docNo}/reconcile")
+    @Transactional
+    public Map<String, Object> reconcileSettlement(@PathVariable String docNo) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
+                    "Settlement ledger contains commercial amounts and is blocked for persona: " + ctx.personaId());
+        }
+        SettlementDocumentEntity orig = settlementRepo.findById(docNo)
+                .filter(d -> ctx.tenantId().equals(d.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SETTLEMENT_NOT_FOUND", "Document not found: " + docNo));
+        String reconDocNo = "RECON-" + orig.getDocNo();
+        if (reconDocNo.length() > 64) reconDocNo = reconDocNo.substring(0, 64);
+        String finalReconDocNo = reconDocNo;
+        SettlementDocumentEntity existing = settlementRepo.findById(finalReconDocNo).orElse(null);
+        if (existing == null) {
+            SettlementDocumentEntity doc = new SettlementDocumentEntity();
+            doc.setDocNo(finalReconDocNo);
+            doc.setTenantId(orig.getTenantId());
+            doc.setDocType("AR_RECONCILIATION");
+            doc.setReferenceNo(orig.getDocNo());
+            doc.setDealerCode(orig.getDealerCode());
+            doc.setCurrency(orig.getCurrency());
+            doc.setAmountCad(BigDecimal.ZERO);
+            doc.setFxRateApplied(new BigDecimal("1.0000"));
+            doc.setStatus("POSTED");
+            doc.setMemoNote("AR reconciliation marker for " + orig.getDocNo() + " (original posted row immutable; zero-amount append)");
+            doc.setCreatedBy(ctx.personaId());
+            doc.setCreatedAt(Instant.now());
+            existing = saveSettlement(doc);
+        }
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("reconciled", true);
+        res.put("sourceDocNo", orig.getDocNo());
+        res.put("reconciliationDocNo", existing.getDocNo());
+        res.put("appendOnly", true);
+        return res;
+    }
+
     @PostMapping("/settlements/{docNo}/reverse")
     @Transactional
     public SettlementDocumentEntity reverseSettlement(@PathVariable String docNo) {

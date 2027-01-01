@@ -448,6 +448,35 @@ export const fieldtwinApi = {
     );
   },
 
+  reviewWarrantyClaim(claimNo: string, decision: string, reason?: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/warranty/claims/${encodeURIComponent(claimNo)}/review-decision`,
+      { method: 'POST', body: JSON.stringify({ decision, reason }) },
+      ctx,
+    );
+  },
+
+  reconcileSettlement(docNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/settlements/${encodeURIComponent(docNo)}/reconcile`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  createMobileFieldEvent(
+    eventType: string,
+    assetSerial: string,
+    payloadJson?: Record<string, unknown>,
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<Record<string, unknown>>(
+      '/mobile/field-events',
+      { method: 'POST', body: JSON.stringify({ eventType, assetSerial, actorRole: ctx?.personaId, payloadJson }) },
+      ctx,
+    );
+  },
+
   submitDebitMemoDispute(orderNo: string, note: string, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/parts/backorders/${encodeURIComponent(orderNo)}/dispute`,
@@ -1191,6 +1220,7 @@ export interface WorkspaceStateSnapshot {
     aogDispatched?: boolean;
     coreRefundQueued?: boolean;
     disputeSubmitted?: boolean;
+    reconciledMemos?: boolean;
   };
   mobile?: {
     pendingQueueCount?: number;

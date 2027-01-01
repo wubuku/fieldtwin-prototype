@@ -114,6 +114,37 @@ public class WarrantyController {
         return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
+    public record ReviewDecisionRequest(String decision, String reason) {}
+
+    @PostMapping("/{claimNo}/review-decision")
+    @Transactional
+    public Map<String, Object> reviewDecision(
+            @PathVariable String claimNo,
+            @RequestBody ReviewDecisionRequest req
+    ) {
+        RequestContext.requirePersona("p10", "p1", "ops");
+        WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
+        String decision = req.decision() == null ? "" : req.decision().trim().toUpperCase();
+        String nextStatus = switch (decision) {
+            case "APPROVED" -> "APPROVED";
+            case "REJECTED_NEEDS_EVIDENCE" -> "REJECTED_NEEDS_EVIDENCE";
+            case "UPHELD_REJECTED" -> "REJECTED";
+            case "OVERTURNED_APPROVED" -> "OVERRIDDEN_APPROVED";
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REVIEW_DECISION",
+                    "Unsupported review decision: " + decision);
+        };
+        claim.setStatus(nextStatus);
+        if (req.reason() != null && !req.reason().isBlank()) {
+            claim.setOverrideReason(req.reason().trim());
+        }
+        claim.setUpdatedAt(Instant.now());
+        WarrantyClaimEntity saved = claimRepository.save(claim);
+        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, nextStatus,
+                RequestContext.current().personaId(), decision,
+                req.reason() == null || req.reason().isBlank() ? decision : req.reason().trim());
+        return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
+    }
+
     public record AppealRequest(String note) {}
 
     @PostMapping("/{claimNo}/appeal")

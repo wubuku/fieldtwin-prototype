@@ -358,3 +358,20 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（651 calls / 110 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（246 calls / 0 console / 0 page error）。
 - 肉眼确认：`docs/acceptance-test/screenshots/16-desktop-p12-parts-variance-replenishment.png` 在 F5 重载后显示 `PO-REPL-2026-0412 · Min-Max`、`ST-4420-12V × 2` 与 `+$840.00 CAD` 真实补货估值（非静态假数据），排版正常、0 溢出、后端持久化备注完整回读。
 - 后续 Wave 36 backlog：P10 总监二线复核/驳回/申诉维持按钮、P11 实验室逐行判定与挂起重置、P12 对账核销、EU PDI 签收与 P6/P11 剩余本地状态继续接入真实写接口；Guardrails 四眼校验与真实 override 记录绑定。
+
+---
+
+## 十九、Wave 36 实施与验收记录（2027-01-02）
+
+### 19.1 本轮落地
+- **P10 二线复核/申诉真实写回**：`WarrantyController` 新增 `POST /api/v1/warranty/claims/{claimNo}/review-decision`（仅 `p10/p1/ops`，支持 `APPROVED / REJECTED_NEEDS_EVIDENCE / UPHELD_REJECTED / OVERTURNED_APPROVED`，更新 `warranty_claims.status/override_reason` 并追加 `cust_request_statuses` 审计行，无权限角色 403 `RBAC_PERSONA_DENIED`）；前端 P10 总监复核通过/驳回补证/申诉维持/仲裁改判均等待响应后更新，并在 E2E 中等待真实文本状态出现。
+- **P12 应收核销真实落账**：`RuleEngineController` 新增 `POST /api/v1/settlements/{docNo}/reconcile`（零金额只追加 `AR_RECONCILIATION` 标记凭证 `RECON-<docNo>`，原过账凭证保持不可变，无定价角色 403，重复调用幂等）；`GET /api/v1/workspace/state` 的 `parts.reconciledMemos` 由持久化凭证回读；前端 P12“标记财务核销”同时为 `CM-2026-4418` 与 `DM-2026-0087` 追加核销凭证并在 F5 后水合。
+- **P11 实验室判定响应守卫**：NO_FAULT_FOUND / VERIFIED_DEFECTIVE / 重置挂起均等待 `POST /rma/inspections/RMA-2026-0318/lab` 成功响应后更新状态，失败不改 UI。
+- **EU 桌面 PDI 签收真实写入**：`fieldtwinApi.createMobileFieldEvent` 对接 `POST /api/v1/mobile/field-events`；桌面 EU “签署 PDI 交付启保”写入 `EU_PDI_SIGNOFF` 字段事件（含 scenario/payload），仅在成功后显示 PDI_SIGNED；`workspace.state.mobile.euPdiSigned` 可由该事件回读水合。
+- 新增集成测试 `wave36ReviewDecisionArReconciliationAndEuPdiFieldEvent`（P10 复核驳回/非授权 403、P12 核销凭证与 workspace 水合、EU PDI 事件与 `euPdiSigned=true`）。Maven 测试 42 → **43**。
+
+### 19.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **43/43 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` / `vite build` / `npm test` / 移动端 `tsc -b && vite build` / `docs:lint` 全部通过。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（652 calls / 111 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（246 calls / 0 console / 0 page error）。
+- 关键截图肉眼确认无回归（首页 100/100、P2/P3/P4/P5/P7/P9/P10/P11/P12/EU/OPS、移动端 4 角色），所有业务写按钮均由真实后端接口驱动并可跨 F5 水合，严格 NO PRICING、0 溢出。
+- 剩余仅为明确标注的 what-if 场景模拟器开关（如 P12 “模拟跌破 $75K” 视图态切换、遥测异常场景切换等），其背后的真实业务写入均已由上述后端接口覆盖。

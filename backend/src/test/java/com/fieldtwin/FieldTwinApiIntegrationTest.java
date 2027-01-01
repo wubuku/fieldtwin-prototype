@@ -1311,4 +1311,51 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(jsonPath("$.dealerContext.dealerCode", is("DLR-001")))
                 .andExpect(jsonPath("$.dealerContext.dealerName", is("NorthWest Rentals Ltd.")));
     }
+
+    @Test
+    void wave36ReviewDecisionArReconciliationAndEuPdiFieldEvent() throws Exception {
+        mockMvc.perform(post("/api/v1/warranty/claims/WC-2026-0891/review-decision")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\": \"REJECTED_NEEDS_EVIDENCE\", \"reason\": \"EMERGENCY_DISPATCH_LOG missing\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("REJECTED_NEEDS_EVIDENCE")));
+        assertEquals("REJECTED_NEEDS_EVIDENCE", jdbcTemplate.queryForObject(
+                "SELECT status FROM warranty_claims WHERE tenant_id = 'blueforce' AND claim_no = 'WC-2026-0891'", String.class));
+        mockMvc.perform(post("/api/v1/warranty/claims/WC-2026-0891/review-decision")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p5")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\": \"APPROVED\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
+
+        mockMvc.perform(post("/api/v1/settlements/CM-2026-4418/reconcile")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reconciled", is(true)))
+                .andExpect(jsonPath("$.reconciliationDocNo", is("RECON-CM-2026-4418")));
+        assertEquals("AR_RECONCILIATION", jdbcTemplate.queryForObject(
+                "SELECT doc_type FROM settlement_documents WHERE doc_no = 'RECON-CM-2026-4418'", String.class));
+        mockMvc.perform(get("/api/v1/workspace/state")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parts.reconciledMemos", is(true)));
+
+        mockMvc.perform(post("/api/v1/mobile/field-events")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "eu")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\": \"EU_PDI_SIGNOFF\", \"assetSerial\": \"BF-G100-2024-88412\", \"payloadJson\": {\"scenario\": \"IN_WARRANTY\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventType", is("EU_PDI_SIGNOFF")));
+        mockMvc.perform(get("/api/v1/workspace/state")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "eu"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mobile.euPdiSigned", is(true)));
+    }
 }

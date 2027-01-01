@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T19:55:14.234Z",
+  "executedAt": "2027-01-01T19:59:00.870Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -31,11 +31,6 @@
       "method": "POST",
       "url": "/api/v1/agent/sandbox-probe",
       "status": 403
-    },
-    {
-      "method": "POST",
-      "url": "/api/v1/channel/agreements/AGR-CA-2026-DLR001/activate",
-      "status": 409
     },
     {
       "method": "POST",
@@ -120,17 +115,17 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 633,
+    "desktop": 634,
     "mobile": 18,
-    "total": 651,
-    "uniqueEndpoints": 110,
+    "total": 652,
+    "uniqueEndpoints": 111,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 624,
+      "200": 626,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 4,
+      "409": 3,
       "413": 1,
       "422": 1
     }
@@ -250,6 +245,7 @@
     "/api/v1/warranty/claims",
     "/api/v1/warranty/claims/WC-2026-0891/override",
     "/api/v1/warranty/claims/WC-2026-0891/proxy-submit",
+    "/api/v1/warranty/claims/WC-2026-0891/review-decision",
     "/api/v1/warranty/claims/batch-auto-approve",
     "/api/v1/warranty/claims/compliance-hold",
     "/api/v1/warranty/claims/submit-idempotent",

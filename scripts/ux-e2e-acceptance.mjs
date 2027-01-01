@@ -655,7 +655,7 @@ async function main() {
             throw new Error('P10 compliance clear status not CLEARED');
           }
           await dPage.locator('button', { hasText: /驳回要求补证/ }).click();
-          await dPage.waitForTimeout(100);
+          await dPage.waitForFunction(() => document.body.innerText.includes('EMERGENCY_DISPATCH_LOG'), null, { timeout: 3000 });
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('EMERGENCY_DISPATCH_LOG')) {
             throw new Error('P10 reject needs evidence missing EMERGENCY_DISPATCH_LOG');
           }
@@ -688,15 +688,9 @@ async function main() {
           await dPage.getByTestId('p11-shipment-route-btn').click();
           await dPage.getByTestId('p11-shipment-route-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p11-lab-nff-btn').click();
-          await dPage.waitForTimeout(100);
-          if (!(await dPage.evaluate(() => document.body.innerText)).includes('NO_FAULT_FOUND')) {
-            throw new Error('P11 lab NFF disposition missing');
-          }
+          await dPage.waitForFunction(() => document.body.innerText.includes('NO_FAULT_FOUND'), null, { timeout: 3000 });
           await dPage.getByTestId('p11-lab-defective-btn').click();
-          await dPage.waitForTimeout(100);
-          if (!(await dPage.evaluate(() => document.body.innerText)).includes('VERIFIED_DEFECTIVE')) {
-            throw new Error('P11 lab defective disposition missing');
-          }
+          await dPage.waitForFunction(() => document.body.innerText.includes('VERIFIED_DEFECTIVE'), null, { timeout: 3000 });
           const p11Body = await dPage.evaluate(() => document.body.innerText);
           if (p11Body.includes('$')) {
             throw new Error('P11 desktop contains forbidden $ symbol');

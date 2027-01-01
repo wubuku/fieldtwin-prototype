@@ -5804,11 +5804,32 @@ export const WarrantyDirectorView: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={selfApprovalBlocked} onClick={() => setDecision('APPROVED')}>
+            <Button
+              size="sm"
+              disabled={selfApprovalBlocked}
+              onClick={() => {
+                void fieldtwinApi
+                  .reviewWarrantyClaim('WC-2026-0891', 'APPROVED', 'P10_FOUR_EYES_CO_SIGN', { tenantId: tenant.id, personaId: 'p10' })
+                  .then((res) => {
+                    if (res.ok) setDecision('APPROVED');
+                  });
+              }}
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {isZh ? '总监复核通过' : 'Co-Sign Approve'}
             </Button>
-            <Button size="sm" variant="danger" disabled={selfApprovalBlocked} onClick={() => setDecision('REJECTED_NEEDS_EVIDENCE')}>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={selfApprovalBlocked}
+              onClick={() => {
+                void fieldtwinApi
+                  .reviewWarrantyClaim('WC-2026-0891', 'REJECTED_NEEDS_EVIDENCE', 'EMERGENCY_DISPATCH_LOG missing', { tenantId: tenant.id, personaId: 'p10' })
+                  .then((res) => {
+                    if (res.ok) setDecision('REJECTED_NEEDS_EVIDENCE');
+                  });
+              }}
+            >
               <AlertTriangle className="h-3.5 w-3.5" />
               {isZh ? '驳回要求补证' : 'Reject · Needs Evidence'}
             </Button>
@@ -5843,7 +5864,7 @@ export const WarrantyDirectorView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm font-semibold text-ink">APPEAL-2026-0042 · #WC-2026-0874</span>
+              <span className="font-mono text-sm font-semibold text-ink">APPEAL-2026-0042 · #WC-2026-0891</span>
               <Badge tone={appealVerdict === 'OVERTURNED_APPROVED' ? 'moss' : appealVerdict === 'UPHELD_REJECTED' ? 'crimson' : 'amber'}>
                 {appealVerdict === 'OVERTURNED_APPROVED'
                   ? isZh ? '仲裁改判特批' : 'Appeal Approved'
@@ -5863,19 +5884,32 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant="secondary"
               onClick={() => {
-                void fieldtwinApi.overrideWarrantyClaim(
-                  'WC-2026-0891',
-                  'P10_APPEAL_OVERTURNED_APPROVED',
-                  340,
-                  { tenantId: tenant.id, personaId: 'p10' },
-                );
-                setAppealVerdict('OVERTURNED_APPROVED');
+                void fieldtwinApi
+                  .overrideWarrantyClaim(
+                    'WC-2026-0891',
+                    'P10_APPEAL_OVERTURNED_APPROVED',
+                    340,
+                    { tenantId: tenant.id, personaId: 'p10' },
+                  )
+                  .then((res) => {
+                    if (res.ok) setAppealVerdict('OVERTURNED_APPROVED');
+                  });
               }}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {isZh ? '仲裁改判特批' : 'Overturn & Approve'}
             </Button>
-            <Button size="sm" variant="danger" onClick={() => setAppealVerdict('UPHELD_REJECTED')}>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                void fieldtwinApi
+                  .reviewWarrantyClaim('WC-2026-0891', 'UPHELD_REJECTED', 'APPEAL_WINDOW_30D_UPHELD', { tenantId: tenant.id, personaId: 'p10' })
+                  .then((res) => {
+                    if (res.ok) setAppealVerdict('UPHELD_REJECTED');
+                  });
+              }}
+            >
               <AlertTriangle className="h-3.5 w-3.5" />
               {isZh ? '维持原驳回' : 'Uphold Rejection'}
             </Button>
@@ -6329,8 +6363,11 @@ export const RmaInspectorView: React.FC = () => {
                 variant="amber"
                 data-testid="p11-lab-nff-btn"
                 onClick={() => {
-                  void fieldtwinApi.updateRmaLab('RMA-2026-0318', 'NO_FAULT_FOUND', { tenantId: tenant.id, personaId: 'p11' });
-                  setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'NO_FAULT_FOUND' }));
+                  void fieldtwinApi
+                    .updateRmaLab('RMA-2026-0318', 'NO_FAULT_FOUND', { tenantId: tenant.id, personaId: 'p11' })
+                    .then((res) => {
+                      if (res.ok) setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'NO_FAULT_FOUND' }));
+                    });
                 }}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
@@ -6343,8 +6380,11 @@ export const RmaInspectorView: React.FC = () => {
                 variant="secondary"
                 data-testid="p11-lab-defective-btn"
                 onClick={() => {
-                  void fieldtwinApi.updateRmaLab('RMA-2026-0318', 'VERIFIED_DEFECTIVE', { tenantId: tenant.id, personaId: 'p11' });
-                  setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'VERIFIED_DEFECTIVE' }));
+                  void fieldtwinApi
+                    .updateRmaLab('RMA-2026-0318', 'VERIFIED_DEFECTIVE', { tenantId: tenant.id, personaId: 'p11' })
+                    .then((res) => {
+                      if (res.ok) setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'VERIFIED_DEFECTIVE' }));
+                    });
                 }}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -6355,7 +6395,13 @@ export const RmaInspectorView: React.FC = () => {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'INSPECTION_ON_HOLD' }))}
+                onClick={() => {
+                  void fieldtwinApi
+                    .updateRmaLab('RMA-2026-0318', 'INSPECTION_ON_HOLD', { tenantId: tenant.id, personaId: 'p11' })
+                    .then((res) => {
+                      if (res.ok) setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'INSPECTION_ON_HOLD' }));
+                    });
+                }}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {isZh ? '重置挂起' : 'Reset Hold'}
@@ -6521,6 +6567,7 @@ export const DealerFinancePartsView: React.FC = () => {
       if (p.aogDispatched) setAogDispatched(true);
       if (p.coreRefundQueued) setCoreRefundPending(true);
       if (p.disputeSubmitted) setDisputeSubmitted(true);
+      if (p.reconciledMemos) setReconciledMemos(true);
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -7034,7 +7081,19 @@ export const DealerFinancePartsView: React.FC = () => {
             <p className="font-mono text-[11px] uppercase tracking-wider text-slate-muted">
               {isZh ? '待核销应收贷项单 / 借项单' : 'Pending AR Credit / Debit Memos'}
             </p>
-            <Button size="sm" variant="secondary" disabled={disputeSubmitted} onClick={() => setReconciledMemos((v) => !v)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={disputeSubmitted || reconciledMemos}
+              onClick={() => {
+                void Promise.all([
+                  fieldtwinApi.reconcileSettlement('CM-2026-4418', { tenantId: tenant.id, personaId: 'p12' }),
+                  fieldtwinApi.reconcileSettlement('DM-2026-0087', { tenantId: tenant.id, personaId: 'p12' }),
+                ]).then((results) => {
+                  if (results.every((r) => r.ok)) setReconciledMemos(true);
+                });
+              }}
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {disputeSubmitted
                 ? isZh ? '争议仲裁中' : 'In Dispute'
@@ -7356,7 +7415,22 @@ export const EndUserQrView: React.FC = () => {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={pdiSigned ? 'secondary' : 'primary'} onClick={() => setPdiSigned((v) => !v)}>
+          <Button
+            size="sm"
+            variant={pdiSigned ? 'secondary' : 'primary'}
+            onClick={() => {
+              void fieldtwinApi
+                .createMobileFieldEvent(
+                  'EU_PDI_SIGNOFF',
+                  'BF-G100-2024-88412',
+                  { scenario, source: 'DESKTOP_EU_QR', signedAt: new Date().toISOString() },
+                  { tenantId: tenant.id, personaId: 'eu' },
+                )
+                .then((res) => {
+                  if (res.ok) setPdiSigned(true);
+                });
+            }}
+          >
             <CheckCircle2 className="h-3.5 w-3.5" />
             {pdiSigned ? (isZh ? 'PDI 已签收 (PDI_SIGNED)' : 'PDI Signed') : (isZh ? '签署 PDI 交付启保' : 'Sign PDI Handover')}
           </Button>

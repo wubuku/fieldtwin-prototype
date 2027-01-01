@@ -453,4 +453,61 @@ export const fieldtwinApi = {
   syncAllMobileQueue(ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>('/mobile/queue/sync-all', { method: 'POST' }, ctx);
   },
+
+  // --- Wave 3: Authoritative Rule Engine & Append-Only Settlement Ledger ---
+  listAgreementVersions(agreementNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>(
+      `/rule-engine/agreements/${encodeURIComponent(agreementNo)}/versions`,
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  listClaimLineItems(claimNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/rule-engine/claims/${encodeURIComponent(claimNo)}/lines`,
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  adjudicateWarrantyRule(payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/rule-engine/warranty/adjudicate',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  evaluateRebateRule(payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/rule-engine/rebates/evaluate',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  listRuleEvaluationLogs(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/rule-engine/logs', { method: 'GET' }, ctx);
+  },
+
+  listSettlements(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/settlements', { method: 'GET' }, ctx);
+  },
+
+  appendSettlement(payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/settlements',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  reverseSettlement(docNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/settlements/${encodeURIComponent(docNo)}/reverse`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
 };

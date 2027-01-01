@@ -14,9 +14,11 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,9 +43,9 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(jsonPath("$.tenantCount", is(4)));
 
         Integer appliedMigrations = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3')",
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4')",
                 Integer.class);
-        assertEquals(3, appliedMigrations);
+        assertEquals(4, appliedMigrations);
 
         Integer sanitizedViewCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM v_oem_telemetry_sanitized WHERE dealer_code = 'MASKED_BY_DISTRIBUTOR'",
@@ -417,5 +419,156 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pricingRedacted", is(true)))
                 .andExpect(jsonPath("$.pendingCount", is(0)));
+    }
+
+    @Test
+    void wave3WarrantyRuleEngineAdjudicationClockSrtExceptionAndAuditLog() throws Exception {
+        // 1. P10 four-eyes emergency exception + SRT cap + GPS telemetry bypassing OCR gate
+        mockMvc.perform(post("/api/v1/rule-engine/warranty/adjudicate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "claimNumber": "WC-2026-W3-01",
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "monthsElapsed": 14,
+                                  "hoursLogged": 1120,
+                                  "stockWaitMonths": 5,
+                                  "meterSource": "GPS_TELEMETRY",
+                                  "hasMaintenanceLog": true,
+                                  "attachedEvidenceTypes": ["MAINTENANCE_LOG", "WORK_ORDER_PDF", "HOUR_METER_PHOTO"],
+                                  "lines": [
+                                    {"lineCode": "P-01", "lineType": "PART", "claimedQty": 1, "claimedUnitRate": 420.0},
+                                    {"lineCode": "L-01", "lineType": "LABOR", "claimedQty": 3.0, "claimedUnitRate": 140.0, "srtStandardHours": 2.0}
+                                  ],
+                                  "exceptionRequest": {
+                                    "reasonCode": "EX_EMERGENCY_NO_PREAUTH",
+                                    "requestedOverageHours": 2.0,
+                                    "requestedDeltaAmount": 300.0
+                                  }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict", is("PENDING_SECOND_APPROVAL")))
+                .andExpect(jsonPath("$.approvalTierRequired", is("FOUR_EYES_P10")))
+                .andExpect(jsonPath("$.dualClockPassed", is(true)))
+                .andExpect(jsonPath("$.baseApprovedAmount", is(670.0)))
+                .andExpect(jsonPath("$.overrideDeltaAmount", is(300.0)))
+                .andExpect(jsonPath("$.totalApprovedAmount", is(970.0)));
+
+        // 2. WHOLE_UNIT claim rejected & p6 receives NO PRICING
+        mockMvc.perform(post("/api/v1/rule-engine/warranty/adjudicate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "claimNumber": "WC-2026-W3-02",
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "monthsElapsed": 8,
+                                  "hoursLogged": 300,
+                                  "lines": [
+                                    {"lineCode": "U-01", "lineType": "PART", "catalogMatchStatus": "WHOLE_UNIT", "claimedQty": 1, "claimedUnitRate": 32000.0}
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict", is("AUTO_REJECTED")))
+                .andExpect(jsonPath("$.pricingRedacted", is(true)))
+                .andExpect(jsonPath("$.totalApprovedAmount").doesNotExist());
+
+        // 3. Append-only rule_evaluation_logs persisted both evaluations
+        mockMvc.perform(get("/api/v1/rule-engine/logs")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void wave3RebateRuleEngineDualTrackUnitsShortfallAndSpringBreakup() throws Exception {
+        // Wholegoods $1.55M with only 18 units (<20 min_units for T3) stays in T2_REGIONAL with nextTierUnitsDelta=2
+        // Spring Breakup [25,15,25,35] through Q2: expected=40% of 1.8M = $720k; actual=$740k -> ON_TRACK
+        mockMvc.perform(post("/api/v1/rule-engine/rebates/evaluate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "programs": [
+                                    {"programCode": "WHOLEGOODS_FY26", "qualifyingAmount": 1550000, "qualifyingUnits": 18},
+                                    {"programCode": "PARTS_FY26", "qualifyingAmount": 180000}
+                                  ],
+                                  "seasonalQuota": {
+                                    "throughQuarter": 2,
+                                    "quarterlyActuals": [460000, 280000]
+                                  }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.programs[0].activeTierCode", is("T2_REGIONAL")))
+                .andExpect(jsonPath("$.programs[0].nextTierUnitsDelta", is(2)))
+                .andExpect(jsonPath("$.programs[1].activeTierCode", is("P2_STOCK")))
+                .andExpect(jsonPath("$.seasonalQuota.verdict", is("ON_TRACK")));
+
+        // Linear [25,25,25,25] through Q2: expected=$900k; actual=$680k (75.56% < 80%) -> AT_RISK
+        mockMvc.perform(post("/api/v1/rule-engine/rebates/evaluate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "programs": [],
+                                  "seasonalQuota": {
+                                    "throughQuarter": 2,
+                                    "quarterlyActuals": [400000, 280000],
+                                    "weightOverridePct": [25, 25, 25, 25]
+                                  }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.seasonalQuota.verdict", is("AT_RISK")));
+    }
+
+    @Test
+    void wave3AppendOnlySettlementLedgerGuard409AndReversal() throws Exception {
+        // p6 blocked from commercial settlement ledger -> 403 NO_PRICING_LEDGER_DENIED
+        mockMvc.perform(get("/api/v1/settlements")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("NO_PRICING_LEDGER_DENIED")));
+
+        // p1 sees seeded append-only documents
+        mockMvc.perform(get("/api/v1/settlements")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.appendOnly", is(true)))
+                .andExpect(jsonPath("$.documents", hasSize(3)));
+
+        // PUT and DELETE on posted settlement document return 409 LEDGER_APPEND_ONLY_VIOLATION
+        mockMvc.perform(put("/api/v1/settlements/CM-2026-4418")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("LEDGER_APPEND_ONLY_VIOLATION")));
+
+        mockMvc.perform(delete("/api/v1/settlements/CM-2026-4418")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("LEDGER_APPEND_ONLY_VIOLATION")));
+
+        // Append-only reversal creates negated counter-entry REV-CM-2026-4418
+        mockMvc.perform(post("/api/v1/settlements/CM-2026-4418/reverse")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.docNo", is("REV-CM-2026-4418")))
+                .andExpect(jsonPath("$.amountCad", is(-630.0)));
     }
 }

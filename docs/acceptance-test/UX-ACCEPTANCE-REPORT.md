@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–22 · 全量业务操作持久化 + 124 REST 端点实盘接线 + 100/100 规范 DDL & FORCE RLS + 50/50 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–23 · 全量业务操作持久化 + 服务端 RBAC / 租户隔离加固 + 124 REST 端点实盘接线 + 50/50 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-02
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -31,7 +31,8 @@
 | **Wave 19** | **后端 119/119 端点客户端 100% 闭环（`POST /api/v1/rebates/ledger` 实盘接线）**：新增 `fieldtwinApi.appendRebateLedgerEntry`（`105/105`），修复 `RebatesQuotaPage` 对 `GET /api/v1/rebates/summary` 实盘水合映射并新增 PG16 补单过账按钮与持久化台账行；Suite B 新增 `UX-19`（含 F5 持久化验收）、Suite A `D04` 增加 201 断言 | 同上（**16/16**） | **100 规范表 + 1 视图** + `revoked_jwt_tokens` | **34/34 单测** + **50/50 UX PASS** | `f10630e` |
 | **Wave 20** | **真浏览器 E2E 路由覆盖 119/119 = 100% 归零收官（`unhit_count: 0`）**：`fieldtwinApi.ts` 新增 9 个类型化 GET 方法（总计 `114/114` 100% 接线），并将最后 10 个 GET 端点挂载水合至核赔工作台与 P4/P5/P6/P8/P11/P12/EU/OPS 翠绿 `PG16 LIVE` 徽章；Suite B 真实点击触发剩余 3 个 POST 写接口 | 同上（**16/16**） | **100 规范表 + 1 视图** + `revoked_jwt_tokens` | **34/34 单测** + **50/50 UX PASS**（**119/119 路由 0 遗漏**） | `e7c4afb` |
 | **Wave 21** | **全量业务按钮零本地假态收官（最后 15 个本地态写按钮全部接入真 PG16 后端）**：将桌面端 P3（`fix-staging-rows-btn`）、P5（`p5-submit-claim-draft-btn` / `p5-transfer-rental-btn` / `p5-log-rma-shipment-btn`）、P8（`p8-export-zip-btn` / `p8-approve-btn` / `p8-partial-btn` / `p8-dispute-btn` / `p8-counter-lab-retest-btn`）、P10（`p10-recall-escalate-btn` / `p10-goodwill-split-btn`）、P11（`p11-overdue-receipt-btn` / `p11-shipment-route-btn`）、AGT（`verify-clause-btn` / `override-clause-btn`）及移动端 EU（`mobile-eu-queue-btn` / `mobile-eu-sync-btn`）全部接线至真实 Spring Boot + PG16 端点并在 Suite B 增加逐项真浏览器点击与 HTTP 200/201 断言 | 同上（**16/16**） | **100 规范表 + 1 视图** + `revoked_jwt_tokens` | **34/34 单测** + **50/50 UX PASS**（Suite B **229 次** / Suite A **612 次 · 101 唯一 URL**） | `b2922b4` |
-| **Wave 22** | **真业务持久化与跨租户隔离补强（独立只读审计 → 修复 → 真浏览器复验）**：新增 `POST /api/v1/finance/credit-hold`（append-only `AR_CREDIT_HOLD`/`AR_CREDIT_HOLD_RELEASE` 结算凭证 + workspace 水合）；`POST /identity/logins/{id}/status`（5 态账号 ACTIVE/INVITED/SUSPENDED/REVOKED 持久化，MERGED 终态）、`POST /identity/party-identifications/{id}/verify|expire`（WCB/COR 证照时效持久化）、`GET /identity/connectors/ping`（真实 SELECT 1 延迟探活）；`PATCH /guardrails/claims/{claimNo}/note` 将备注持久化写入 `communication_events`；P3/P9 前端改为真实水合（Settlements、Identity Logins、Party Identifications、Subcontractor 冻结状态/连接器延迟）；移动端码头扫描重置`DOCK_SCAN_PENDING` 落库；库存调拨补记目标库位入账；转售终止落库 `fixed_asset_registrations`/`fixed_asset_idents`；媒体上传按真实字节校验 50/20 MiB；移动 `sync-all` 跳过未裁决 409/412 冲突项；修复 `listSettlements`/`inventory/items` 的 blueforce 跨租户回退与 RMA/外协/备件/EU/遥测/移动队列 IDOR；全局异常映射 400/409 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** + `revoked_jwt_tokens`（新增 `communication_events` / `fixed_asset_registrations` / `fixed_asset_idents` 真实业务读写路径） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
+| **Wave 22** | **真业务持久化与跨租户隔离补强（独立只读审计 → 修复 → 真浏览器复验）**：新增 `POST /api/v1/finance/credit-hold`（append-only `AR_CREDIT_HOLD`/`AR_CREDIT_HOLD_RELEASE` 结算凭证 + workspace 水合）；`POST /identity/logins/{id}/status`（5 态账号 ACTIVE/INVITED/SUSPENDED/REVOKED 持久化，MERGED 终态）、`POST /identity/party-identifications/{id}/verify|expire`（WCB/COR 证照时效持久化）、`GET /identity/connectors/ping`（真实 SELECT 1 延迟探活）；`PATCH /guardrails/claims/{claimNo}/note` 将备注持久化写入 `communication_events`；P3/P9 前端改为真实水合（Settlements、Identity Logins、Party Identifications、Subcontractor 冻结状态/连接器延迟）；移动端码头扫描重置`DOCK_SCAN_PENDING` 落库；库存调拨补记目标库位入账；转售终止落库 `fixed_asset_registrations`/`fixed_asset_idents`；媒体上传按真实字节校验 50/20 MiB；移动 `sync-all` 跳过未裁决 409/412 冲突项；修复 `listSettlements`/`inventory/items` 的 blueforce 跨租户回退与 RMA/外协/备件/EU/遥测/移动队列 IDOR；全局异常映射 400/409 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** + `revoked_jwt_tokens`（新增 `communication_events` / `fixed_asset_registrations` / `fixed_asset_idents` 真实业务读写路径） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `662db04` |
+| **Wave 23** | **服务端 RBAC / JWT / 租户隔离加固**：JWT 默认随机密钥（不再硬编码）并校验 `alg/iss/aud`；CORS 仅允许本地 127.0.0.1/localhost 来源与显式头；租户开通/状态变更限定 `ops`，身份治理/P9 登录状态/证照/合并限定 `p9`（EU 自助合并允许 `eu`），控制面绑定与 OPS 提权限定 `ops`，合规冻结限定 `p10`；OPS 会话 TTL 过期校验；P7/P12 纳入服务端经销商双盲脱敏；移除 Warranty/Rebates/RuleEngine/Trade/OEM Portal/Products/Lots/BOM 的 `blueforce` 跨租户回退并为新租户初始化独立贸易/门户状态与各租户协议规则版本 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -116,4 +117,22 @@
 - `mvn -f backend/pom.xml test`：**38/38 PASS**；`npx tsc --noEmit`（Desktop/Mobile）：**0 error**；`vite build`（Desktop/Mobile）：**0 error**。
 - 真 PG16（`POSTGRESQL_16`，100/100 表 + 100/100 FORCE RLS）双套件：`ux-e2e-acceptance.mjs` **31/31 PASS**（625 calls / 105 unique / 0 5xx / 0 console/page error）；`ux-live-backend-acceptance.mjs` **19/19 PASS**（238 calls / 0 console/page error）。
 - 肉眼确认截图：`07-desktop-p9-rls-probe-rbac-5state.png`（`已探活 · 1ms` + MERGED + WCB VERIFIED）、`12-desktop-p3-finance-netting-fx-live.png`（实库结算凭证行 + 红冲行）、`218-p9-decoupled-rbac-5state-and-party-ids.png`（熔断持久化横幅 + EXPIRED 状态）、`221-mobile-eu-guest-qr-login-merged.png`（MERGED 终态 + 禁回退按钮）；均无裁切、无溢出、无真实品牌词、严格 NO PRICING。
-- 本轮未解决的后续 backlog（继续下一波）：服务端 RBAC 与 demo-header/JWT 密钥加固、剩余跨租户 IDOR、61 张仅种子规范表的真实读写路径接入、规则引擎结果回写业务表等。
+- Wave 23 已继续收口服务端 RBAC/JWT/CORS 与跨租户回退（见第六节）；仍留待后续波次：本地原型默认 demo-header 兼容模式（严格 JWT 由配置开启）、PG16 业务流量使用超级用户连接而 RLS 探针使用 `fieldtwin_app`、61 张规范表仍需逐一接入真实业务读写路径、规则引擎结果回写业务表、EXIF 像素级脱敏等。
+
+---
+
+## 六、Wave 23 实施与验收记录（2027-01-02）
+
+### 6.1 本轮落地修复
+- `JwtTokenService.java`：移除硬编码默认密钥（未配置时启动生成 32 字节随机密钥），签发/验签增加 `iss=fieldtwin`、`aud=fieldtwin-api` 并校验 JWT `alg=HS256`。
+- `WebConfig.java`：CORS 收紧为 `http://127.0.0.1:*` / `http://localhost:*` 与显式允许头（Content-Type/Authorization/If-Match/Idempotency-Key/X-Tenant-Id/X-Persona-Id），仅暴露 ETag。
+- `RequestContext.java`：新增 `requirePersona(...)` / `requirePlatformOps()`；`DEALER_SCOPED_PERSONAS` 扩展至 P7/P12 实现后端双盲脱敏。
+- 服务端 RBAC：`TenantController`（创建租户/状态变更仅 ops；屏蔽策略仅 p9/ops）、`OpsGovernanceController`（全部 ops + 会话 TTL 过期置 EXPIRED/403）、`IdentityAuthAgentController`（身份列表/合并/状态/证照仅 p9，合并且允许 eu 自助；bindings 仅 ops）、`WarrantyController`（合规冻结仅 p10）。
+- 跨租户隔离/回退清除：`WarrantyController`、`RuleEngineController`、`WarrantyRuleEngineService`、`RebateRuleEngineService`、`RebatesController`、`TradeController`、`OemFactoryPortalController`、`CatalogInventoryMediaController` 移除 `blueforce` 回退并增加租户过滤；贸易/原厂门户为缺失租户创建独立默认状态；`Wave3RuleEngineSeeder` 为 4 个种子租户分别种子独立 ACTIVE 协议规则版本；`TenantModuleContext.tsx` 屏蔽策略更新携带 p9 上下文。
+- 回归测试修正：`FieldTwinApiIntegrationTest.java` 租户控制面测试使用 ops 上下文；`scripts/ux-e2e-acceptance.mjs` 输出 non2xx API 调用以便审计。
+
+### 6.2 验收结果与肉眼确认
+- 后端：`mvn -f backend/pom.xml test` **38/38 PASS**；后端编译/打包 0 error；前端/移动端 `tsc --noEmit` 与 `vite build` 0 error；`npm test` **34/34 PASS**；`npm run docs:lint` 0 告警。
+- 真 PG16 双套件（重置数据库后分别运行）：`ux-e2e-acceptance.mjs` **31/31 PASS**（625 calls / 105 unique / 0 5xx / **0 console errors / 0 page errors**），`ux-live-backend-acceptance.mjs` **19/19 PASS**（238 calls / 0 console/page error），`gotoCount === 2`，`canonicalSchemaAudit 100/100/100/100/100`。
+- 肉眼确认：最新 `184-v6-p9-identity-masking-policy-matrix.png`（P9 屏蔽矩阵全 ON、无裁切无溢出）与 `07-desktop-p9-rls-probe-rbac-5state.png`（`已探活 · 1ms` + MERGED + WCB VERIFIED）确认正常；验收期间无 409/403 非预期错误（保留的 403/409 均为负向守卫预期）。
+- 后续 backlog：PG16 业务流量改走非超级用户角色并全程 `SET LOCAL app.tenant_id`；61 张规范表继续接入运行时业务读写；规则引擎裁决结果回写业务表；真实图片 EXIF/像素脱敏；演示账号默认密码仅在本地演示配置暴露。

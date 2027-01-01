@@ -102,7 +102,6 @@ public class CatalogInventoryMediaController {
     public Map<String, Object> listProducts() {
         RequestContext.ContextData ctx = RequestContext.current();
         List<ProductEntity> rows = productRepo.findByTenantIdOrderByProductCodeAsc(ctx.tenantId());
-        if (rows.isEmpty()) rows = productRepo.findByTenantIdOrderByProductCodeAsc("blueforce");
         boolean strip = ctx.isNoPricingPersona();
         boolean maskUpstream = ctx.isDealerPersona() || "p6".equals(ctx.personaId()) || "eu".equals(ctx.personaId());
 
@@ -132,6 +131,7 @@ public class CatalogInventoryMediaController {
     ) {
         RequestContext.ContextData ctx = RequestContext.current();
         ProductEntity product = productRepo.findById(productCode)
+                .filter(p -> ctx.tenantId().equals(p.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PRODUCT_NOT_FOUND", "Product not found: " + productCode));
         List<ProductAssocEntity> assocs = assocRepo.findByTenantIdAndParentProductCodeOrderByCalloutCodeAsc(product.getTenantId(), productCode);
         List<StandardRepairTimeEntity> srts = srtRepo.findByTenantIdAndProductCodeOrderBySrtCodeAsc(product.getTenantId(), productCode);
@@ -204,14 +204,15 @@ public class CatalogInventoryMediaController {
     @GetMapping("/lots")
     public List<ProductLotEntity> listLots() {
         String tenantId = RequestContext.current().tenantId();
-        List<ProductLotEntity> rows = lotRepo.findByTenantIdOrderByLotCodeAsc(tenantId);
-        return rows.isEmpty() ? lotRepo.findByTenantIdOrderByLotCodeAsc("blueforce") : rows;
+        return lotRepo.findByTenantIdOrderByLotCodeAsc(tenantId);
     }
 
     @PostMapping("/lots/{lotCode}/acknowledge")
     @Transactional
     public ProductLotEntity acknowledgeFsbCampaign(@PathVariable String lotCode) {
+        String tenantId = RequestContext.current().tenantId();
         ProductLotEntity lot = lotRepo.findById(lotCode)
+                .filter(l -> tenantId.equals(l.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
         lot.setAckStatus("ACKNOWLEDGED_SCHEDULED");
         lot.setAcknowledgedBy(RequestContext.current().personaId());
@@ -223,7 +224,6 @@ public class CatalogInventoryMediaController {
     public Map<String, Object> listBomInboxCandidates() {
         RequestContext.ContextData ctx = RequestContext.current();
         List<BomInboxCandidateEntity> rows = bomInboxRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
-        if (rows.isEmpty()) rows = bomInboxRepo.findByTenantIdOrderByCreatedAtDesc("blueforce");
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("pricingRedacted", true);
         res.put("candidates", rows);
@@ -245,7 +245,12 @@ public class CatalogInventoryMediaController {
                     "Unsupported BOM inbox decision: " + decision);
         }
         Instant now = Instant.now();
-        BomInboxCandidateEntity candidate = bomInboxRepo.findById(candidateId).orElseGet(() -> {
+        BomInboxCandidateEntity existingCandidate = bomInboxRepo.findById(candidateId).orElse(null);
+        if (existingCandidate != null && !ctx.tenantId().equals(existingCandidate.getTenantId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "BOM_CANDIDATE_TENANT_CONFLICT",
+                    "BOM inbox candidate belongs to another tenant: " + candidateId);
+        }
+        BomInboxCandidateEntity candidate = java.util.Optional.ofNullable(existingCandidate).orElseGet(() -> {
             BomInboxCandidateEntity created = new BomInboxCandidateEntity();
             created.setCandidateId(candidateId);
             created.setTenantId(ctx.tenantId());
@@ -267,7 +272,9 @@ public class CatalogInventoryMediaController {
         candidate.setUpdatedAt(now);
         bomInboxRepo.save(candidate);
 
-        ProductEntity product = productRepo.findById(candidate.getProductCode()).orElse(null);
+        ProductEntity product = productRepo.findById(candidate.getProductCode())
+                .filter(p -> ctx.tenantId().equals(p.getTenantId()))
+                .orElse(null);
         String maturityLevel = product != null ? product.getMaturityLevel() : null;
         if ("APPROVED".equals(decision) && product != null) {
             product.setMaturityLevel("L2");

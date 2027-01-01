@@ -50,7 +50,6 @@ public class RebateRuleEngineService {
         String agreementNo = String.valueOf(input.getOrDefault("agreementNo", "AGR-CA-2026-DLR001"));
         AgreementVersionEntity version = versionRepo
                 .findFirstByTenantIdAndAgreementNoAndStatusOrderByVersionNoDesc(ctx.tenantId(), agreementNo, "ACTIVE")
-                .or(() -> versionRepo.findFirstByTenantIdAndAgreementNoAndStatusOrderByVersionNoDesc("blueforce", agreementNo, "ACTIVE"))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "AGREEMENT_RULE_NOT_FOUND", "Active agreement rule not found: " + agreementNo));
 
         JsonNode rule = parseJson(version.getRuleJson());

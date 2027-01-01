@@ -67,6 +67,7 @@ public class IdentityAuthAgentController {
 
     @GetMapping("/identity/logins")
     public Map<String, Object> listIdentityLogins() {
+        RequestContext.requirePersona("p9");
         String tenantId = RequestContext.current().tenantId();
         return Map.of(
                 "tenantId", tenantId,
@@ -81,6 +82,7 @@ public class IdentityAuthAgentController {
             @PathVariable String userLoginId,
             @RequestBody Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p9", "eu");
         String tenantId = RequestContext.current().tenantId();
         String targetLoginId = String.valueOf(body.getOrDefault("supersededByUserLoginId", "UL-EU-CORP-01"));
         UserLoginEntity source = userLoginRepository.findByTenantIdAndUserLoginId(tenantId, userLoginId)
@@ -106,6 +108,7 @@ public class IdentityAuthAgentController {
             @PathVariable String userLoginId,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p9");
         String tenantId = RequestContext.current().tenantId();
         String nextStatus = body != null && body.get("status") != null
                 ? String.valueOf(body.get("status")).trim().toUpperCase()
@@ -136,6 +139,7 @@ public class IdentityAuthAgentController {
     }
 
     private PartyIdentificationEntity updatePartyIdentificationStatus(String identId, String status, String effectiveThru) {
+        RequestContext.requirePersona("p9");
         String tenantId = RequestContext.current().tenantId();
         PartyIdentificationEntity entity = partyIdentificationRepository.findById(identId)
                 .filter(e -> tenantId.equals(e.getTenantId()))
@@ -161,6 +165,7 @@ public class IdentityAuthAgentController {
 
     @GetMapping("/identity/party-identifications")
     public List<PartyIdentificationEntity> listPartyIdentifications() {
+        RequestContext.requirePersona("p9");
         return partyIdentificationRepository.findByTenantIdOrderByIdentIdAsc(RequestContext.current().tenantId());
     }
 
@@ -168,6 +173,7 @@ public class IdentityAuthAgentController {
     public Map<String, Object> listControlPlaneBindings(
             @RequestParam(value = "platformRole", required = false) String platformRole
     ) {
+        RequestContext.requirePlatformOps();
         List<PlatformUserTenantBindingEntity> bindings = (platformRole != null && !platformRole.isBlank())
                 ? bindingRepository.findByPlatformRoleCodeOrderByBindingIdAsc(platformRole.toUpperCase())
                 : bindingRepository.findAllByOrderByBindingIdAsc();
@@ -188,6 +194,7 @@ public class IdentityAuthAgentController {
     public ResponseEntity<PlatformUserTenantBindingEntity> createControlPlaneBinding(
             @RequestBody Map<String, Object> body
     ) {
+        RequestContext.requirePlatformOps();
         String roleCode = String.valueOf(body.getOrDefault("platformRoleCode", "TENANT_USER")).trim().toUpperCase();
         String tenantId = body.get("tenantId") != null ? String.valueOf(body.get("tenantId")).trim() : null;
         String userLoginId = body.get("userLoginId") != null ? String.valueOf(body.get("userLoginId")).trim() : null;

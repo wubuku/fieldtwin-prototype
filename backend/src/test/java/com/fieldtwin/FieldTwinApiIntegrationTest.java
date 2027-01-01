@@ -57,6 +57,8 @@ class FieldTwinApiIntegrationTest {
     void tenantOnboardingConflict409AndSuspendedWriteLock423() throws Exception {
         // Duplicate tenant code must return 409 TENANT_CODE_CONFLICT
         mockMvc.perform(post("/api/v1/tenants")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -71,6 +73,8 @@ class FieldTwinApiIntegrationTest {
 
         // Valid new tenant creation succeeds (201)
         mockMvc.perform(post("/api/v1/tenants")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -87,6 +91,8 @@ class FieldTwinApiIntegrationTest {
 
         // Suspend tenant -> mutating business endpoints must return HTTP 423 LOCKED
         mockMvc.perform(patch("/api/v1/tenants/blueforce/status")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"status": "SUSPENDED"}

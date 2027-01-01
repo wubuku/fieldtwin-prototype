@@ -63,19 +63,13 @@ public class RuleEngineController {
     @GetMapping("/rule-engine/agreements/{agreementNo}/versions")
     public List<AgreementVersionEntity> listAgreementVersions(@PathVariable String agreementNo) {
         String tenantId = RequestContext.current().tenantId();
-        List<AgreementVersionEntity> rows = versionRepo.findByTenantIdAndAgreementNoOrderByVersionNoDesc(tenantId, agreementNo);
-        return rows.isEmpty()
-                ? versionRepo.findByTenantIdAndAgreementNoOrderByVersionNoDesc("blueforce", agreementNo)
-                : rows;
+        return versionRepo.findByTenantIdAndAgreementNoOrderByVersionNoDesc(tenantId, agreementNo);
     }
 
     @GetMapping("/rule-engine/claims/{claimNo}/lines")
     public Map<String, Object> listClaimLineItems(@PathVariable String claimNo) {
         RequestContext.ContextData ctx = RequestContext.current();
         List<ClaimLineItemEntity> items = lineItemRepo.findByTenantIdAndClaimNoOrderByLineItemIdAsc(ctx.tenantId(), claimNo);
-        if (items.isEmpty()) {
-            items = lineItemRepo.findByTenantIdAndClaimNoOrderByLineItemIdAsc("blueforce", claimNo);
-        }
         boolean strip = ctx.isNoPricingPersona();
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("claimNo", claimNo);

@@ -2013,9 +2013,11 @@ async function main() {
     return acc;
   }, {});
   const server5xx = allApiCalls.filter((c) => c.status >= 500).length;
+  const non2xxCalls = allApiCalls.filter((c) => c.status >= 400);
   const summary = {
     executedAt: new Date().toISOString(),
     zeroUrlJumpingGotoCount: gotoCount,
+    non2xxCalls,
     total: results.length,
     passed,
     failed,
@@ -2047,6 +2049,7 @@ async function main() {
   console.log(`Canonical Schema Audit: ${JSON.stringify(canonicalSchemaAudit)}`);
   console.log(`Console errors: ${consoleErrors.length}, Page errors: ${pageErrors.length}`);
   if (consoleErrors.length) console.log('Console errors:', consoleErrors.slice(0, 5));
+  if (non2xxCalls.length) console.log('Non-2xx calls:', JSON.stringify(non2xxCalls.slice(0, 30)));
   if (pageErrors.length) console.log('Page errors:', pageErrors.slice(0, 5));
   console.log(`Report saved: ${reportPath} & ${liveReportPath}`);
 

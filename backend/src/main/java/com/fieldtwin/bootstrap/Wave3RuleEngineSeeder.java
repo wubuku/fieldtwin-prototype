@@ -157,10 +157,16 @@ public class Wave3RuleEngineSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         Instant now = Instant.now();
 
-        if (versionRepo.count() == 0) {
+        for (String tenantCode : List.of("blueforce", "oem_direct", "distributor_b", "dealer_operator")) {
+            String versionId = "blueforce".equals(tenantCode)
+                    ? "AGR-CA-2026-DLR001-V2"
+                    : "AGR-CA-2026-DLR001-V2-" + tenantCode;
+            if (versionRepo.existsById(versionId)) {
+                continue;
+            }
             AgreementVersionEntity v2 = new AgreementVersionEntity();
-            v2.setVersionId("AGR-CA-2026-DLR001-V2");
-            v2.setTenantId("blueforce");
+            v2.setVersionId(versionId);
+            v2.setTenantId(tenantCode);
             v2.setAgreementNo("AGR-CA-2026-DLR001");
             v2.setVersionNo(2);
             v2.setSchemaVersion("1.1.0");

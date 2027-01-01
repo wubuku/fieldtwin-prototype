@@ -37,8 +37,7 @@ public class RebatesController {
     @GetMapping("/summary")
     public Map<String, Object> summary() {
         RequestContext.ContextData ctx = RequestContext.current();
-        String effectiveTenant = rebateRepository.findByTenantIdOrderByPostingDateAsc(ctx.tenantId()).isEmpty()
-                ? "blueforce" : ctx.tenantId();
+        String effectiveTenant = ctx.tenantId();
         List<RebateLedgerEntryEntity> entries = rebateRepository.findByTenantIdOrderByPostingDateAsc(effectiveTenant);
 
         boolean stripPricing = ctx.isNoPricingPersona();
@@ -107,6 +106,10 @@ public class RebatesController {
     @Transactional
     public ResponseEntity<Map<String, Object>> addLedgerEntry(@Valid @RequestBody CreateLedgerRequest req) {
         RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new com.fieldtwin.config.ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_REBATE_LEDGER_DENIED",
+                    "Rebate ledger mutation is blocked for persona: " + ctx.personaId());
+        }
         RebateLedgerEntryEntity entry = new RebateLedgerEntryEntity();
         entry.setInvoiceNo(req.invoiceNo().trim());
         entry.setTenantId(ctx.tenantId());

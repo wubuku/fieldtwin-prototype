@@ -98,9 +98,21 @@ public class OemFactoryPortalController {
 
     private OemFactoryPortalEntity getPortalOrDefault() {
         String tenantId = RequestContext.current().tenantId();
-        return portalRepository.findFirstByTenantId(tenantId)
-                .or(() -> portalRepository.findFirstByTenantId("blueforce"))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OEM_PORTAL_NOT_FOUND", "OEM portal state not found"));
+        OemFactoryPortalEntity existing = portalRepository.findFirstByTenantId(tenantId).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+        OemFactoryPortalEntity created = new OemFactoryPortalEntity();
+        String portalKey = "oem-portal-" + tenantId;
+        created.setPortalKey(portalKey.length() > 64 ? portalKey.substring(0, 64) : portalKey);
+        created.setTenantId(tenantId);
+        created.setProxyClaimNo("UP-WC-2026-0891-" + tenantId);
+        created.setProxyClaimStatus("PENDING_OEM_REVIEW");
+        created.setProxyClaimNote("Sanitized engineering evidence attached (EXIF & dealer identity stripped).");
+        created.setPurchaseOrderNo("PO-2026-BF-0088-" + tenantId);
+        created.setPoStage("PO_RECEIVED");
+        created.setUpdatedAt(Instant.now());
+        return portalRepository.save(created);
     }
 
     private Map<String, Object> toDto(OemFactoryPortalEntity p) {

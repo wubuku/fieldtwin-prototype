@@ -53,6 +53,7 @@ public class TenantController {
     @PostMapping
     @Transactional
     public ResponseEntity<Map<String, Object>> createTenant(@Valid @RequestBody CreateTenantRequest req) {
+        RequestContext.requirePlatformOps();
         String code = req.tenantCode().trim().toLowerCase();
         if (tenantRepository.existsByTenantCodeIgnoreCase(code) || tenantRepository.existsById(code)) {
             throw new ApiException(
@@ -133,6 +134,7 @@ public class TenantController {
             @PathVariable String tenantId,
             @RequestBody Map<String, Boolean> masking
     ) {
+        RequestContext.requirePersona("p9", "ops");
         TenantEntity entity = findTenantOrThrow(tenantId);
         if (masking.containsKey("maskDownstreamToUpstream")) {
             entity.setMaskDownstreamToUpstream(Boolean.TRUE.equals(masking.get("maskDownstreamToUpstream")));
@@ -163,6 +165,7 @@ public class TenantController {
             @PathVariable String tenantId,
             @Valid @RequestBody StatusRequest req
     ) {
+        RequestContext.requirePlatformOps();
         TenantEntity entity = findTenantOrThrow(tenantId);
         String nextStatus = req.status().trim().toUpperCase();
         if (!"ACTIVE".equals(nextStatus) && !"SUSPENDED".equals(nextStatus)) {

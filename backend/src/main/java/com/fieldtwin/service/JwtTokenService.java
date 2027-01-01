@@ -59,12 +59,18 @@ public class JwtTokenService {
     public JwtTokenService(
             ObjectMapper objectMapper,
             RevokedJwtTokenRepository revokedJwtTokenRepository,
-            @Value("${fieldtwin.auth.jwt-secret:fieldtwin-v6-hmac-sha256-signing-secret-2026-change-in-production}") String jwtSecret,
+            @Value("${fieldtwin.auth.jwt-secret:}") String jwtSecret,
             @Value("${fieldtwin.auth.jwt-ttl-seconds:28800}") long ttlSeconds
     ) {
         this.objectMapper = objectMapper;
         this.revokedJwtTokenRepository = revokedJwtTokenRepository;
-        this.jwtSecretBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            byte[] generated = new byte[32];
+            new SecureRandom().nextBytes(generated);
+            this.jwtSecretBytes = generated;
+        } else {
+            this.jwtSecretBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+        }
         this.ttlSeconds = ttlSeconds;
     }
 
@@ -121,6 +127,8 @@ public class JwtTokenService {
         payload.put("personaId", personaId.toLowerCase());
         payload.put("partyId", partyId);
         payload.put("securityGroups", securityGroups);
+        payload.put("iss", "fieldtwin");
+        payload.put("aud", "fieldtwin-api");
         payload.put("iat", now);
         payload.put("exp", exp);
 
@@ -145,6 +153,13 @@ public class JwtTokenService {
         }
         try {
             String signingInput = parts[0] + "." + parts[1];
+            Map<String, Object> header = objectMapper.readValue(
+                    URL_DEC.decode(parts[0]),
+                    new TypeReference<>() {}
+            );
+            if (!"HS256".equals(String.valueOf(header.get("alg")))) {
+                return Optional.empty();
+            }
             byte[] expectedSig = hmacSha256(signingInput);
             byte[] providedSig = URL_DEC.decode(parts[2]);
             if (!MessageDigest.isEqual(expectedSig, providedSig)) {
@@ -155,6 +170,10 @@ public class JwtTokenService {
                     URL_DEC.decode(parts[1]),
                     new TypeReference<>() {}
             );
+            if (!"fieldtwin".equals(String.valueOf(payload.get("iss")))
+                    || !"fieldtwin-api".equals(String.valueOf(payload.get("aud")))) {
+                return Optional.empty();
+            }
             long now = Instant.now().getEpochSecond();
             long exp = ((Number) payload.getOrDefault("exp", 0L)).longValue();
             if (exp <= now) {

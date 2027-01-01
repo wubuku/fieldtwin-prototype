@@ -18,7 +18,7 @@ public final class RequestContext {
     );
 
     private static final Set<String> DEALER_SCOPED_PERSONAS = Set.of(
-            "p3", "p4", "p5"
+            "p3", "p4", "p5", "p7", "p12"
     );
 
     private static final ThreadLocal<ContextData> HOLDER = new ThreadLocal<>();
@@ -82,6 +82,24 @@ public final class RequestContext {
     public static ContextData current() {
         ContextData data = HOLDER.get();
         return data != null ? data : new ContextData("blueforce", "p1");
+    }
+
+    public static ContextData requirePersona(String... allowedPersonas) {
+        ContextData ctx = current();
+        for (String allowed : allowedPersonas) {
+            if (allowed != null && allowed.equalsIgnoreCase(ctx.personaId())) {
+                return ctx;
+            }
+        }
+        throw new ApiException(
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                "RBAC_PERSONA_DENIED",
+                "Persona " + ctx.personaId() + " is not permitted to perform this operation."
+        );
+    }
+
+    public static ContextData requirePlatformOps() {
+        return requirePersona("ops");
     }
 
     public static void clear() {

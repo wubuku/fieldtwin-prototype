@@ -115,9 +115,27 @@ public class TradeController {
 
     private TradeStateEntity getTradeStateOrDefault() {
         String tenantId = RequestContext.current().tenantId();
-        return tradeRepository.findFirstByTenantId(tenantId)
-                .or(() -> tradeRepository.findFirstByTenantId("blueforce"))
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TRADE_STATE_NOT_FOUND", "Trade state not found"));
+        TradeStateEntity existing = tradeRepository.findFirstByTenantId(tenantId).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+        TradeStateEntity created = new TradeStateEntity();
+        String tradeKey = "trade-" + tenantId + "-primary";
+        created.setTradeKey(tradeKey.length() > 64 ? tradeKey.substring(0, 64) : tradeKey);
+        created.setTenantId(tenantId);
+        created.setDownstreamRfqNo("RFQ-CA-2026-019-" + tenantId);
+        created.setUpstreamRfqNo("RFQ-CN-2026-019-" + tenantId);
+        created.setRfqConverted(false);
+        created.setUpstreamPoNo("PO-2026-CN-041-" + tenantId);
+        created.setDownstreamSoNo("SO-2026-CA-088-" + tenantId);
+        created.setPaymentMilestoneStep(1);
+        created.setFxCadPerUsd(new java.math.BigDecimal("1.3650"));
+        created.setOceanBlNo("BL-2026-88412-" + tenantId);
+        created.setContainerNo("MSCU-774120-9");
+        created.setCustomsStatus("CUSTOMS_HOLD");
+        created.setIntakeCompleted(false);
+        created.setUpdatedAt(Instant.now());
+        return tradeRepository.save(created);
     }
 
     private Map<String, Object> toFullDto(TradeStateEntity s, boolean stripPricing) {

@@ -50,8 +50,7 @@ public class WarrantyController {
     @GetMapping
     public Map<String, Object> listClaims() {
         RequestContext.ContextData ctx = RequestContext.current();
-        String effectiveTenant = claimRepository.findByTenantIdOrderByClaimNoAsc(ctx.tenantId()).isEmpty()
-                ? "blueforce" : ctx.tenantId();
+        String effectiveTenant = ctx.tenantId();
 
         List<WarrantyClaimEntity> claims = ctx.isDealerScoped()
                 ? claimRepository.findByTenantIdAndDealerCodeOrderByClaimNoAsc(effectiveTenant, "DLR-001")
@@ -146,7 +145,12 @@ public class WarrantyController {
         String claimNo = b.get("claimNo") != null
                 ? String.valueOf(b.get("claimNo")) : "WC-2026-0891";
         Instant now = Instant.now();
-        WarrantyClaimEntity claim = claimRepository.findById(claimNo).orElseGet(() -> {
+        var existingClaim = claimRepository.findById(claimNo);
+        if (existingClaim.isPresent() && !ctx.tenantId().equals(existingClaim.get().getTenantId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CLAIM_NO_TENANT_CONFLICT",
+                    "Claim number already belongs to another tenant: " + claimNo);
+        }
+        WarrantyClaimEntity claim = existingClaim.orElseGet(() -> {
             WarrantyClaimEntity created = new WarrantyClaimEntity();
             created.setClaimNo(claimNo);
             created.setTenantId(ctx.tenantId());
@@ -184,6 +188,7 @@ public class WarrantyController {
     public Map<String, Object> updateComplianceHold(
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p10");
         RequestContext.ContextData ctx = RequestContext.current();
         Map<String, Object> b = body != null ? body : Map.of();
         String auditCaseNo = b.get("auditCaseNo") != null
@@ -193,10 +198,14 @@ public class WarrantyController {
 
         WarrantyClaimEntity claim = null;
         if (b.get("claimNo") != null) {
-            claim = claimRepository.findById(String.valueOf(b.get("claimNo"))).orElse(null);
+            claim = claimRepository.findById(String.valueOf(b.get("claimNo")))
+                    .filter(c -> ctx.tenantId().equals(c.getTenantId()))
+                    .orElse(null);
         }
         if (claim == null) {
-            claim = claimRepository.findById("WC-2026-0891").orElse(null);
+            claim = claimRepository.findById("WC-2026-0891")
+                    .filter(c -> ctx.tenantId().equals(c.getTenantId()))
+                    .orElse(null);
         }
         if (claim == null) {
             List<WarrantyClaimEntity> rows = claimRepository.findByTenantIdOrderByClaimNoAsc(ctx.tenantId());
@@ -240,8 +249,7 @@ public class WarrantyController {
     @Transactional
     public Map<String, Object> batchAutoApprove() {
         RequestContext.ContextData ctx = RequestContext.current();
-        String effectiveTenant = claimRepository.findByTenantIdOrderByClaimNoAsc(ctx.tenantId()).isEmpty()
-                ? "blueforce" : ctx.tenantId();
+        String effectiveTenant = ctx.tenantId();
         List<WarrantyClaimEntity> claims = claimRepository.findByTenantIdOrderByClaimNoAsc(effectiveTenant);
         int approvedCount = 0;
         for (WarrantyClaimEntity claim : claims) {
@@ -301,7 +309,9 @@ public class WarrantyController {
     }
 
     private WarrantyClaimEntity findClaimOrThrow(String claimNo) {
+        String tenantId = RequestContext.current().tenantId();
         return claimRepository.findById(claimNo)
+                .filter(c -> tenantId.equals(c.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CLAIM_NOT_FOUND", "Claim not found: " + claimNo));
     }
 

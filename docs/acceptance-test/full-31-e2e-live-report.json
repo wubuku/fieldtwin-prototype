@@ -1,6 +1,108 @@
 {
-  "executedAt": "2027-01-01T17:39:03.662Z",
+  "executedAt": "2027-01-01T17:53:14.628Z",
   "zeroUrlJumpingGotoCount": 2,
+  "non2xxCalls": [
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/pdi/inspections/PDI-2026-UTV-0318/submit",
+      "status": 422
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/media/resources",
+      "status": 413
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/guardrails/four-eyes-check",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/end-user/tickets/dispatch",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/ops/elevations/request",
+      "status": 400
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/ops/elevations/TICKET-2026-0412/write-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/ops/elevations/TICKET-2026-0412/revoke",
+      "status": 409
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/oem-factory/probe/raw-exif",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/end-user/tickets/dispatch",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/tenants",
+      "status": 409
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/oem-factory/probe/downstream-so",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/end-user/tickets/dispatch",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/end-user/tickets/dispatch",
+      "status": 403
+    }
+  ],
   "total": 31,
   "passed": 31,
   "failed": 0,

@@ -37,11 +37,13 @@ public class OpsGovernanceController {
 
     @GetMapping
     public List<OpsElevationSessionEntity> listSessions() {
+        RequestContext.requirePlatformOps();
         return opsRepo.findByTenantIdOrderBySessionIdAsc(RequestContext.current().tenantId());
     }
 
     @PostMapping("/request")
     public OpsElevationSessionEntity requestElevation(@RequestBody Map<String, Object> body) {
+        RequestContext.requirePlatformOps();
         int ttlMinutes = body.get("ttlMinutes") instanceof Number n ? n.intValue() : 30;
         if (ttlMinutes <= 0 || ttlMinutes > 30) {
             throw new ApiException(
@@ -51,7 +53,9 @@ public class OpsGovernanceController {
             );
         }
         String sessionId = String.valueOf(body.getOrDefault("sessionId", "TICKET-2026-0412"));
-        OpsElevationSessionEntity session = opsRepo.findById(sessionId).orElseGet(OpsElevationSessionEntity::new);
+        OpsElevationSessionEntity session = opsRepo.findById(sessionId)
+                .filter(s -> RequestContext.current().tenantId().equals(s.getTenantId()))
+                .orElseGet(OpsElevationSessionEntity::new);
         session.setSessionId(sessionId);
         session.setTenantId(RequestContext.current().tenantId());
         session.setOperatorCode(String.valueOf(body.getOrDefault("operatorCode", "ops_sre_01")));
@@ -67,8 +71,18 @@ public class OpsGovernanceController {
 
     @PostMapping("/{sessionId}/write-probe")
     public Map<String, Object> probeWrite(@PathVariable String sessionId) {
+        RequestContext.requirePlatformOps();
+        String tenantId = RequestContext.current().tenantId();
         OpsElevationSessionEntity session = opsRepo.findById(sessionId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Elevation session not found: " + sessionId));
+        if (!"REVOKED".equalsIgnoreCase(session.getStatus()) && isExpired(session)) {
+            session.setStatus("EXPIRED");
+            session.setUpdatedAt(Instant.now());
+            opsRepo.save(session);
+            throw new ApiException(HttpStatus.FORBIDDEN, "ELEVATION_SESSION_EXPIRED",
+                    "Support elevation session expired (max 30 minutes TTL).");
+        }
         if ("READ_ONLY".equalsIgnoreCase(session.getMode())) {
             throw new ApiException(
                     HttpStatus.FORBIDDEN,
@@ -81,7 +95,10 @@ public class OpsGovernanceController {
 
     @PostMapping("/{sessionId}/revoke")
     public OpsElevationSessionEntity revokeSession(@PathVariable String sessionId) {
+        RequestContext.requirePlatformOps();
+        String tenantId = RequestContext.current().tenantId();
         OpsElevationSessionEntity session = opsRepo.findById(sessionId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Elevation session not found: " + sessionId));
         if (session.isRevokedOnce()) {
             throw new ApiException(
@@ -96,5 +113,11 @@ public class OpsGovernanceController {
         OpsElevationSessionEntity saved = opsRepo.save(session);
         dualWriteService.revokeSupportElevation(sessionId, RequestContext.current().personaId());
         return saved;
+    }
+
+    private boolean isExpired(OpsElevationSessionEntity session) {
+        if (session.getUpdatedAt() == null) return false;
+        long ttl = session.getTtlMinutes() > 0 ? session.getTtlMinutes() : 30;
+        return session.getUpdatedAt().plusSeconds(ttl * 60L).isBefore(Instant.now());
     }
 }

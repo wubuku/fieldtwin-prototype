@@ -307,7 +307,7 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
     (key: keyof IdentityMaskingPolicy) => {
       setMaskingPolicy((prev) => {
         const updated = { ...prev, [key]: !prev[key] };
-        void fieldtwinApi.updateTenantMasking(tenantId, { ...updated }, { tenantId });
+        void fieldtwinApi.updateTenantMasking(tenantId, { ...updated }, { tenantId, personaId: 'p9' });
         return updated;
       });
     },

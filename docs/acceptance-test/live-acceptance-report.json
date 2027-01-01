@@ -1,0 +1,194 @@
+{
+  "executedAt": "2027-01-01T09:41:29.652Z",
+  "backendHealth": {
+    "status": "UP",
+    "service": "fieldtwin-backend",
+    "framework": "Spring Boot 3.3 / JPA / Hibernate / WebMVC",
+    "dbEngine": "POSTGRESQL_16",
+    "tenantCount": 5,
+    "activeTenantId": "blueforce",
+    "activePersonaId": "p1",
+    "serverTime": "2027-01-01T09:41:15.182063Z"
+  },
+  "zeroUrlJumpingGotoCount": 2,
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "observedApiCallsCount": 18,
+  "observedApiCallsSample": [
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/telemetry/alarms/geofence-dispatch",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/warranty/claims",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/warranty/claims",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/batch-auto-approve",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/WC-2026-0891/proxy-submit",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/trade/rfq/convert",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/trade/shipments/intake",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/oem-factory/probe/downstream-so",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/tenants",
+      "status": 409
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/tenants",
+      "status": 409
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/v1/tenants/northstar-rental/status",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    }
+  ],
+  "checks": [
+    {
+      "id": "UX-01",
+      "title": "Desktop Home `/` (P1) — Live PG16 Health, 3D WebGL & ZH i18n",
+      "status": "PASS",
+      "details": "Live /api/v1/health 200 verified, 3D WebGL rendered, ZH i18n active",
+      "screenshot": "docs/acceptance-test/screenshots/01-desktop-home-p1-live-pg16.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-02",
+      "title": "P1 Telemetry via Sidebar — GPS Map & GEOFENCE_BREACH Recovery Dispatch",
+      "status": "PASS",
+      "details": "Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 dispatched",
+      "screenshot": "docs/acceptance-test/screenshots/02-desktop-telemetry-geofence-live.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-03",
+      "title": "P1 Warranty via Sidebar — Rule Branches & EXIF_STRIPPED Upstream Proxy",
+      "status": "PASS",
+      "details": "Batch BATCH_SETTLED + EXIF_STRIPPED upstream proxy claim submitted",
+      "screenshot": "docs/acceptance-test/screenshots/03-desktop-warranty-rules-redaction-live.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-04",
+      "title": "P1 Trade Upstream via Sidebar — FX Margin Gate, Customs Hold & M:N Links",
+      "status": "PASS",
+      "details": "RFQ->PO/SO conversion, M:N SPLIT_ALLOCATION & SN intake verified",
+      "screenshot": "docs/acceptance-test/screenshots/04-desktop-trade-principal-and-mn-links.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-05",
+      "title": "OEM-A via Persona Switcher — Double-Blind PO QC & 403 Trade Isolation",
+      "status": "PASS",
+      "details": "OEM-A PO READY_TO_SHIP + HTTP 403 TRADE_ISOLATION_DENIED verified",
+      "screenshot": "docs/acceptance-test/screenshots/05-desktop-oem-a-double-blind-po-qc.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-06",
+      "title": "P4 Engineering via Switcher — 3D BOM Twin, FSB Recall & Strict NO PRICING",
+      "status": "PASS",
+      "details": "3D BOM canvas + FSB-2026-014 recall + strict NO PRICING (0 $)",
+      "screenshot": "docs/acceptance-test/screenshots/06-desktop-p4-bom-3d-no-pricing.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-07",
+      "title": "P9 IT Admin via Switcher — RLS 0-Leak Probe, Masking Matrix & 5-State MERGED",
+      "status": "PASS",
+      "details": "RLS probe 0 rows leaked + MERGED login state + strict NO PRICING",
+      "screenshot": "docs/acceptance-test/screenshots/07-desktop-p9-rls-probe-rbac-5state.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-08",
+      "title": "OPS via Switcher — Atomic Tenant Onboarding, 409 Guard, SUSPENDED Freeze & Reload",
+      "status": "PASS",
+      "details": "Atomic onboarding + 409 conflict + SUSPENDED freeze + page.reload() persistence PASS",
+      "screenshot": "docs/acceptance-test/screenshots/08-desktop-ops-tenant-onboarding-suspended.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-09",
+      "title": "Mobile P6 Real Offline Capture -> Online Sync Zero Pending & Contractor Proxy",
+      "status": "PASS",
+      "details": "Real offline/online switch, ZERO_LOGIN_CONTRACTOR, 412 rebase & 0 pending synced + NO PRICING",
+      "screenshot": "docs/acceptance-test/screenshots/09-mobile-p6-real-offline-sync-and-proxy.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-10",
+      "title": "Mobile EU Guest->MERGED & P11 RMA EN Mode (0 CJK, Strict NO PRICING)",
+      "status": "PASS",
+      "details": "EU Guest MERGED + P11 RMA EN (0 CJK, 0 $, SN_MISMATCH alert)",
+      "screenshot": "docs/acceptance-test/screenshots/10-mobile-eu-qr-and-p11-rma-en-no-pricing.png",
+      "overflowPx": 0
+    }
+  ]
+}

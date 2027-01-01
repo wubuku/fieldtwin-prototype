@@ -267,18 +267,18 @@
     {
       "callout_code": "07",
       "product_code": "BF-4LTHB7P-ASM07",
-      "title": "左侧机罩与 ComAp 控制柜",
-      "title_en": "Left Canopy & ComAp Control Cabinet",
+      "title": "左侧机罩与 原厂D 控制柜",
+      "title_en": "Left Canopy & OEM D Control Cabinet",
       "sub": "IL4-AMF25 + 4G/GPS · IP44 插座 · 百叶窗",
       "quantity": 1,
       "uom_code": "SET",
-      "pass_through_oem_name": "ComAp",
+      "pass_through_oem_name": "OEM D",
       "srt_hours": 1.5,
       "specs_json": {
-        "model": "ComAp InteliLite4 AMF25 + CM2-4G-GPS",
+        "model": "OEM D InteliLite4 AMF25 + CM2-4G-GPS",
         "material": "防尘防水控制箱 + 亚克力观察窗 + 防雨百叶",
         "spec": "远程 4G/GPS 监控与自动启停，集成 13 kW 辅助输出插座、GFCI 漏保与主断路器",
-        "chips": ["ComAp 穿透", "4G / GPS", "13 kW 辅助输出"]
+        "chips": ["原厂D 穿透", "4G / GPS", "13 kW 辅助输出"]
       },
       "mesh_binding_json": {
         "match_mode": "PREFIX",
@@ -287,7 +287,7 @@
         "guide_mesh": "Guide_07"
       },
       "sub_parts": [
-        { "product_code": "LT-CTL-001", "name": "ComAp IL4-AMF25 主控制器", "qty": 1, "uom": "EA" },
+        { "product_code": "LT-CTL-001", "name": "原厂D IL4-AMF25 主控制器", "qty": 1, "uom": "EA" },
         { "product_code": "LT-CTL-002", "name": "CM2-4G-GPS 远程遥测通信模块", "qty": 1, "uom": "EA" },
         { "product_code": "LT-CTL-004", "name": "120/240V IP44 辅助插座面板", "qty": 1, "uom": "SET" }
       ]

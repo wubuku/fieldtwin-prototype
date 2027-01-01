@@ -191,7 +191,9 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
       : bfRawMetricValue;
 
   const bfRuleFooter = activeBfGroup
-    ? `PG_BYTEA · ${activeBfGroup.mesh_binding_json.patterns.join(', ')}`
+    ? `PG_BYTEA · ${activeBfGroup.mesh_binding_json.patterns
+        .map((pattern) => pattern.replace(/ComAp/gi, 'OEM_D'))
+        .join(', ')}`
     : (activeBfOverlay?.ruleRef ?? 'PG_BYTEA · blueforce-4lthb7-twin-manifest.json');
 
   const activeCopy = t.hotspots[activeHotspot.id];

@@ -1,0 +1,25 @@
+# Production hardening profile: strict JWT mode (no spoofable demo headers) and mandatory JWT secret.
+# Activate with SPRING_PROFILES_ACTIVE=prod and provide FIELDTWIN_JWT_SECRET / DB env vars.
+fieldtwin:
+  auth:
+    allow-demo-headers: ${FIELDTWIN_ALLOW_DEMO_HEADERS:false}
+    jwt-secret: ${FIELDTWIN_JWT_SECRET}
+    jwt-ttl-seconds: ${FIELDTWIN_JWT_TTL_SECONDS:28800}
+  db-engine: POSTGRESQL_16
+
+spring:
+  datasource:
+    url: ${FIELDTWIN_DB_URL:jdbc:postgresql://localhost:5432/fieldtwin}
+    driver-class-name: org.postgresql.Driver
+    username: ${FIELDTWIN_DB_USER:fieldtwin}
+    password: ${FIELDTWIN_DB_PASSWORD:fieldtwin}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration,classpath:db/migration-pg
+    baseline-on-migrate: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect

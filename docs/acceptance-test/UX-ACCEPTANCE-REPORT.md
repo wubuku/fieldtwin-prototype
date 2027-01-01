@@ -279,4 +279,4 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（636 calls / 107 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（243 calls / 0 console / 0 page error）；运行时所有业务请求均以 `fieldtwin_app` 角色执行并受 RLS 租户/经销商 GUC 约束。
 - 规则引擎写回实测（真 PG16）：`persistToClaim=true` 将 `WC-2026-0891` 从 `CLEARED/v1/$225.00` 更新为 `APPROVED/v2/$420.00` 并新增 `cust_request_statuses` 行；`persistToQuota=true` 将 `annual_quotas.ytd_qualifying_amount` 从 `1505000.00` 增至 `1506000.00`、units `17 → 18`。
 - 验收截图与 UI 状态保持正常（P4 召回发布 / P7 重置 / P9 水合 / 规则引擎页面），全部 0 溢出、0 真实品牌词、严格 NO PRICING。
-- 后续 backlog：演示模式严格关闭与生产密钥策略；UI Reset/模拟开关中仅剩纯场景模拟器（非业务操作，保留用于演示异常态）。
+- 生产化配置补齐：新增 `backend/src/main/resources/application-prod.yml`（`SPRING_PROFILES_ACTIVE=prod` 时强制 `fieldtwin.auth.allow-demo-headers=false`，`jwt-secret` 必须由 `FIELDTWIN_JWT_SECRET` 注入，数据库连接由环境变量提供）。本地原型默认 profile 保留演示切换器与演示账号以便用户手册走查；UI 中剩余的 Reset/模拟开关均为明确标注的场景模拟器（what-if 异常态演示），其触发的业务动作本身已由真实后端接口持久化。

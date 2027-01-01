@@ -43,9 +43,9 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(jsonPath("$.tenantCount", is(4)));
 
         Integer appliedMigrations = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4', '5', '6')",
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4', '5', '6', '7')",
                 Integer.class);
-        assertEquals(6, appliedMigrations);
+        assertEquals(7, appliedMigrations);
 
         Integer sanitizedViewCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM v_oem_telemetry_sanitized WHERE dealer_code = 'MASKED_BY_DISTRIBUTOR'",
@@ -752,5 +752,95 @@ class FieldTwinApiIntegrationTest {
                         .header("X-Persona-Id", "p9"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void wave6IdentityFiveStateMergeAndTemporalPartyIdentifications() throws Exception {
+        mockMvc.perform(get("/api/v1/identity/logins")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricingRedacted", is(true)))
+                .andExpect(jsonPath("$.logins", hasSize(4)));
+
+        // Merge Guest QR login into Corporate login -> status MERGED
+        mockMvc.perform(post("/api/v1/identity/logins/UL-EU-GUEST-01/merge")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"supersededByUserLoginId\":\"UL-EU-CORP-01\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("MERGED")))
+                .andExpect(jsonPath("$.supersededByUserLoginId", is("UL-EU-CORP-01")));
+
+        // Second merge rejected with 409 LOGIN_ALREADY_MERGED
+        mockMvc.perform(post("/api/v1/identity/logins/UL-EU-GUEST-01/merge")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"supersededByUserLoginId\":\"UL-EU-CORP-01\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("LOGIN_ALREADY_MERGED")));
+
+        mockMvc.perform(get("/api/v1/identity/party-identifications")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void wave6ControlPlanePlatformOpsIsolationInvariant() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/bindings?platformRole=PLATFORM_OPS")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.platformOpsTenantDbRows", is(0)));
+
+        // Creating PLATFORM_OPS with non-null tenantId violates control-plane isolation -> 400
+        mockMvc.perform(post("/api/v1/auth/bindings")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "ops")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"externalSsoSub\":\"oidc|bad-ops\",\"platformRoleCode\":\"PLATFORM_OPS\",\"tenantId\":\"blueforce\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode", is("CONTROL_PLANE_ISOLATION_VIOLATION")));
+    }
+
+    @Test
+    void wave6AgentReadOnlySandboxAuditAndErpOutboxReconcileWorker() throws Exception {
+        // Draft creation allowed
+        mockMvc.perform(post("/api/v1/agent/sandbox-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "agt")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actionCode\":\"DRAFT_CREATE\",\"targetResource\":\"WC-2026-0891\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decision", is("ALLOWED_DRAFT")));
+
+        // Cross double-blind read blocked with 403 AGENCY_ISOLATION_DENIED
+        mockMvc.perform(post("/api/v1/agent/sandbox-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "agt")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actionCode\":\"CROSS_DOUBLE_BLIND_READ\",\"targetResource\":\"PO-2026-BF-0088\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("AGENCY_ISOLATION_DENIED")));
+
+        // Direct mutation blocked with 403 AGENT_READ_ONLY_VIOLATION
+        mockMvc.perform(post("/api/v1/agent/sandbox-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "agt")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actionCode\":\"ACTIVATE_AGREEMENT\",\"targetResource\":\"AGR-CA-2026-DLR001\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("AGENT_READ_ONLY_VIOLATION")));
+
+        // ERP Outbox reconcile worker sweeps all pending/DLQ events
+        mockMvc.perform(post("/api/v1/finance/outbox/reconcile-all")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workerStatus", is("ALL_RECONCILED")));
     }
 }

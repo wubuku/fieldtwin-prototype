@@ -621,4 +621,42 @@ export const fieldtwinApi = {
   listRlsAuditLogs(ctx?: ApiContextHeaders) {
     return requestJson<Array<Record<string, unknown>>>('/guardrails/audit-logs', { method: 'GET' }, ctx);
   },
+
+  // --- Wave 6: Decoupled RBAC Identity, Control-Plane SSO Bindings, Agent Sandbox & Outbox Worker ---
+  listIdentityLogins(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/identity/logins', { method: 'GET' }, ctx);
+  },
+
+  mergeGuestLogin(userLoginId: string, supersededByUserLoginId = 'UL-EU-CORP-01', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/identity/logins/${encodeURIComponent(userLoginId)}/merge`,
+      { method: 'POST', body: JSON.stringify({ supersededByUserLoginId }) },
+      ctx,
+    );
+  },
+
+  listPartyIdentifications(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/identity/party-identifications', { method: 'GET' }, ctx);
+  },
+
+  listControlPlaneBindings(platformRole?: string, ctx?: ApiContextHeaders) {
+    const query = platformRole ? `?platformRole=${encodeURIComponent(platformRole)}` : '';
+    return requestJson<Record<string, unknown>>(`/auth/bindings${query}`, { method: 'GET' }, ctx);
+  },
+
+  runAgentSandboxProbe(actionCode: string, targetResource = 'WC-2026-0891', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/agent/sandbox-probe',
+      { method: 'POST', body: JSON.stringify({ actionCode, targetResource }) },
+      ctx,
+    );
+  },
+
+  listAgentRuns(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/agent/runs', { method: 'GET' }, ctx);
+  },
+
+  reconcileAllErpOutbox(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/finance/outbox/reconcile-all', { method: 'POST' }, ctx);
+  },
 };

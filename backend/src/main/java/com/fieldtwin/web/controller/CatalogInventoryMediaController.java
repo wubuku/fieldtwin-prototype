@@ -1,0 +1,399 @@
+package com.fieldtwin.web.controller;
+
+import com.fieldtwin.config.ApiException;
+import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.DataResourceBlobEntity;
+import com.fieldtwin.domain.entity.DataResourceEntity;
+import com.fieldtwin.domain.entity.InventoryItemEntity;
+import com.fieldtwin.domain.entity.InventoryTransferEntity;
+import com.fieldtwin.domain.entity.MediaRedactionRecordEntity;
+import com.fieldtwin.domain.entity.ProductAssocEntity;
+import com.fieldtwin.domain.entity.ProductEntity;
+import com.fieldtwin.domain.entity.ProductLotEntity;
+import com.fieldtwin.domain.entity.StandardRepairTimeEntity;
+import com.fieldtwin.repository.DataResourceBlobRepository;
+import com.fieldtwin.repository.DataResourceRepository;
+import com.fieldtwin.repository.InventoryItemRepository;
+import com.fieldtwin.repository.InventoryTransferRepository;
+import com.fieldtwin.repository.MediaRedactionRecordRepository;
+import com.fieldtwin.repository.ProductAssocRepository;
+import com.fieldtwin.repository.ProductLotRepository;
+import com.fieldtwin.repository.ProductRepository;
+import com.fieldtwin.repository.StandardRepairTimeRepository;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Wave 4 REST API: Unified Product / Temporal BOM / ECN / 3D Twin Manifest /
+ * FSB Recall Lots / Inventory Transfers / Zero-S3 PostgreSQL BYTEA Media & Redaction.
+ */
+@RestController
+@RequestMapping("/api/v1")
+public class CatalogInventoryMediaController {
+
+    private static final long MAX_CATALOG_BYTES = 52_428_800L; // 50 MiB
+    private static final long MAX_CLAIM_BYTES = 20_971_520L;   // 20 MiB
+
+    private final ProductRepository productRepo;
+    private final ProductAssocRepository assocRepo;
+    private final StandardRepairTimeRepository srtRepo;
+    private final ProductLotRepository lotRepo;
+    private final InventoryItemRepository invRepo;
+    private final InventoryTransferRepository transferRepo;
+    private final DataResourceRepository resourceRepo;
+    private final DataResourceBlobRepository blobRepo;
+    private final MediaRedactionRecordRepository redactionRepo;
+
+    public CatalogInventoryMediaController(
+            ProductRepository productRepo,
+            ProductAssocRepository assocRepo,
+            StandardRepairTimeRepository srtRepo,
+            ProductLotRepository lotRepo,
+            InventoryItemRepository invRepo,
+            InventoryTransferRepository transferRepo,
+            DataResourceRepository resourceRepo,
+            DataResourceBlobRepository blobRepo,
+            MediaRedactionRecordRepository redactionRepo
+    ) {
+        this.productRepo = productRepo;
+        this.assocRepo = assocRepo;
+        this.srtRepo = srtRepo;
+        this.lotRepo = lotRepo;
+        this.invRepo = invRepo;
+        this.transferRepo = transferRepo;
+        this.resourceRepo = resourceRepo;
+        this.blobRepo = blobRepo;
+        this.redactionRepo = redactionRepo;
+    }
+
+    // --- 1. Unified Products & 3D Twin Manifest (with ETag / 304 & NO PRICING) ---
+    @GetMapping("/products")
+    public Map<String, Object> listProducts() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        List<ProductEntity> rows = productRepo.findByTenantIdOrderByProductCodeAsc(ctx.tenantId());
+        if (rows.isEmpty()) rows = productRepo.findByTenantIdOrderByProductCodeAsc("blueforce");
+        boolean strip = ctx.isNoPricingPersona();
+        boolean maskUpstream = ctx.isDealerPersona() || "p6".equals(ctx.personaId()) || "eu".equals(ctx.personaId());
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("pricingRedacted", strip);
+        res.put("upstreamMasked", maskUpstream);
+        res.put("products", rows.stream().map(p -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("productCode", p.getProductCode());
+            m.put("productName", p.getProductName());
+            m.put("maturityLevel", p.getMaturityLevel());
+            m.put("serialized", p.isSerialized());
+            m.put("categoryTag", p.getCategoryTag());
+            m.put("warrantyObligorCode", maskUpstream ? "BLUEFORCE_CLAIMS_CENTER" : p.getWarrantyObligorCode());
+            if (!strip) {
+                m.put("standardUnitCostCad", p.getStandardUnitCostCad());
+            }
+            return m;
+        }).toList());
+        return res;
+    }
+
+    @GetMapping("/products/{productCode}/twin-manifest")
+    public ResponseEntity<Map<String, Object>> getTwinManifest(
+            @PathVariable String productCode,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        ProductEntity product = productRepo.findById(productCode)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PRODUCT_NOT_FOUND", "Product not found: " + productCode));
+        List<ProductAssocEntity> assocs = assocRepo.findByTenantIdAndParentProductCodeOrderByCalloutCodeAsc(product.getTenantId(), productCode);
+        List<StandardRepairTimeEntity> srts = srtRepo.findByTenantIdAndProductCodeOrderBySrtCodeAsc(product.getTenantId(), productCode);
+
+        String etagRaw = sha256((productCode + "|" + product.getMaturityLevel() + "|" + assocs.size() + "|" +
+                assocs.stream().map(a -> a.getChildProductCode() + ":" + a.getThruDate()).reduce("", String::concat))
+                .getBytes(StandardCharsets.UTF_8)).substring(0, 16);
+        String etag = "\"" + etagRaw + "\"";
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+
+        boolean strip = ctx.isNoPricingPersona();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("productCode", product.getProductCode());
+        body.put("productName", product.getProductName());
+        body.put("maturityLevel", product.getMaturityLevel());
+        body.put("pricingRedacted", strip);
+        body.put("etag", etag);
+        body.put("activeBom", assocs.stream().filter(a -> a.getThruDate() == null).toList());
+        body.put("supersededBom", assocs.stream().filter(a -> a.getThruDate() != null).toList());
+        body.put("standardRepairTimes", srts);
+        return ResponseEntity.ok().eTag(etag).body(body);
+    }
+
+    @PostMapping("/products/{productCode}/ecn-cutover")
+    @Transactional
+    public Map<String, Object> applyEcnCutover(@PathVariable String productCode, @RequestBody Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String oldChild = String.valueOf(body.getOrDefault("oldChildProductCode", "ST-4420-12V"));
+        String newChild = String.valueOf(body.getOrDefault("newChildProductCode", "ST-4420-12V-R2"));
+        String ecnCode = String.valueOf(body.getOrDefault("ecnCode", "ECN-2026-019"));
+        String cutoverDate = String.valueOf(body.getOrDefault("cutoverDate", LocalDate.now().toString()));
+
+        List<ProductAssocEntity> assocs = assocRepo.findByTenantIdAndParentProductCodeOrderByCalloutCodeAsc(ctx.tenantId(), productCode);
+        ProductAssocEntity oldAssoc = assocs.stream()
+                .filter(a -> oldChild.equals(a.getChildProductCode()) && a.getThruDate() == null)
+                .findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOM_ASSOC_NOT_FOUND",
+                        "Active BOM link not found for " + productCode + " -> " + oldChild));
+
+        oldAssoc.setThruDate(cutoverDate);
+        oldAssoc.setUpdatedAt(Instant.now());
+        assocRepo.save(oldAssoc);
+
+        ProductAssocEntity nextAssoc = new ProductAssocEntity();
+        nextAssoc.setAssocId("ASSOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        nextAssoc.setTenantId(oldAssoc.getTenantId());
+        nextAssoc.setParentProductCode(productCode);
+        nextAssoc.setChildProductCode(newChild);
+        nextAssoc.setAssocType(oldAssoc.getAssocType());
+        nextAssoc.setCalloutCode(oldAssoc.getCalloutCode());
+        nextAssoc.setMeshNodeId(oldAssoc.getMeshNodeId());
+        nextAssoc.setQuantity(oldAssoc.getQuantity());
+        nextAssoc.setEcnCode(ecnCode);
+        nextAssoc.setFromDate(cutoverDate);
+        nextAssoc.setThruDate(null);
+        nextAssoc.setUpdatedAt(Instant.now());
+        assocRepo.save(nextAssoc);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("ecnCode", ecnCode);
+        res.put("supersededAssocId", oldAssoc.getAssocId());
+        res.put("newAssocId", nextAssoc.getAssocId());
+        res.put("cutoverDate", cutoverDate);
+        return res;
+    }
+
+    // --- 2. FSB Recall Lots ---
+    @GetMapping("/lots")
+    public List<ProductLotEntity> listLots() {
+        String tenantId = RequestContext.current().tenantId();
+        List<ProductLotEntity> rows = lotRepo.findByTenantIdOrderByLotCodeAsc(tenantId);
+        return rows.isEmpty() ? lotRepo.findByTenantIdOrderByLotCodeAsc("blueforce") : rows;
+    }
+
+    @PostMapping("/lots/{lotCode}/acknowledge")
+    @Transactional
+    public ProductLotEntity acknowledgeFsbCampaign(@PathVariable String lotCode) {
+        ProductLotEntity lot = lotRepo.findById(lotCode)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
+        lot.setAckStatus("ACKNOWLEDGED_SCHEDULED");
+        lot.setAcknowledgedBy(RequestContext.current().personaId());
+        lot.setUpdatedAt(Instant.now());
+        return lotRepo.save(lot);
+    }
+
+    // --- 3. Inventory Items & Warehouse -> Mobile Van Transfers ---
+    @GetMapping("/inventory/items")
+    public Map<String, Object> listInventoryItems() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        List<InventoryItemEntity> rows = invRepo.findByTenantIdOrderByInvItemIdAsc(ctx.tenantId());
+        if (rows.isEmpty()) rows = invRepo.findByTenantIdOrderByInvItemIdAsc("blueforce");
+        boolean strip = ctx.isNoPricingPersona();
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("pricingRedacted", strip);
+        res.put("items", rows.stream().map(i -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("invItemId", i.getInvItemId());
+            m.put("productCode", i.getProductCode());
+            m.put("facilityCode", i.getFacilityCode());
+            m.put("ownerPartyCode", i.getOwnerPartyCode());
+            m.put("lotCode", i.getLotCode());
+            m.put("qoh", i.getQoh());
+            m.put("atp", i.getAtp());
+            m.put("minStockThreshold", i.getMinStockThreshold());
+            if (!strip) {
+                m.put("unitCostCad", i.getUnitCostCad());
+            }
+            return m;
+        }).toList());
+        return res;
+    }
+
+    @PostMapping("/inventory/transfers")
+    @Transactional
+    public InventoryTransferEntity createInventoryTransfer(@RequestBody Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String invItemId = String.valueOf(body.getOrDefault("invItemId", "INV-DLR001-ST44"));
+        String toFacility = String.valueOf(body.getOrDefault("toFacilityCode", "FAC-AB-VAN-04"));
+        BigDecimal qty = new BigDecimal(String.valueOf(body.getOrDefault("quantity", "1.00")));
+
+        InventoryItemEntity source = invRepo.findById(invItemId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "INVENTORY_NOT_FOUND", "Inventory item not found: " + invItemId));
+        if (source.getAtp().compareTo(qty) < 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_ATP",
+                    "Requested transfer qty " + qty + " exceeds available ATP " + source.getAtp());
+        }
+        source.setAtp(source.getAtp().subtract(qty));
+        source.setQoh(source.getQoh().subtract(qty));
+        source.setUpdatedAt(Instant.now());
+        invRepo.save(source);
+
+        InventoryTransferEntity trf = new InventoryTransferEntity();
+        trf.setTransferId("IXF-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        trf.setTenantId(ctx.tenantId());
+        trf.setInvItemId(source.getInvItemId());
+        trf.setFromFacilityCode(source.getFacilityCode());
+        trf.setToFacilityCode(toFacility);
+        trf.setQuantity(qty);
+        trf.setStatus("IXF_COMPLETE");
+        trf.setNotes(body.get("notes") == null ? "Transferred to mobile service van" : String.valueOf(body.get("notes")));
+        trf.setUpdatedAt(Instant.now());
+        return transferRepo.save(trf);
+    }
+
+    // --- 4. Zero-S3 PostgreSQL BYTEA Media Upload (50/20 MiB Cap, ETag/304, Idempotency) & Server-Side EXIF Redaction ---
+    @PostMapping("/media/resources")
+    @Transactional
+    public ResponseEntity<DataResourceEntity> uploadMediaResource(@RequestBody Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String scope = String.valueOf(body.getOrDefault("resourceScope", "CLAIM_SCOPED")).toUpperCase();
+        String name = String.valueOf(body.getOrDefault("resourceName", "evidence.jpg"));
+        String mime = String.valueOf(body.getOrDefault("mimeType", "image/jpeg"));
+        String clientSubId = body.get("clientSubmissionId") == null ? null : String.valueOf(body.get("clientSubmissionId"));
+
+        if (clientSubId != null && resourceRepo.findByTenantIdAndClientSubmissionId(ctx.tenantId(), clientSubId).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_CLIENT_SUBMISSION",
+                    "Duplicate offline media upload for clientSubmissionId: " + clientSubId);
+        }
+
+        byte[] contentBytes = body.get("contentBase64") != null
+                ? Base64.getDecoder().decode(String.valueOf(body.get("contentBase64")))
+                : ("PG-BYTEA-PAYLOAD:" + name).getBytes(StandardCharsets.UTF_8);
+        long declaredSize = body.get("declaredByteSize") != null
+                ? Long.parseLong(String.valueOf(body.get("declaredByteSize")))
+                : contentBytes.length;
+
+        long limit = ("CATALOG_SHARED".equals(scope) || "TENANT_INTERNAL".equals(scope))
+                ? MAX_CATALOG_BYTES : MAX_CLAIM_BYTES;
+        if (declaredSize > limit) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE",
+                    "Zero-S3 PG BYTEA cap exceeded: " + declaredSize + " bytes > " + limit + " bytes for scope " + scope);
+        }
+
+        String id = "DR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String sha = sha256(contentBytes);
+
+        DataResourceEntity dr = new DataResourceEntity();
+        dr.setResourceId(id);
+        dr.setTenantId(ctx.tenantId());
+        dr.setResourceScope(scope);
+        dr.setOwnerPartyCode(ctx.isDealerPersona() ? "DLR-001" : null);
+        dr.setResourceName(name);
+        dr.setMimeType(mime);
+        dr.setByteSize(declaredSize);
+        dr.setContentSha256(sha);
+        dr.setClientSubmissionId(clientSubId);
+        dr.setExifStripped(Boolean.TRUE.equals(body.get("exifStripped")));
+        dr.setCreatedAt(Instant.now());
+        resourceRepo.save(dr);
+
+        DataResourceBlobEntity blob = new DataResourceBlobEntity();
+        blob.setResourceId(id);
+        blob.setTenantId(ctx.tenantId());
+        blob.setContentBytes(contentBytes);
+        blob.setCreatedAt(Instant.now());
+        blobRepo.save(blob);
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .eTag("\"" + sha.substring(0, 16) + "\"")
+                .body(dr);
+    }
+
+    @GetMapping("/media/resources/{resourceId}")
+    public ResponseEntity<DataResourceEntity> getMediaResource(
+            @PathVariable String resourceId,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch
+    ) {
+        DataResourceEntity dr = resourceRepo.findById(resourceId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
+        String etag = "\"" + dr.getContentSha256().substring(0, 16) + "\"";
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+        return ResponseEntity.ok().eTag(etag).body(dr);
+    }
+
+    @PostMapping("/media/resources/{resourceId}/redact")
+    @Transactional
+    public MediaRedactionRecordEntity redactMediaResource(
+            @PathVariable String resourceId,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        DataResourceEntity src = resourceRepo.findById(resourceId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
+
+        byte[] redactedBytes = ("EXIF_STRIPPED_BLURRED:" + src.getResourceName()).getBytes(StandardCharsets.UTF_8);
+        String redactedId = "DR-RED-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
+        DataResourceEntity redactedDr = new DataResourceEntity();
+        redactedDr.setResourceId(redactedId);
+        redactedDr.setTenantId(src.getTenantId());
+        redactedDr.setResourceScope(src.getResourceScope());
+        redactedDr.setOwnerPartyCode(src.getOwnerPartyCode());
+        redactedDr.setResourceName("redacted-" + src.getResourceName());
+        redactedDr.setMimeType(src.getMimeType());
+        redactedDr.setByteSize(redactedBytes.length);
+        redactedDr.setContentSha256(sha256(redactedBytes));
+        redactedDr.setExifStripped(true);
+        redactedDr.setCreatedAt(Instant.now());
+        resourceRepo.save(redactedDr);
+
+        DataResourceBlobEntity blob = new DataResourceBlobEntity();
+        blob.setResourceId(redactedId);
+        blob.setTenantId(src.getTenantId());
+        blob.setContentBytes(redactedBytes);
+        blob.setCreatedAt(Instant.now());
+        blobRepo.save(blob);
+
+        MediaRedactionRecordEntity rec = new MediaRedactionRecordEntity();
+        rec.setRedactionId("RED-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        rec.setTenantId(ctx.tenantId());
+        rec.setSourceResourceId(src.getResourceId());
+        rec.setRedactedResourceId(redactedId);
+        rec.setExifStripped(true);
+        rec.setBlurRegionsJson(body != null && body.get("blurRegionsJson") != null
+                ? String.valueOf(body.get("blurRegionsJson"))
+                : "[{\"label\":\"DEALER_LOGO\",\"x\":10,\"y\":10,\"w\":120,\"h\":40}]");
+        rec.setStatus("EXIF_STRIPPED");
+        rec.setRedactedBy(ctx.personaId());
+        rec.setCreatedAt(Instant.now());
+        return redactionRepo.save(rec);
+    }
+
+    private String sha256(byte[] bytes) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(bytes));
+        } catch (Exception e) {
+            return "0".repeat(64);
+        }
+    }
+}

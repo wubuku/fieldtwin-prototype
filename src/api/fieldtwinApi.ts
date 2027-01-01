@@ -510,4 +510,65 @@ export const fieldtwinApi = {
       ctx,
     );
   },
+
+  // --- Wave 4: Products / Temporal BOM / ECN / FSB Lots / Inventory / Zero-S3 PG BYTEA Media ---
+  listProducts(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/products', { method: 'GET' }, ctx);
+  },
+
+  getProductTwinManifest(productCode: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/products/${encodeURIComponent(productCode)}/twin-manifest`,
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  applyEcnCutover(productCode: string, payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/products/${encodeURIComponent(productCode)}/ecn-cutover`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  listLots(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/lots', { method: 'GET' }, ctx);
+  },
+
+  acknowledgeFsbLot(lotCode: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/lots/${encodeURIComponent(lotCode)}/acknowledge`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  listInventoryItems(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/inventory/items', { method: 'GET' }, ctx);
+  },
+
+  createInventoryTransfer(payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/inventory/transfers',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  uploadMediaResource(payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/media/resources',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  redactMediaResource(resourceId: string, blurRegionsJson?: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/media/resources/${encodeURIComponent(resourceId)}/redact`,
+      { method: 'POST', body: JSON.stringify(blurRegionsJson ? { blurRegionsJson } : {}) },
+      ctx,
+    );
+  },
 };

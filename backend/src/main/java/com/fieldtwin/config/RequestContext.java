@@ -31,6 +31,10 @@ public final class RequestContext {
             return DEALER_SCOPED_PERSONAS.contains(personaId.toLowerCase());
         }
 
+        public boolean isDealerPersona() {
+            return isDealerScoped();
+        }
+
         public boolean isOemFactory() {
             return "p11".equalsIgnoreCase(personaId);
         }

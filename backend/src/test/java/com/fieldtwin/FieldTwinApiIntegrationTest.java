@@ -43,9 +43,9 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(jsonPath("$.tenantCount", is(4)));
 
         Integer appliedMigrations = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4')",
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4', '5')",
                 Integer.class);
-        assertEquals(4, appliedMigrations);
+        assertEquals(5, appliedMigrations);
 
         Integer sanitizedViewCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM v_oem_telemetry_sanitized WHERE dealer_code = 'MASKED_BY_DISTRIBUTOR'",
@@ -570,5 +570,108 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.docNo", is("REV-CM-2026-4418")))
                 .andExpect(jsonPath("$.amountCad", is(-630.0)));
+    }
+
+    @Test
+    void wave4ProductsTwinManifestEtag304EcnCutoverAndNoPricing() throws Exception {
+        // P4 gets products with NO PRICING
+        mockMvc.perform(get("/api/v1/products")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricingRedacted", is(true)))
+                .andExpect(jsonPath("$.products[0].standardUnitCostCad").doesNotExist());
+
+        // 3D Twin manifest returns ETag, and matching If-None-Match returns 304 Not Modified
+        var mvcResult = mockMvc.perform(get("/api/v1/products/G100-T4F/twin-manifest")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maturityLevel", is("L3")))
+                .andExpect(jsonPath("$.activeBom", hasSize(2)))
+                .andReturn();
+        String etag = mvcResult.getResponse().getHeader("ETag");
+        assertTrue(etag != null && !etag.isBlank());
+
+        mockMvc.perform(get("/api/v1/products/G100-T4F/twin-manifest")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p4")
+                        .header("If-None-Match", etag))
+                .andExpect(status().isNotModified());
+
+        // ECN temporal BOM cutover supersedes old assoc and adds R2
+        mockMvc.perform(post("/api/v1/products/G100-T4F/ecn-cutover")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p4")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"oldChildProductCode\":\"ST-4420-12V\",\"newChildProductCode\":\"ST-4420-12V-R2\",\"ecnCode\":\"ECN-2026-019\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ecnCode", is("ECN-2026-019")));
+    }
+
+    @Test
+    void wave4FsbLotAcknowledgeAndInventoryTransferAtpGuard() throws Exception {
+        mockMvc.perform(post("/api/v1/lots/LOT-2026-ST44-B09/acknowledge")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ackStatus", is("ACKNOWLEDGED_SCHEDULED")));
+
+        // Insufficient ATP on mobile van (atp=0) -> 409 INSUFFICIENT_ATP
+        mockMvc.perform(post("/api/v1/inventory/transfers")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"invItemId\":\"INV-VAN04-ST44\",\"toFacilityCode\":\"FAC-AB-REDDEER-14\",\"quantity\":1}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("INSUFFICIENT_ATP")));
+
+        // Valid transfer from Red Deer warehouse to Van 04 succeeds
+        mockMvc.perform(post("/api/v1/inventory/transfers")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"invItemId\":\"INV-DLR001-ST44\",\"toFacilityCode\":\"FAC-AB-VAN-04\",\"quantity\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("IXF_COMPLETE")));
+    }
+
+    @Test
+    void wave4PgByteaMedia50MibCap413Idempotency409AndServerSideExifRedaction() throws Exception {
+        // Exceeding 20 MiB CLAIM_SCOPED cap -> 413 PAYLOAD_TOO_LARGE
+        mockMvc.perform(post("/api/v1/media/resources")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resourceScope\":\"CLAIM_SCOPED\",\"resourceName\":\"oversized.jpg\",\"declaredByteSize\":25000000}"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.errorCode", is("PAYLOAD_TOO_LARGE")));
+
+        // Valid upload with clientSubmissionId succeeds (201), duplicate returns 409
+        mockMvc.perform(post("/api/v1/media/resources")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resourceScope\":\"CLAIM_SCOPED\",\"resourceName\":\"meter.jpg\",\"clientSubmissionId\":\"sub-uuid-001\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.resourceName", is("meter.jpg")));
+
+        mockMvc.perform(post("/api/v1/media/resources")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resourceScope\":\"CLAIM_SCOPED\",\"resourceName\":\"meter.jpg\",\"clientSubmissionId\":\"sub-uuid-001\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("DUPLICATE_CLIENT_SUBMISSION")));
+
+        // Server-side EXIF stripping & blur redaction
+        mockMvc.perform(post("/api/v1/media/resources/DR-PHOTO-0891/redact")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exifStripped", is(true)))
+                .andExpect(jsonPath("$.status", is("EXIF_STRIPPED")));
     }
 }

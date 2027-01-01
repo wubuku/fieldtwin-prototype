@@ -16,6 +16,7 @@ import com.fieldtwin.repository.RmaInspectionRepository;
 import com.fieldtwin.repository.SubcontractorAssignmentRepository;
 import com.fieldtwin.repository.SubrogationCaseRepository;
 import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +46,7 @@ public class ServiceRmaPartsController {
     private final PartsCoreBackorderRepository partsRepo;
     private final EndUserTicketRepository euTicketRepo;
     private final TenantRepository tenantRepo;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public ServiceRmaPartsController(
             PdiInspectionRepository pdiRepo,
@@ -53,7 +55,8 @@ public class ServiceRmaPartsController {
             RmaInspectionRepository rmaRepo,
             PartsCoreBackorderRepository partsRepo,
             EndUserTicketRepository euTicketRepo,
-            TenantRepository tenantRepo
+            TenantRepository tenantRepo,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.pdiRepo = pdiRepo;
         this.subcontractorRepo = subcontractorRepo;
@@ -62,6 +65,7 @@ public class ServiceRmaPartsController {
         this.partsRepo = partsRepo;
         this.euTicketRepo = euTicketRepo;
         this.tenantRepo = tenantRepo;
+        this.workflowWriter = workflowWriter;
     }
 
     // --- P5 PDI Commissioning ---
@@ -91,7 +95,9 @@ public class ServiceRmaPartsController {
         pdi.setStatus("WARRANTY_ACTIVATED");
         pdi.setActivatedAt(Instant.now());
         pdi.setUpdatedAt(Instant.now());
-        return pdiRepo.save(pdi);
+        PdiInspectionEntity savedPdi = pdiRepo.save(pdi);
+        workflowWriter.recordPdiSubmitted(savedPdi, RequestContext.current().personaId());
+        return savedPdi;
     }
 
     // --- P5/P6 Subcontractor Scoped Dispatch & Revocation ---
@@ -108,7 +114,9 @@ public class ServiceRmaPartsController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));
         sub.setStatus("ASSIGNED_SCOPED");
         sub.setUpdatedAt(Instant.now());
-        return subcontractorRepo.save(sub);
+        SubcontractorAssignmentEntity savedSub = subcontractorRepo.save(sub);
+        workflowWriter.recordSubcontractorStatus(savedSub, RequestContext.current().personaId());
+        return savedSub;
     }
 
     @PostMapping("/subcontractors/{assignmentId}/revoke")
@@ -119,7 +127,9 @@ public class ServiceRmaPartsController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));
         sub.setStatus("REVOKED");
         sub.setUpdatedAt(Instant.now());
-        return subcontractorRepo.save(sub);
+        SubcontractorAssignmentEntity savedSub = subcontractorRepo.save(sub);
+        workflowWriter.recordSubcontractorStatus(savedSub, RequestContext.current().personaId());
+        return savedSub;
     }
 
     // --- P8 Upstream Subrogation & Binding Arbitration ---
@@ -188,7 +198,9 @@ public class ServiceRmaPartsController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RMA_NOT_FOUND", "RMA not found: " + rmaNo));
         rma.setDockStatus(String.valueOf(body.getOrDefault("dockStatus", "SN_MISMATCH_BLOCKED")));
         rma.setUpdatedAt(Instant.now());
-        return rmaRepo.save(rma);
+        RmaInspectionEntity savedRma = rmaRepo.save(rma);
+        workflowWriter.recordRmaDock(savedRma, RequestContext.current().personaId());
+        return savedRma;
     }
 
     @PostMapping("/rma/inspections/{rmaNo}/lab")
@@ -202,7 +214,9 @@ public class ServiceRmaPartsController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RMA_NOT_FOUND", "RMA not found: " + rmaNo));
         rma.setLabVerdict(String.valueOf(body.getOrDefault("labVerdict", "VERIFIED_DEFECTIVE")));
         rma.setUpdatedAt(Instant.now());
-        return rmaRepo.save(rma);
+        RmaInspectionEntity savedRma = rmaRepo.save(rma);
+        workflowWriter.recordRmaLab(savedRma, RequestContext.current().personaId());
+        return savedRma;
     }
 
     // --- P12 Parts AOG Transfer, Core Refund & Debit Memo Dispute ---

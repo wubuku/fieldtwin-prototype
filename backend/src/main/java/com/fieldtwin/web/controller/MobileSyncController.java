@@ -7,6 +7,7 @@ import com.fieldtwin.domain.entity.MobileFieldEventEntity;
 import com.fieldtwin.domain.entity.MobileOfflineQueueEntity;
 import com.fieldtwin.repository.MobileFieldEventRepository;
 import com.fieldtwin.repository.MobileOfflineQueueRepository;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,15 +33,18 @@ public class MobileSyncController {
     private final MobileOfflineQueueRepository mobileRepo;
     private final MobileFieldEventRepository fieldEventRepo;
     private final ObjectMapper objectMapper;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public MobileSyncController(
             MobileOfflineQueueRepository mobileRepo,
             MobileFieldEventRepository fieldEventRepo,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.mobileRepo = mobileRepo;
         this.fieldEventRepo = fieldEventRepo;
         this.objectMapper = objectMapper;
+        this.workflowWriter = workflowWriter;
     }
 
     @GetMapping("/queue")
@@ -188,6 +192,8 @@ public class MobileSyncController {
         event.setActorRole(actorRole);
         event.setPayloadJson(payloadJson);
         event.setCreatedAt(Instant.now());
-        return fieldEventRepo.save(event);
+        MobileFieldEventEntity savedEvent = fieldEventRepo.save(event);
+        workflowWriter.recordFieldEvent(savedEvent);
+        return savedEvent;
     }
 }

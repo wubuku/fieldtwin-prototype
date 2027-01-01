@@ -10,6 +10,7 @@ import com.fieldtwin.repository.AgreementVersionRepository;
 import com.fieldtwin.repository.ClaimLineItemRepository;
 import com.fieldtwin.repository.RuleEvaluationLogRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import com.fieldtwin.service.RebateRuleEngineService;
 import com.fieldtwin.service.WarrantyRuleEngineService;
 import org.springframework.http.HttpStatus;
@@ -43,6 +44,7 @@ public class RuleEngineController {
     private final ClaimLineItemRepository lineItemRepo;
     private final RuleEvaluationLogRepository evalLogRepo;
     private final SettlementDocumentRepository settlementRepo;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public RuleEngineController(
             WarrantyRuleEngineService warrantyEngine,
@@ -50,7 +52,8 @@ public class RuleEngineController {
             AgreementVersionRepository versionRepo,
             ClaimLineItemRepository lineItemRepo,
             RuleEvaluationLogRepository evalLogRepo,
-            SettlementDocumentRepository settlementRepo
+            SettlementDocumentRepository settlementRepo,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.warrantyEngine = warrantyEngine;
         this.rebateEngine = rebateEngine;
@@ -58,6 +61,13 @@ public class RuleEngineController {
         this.lineItemRepo = lineItemRepo;
         this.evalLogRepo = evalLogRepo;
         this.settlementRepo = settlementRepo;
+        this.workflowWriter = workflowWriter;
+    }
+
+    private SettlementDocumentEntity saveSettlement(SettlementDocumentEntity doc) {
+        SettlementDocumentEntity saved = settlementRepo.save(doc);
+        workflowWriter.recordSettlementOutbox(saved);
+        return saved;
     }
 
     @GetMapping("/rule-engine/agreements/{agreementNo}/versions")
@@ -144,7 +154,7 @@ public class RuleEngineController {
         doc.setMemoNote(body.get("memoNote") == null ? null : String.valueOf(body.get("memoNote")));
         doc.setCreatedBy(ctx.personaId());
         doc.setCreatedAt(Instant.now());
-        return settlementRepo.save(doc);
+        return saveSettlement(doc);
     }
 
     @PostMapping("/settlements/batch-netting")
@@ -172,7 +182,7 @@ public class RuleEngineController {
             doc.setMemoNote("Month-end netting: 3 CREDIT_MEMO (+4820.00) + 1 RMA DEBIT (-630.00) = +4190.00 CAD; gap-free sequence BAT-2026-12-0041 (SEQ#0041 GAP_FREE_LOCKED)");
             doc.setCreatedBy(ctx.personaId());
             doc.setCreatedAt(Instant.now());
-            return settlementRepo.save(doc);
+            return saveSettlement(doc);
         });
     }
 
@@ -201,7 +211,7 @@ public class RuleEngineController {
             doc.setMemoNote("USD->CAD settlement SUB-KB-9921: $1,420.00 USD x 1.3850 = $1,966.70 CAD; estimated 1.3950 = $1,980.90 CAD; FX_REALIZED_VARIANCE = -$14.20 CAD");
             doc.setCreatedBy(ctx.personaId());
             doc.setCreatedAt(Instant.now());
-            return settlementRepo.save(doc);
+            return saveSettlement(doc);
         });
     }
 
@@ -231,7 +241,7 @@ public class RuleEngineController {
         rev.setMemoNote("Append-only counter-entry reversal of " + orig.getDocNo());
         rev.setCreatedBy(ctx.personaId());
         rev.setCreatedAt(Instant.now());
-        return settlementRepo.save(rev);
+        return saveSettlement(rev);
     }
 
     @PutMapping("/settlements/{docNo}")

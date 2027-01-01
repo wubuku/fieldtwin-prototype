@@ -24,6 +24,7 @@ import com.fieldtwin.repository.ProductAssocRepository;
 import com.fieldtwin.repository.ProductLotRepository;
 import com.fieldtwin.repository.ProductRepository;
 import com.fieldtwin.repository.StandardRepairTimeRepository;
+import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -70,6 +71,7 @@ public class CatalogInventoryMediaController {
     private final MediaRedactionRecordRepository redactionRepo;
     private final BomInboxCandidateRepository bomInboxRepo;
     private final InventoryVarianceRepository varianceRepo;
+    private final CanonicalWorkflowWriteService workflowWriter;
 
     public CatalogInventoryMediaController(
             ProductRepository productRepo,
@@ -82,7 +84,8 @@ public class CatalogInventoryMediaController {
             DataResourceBlobRepository blobRepo,
             MediaRedactionRecordRepository redactionRepo,
             BomInboxCandidateRepository bomInboxRepo,
-            InventoryVarianceRepository varianceRepo
+            InventoryVarianceRepository varianceRepo,
+            CanonicalWorkflowWriteService workflowWriter
     ) {
         this.productRepo = productRepo;
         this.assocRepo = assocRepo;
@@ -95,6 +98,7 @@ public class CatalogInventoryMediaController {
         this.redactionRepo = redactionRepo;
         this.bomInboxRepo = bomInboxRepo;
         this.varianceRepo = varianceRepo;
+        this.workflowWriter = workflowWriter;
     }
 
     // --- 1. Unified Products & 3D Twin Manifest (with ETag / 304 & NO PRICING) ---
@@ -324,7 +328,9 @@ public class CatalogInventoryMediaController {
         v.setStatus("POSTED_APPEND_ONLY");
         v.setNotedBy(ctx.personaId());
         v.setCreatedAt(Instant.now());
-        return varianceRepo.save(v);
+        InventoryVarianceEntity savedVariance = varianceRepo.save(v);
+        workflowWriter.recordInventoryVariance(savedVariance);
+        return savedVariance;
     }
 
     // --- 3. Inventory Items & Warehouse -> Mobile Van Transfers ---
@@ -411,7 +417,11 @@ public class CatalogInventoryMediaController {
         trf.setStatus("IXF_COMPLETE");
         trf.setNotes(body.get("notes") == null ? "Transferred to mobile service van" : String.valueOf(body.get("notes")));
         trf.setUpdatedAt(Instant.now());
-        return transferRepo.save(trf);
+        InventoryTransferEntity savedTrf = transferRepo.save(trf);
+        workflowWriter.recordInventoryTransfer(
+                ctx.tenantId(), savedTrf.getTransferId(), source.getInvItemId(), destination.getInvItemId(), qty,
+                java.sql.Timestamp.from(savedTrf.getUpdatedAt()));
+        return savedTrf;
     }
 
     // --- 4. Zero-S3 PostgreSQL BYTEA Media Upload (50/20 MiB Cap, ETag/304, Idempotency) & Server-Side EXIF Redaction ---

@@ -8,6 +8,7 @@ import com.fieldtwin.domain.entity.WarrantyClaimEntity;
 import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
+import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,15 +33,18 @@ public class WarrantyController {
     private final WarrantyClaimRepository claimRepository;
     private final TenantRepository tenantRepository;
     private final RlsSecurityAuditLogRepository auditLogRepository;
+    private final CanonicalDualWriteService dualWriteService;
 
     public WarrantyController(
             WarrantyClaimRepository claimRepository,
             TenantRepository tenantRepository,
-            RlsSecurityAuditLogRepository auditLogRepository
+            RlsSecurityAuditLogRepository auditLogRepository,
+            CanonicalDualWriteService dualWriteService
     ) {
         this.claimRepository = claimRepository;
         this.tenantRepository = tenantRepository;
         this.auditLogRepository = auditLogRepository;
+        this.dualWriteService = dualWriteService;
     }
 
     @GetMapping
@@ -93,7 +97,15 @@ public class WarrantyController {
         claim.setOverrideReason(req.reason() == null ? "Supervisor manual override" : req.reason().trim());
         claim.setApprovedAmountCad(req.approvedAmountCad() != null ? req.approvedAmountCad() : claim.getClaimedAmountCad());
         claim.setUpdatedAt(Instant.now());
-        return toClaimDto(claimRepository.save(claim), RequestContext.current().isNoPricingPersona());
+        WarrantyClaimEntity saved = claimRepository.save(claim);
+        dualWriteService.syncClaimOverride(
+                saved,
+                saved.getOverrideReason(),
+                saved.getApprovedAmountCad(),
+                "UL-" + RequestContext.current().personaId().toUpperCase(),
+                "UL-P10-DIRECTOR"
+        );
+        return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
     public record AppealRequest(String note) {}
@@ -276,7 +288,16 @@ public class WarrantyController {
         claim.setUpstreamProxyClaimNo("UP-" + claim.getClaimNo());
         claim.setStatus("UPSTREAM_SUBMITTED");
         claim.setUpdatedAt(Instant.now());
-        return toClaimDto(claimRepository.save(claim), RequestContext.current().isNoPricingPersona());
+        WarrantyClaimEntity saved = claimRepository.save(claim);
+        dualWriteService.syncUpstreamWarrantySubmission(
+                saved,
+                "ORG-" + saved.getTenantId().toUpperCase(),
+                "PARTY-OEM-A",
+                "SITE-014B",
+                "GPS_TELEMETRY",
+                new BigDecimal("1842.40")
+        );
+        return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
     private WarrantyClaimEntity findClaimOrThrow(String claimNo) {

@@ -49,11 +49,27 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
     closeLightbox,
   } = useWarrantyAdjudication();
   const [batchSettled, setBatchSettled] = React.useState(false);
+  const [liveClaimsByNumber, setLiveClaimsByNumber] = React.useState<
+    Readonly<Record<string, { readonly status?: string; readonly approvedPayoutCad?: number }>>
+  >({});
 
   // Hydrate persisted PostgreSQL 16 warranty state on mount / F5 reload
   React.useEffect(() => {
     let active = true;
-    void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id });
+    void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      const mapped: Record<string, { readonly status?: string; readonly approvedPayoutCad?: number }> = {};
+      for (const raw of res.data as ReadonlyArray<Record<string, unknown>>) {
+        const num = typeof raw.claimNumber === 'string' ? raw.claimNumber : '';
+        if (!num) continue;
+        const key = num.startsWith('#') ? num : `#${num}`;
+        mapped[key] = {
+          status: typeof raw.status === 'string' ? raw.status : undefined,
+          approvedPayoutCad: typeof raw.approvedPayoutCad === 'number' ? raw.approvedPayoutCad : undefined,
+        };
+      }
+      setLiveClaimsByNumber(mapped);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
       if (!active || !res.ok || !res.data?.warranty) return;
       if (res.data.warranty.batchApproved) setBatchSettled(true);
@@ -66,14 +82,15 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
 
   const canBatchApprove = Boolean(persona.canApproveOverride && persona.canSeePricing);
   const eligibleCount = batchSettled ? 0 : 1;
+  const liveClaimCount = Object.keys(liveClaimsByNumber).length;
   const slaQueue = [
     {
       claim: '#WC-2026-0891',
       asset: 'G100-T4F',
       scenarioId: 'starter' as const,
-      statusCode: 'PENDING_HUMAN_REVIEW',
-      statusZh: '待人工复核',
-      statusEn: 'Pending Human Review',
+      statusCode: liveClaimsByNumber['#WC-2026-0891']?.status ?? 'PENDING_HUMAN_REVIEW',
+      statusZh: liveClaimsByNumber['#WC-2026-0891']?.status === 'SETTLED' ? '已核定结案 (PG16)' : '待人工复核',
+      statusEn: liveClaimsByNumber['#WC-2026-0891']?.status === 'SETTLED' ? 'Settled (PG16)' : 'Pending Human Review',
       slaZh: 'SLA 剩余 14 小时',
       slaEn: 'SLA 14h left',
       eligible: false,
@@ -83,9 +100,9 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
       claim: '#WC-2026-0912',
       asset: 'BF-4LTHB7P',
       scenarioId: 'lighttower_3d' as const,
-      statusCode: 'SLA_48H_BREACH_WARNING',
-      statusZh: 'SLA 48h 超期预警',
-      statusEn: 'SLA 48H BREACH WARNING',
+      statusCode: liveClaimsByNumber['#WC-2026-0912']?.status ?? 'SLA_48H_BREACH_WARNING',
+      statusZh: liveClaimsByNumber['#WC-2026-0912']?.status === 'SETTLED' ? '已核定结案 (PG16)' : 'SLA 48h 超期预警',
+      statusEn: liveClaimsByNumber['#WC-2026-0912']?.status === 'SETTLED' ? 'Settled (PG16)' : 'SLA 48H BREACH WARNING',
       slaZh: 'SLA 48h 预警',
       slaEn: 'SLA 48H BREACH WARNING',
       eligible: false,
@@ -95,7 +112,7 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
       claim: '#WC-2026-0920',
       asset: 'LH-750K',
       scenarioId: 'heater_l0' as const,
-      statusCode: batchSettled ? 'BATCH_SETTLED' : 'AUTO_APPROVE_ELIGIBLE',
+      statusCode: batchSettled ? 'BATCH_SETTLED' : (liveClaimsByNumber['#WC-2026-0920']?.status ?? 'AUTO_APPROVE_ELIGIBLE'),
       statusZh: batchSettled ? '批量已核准' : '低风险可自动核准',
       statusEn: batchSettled ? 'Batch Settled' : 'Auto-Approve Eligible',
       slaZh: '低风险自动核准',
@@ -189,6 +206,9 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {liveClaimCount > 0 && (
+                <Badge tone="neutral">{`PG16 · ${liveClaimCount}`}</Badge>
+              )}
               <Badge tone={eligibleCount > 0 ? 'moss' : 'neutral'}>
                 {eligibleCount} {isZh ? '可自动核准' : 'eligible'}
               </Badge>

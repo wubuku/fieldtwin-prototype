@@ -4,6 +4,7 @@ import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.TradeStateEntity;
 import com.fieldtwin.repository.TradeStateRepository;
+import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,9 +22,11 @@ import java.util.Map;
 public class TradeController {
 
     private final TradeStateRepository tradeRepository;
+    private final CanonicalDualWriteService dualWriteService;
 
-    public TradeController(TradeStateRepository tradeRepository) {
+    public TradeController(TradeStateRepository tradeRepository, CanonicalDualWriteService dualWriteService) {
         this.tradeRepository = tradeRepository;
+        this.dualWriteService = dualWriteService;
     }
 
     @GetMapping("/overview")
@@ -53,7 +56,9 @@ public class TradeController {
         TradeStateEntity state = getTradeStateOrDefault();
         state.setRfqConverted(true);
         state.setUpdatedAt(Instant.now());
-        return toFullDto(tradeRepository.save(state), RequestContext.current().isNoPricingPersona());
+        TradeStateEntity saved = tradeRepository.save(state);
+        dualWriteService.syncTradeState(saved.getTenantId(), saved);
+        return toFullDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
     public record MilestoneRequest(Integer step) {}
@@ -67,7 +72,9 @@ public class TradeController {
                 : Math.min(4, state.getPaymentMilestoneStep() + 1);
         state.setPaymentMilestoneStep(nextStep);
         state.setUpdatedAt(Instant.now());
-        return toFullDto(tradeRepository.save(state), RequestContext.current().isNoPricingPersona());
+        TradeStateEntity saved = tradeRepository.save(state);
+        dualWriteService.syncTradeState(saved.getTenantId(), saved);
+        return toFullDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
     @PostMapping("/shipments/clear-customs")
@@ -76,7 +83,9 @@ public class TradeController {
         TradeStateEntity state = getTradeStateOrDefault();
         state.setCustomsStatus("CUSTOMS_CLEARED");
         state.setUpdatedAt(Instant.now());
-        return toFullDto(tradeRepository.save(state), RequestContext.current().isNoPricingPersona());
+        TradeStateEntity saved = tradeRepository.save(state);
+        dualWriteService.syncTradeState(saved.getTenantId(), saved);
+        return toFullDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
     public record IntakeRequest(Boolean customsCleared) {}
@@ -99,7 +108,9 @@ public class TradeController {
         state.setIntakeCompleted(true);
         state.setMintedSnRange("BF-LT20-2026-9001..9010");
         state.setUpdatedAt(Instant.now());
-        return toFullDto(tradeRepository.save(state), RequestContext.current().isNoPricingPersona());
+        TradeStateEntity saved = tradeRepository.save(state);
+        dualWriteService.syncTradeState(saved.getTenantId(), saved);
+        return toFullDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
     private TradeStateEntity getTradeStateOrDefault() {

@@ -15,22 +15,54 @@ import {
 import { formatCadCompact, formatCadWhole } from '@/lib/utils';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
+import type { CanonicalHomePulse } from '@/api/fieldtwinApi';
 
 export interface AlbertaFieldPulseProps {
   readonly items?: readonly ActionQueueItem[];
+  readonly homePulse?: CanonicalHomePulse | null;
 }
 
 export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
   items = ACTION_QUEUE,
+  homePulse,
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
   const isZh = locale === 'zh';
-  const netYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const fallbackNetYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
+  const liveNetYtdCad =
+    homePulse?.rebateSummary?.salesNetTotalCad !== undefined &&
+    Number(homePulse.rebateSummary.salesNetTotalCad) > 0
+      ? Number(homePulse.rebateSummary.salesNetTotalCad)
+      : homePulse?.rebateSummary?.ytdQualifyingCad !== undefined &&
+          Number(homePulse.rebateSummary.ytdQualifyingCad) > 0
+        ? Number(homePulse.rebateSummary.ytdQualifyingCad)
+        : fallbackNetYtdCad;
+  const netYtdCad = liveNetYtdCad;
+  const liveFleetUnits =
+    homePulse?.assets && homePulse.assets.length > 0
+      ? Math.max(DEALER_CONTEXT.activeFleetUnits, homePulse.assets.length)
+      : DEALER_CONTEXT.activeFleetUnits;
   const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
   const nextTier = REBATE_TIERS.find((tier) => tier.minCad > netYtdCad);
   const nextTierDeltaCad = nextTier ? Math.max(0, nextTier.minCad - netYtdCad) : 0;
   const nextTierProgressPct = nextTier ? Math.min(100, (netYtdCad / nextTier.minCad) * 100) : 100;
+
+  const liveQueueItems: readonly ActionQueueItem[] = React.useMemo(() => {
+    const liveQueue = homePulse?.actionQueue;
+    if (!liveQueue || liveQueue.length === 0) return items;
+    return items.map((base, idx) => {
+      const live = liveQueue[idx];
+      if (!live) return base;
+      const liveRefPrefix = live.ref ? `${live.ref} · ` : '';
+      return {
+        ...base,
+        tag: live.status || base.tag,
+        title: live.summary ? `${liveRefPrefix}${live.summary}` : base.title,
+        timestamp: live.kind ? `${live.kind} · PG16` : base.timestamp,
+      };
+    });
+  }, [items, homePulse?.actionQueue]);
 
   return (
     <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -52,6 +84,11 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
               <span className="font-mono text-[11px] text-zinc-300">
                 {isZh ? '阿尔伯塔省 · 红鹿 14 号井场' : 'RED DEER PAD #14, AB'}
               </span>
+              {homePulse?.actionQueue && homePulse.actionQueue.length > 0 && (
+                <span className="rounded bg-emerald-900/80 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                  {`PG16 · ${homePulse.actionQueue.length}`}
+                </span>
+              )}
             </div>
             <div className="max-w-md">
               <h2 className="font-display text-xl font-semibold leading-snug text-white">
@@ -65,7 +102,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
         </div>
 
         <div className="divide-y divide-hairline dark:divide-zinc-800">
-          {items
+          {liveQueueItems
             .filter((item) => persona.canSeeRebates || !item.routeTo.startsWith('/rebates'))
             .map((item) => {
             const copy = t.queue[item.id as 'q-1' | 'q-2' | 'q-3'];
@@ -146,7 +183,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                   {t.home.serializedFleet}
                 </div>
                 <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink dark:text-zinc-100">
-                  {DEALER_CONTEXT.activeFleetUnits} {t.home.unitsSuffix}
+                  {liveFleetUnits} {t.home.unitsSuffix}
                 </div>
               </div>
               <div className="pl-4">
@@ -228,7 +265,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {t.home.serializedFleet}
                   </div>
                   <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink dark:text-zinc-100">
-                    {DEALER_CONTEXT.activeFleetUnits} {t.home.unitsSuffix}
+                    {liveFleetUnits} {t.home.unitsSuffix}
                   </div>
                 </div>
                 <div className="pl-4">

@@ -1,0 +1,359 @@
+{
+  "executedAt": "2027-01-01T13:58:45.704Z",
+  "zeroUrlJumpingGotoCount": 2,
+  "total": 31,
+  "passed": 31,
+  "failed": 0,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "server5xx": 0,
+  "liveBackendApiCalls": {
+    "desktop": 390,
+    "mobile": 15,
+    "total": 405,
+    "uniqueEndpoints": 73,
+    "server5xx": 0,
+    "statusDistribution": {
+      "200": 384,
+      "201": 2,
+      "400": 1,
+      "403": 14,
+      "409": 2,
+      "413": 1,
+      "422": 1
+    }
+  },
+  "canonicalSchemaAudit": {
+    "totalPlanned": 100,
+    "existingCount": 100,
+    "populatedCount": 100,
+    "tenantScopedTableCount": 100,
+    "rlsEnabledCount": 100,
+    "missingTables": []
+  },
+  "uniqueApiEndpoints": [
+    "/api/v1/agent/runs",
+    "/api/v1/agent/sandbox-probe",
+    "/api/v1/auth/bindings",
+    "/api/v1/canonical/home-pulse",
+    "/api/v1/canonical/schema-audit",
+    "/api/v1/channel/agreements/AGR-CA-2026-DLR001/activate",
+    "/api/v1/channel/agreements/AGR-CA-2026-DLR001/cure",
+    "/api/v1/channel/agreements/AGR-CA-2026-DLR001/force-majeure",
+    "/api/v1/channel/agreements/AGR-CA-2026-DLR001/terminate-dealer",
+    "/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance",
+    "/api/v1/channel/agreements/AGR-CA-2026-DLR001/wcb-hold",
+    "/api/v1/channel/agreements/AGR-CA-2027-PH01/countersign",
+    "/api/v1/end-user/tickets/WO-2026-9914/custody",
+    "/api/v1/end-user/tickets/dispatch",
+    "/api/v1/finance/credit-hold/offset",
+    "/api/v1/finance/outbox/OUTBOX-CM-2026-8839/redrive",
+    "/api/v1/finance/outbox/reconcile-all",
+    "/api/v1/guardrails/four-eyes-check",
+    "/api/v1/guardrails/rls-probe",
+    "/api/v1/health",
+    "/api/v1/identity/logins",
+    "/api/v1/identity/logins/UL-EU-GUEST-01/merge",
+    "/api/v1/identity/party-identifications",
+    "/api/v1/inventory/transfers",
+    "/api/v1/lots",
+    "/api/v1/lots/LOT-2026-ST44-B09/acknowledge",
+    "/api/v1/media/resources",
+    "/api/v1/mobile/field-events",
+    "/api/v1/mobile/queue/OF-2026-018/resolve-409",
+    "/api/v1/mobile/queue/sync-all",
+    "/api/v1/oem-factory/claims/UP-WC-2026-0891/decision",
+    "/api/v1/oem-factory/probe/downstream-so",
+    "/api/v1/oem-factory/probe/raw-exif",
+    "/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage",
+    "/api/v1/ops/elevations/TICKET-2026-0412/revoke",
+    "/api/v1/ops/elevations/TICKET-2026-0412/write-probe",
+    "/api/v1/ops/elevations/request",
+    "/api/v1/parts/backorders/TRF-2026-0814/aog",
+    "/api/v1/parts/backorders/TRF-2026-0814/core-refund",
+    "/api/v1/parts/backorders/TRF-2026-0814/dispute",
+    "/api/v1/parts/replenishment",
+    "/api/v1/pdi/inspections/PDI-2026-UTV-0318/submit",
+    "/api/v1/products",
+    "/api/v1/rebates/summary",
+    "/api/v1/rma/inspections/RMA-2026-0318/dock",
+    "/api/v1/rma/inspections/RMA-2026-0318/lab",
+    "/api/v1/rule-engine/rebates/evaluate",
+    "/api/v1/rule-engine/warranty/adjudicate",
+    "/api/v1/settlements",
+    "/api/v1/settlements/batch-netting",
+    "/api/v1/settlements/fx-settlement",
+    "/api/v1/subcontractors/SUB-ASGN-2026-09/dispatch",
+    "/api/v1/subcontractors/SUB-ASGN-2026-09/revoke",
+    "/api/v1/subrogation/cases/ARB-2026-0419/arbitrate",
+    "/api/v1/subrogation/cases/ARB-2026-0419/counter-offer",
+    "/api/v1/telemetry/alarms/geofence-dispatch",
+    "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
+    "/api/v1/telemetry/claims/dispatch",
+    "/api/v1/tenants",
+    "/api/v1/tenants/blueforce/masking",
+    "/api/v1/tenants/blueforce/modules",
+    "/api/v1/tenants/northstar-rental/status",
+    "/api/v1/trade/orders/milestone",
+    "/api/v1/trade/rfq/convert",
+    "/api/v1/trade/shipments/clear-customs",
+    "/api/v1/trade/shipments/intake",
+    "/api/v1/warranty/claims",
+    "/api/v1/warranty/claims/WC-2026-0891/override",
+    "/api/v1/warranty/claims/WC-2026-0891/proxy-submit",
+    "/api/v1/warranty/claims/batch-auto-approve",
+    "/api/v1/warranty/claims/compliance-hold",
+    "/api/v1/warranty/claims/submit-idempotent",
+    "/api/v1/workspace/state"
+  ],
+  "checks": [
+    {
+      "id": "D01",
+      "title": "Desktop Home `/` (P1) — 3D WebGL, ZH i18n & X-Ray",
+      "status": "PASS",
+      "details": "3D canvas rendered, ZH i18n & X-Ray toggled cleanly",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D02",
+      "title": "Global AgentAssistDrawer — 5/5 Iron Laws & Esc Close",
+      "status": "PASS",
+      "details": "6/6 Agent governance rules (incl. double-blind 403 block) verified + Escape close (214)",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/01-desktop-agent-drawer-6of6.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "D03",
+      "title": "P1 `/warranty` via Sidebar — Rule Branches & Partial Approval",
+      "status": "PASS",
+      "details": "10 deterministic rule modes + partial approval + SLA workqueue batch BATCH_SETTLED verified",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D04",
+      "title": "P1 `/rebates` via Sidebar — Cliff, Clawback & House Account",
+      "status": "PASS",
+      "details": "Tier cliff, parts restock, clawback, house account & Spring Breakup verified",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D05",
+      "title": "P2 Channel Manager via Switcher — Lifecycle Gate & Pricebook",
+      "status": "PASS",
+      "details": "Gate verified (activate unmounted in DRAFT), v2.2 ACTIVE + v2.1 SUPERSEDED + WCB + pricebook + cure + dealer termination orphan fleet handoff + FM-2026-AB-COLD waiver",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D06",
+      "title": "P3 Finance via Switcher — Ledger, Outbox, FX & Rebate Audit",
+      "status": "PASS",
+      "details": "Staging fix, outbox redrive, batch netting, FX USD->CAD, AR credit hold + $18,500 rebate offset -> $29,700 remaining & FINANCE AUDIT banner",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D07",
+      "title": "P4 Engineering via Switcher — BOM, 3D & Strict NO PRICING",
+      "status": "PASS",
+      "details": "3D canvas, FSB recall, cross-ref, features, visibility tiers + strict NO PRICING",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D08",
+      "title": "P5 Dealer Service via Switcher — Claim Gate & Guardrails",
+      "status": "PASS",
+      "details": "WHOLE_UNIT disabled gate verified, component draft submitted, resale/50MiB/409 + subcontractor ASSIGNED_SCOPED->REVOKED verified",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/02-desktop-p5-wholeunit-blocked-gate.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "D09",
+      "title": "P6 Desktop Field Ops Sync Monitor & Strict NO PRICING",
+      "status": "PASS",
+      "details": "Desktop P6 sync monitor 409 preview + Wi-Fi sync 0 pending + 4-role handoff + strict NO PRICING (0 $)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D10",
+      "title": "P7 Dealer Exec + FSB Campaign Ack + Real Browser Reload Persistence",
+      "status": "PASS",
+      "details": "FSB-2026-014 ack/reset + FY27 countersign + /rebates DEALER RLS + page.reload() persona/locale persistence PASS",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/03-desktop-p7-reload-persistence.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "D11",
+      "title": "P8/P9/P10/P11/P12/EU/AGT/OPS Full UI Traversal & NO PRICING",
+      "status": "PASS",
+      "details": "All 8 remaining personas (P8, P9, P10, P11, P12, EU, AGT, OPS) traversed via UI + P8 arbitration + P9 RLS/IoT/topology + P10 compliance/four-eyes/recall/goodwill + P11 dock/hazmat/lab + P12 core/AOG/dispute + EU 3 scenarios/custody dossier + AGT/OPS guards/TTL revoke + strict NO PRICING",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D12",
+      "title": "Exploratory: EN i18n, Back/Forward & 1024x768 Narrow Viewport",
+      "status": "PASS",
+      "details": "EN mid-flow i18n with 0 CJK leak across ALL 15 personas + /warranty + /telemetry + /trade + /rebates, Back/Forward, 1024x768 0 overflow & EN NO PRICING",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/05-desktop-exploratory-1024x768-narrow.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "D13",
+      "title": "V6.0 Multi-Tenant Switcher (4 Tenants / 3 Modes), 4 Presets & Tire No-GPS Fallback",
+      "status": "PASS",
+      "details": "4 tenants / 3 modes (incl. DEALER_OPERATOR), 4 presets & Tire no-GPS fallback verified (178, 179, 188)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D14",
+      "title": "V6.0 `/telemetry` GPS Core, >72h Stale OCR Fallback, Meter Rollback Freeze & OEM Sanitized View",
+      "status": "PASS",
+      "details": "GPS live map, >72h OCR fallback, rollback freeze, OEM GPS hard-block & P7 Dealer RLS verified (180, 181, 191, 200)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D15",
+      "title": "V6.0 Double-Blind Isolation — OEM Factory A (`/role/oem-factory` + 403 Probe) & OEM B (`/role/oem-subrogation`)",
+      "status": "PASS",
+      "details": "OEM Factory A (403 probe + REQUEST_MORE_EVIDENCE) & OEM B (double-blind + MODULE_NOT_ENTITLED guard) verified (182, 183, 192, 194, 201)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D16",
+      "title": "V6.0 P9 Tenant Identity Masking Policy Matrix (`identity_masking_policies`)",
+      "status": "PASS",
+      "details": "P9 5-policy identity masking matrix interactive toggles verified (184)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D17",
+      "title": "V6.0 Phase D Trade Upstream (`/trade`) — Margin Floor Gate, Customs Hold & SN Mint",
+      "status": "PASS",
+      "details": "Phase D RFQ FX margin gate, CUSTOMS_HOLD block, P7 double-blind /trade isolation, & MODULE_NOT_ENTITLED guard verified (186, 193, 195, 196)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D18",
+      "title": "V6.0 `/warranty` Upstream Proxy Redaction Gate (HTTP 422 Block & EXIF_STRIPPED Submit)",
+      "status": "PASS",
+      "details": "Warranty upstream proxy HTTP 422 unredacted block & EXIF_STRIPPED submit verified (189, 190)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D19",
+      "title": "V6.0 Round 33 Runtime Module Guards (Home/P4 parts3dTwin, P6 mobileOffline), EU Agency Guard & OPS 4-Tenant Matrix",
+      "status": "PASS",
+      "details": "Home/P4 parts3dTwin=false 2D fallback, P6 mobileOffline=false guard + restore, EU House-Account agency isolation block & OPS 4-tenant matrix verified (202-206)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D20",
+      "title": "V6.0 Round 34 P2 Dealer-Operator Guard, P7/P12 Downstream Double-Blind Masking & rebateQuota=false Guards",
+      "status": "PASS",
+      "details": "P2 DEALER_OPERATOR self-use guard, P7/P12 downstream double-blind masking & rebateQuota=false guards verified (207-209)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D21",
+      "title": "V6.0 Round 35 P5 Double-Blind Wording, P10 Four-Eyes Proxy Guard & AGT MCP Double-Blind Enforcer",
+      "status": "PASS",
+      "details": "P5 BlueForce claims-center wording, P10 Four-Eyes proxy redaction guard & AGT MCP double-blind policy enforcer verified (211-212)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D22",
+      "title": "Round 41 Third-Person Party Governance: M:N Trade Links, P5 Proxy/ClaimAssocs, P9 Decoupled RBAC/5-State/IDs & OPS SSO Bindings",
+      "status": "PASS",
+      "details": "Third-person Party desktop governance verified: M:N trade_order_links, P5 proxy/claim_assocs, P9 decoupled RBAC/5-state/IDs (NO PRICING) & OPS 04b SSO bindings (216-219)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D23",
+      "title": "Round 42 OPS SaaS New Tenant Atomic Onboarding, 409 Unique Conflict Guard & SUSPENDED Read-Only Freeze",
+      "status": "PASS",
+      "details": "OPS SaaS onboarding 6-table atomic commit, 409 UNIQUE tenant_code rollback & SUSPENDED HTTP 423 freeze verified (222-223, NO PRICING)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D24",
+      "title": "Round 43 Telemetry GEOFENCE_BREACH Dispatch & OEM Factory A Phase D Trade PO QC / 403 Downstream Trade Isolation",
+      "status": "PASS",
+      "details": "Telemetry GEOFENCE_BREACH map ring + RECOVERY-2026-0418 & OEM-A Phase D PO QC (READY_TO_SHIP) + HTTP 403 TRADE_ISOLATION_DENIED verified (224-225)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "D25",
+      "title": "Wave 10/11 Canonical 100-Table PG16 Home Hydration & Schema Parity Badge",
+      "status": "PASS",
+      "details": "HomePage hydrated from live PG16 (PG16 100/100 DDL, 100/100/100 verified, /api/v1/canonical/home-pulse + schema-audit 200)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "M01",
+      "title": "Mobile P6 Real-Offline Capture & Sensor Emulation",
+      "status": "PASS",
+      "details": "Real browser offline=true: Geofence(518km), TimeEntries, 500h PM, METER_REPLACED, ATP=0 van transfer + NO PRICING",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/06-mobile-real-offline-capture-van-transfer.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "M02",
+      "title": "Mobile Offline 3D Slider/Hotspot, L0 Direct Save & L2 2D BOM Fallback",
+      "status": "PASS",
+      "details": "Offline L3 3D slider(0..100%) + #01 hotspot, empty search + LH-750K L0 DRAFT OF-2026-023 (queue 3->4), LT20-LED L2 2D BOM fallback + NO PRICING",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/07-mobile-exploratory-empty-search.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "M03",
+      "title": "Mobile Real-Offline 409 Conflict -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending",
+      "status": "PASS",
+      "details": "Offline 412 stale-version rebase/reset + 409 conflict stayed DRAFT -> real online Wi-Fi sync cleared to 0 pending",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/08-mobile-online-zero-pending-synced.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "M04",
+      "title": "Mobile P6 Sub Scoped Assets / EU 3 Scenarios / P11 EN Header & Zero-Chinese",
+      "status": "PASS",
+      "details": "P6 Sub 1-unit Assets scope + lifecycle PRTYASGN_ACCEPTED->ON_SITE->SUBCONTRACTOR_HANDOVER_READY, EU 3 scenarios (#WO-2026-9914/#SQ-2026-4108/#WO-OEM-2026-308) + ticket offline sync, Mobile P11 dock SN/hazmat parity + ALL 4 mobile roles (P6/P6 Sub/P11/EU) EN 0 CJK + strict NO PRICING (0 $)",
+      "screenshot": "docs/user-manual/dist/ux-e2e-evidence/09-mobile-p11-sn-mismatch-en.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "M05",
+      "title": "V6.0 Mobile Photo Redaction (Blur + EXIF Strip) & Tire No-GPS Mode (NO PRICING)",
+      "status": "PASS",
+      "details": "Mobile V6.0 Tire DOT/tread capture, 3D tab 2D fallback, P6 double-blind upstream masking, OEM redaction & strict NO PRICING verified (187, 197, 210, 213)",
+      "screenshot": null,
+      "overflowPx": 0
+    },
+    {
+      "id": "M06",
+      "title": "Round 41 Mobile Third-Person Party Parity: P6 Zero-Login Contractor Proxy & EU Guest QR MERGED Account Upgrade (NO PRICING)",
+      "status": "PASS",
+      "details": "Mobile third-person Party parity verified: P6 zero-login contractor proxy & EU guest QR MERGED upgrade with strict NO PRICING (220-221)",
+      "screenshot": null,
+      "overflowPx": 0
+    }
+  ]
+}

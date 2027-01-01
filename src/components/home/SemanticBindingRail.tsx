@@ -14,15 +14,20 @@ import { cn, redactMonetaryText } from '@/lib/utils';
 import { SEMANTIC_LAYERS, type SemanticLayerItem } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
+import type { CanonicalHomePulse, CanonicalSchemaAudit } from '@/api/fieldtwinApi';
 
 export interface SemanticBindingRailProps {
   readonly activeLayer: SemanticLayerItem;
   readonly onSelectLayer: (id: string) => void;
+  readonly homePulse?: CanonicalHomePulse | null;
+  readonly schemaAudit?: CanonicalSchemaAudit | null;
 }
 
 export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
   activeLayer,
   onSelectLayer,
+  homePulse,
+  schemaAudit,
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
@@ -35,9 +40,18 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
   const maskLayerSnippet =
     (activeLayer.id === 'layer-3' && !persona.canSeeRebates) ||
     (activeLayer.id === 'layer-4' && !persona.canSeePricing);
+  const matchedLiveLayer = React.useMemo(() => {
+    const layers = homePulse?.semanticLayers;
+    if (!layers || layers.length === 0) return null;
+    const idxMap: Record<string, number> = { 'layer-1': 0, 'layer-2': 1, 'layer-3': 2, 'layer-4': 3 };
+    const idx = idxMap[activeLayer.id] ?? 0;
+    return layers[idx] ?? layers[0];
+  }, [homePulse?.semanticLayers, activeLayer.id]);
   const resolvedSnippet = maskLayerSnippet
     ? `{ "redacted_for_role": "${persona.roleCode}", "reason": "RBAC_COMMERCIAL_MASK" }`
-    : activeLayer.liveSnippet;
+    : matchedLiveLayer
+      ? `{ "pg16_table": "${matchedLiveLayer.table}", "live_rows": ${matchedLiveLayer.rowCount}, "binding": ${activeLayer.liveSnippet} }`
+      : activeLayer.liveSnippet;
   const resolvedField1Value = persona.canSeePricing
     ? activeCopy.field1Value
     : redactMonetaryText(activeCopy.field1Value, isZh);
@@ -192,10 +206,20 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
         {/* Optional Collapsible Architecture X-Ray Drawer (OFF by default) */}
         {showXray && (
           <div className="flex flex-col gap-2 border-t border-zinc-800 bg-zinc-950 px-5 py-3 text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 font-mono text-[11px] text-amber-400">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-amber-400">
               <Code2 className="h-3.5 w-3.5 shrink-0" />
               <span>{t.home.archXrayActive}:</span>
               <span className="text-zinc-100">{activeLayer.schemaKey}</span>
+              {schemaAudit && (
+                <span className="rounded bg-emerald-950/80 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                  {`PG16 ${schemaAudit.existingCount}/${schemaAudit.totalPlanned} tables · ${schemaAudit.populatedCount} populated`}
+                </span>
+              )}
+              {homePulse?.semanticLayers && homePulse.semanticLayers.length > 0 && (
+                <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                  {`${homePulse.semanticLayers.reduce((acc, item) => acc + item.rowCount, 0)} live rows`}
+                </span>
+              )}
             </div>
             <code className="overflow-x-auto font-mono text-[11px] text-zinc-400">
               {resolvedSnippet}

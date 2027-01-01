@@ -12,7 +12,7 @@
 | 深入查阅 V6.0 模块化、双盲代理隔离与自营双向贸易架构规划及增量 DDL | [V6.0 架构演进规划](architecture/44-v6-modular-agency-isolation-and-trade-evolution-plan.md) / [V6.0 增量 DDL](architecture/04c-v6-modular-telemetry-agency-trade-ddl.sql) |
 | 查阅全角色中文用户手册（v2.0 · 10 章 / 225 张双端实机截图 / 20 路由全覆盖 / 147 项 UX→DDL / HTML & A4 PDF） | [用户手册总入口](user-manual/README.md) |
 | 从源码可重复重编译用户手册离线 HTML 与 A4 PDF 审阅版 | [手册构建技能](../.agents/skills/build-user-manual/SKILL.md) |
-| 运行双端全覆盖「用户体验级」端到端验收测试（30/30 零后门真实浏览器 + 肉眼确认） | [用户体验级 E2E 验收指南](UX_ACCEPTANCE_TEST.md) |
+| 运行双端全覆盖「用户体验级」端到端验收测试（31/31 零后门真实浏览器 + 肉眼确认） | [用户体验级 E2E 验收指南](UX_ACCEPTANCE_TEST.md) |
 | 查阅 PostgreSQL 100 表 DDL / OFBiz 领域模型 / 术语红线 / Archify | [架构与领域模型总入口](./architecture/README.md) |
 | 理解前后端分离 3D 包驱动 PoC 架构（`c8e2cc5`） | [Product Twin PoC README](drafts/product-twin-poc/README.md) |
 | 查找本仓全部文档、PoC 与 3D 源资产 | [文档索引](文档索引.md) |
@@ -33,7 +33,7 @@
 |------|------|------|
 | 入口 | `README.md`、`AGENTS.md`、`docs/README.md` | 人类与 AI Agent 导航入口 |
 | Big Picture 与总览 | `docs/业务背景.md`、`docs/项目概览.md`、`docs/文档索引.md`、`docs/缺口清单.md` | 需求原点、V6.0 系统分析、全局架构地图与缺口追踪 |
-| 用户手册与 E2E | `docs/user-manual/`、`docs/UX_ACCEPTANCE_TEST.md`、`docs/生产落地注意事项.md` | 10 章 225 图仿真手册、30/30 验收基线与转生产清单 |
+| 用户手册与 E2E | `docs/user-manual/`、`docs/UX_ACCEPTANCE_TEST.md`、`docs/生产落地注意事项.md` | 10 章 225 图仿真手册、31/31 验收基线与转生产清单 |
 | 仓内领域真相源 | `docs/architecture/` | 领域模型、100 表 DDL（`04` + `04b` + `04c`）、术语表与 Archify |
 | 草稿与 PoC | `docs/drafts/product-twin-poc/`、`docs/drafts/gtl-2026/` | 独立可运行 3D PoC 与源资产 |
 

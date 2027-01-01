@@ -50,9 +50,30 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
   const { tenant, modules, toggleModule, maskingPolicy, setTenantId } = useTenantModule();
   const isZh = locale === 'zh';
 
+  const [liveSummary, setLiveSummary] = React.useState<{
+    readonly netYtdCad?: number;
+    readonly ledgerCount?: number;
+    readonly agreementNo?: string;
+    readonly activeTier?: string;
+  } | null>(null);
+  const [serverEvalRebateCad, setServerEvalRebateCad] = React.useState<number | null>(null);
+
   React.useEffect(() => {
     if (!modules.rebateQuota) return;
-    void fieldtwinApi.getRebatesSummary({ tenantId: tenant.id, personaId: persona.id });
+    let active = true;
+    void fieldtwinApi.getRebatesSummary({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const d = res.data as Record<string, unknown>;
+      setLiveSummary({
+        netYtdCad: typeof d.salesNetTotalCad === 'number' ? d.salesNetTotalCad : typeof d.ytdQualifyingCad === 'number' ? d.ytdQualifyingCad : undefined,
+        ledgerCount: Array.isArray(d.ledgerEntries) ? d.ledgerEntries.length : typeof d.ledgerCount === 'number' ? d.ledgerCount : undefined,
+        agreementNo: typeof d.agreementNo === 'string' ? d.agreementNo : undefined,
+        activeTier: typeof d.activeTier === 'string' ? d.activeTier : undefined,
+      });
+    });
+    return () => {
+      active = false;
+    };
   }, [tenant.id, persona.id, modules.rebateQuota]);
   const backLabel =
     persona.id === 'p1'
@@ -108,30 +129,42 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
   }) => {
     const method = overrides?.calcMode ?? calcMode;
     const pacing = overrides?.quotaPacingMode ?? quotaPacingMode;
-    void fieldtwinApi.evaluateRebateRule(
-      {
-        agreementNo: 'AGR-CA-2026-DLR001',
-        programs: [
-          {
-            programCode: 'WHOLEGOODS_FY26',
-            qualifyingAmount: netYtdCad,
-            qualifyingUnits: 18,
-            calcMethodOverride: method,
+    void fieldtwinApi
+      .evaluateRebateRule(
+        {
+          agreementNo: liveSummary?.agreementNo ?? 'AGR-CA-2026-DLR001',
+          programs: [
+            {
+              programCode: 'WHOLEGOODS_FY26',
+              qualifyingAmount: netYtdCad,
+              qualifyingUnits: 18,
+              calcMethodOverride: method,
+            },
+            {
+              programCode: 'PARTS_FY26',
+              qualifyingAmount: partsYtdCad,
+              calcMethodOverride: 'INCREMENTAL',
+            },
+          ],
+          seasonalQuota: {
+            throughQuarter: 2,
+            quarterlyActuals: [q2CumulativeActualCad * 0.45, q2CumulativeActualCad * 0.55, 0, 0],
+            weightOverridePct: pacing === 'SPRING_BREAKUP' ? [25, 15, 25, 35] : [25, 25, 25, 25],
           },
-          {
-            programCode: 'PARTS_FY26',
-            qualifyingAmount: partsYtdCad,
-            calcMethodOverride: 'INCREMENTAL',
-          },
-        ],
-        seasonalQuota: {
-          throughQuarter: 2,
-          quarterlyActuals: [q2CumulativeActualCad * 0.45, q2CumulativeActualCad * 0.55, 0, 0],
-          weightOverridePct: pacing === 'SPRING_BREAKUP' ? [25, 15, 25, 35] : [25, 25, 25, 25],
         },
-      },
-      { tenantId: tenant.id, personaId: persona.id },
-    );
+        { tenantId: tenant.id, personaId: persona.id },
+      )
+      .then((res) => {
+        if (!res.ok || !res.data) return;
+        const d = res.data as Record<string, unknown>;
+        const total =
+          typeof d.totalRebateCad === 'number'
+            ? d.totalRebateCad
+            : typeof d.wholegoodsRebateCad === 'number'
+              ? d.wholegoodsRebateCad
+              : null;
+        if (total !== null) setServerEvalRebateCad(total);
+      });
   };
 
   if (!modules.rebateQuota) {
@@ -192,7 +225,12 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             {t.rebates.pageTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-muted">
-            {DEALER_CONTEXT.dealerName} · {DEALER_CONTEXT.agreementId} · {t.rebates.subtitleSuffix}
+            {DEALER_CONTEXT.dealerName} · {liveSummary?.agreementNo ?? DEALER_CONTEXT.agreementId} · {t.rebates.subtitleSuffix}
+            {liveSummary?.netYtdCad !== undefined && (
+              <span className="ml-2 font-mono text-[11px] text-moss">
+                {`[PG16 LIVE${serverEvalRebateCad !== null ? ` · ${formatCad(serverEvalRebateCad)}` : ''}]`}
+              </span>
+            )}
           </p>
         </div>
 

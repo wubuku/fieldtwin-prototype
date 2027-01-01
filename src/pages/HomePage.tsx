@@ -6,7 +6,13 @@ import { AlbertaFieldPulse } from '@/components/home/AlbertaFieldPulse';
 import { SemanticBindingRail } from '@/components/home/SemanticBindingRail';
 import { useTwinHotspot } from '@/hooks/useTwinHotspot';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { usePersona } from '@/context/PersonaContext';
 import { useLocale } from '@/i18n/LocaleContext';
+import {
+  fieldtwinApi,
+  type CanonicalHomePulse,
+  type CanonicalSchemaAudit,
+} from '@/api/fieldtwinApi';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,8 +31,45 @@ export const HomePage: React.FC<HomePageProps> = ({ className }) => {
   const { activeHotspot, setActiveHotspotId, activeLayer, setActiveLayerId } =
     useTwinHotspot();
   const { tenant, presetId, modules, toggleModule } = useTenantModule();
+  const { persona } = usePersona();
   const { locale } = useLocale();
   const isZh = locale === 'zh';
+
+  const [homePulse, setHomePulse] = React.useState<CanonicalHomePulse | null>(null);
+  const [schemaAudit, setSchemaAudit] = React.useState<CanonicalSchemaAudit | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    const ctx = { tenantId: tenant.id, personaId: persona.id };
+    void Promise.all([
+      fieldtwinApi.getCanonicalHomePulse(ctx),
+      fieldtwinApi.getCanonicalSchemaAudit(ctx),
+    ]).then(([pulseRes, auditRes]) => {
+      if (!active) return;
+      if (pulseRes.ok && pulseRes.data) {
+        setHomePulse(pulseRes.data);
+      }
+      if (auditRes.ok && auditRes.data) {
+        setSchemaAudit(auditRes.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenant.id, persona.id]);
+
+  const fallbackRows = React.useMemo(() => {
+    if (homePulse?.assets && homePulse.assets.length > 0) {
+      return homePulse.assets.slice(0, 6).map((asset) => ({
+        sn: asset.serialNo,
+        model: `${asset.modelName ?? 'FieldTwin Asset'} · ${asset.category ?? 'EQUIPMENT'}`,
+        partCode: asset.siteCode ?? asset.dealerCode ?? 'CORE-SERIAL',
+        category: asset.category ?? 'EQUIPMENT',
+        warranty: asset.telemetryStatus ?? 'IN_WARRANTY',
+      }));
+    }
+    return FALLBACK_2D_PARTS;
+  }, [homePulse]);
 
   return (
     <div className={className ?? 'space-y-8'}>
@@ -34,6 +77,8 @@ export const HomePage: React.FC<HomePageProps> = ({ className }) => {
         <HeroDigitalTwin
           activeHotspot={activeHotspot}
           onSelectHotspot={setActiveHotspotId}
+          homePulse={homePulse}
+          schemaAudit={schemaAudit}
         />
       ) : (
         <Card className="overflow-hidden border-amber-signal/40" data-testid="home-3d-disabled-guard">
@@ -98,7 +143,7 @@ export const HomePage: React.FC<HomePageProps> = ({ className }) => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline bg-paper">
-                  {FALLBACK_2D_PARTS.map((row) => (
+                  {fallbackRows.map((row) => (
                     <tr key={row.sn} className="hover:bg-well/40">
                       <td className="px-4 py-2.5 font-mono font-semibold text-ink">{row.sn}</td>
                       <td className="px-4 py-2.5 text-ink">{row.model}</td>
@@ -114,11 +159,13 @@ export const HomePage: React.FC<HomePageProps> = ({ className }) => {
           </div>
         </Card>
       )}
-      <AlbertaFieldPulse />
+      <AlbertaFieldPulse homePulse={homePulse} />
       {modules.parts3dTwin && (
         <SemanticBindingRail
           activeLayer={activeLayer}
           onSelectLayer={setActiveLayerId}
+          homePulse={homePulse}
+          schemaAudit={schemaAudit}
         />
       )}
     </div>

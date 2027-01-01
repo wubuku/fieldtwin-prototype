@@ -205,7 +205,17 @@ async function main() {
   if (healthJson.status !== 'UP' || healthJson.dbEngine !== 'POSTGRESQL_16') {
     throw new Error(`Expected live POSTGRESQL_16 backend, got: ${JSON.stringify(healthJson)}`);
   }
-  console.log(`Live Backend Verified: ${healthJson.service} (${healthJson.dbEngine}, tenants=${healthJson.tenantCount})`);
+  const schemaRes = await fetch(`${LOCAL_SCHEME}://${LOCAL_HOST}:${BACKEND_PORT}/api/v1/canonical/schema-audit`, {
+    headers: { 'X-Tenant-Id': 'blueforce', 'X-Persona-Id': 'p1' },
+  });
+  if (!schemaRes.ok) {
+    throw new Error(`Canonical schema-audit failed with status ${schemaRes.status}`);
+  }
+  const schemaJson = await schemaRes.json();
+  if (schemaJson.totalPlanned !== 100 || schemaJson.existingCount !== 100) {
+    throw new Error(`Expected 100/100 canonical V6 tables in PG16, got: ${schemaJson.existingCount}/${schemaJson.totalPlanned}`);
+  }
+  console.log(`Live Backend Verified: ${healthJson.service} (${healthJson.dbEngine}, tenants=${healthJson.tenantCount}, canonicalTables=${schemaJson.existingCount}/${schemaJson.totalPlanned}, populated=${schemaJson.populatedCount})`);
 
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
   for (const f of fs.readdirSync(SHOTS_DIR)) {
@@ -297,11 +307,17 @@ async function main() {
       await assertNoRealBrandLeaks(dPage, 'UX-01 Desktop Home');
       const healthSeen = observedApiCalls.some((c) => c.url === '/api/v1/health' && c.status === 200);
       if (!healthSeen) throw new Error('Frontend did not hit live /api/v1/health (200)');
+      const homePulseSeen = observedApiCalls.some((c) => c.url === '/api/v1/canonical/home-pulse' && c.status === 200);
+      const schemaAuditSeen = observedApiCalls.some((c) => c.url === '/api/v1/canonical/schema-audit' && c.status === 200);
+      if (!homePulseSeen || !schemaAuditSeen) {
+        throw new Error(`HomePage did not hydrate from live canonical endpoints: homePulse=${homePulseSeen}, schemaAudit=${schemaAuditSeen}`);
+      }
+      await dPage.getByTestId('home-canonical-schema-badge').waitFor({ state: 'visible', timeout: 5000 });
       const probeSeen = observedApiCalls.some((c) => c.url === '/api/v1/agent/sandbox-probe');
       if (!probeSeen) throw new Error('AgentAssistDrawer did not hit live /api/v1/agent/sandbox-probe');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '01-desktop-home-p1-live-pg16.png');
-      return { details: 'Live /api/v1/health 200 + /api/v1/agent/sandbox-probe verified, 3D WebGL rendered, ZH i18n active', shot, overflowPx };
+      return { details: 'Live /api/v1/health + /api/v1/canonical/home-pulse + /api/v1/canonical/schema-audit (100/100 PG16) + /api/v1/agent/sandbox-probe verified', shot, overflowPx };
     });
 
     await runCase('UX-02', 'P1 Telemetry via Sidebar — GPS Map & GEOFENCE_BREACH Recovery Dispatch', async () => {

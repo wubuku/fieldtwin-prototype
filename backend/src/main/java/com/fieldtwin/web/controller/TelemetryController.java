@@ -8,6 +8,7 @@ import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.repository.TelematicsAlarmRepository;
 import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,15 +30,18 @@ public class TelemetryController {
     private final TelematicsAssetRepository assetRepository;
     private final TelematicsAlarmRepository alarmRepository;
     private final TenantRepository tenantRepository;
+    private final CanonicalDualWriteService dualWriteService;
 
     public TelemetryController(
             TelematicsAssetRepository assetRepository,
             TelematicsAlarmRepository alarmRepository,
-            TenantRepository tenantRepository
+            TenantRepository tenantRepository,
+            CanonicalDualWriteService dualWriteService
     ) {
         this.assetRepository = assetRepository;
         this.alarmRepository = alarmRepository;
         this.tenantRepository = tenantRepository;
+        this.dualWriteService = dualWriteService;
     }
 
     @GetMapping("/assets")
@@ -87,6 +91,7 @@ public class TelemetryController {
                 ? "WC-OCR-2026-0942" : "WC-GPS-2026-0942";
         asset.setDispatchedClaimNo(claimNo);
         assetRepository.save(asset);
+        dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "CLAIM", "CLAIM_DISPATCHED");
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("serialNo", asset.getSerialNo());
@@ -111,6 +116,7 @@ public class TelemetryController {
         asset.setGeofenceBreach(true);
         asset.setRecoveryWorkOrderNo(workOrderNo);
         assetRepository.save(asset);
+        dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "GEO", "GEOFENCE_BREACH");
 
         TelematicsAlarmEntity alarm = new TelematicsAlarmEntity();
         alarm.setAlarmId("ALM-GEO-2026-0418");
@@ -144,6 +150,7 @@ public class TelemetryController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
         asset.setTelemetryStatus("TERMINATED_ON_RESALE");
         assetRepository.save(asset);
+        dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "RESALE", "TERMINATED_ON_RESALE");
         Instant now = Instant.now();
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("serialNo", asset.getSerialNo());

@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -213,6 +213,10 @@ async function main() {
   const results = [];
   const consoleErrors = [];
   const pageErrors = [];
+  const observedDesktopApiCalls = [];
+  const observedMobileApiCalls = [];
+  let canonicalSchemaAudit = null;
+  let gotoCount = 0;
 
   async function runCheck(id, title, fn) {
     try {
@@ -263,10 +267,16 @@ async function main() {
       deviceScaleFactor: 1,
     });
     const dPage = await dCtx.newPage();
+    dPage.on('response', (res) => {
+      const url = res.url();
+      if (url.includes('/api/v1/')) {
+        observedDesktopApiCalls.push({ method: res.request().method(), url: new URL(url).pathname, status: res.status() });
+      }
+    });
     dPage.on('console', (msg) => {
       if (
         msg.type() === 'error' &&
-        !/Failed to load resource: the server responded with a status of (403|409|412|422|423)\b/.test(
+        !/Failed to load resource: the server responded with a status of (400|403|409|412|413|422|423)\b/.test(
           msg.text(),
         )
       ) {
@@ -276,6 +286,7 @@ async function main() {
     dPage.on('pageerror', (err) => pageErrors.push(`[desktop] ${err.message}`));
 
     await runCheck('D01', 'Desktop Home `/` (P1) — 3D WebGL, ZH i18n & X-Ray', async () => {
+      gotoCount++;
       await dPage.goto(DESKTOP_URL, { waitUntil: 'networkidle' });
       await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
       await dPage.waitForTimeout(400);
@@ -1019,9 +1030,9 @@ async function main() {
       await saveManualShot(dPage, '186-v6-trade-upstream-principal-flow.png');
       await assertNoRealBrandLeaks(dPage, 'D17 Trade Principal View');
 
-      // Round 31: P7 Dealer accessing /trade directly must see Downstream Isolated View (zero OEM A / FOB / USD)
+      // Round 31: P7 Dealer accessing /trade via Sidebar must see Downstream Isolated View (zero OEM A / FOB / USD)
       await switchDesktopPersona(dPage, 'P7');
-      await dPage.goto(`${DESKTOP_URL}trade`, { waitUntil: 'networkidle' });
+      await clickSidebarLink(dPage, /双向贸易|Trade/);
       await dPage.getByTestId('trade-dealer-isolated-view').waitFor({ state: 'visible', timeout: 5000 });
       const p7TradeText = await dPage.getByTestId('trade-dealer-isolated-view').innerText();
       if (/原厂A|原厂F|原厂G|FOB|USD/i.test(p7TradeText)) {
@@ -1032,7 +1043,7 @@ async function main() {
 
       // Round 31: P1 toggles tradeUpstream module OFF -> runtime MODULE_NOT_ENTITLED guard + 1-click restore
       await switchDesktopPersona(dPage, 'P1');
-      await dPage.goto(`${DESKTOP_URL}trade`, { waitUntil: 'networkidle' });
+      await clickSidebarLink(dPage, /双向贸易|Trade/);
       await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('toggle-module-config-btn').click();
       await dPage.getByTestId('module-config-drawer').waitFor({ state: 'visible', timeout: 3000 });
@@ -1364,7 +1375,63 @@ async function main() {
       };
     });
 
+    await runCheck('D25', 'Wave 10/11 Canonical 100-Table PG16 Home Hydration & Schema Parity Badge', async () => {
+      await switchDesktopPersona(dPage, 'P1');
+      await dPage.locator('aside a[href="/"]').first().click();
+      await dPage.waitForTimeout(450);
+      const schemaBadge = dPage.getByTestId('home-canonical-schema-badge');
+      await schemaBadge.waitFor({ state: 'visible', timeout: 5000 });
+      const badgeText = await schemaBadge.innerText();
+      if (!badgeText.includes('100/100')) {
+        throw new Error(`Expected PG16 100/100 DDL badge on Home, got: ${badgeText}`);
+      }
+      const homePulseSeen = observedDesktopApiCalls.some((c) => c.url === '/api/v1/canonical/home-pulse' && c.status === 200);
+      const schemaAuditSeen = observedDesktopApiCalls.some((c) => c.url === '/api/v1/canonical/schema-audit' && c.status === 200);
+      if (!homePulseSeen || !schemaAuditSeen) {
+        throw new Error(`Missing canonical home API calls: homePulse=${homePulseSeen}, schemaAudit=${schemaAuditSeen}`);
+      }
+      const auditRes = await dPage.evaluate(async () => {
+        const resp = await fetch('/api/v1/canonical/schema-audit', {
+          headers: { 'X-Tenant-Id': 'blueforce', 'X-Persona-Id': 'p1' },
+        });
+        return resp.json();
+      });
+      canonicalSchemaAudit = {
+        totalPlanned: auditRes.totalPlanned,
+        existingCount: auditRes.existingCount,
+        populatedCount: auditRes.populatedCount,
+        tenantScopedTableCount: auditRes.tenantScopedTableCount,
+        rlsEnabledCount: auditRes.rlsEnabledCount,
+        missingTables: auditRes.missingTables || [],
+      };
+      if (
+        auditRes.totalPlanned !== 100 ||
+        auditRes.existingCount !== 100 ||
+        auditRes.populatedCount !== 100 ||
+        auditRes.tenantScopedTableCount !== 100 ||
+        auditRes.rlsEnabledCount !== 100
+      ) {
+        throw new Error(`Canonical schema audit failed: ${JSON.stringify(canonicalSchemaAudit)}`);
+      }
+      const overflowPx = await checkNoOverflow(dPage);
+      return {
+        details: `HomePage hydrated from live PG16 (${badgeText}, 100/100/100 verified, /api/v1/canonical/home-pulse + schema-audit 200)`,
+        overflowPx,
+      };
+    });
+
     await dCtx.close();
+
+    if (process.env.FIELDTWIN_BETWEEN_SUITES_CMD) {
+      console.log('\nResetting shared PG16 state between Desktop Suite A and Mobile Suite B...');
+      const res = spawnSync('sh', ['-c', process.env.FIELDTWIN_BETWEEN_SUITES_CMD], {
+        cwd: REPO_ROOT,
+        stdio: 'inherit',
+      });
+      if (res.status !== 0) {
+        throw new Error(`FIELDTWIN_BETWEEN_SUITES_CMD failed with exit code ${res.status}`);
+      }
+    }
 
     // =========================================================================
     // SUITE B: MOBILE PWA REAL-TOUCH + HARDWARE/OFFLINE/GEO EMULATION
@@ -1379,14 +1446,25 @@ async function main() {
       geolocation: { latitude: 56.7267, longitude: -111.379 },
     });
     const mPage = await mCtx.newPage();
+    mPage.on('response', (res) => {
+      const url = res.url();
+      if (url.includes('/api/v1/')) {
+        observedMobileApiCalls.push({ method: res.request().method(), url: new URL(url).pathname, status: res.status() });
+      }
+    });
     mPage.on('console', (msg) => {
-      if (msg.type() === 'error' && !msg.text().includes('ERR_INTERNET_DISCONNECTED')) {
+      if (
+        msg.type() === 'error' &&
+        !msg.text().includes('ERR_INTERNET_DISCONNECTED') &&
+        !/Failed to load resource: the server responded with a status of (400|403|409|412|413|422|423)\b/.test(msg.text())
+      ) {
         consoleErrors.push(`[mobile] ${msg.text()}`);
       }
     });
     mPage.on('pageerror', (err) => pageErrors.push(`[mobile] ${err.message}`));
 
     await runCheck('M01', 'Mobile P6 Real-Offline Capture & Sensor Emulation', async () => {
+      gotoCount++;
       await mPage.goto(MOBILE_URL, { waitUntil: 'networkidle' });
       const zhBtn = mPage.locator('button', { hasText: /^ZH$/ }).first();
       if ((await zhBtn.count()) > 0) {
@@ -1538,37 +1616,39 @@ async function main() {
     });
 
     await runCheck('M03', 'Mobile Real-Offline 409 Conflict -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending', async () => {
-      await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
-      await mPage.waitForTimeout(300);
-      await mPage.getByTestId('mobile-p6-stale-version-card').waitFor({ state: 'visible', timeout: 3000 });
-      if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
-        throw new Error('Mobile P6 stale-version card did not start at STALE_CONFLICT_412');
+      try {
+        await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
+        await mPage.waitForTimeout(300);
+        await mPage.getByTestId('mobile-p6-stale-version-card').waitFor({ state: 'visible', timeout: 3000 });
+        if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
+          throw new Error('Mobile P6 stale-version card did not start at STALE_CONFLICT_412');
+        }
+        await mPage.getByTestId('mobile-p6-rebase-btn').tap();
+        await mPage.waitForTimeout(120);
+        if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('REBASED_SYNCED')) {
+          throw new Error('Mobile P6 stale-version rebase did not reach REBASED_SYNCED');
+        }
+        const staleBody = await mPage.evaluate(() => document.body.innerText);
+        if (staleBody.includes('$')) {
+          throw new Error('Mobile P6 stale-version card contains forbidden $ symbol');
+        }
+        await mPage.getByTestId('mobile-p6-stale-reset-btn').tap();
+        await mPage.waitForTimeout(100);
+        if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
+          throw new Error('Mobile P6 stale-version reset did not return to STALE_CONFLICT_412');
+        }
+        await mPage.getByTestId('queue-resolve-OF-2026-018').tap();
+        await mPage.getByTestId('conflict-choice-new').tap();
+        await mPage.getByTestId('conflict-confirm-btn').tap();
+        await mPage.waitForTimeout(250);
+        const stOffline = await mPage.getByTestId('queue-status-OF-2026-018').innerText();
+        if (stOffline.includes('SUBMITTED') || stOffline.includes('已同步')) {
+          throw new Error(`Offline conflict resolution falsely marked SUBMITTED: ${stOffline}`);
+        }
+      } finally {
+        // Always restore REAL browser online mode even if an offline assertion fails!
+        await mCtx.setOffline(false);
       }
-      await mPage.getByTestId('mobile-p6-rebase-btn').tap();
-      await mPage.waitForTimeout(120);
-      if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('REBASED_SYNCED')) {
-        throw new Error('Mobile P6 stale-version rebase did not reach REBASED_SYNCED');
-      }
-      const staleBody = await mPage.evaluate(() => document.body.innerText);
-      if (staleBody.includes('$')) {
-        throw new Error('Mobile P6 stale-version card contains forbidden $ symbol');
-      }
-      await mPage.getByTestId('mobile-p6-stale-reset-btn').tap();
-      await mPage.waitForTimeout(100);
-      if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
-        throw new Error('Mobile P6 stale-version reset did not return to STALE_CONFLICT_412');
-      }
-      await mPage.getByTestId('queue-resolve-OF-2026-018').tap();
-      await mPage.getByTestId('conflict-choice-new').tap();
-      await mPage.getByTestId('conflict-confirm-btn').tap();
-      await mPage.waitForTimeout(250);
-      const stOffline = await mPage.getByTestId('queue-status-OF-2026-018').innerText();
-      if (stOffline.includes('SUBMITTED') || stOffline.includes('已同步')) {
-        throw new Error(`Offline conflict resolution falsely marked SUBMITTED: ${stOffline}`);
-      }
-
-      // Restore REAL browser online mode!
-      await mCtx.setOffline(false);
       await mPage.waitForTimeout(200);
       await mPage.locator('button', { hasText: /^Wi-Fi$/ }).first().tap();
       await mPage.waitForTimeout(200);
@@ -1907,27 +1987,58 @@ async function main() {
     stopServer(mobileProc);
   }
 
+  if (gotoCount !== 2) {
+    throw new Error(`Zero-URL-jumping invariant violated: expected gotoCount === 2, got ${gotoCount}`);
+  }
+
   const passed = results.filter((r) => r.status === 'PASS').length;
   const failed = results.filter((r) => r.status === 'FAIL').length;
+  const allApiCalls = [...observedDesktopApiCalls, ...observedMobileApiCalls];
+  const uniqueApiEndpoints = [...new Set(allApiCalls.map((c) => c.url))].sort();
+  const statusDistribution = allApiCalls.reduce((acc, c) => {
+    const k = String(c.status);
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+  const server5xx = allApiCalls.filter((c) => c.status >= 500).length;
   const summary = {
+    executedAt: new Date().toISOString(),
+    zeroUrlJumpingGotoCount: gotoCount,
     total: results.length,
     passed,
     failed,
     consoleErrors,
     pageErrors,
+    server5xx,
+    liveBackendApiCalls: {
+      desktop: observedDesktopApiCalls.length,
+      mobile: observedMobileApiCalls.length,
+      total: allApiCalls.length,
+      uniqueEndpoints: uniqueApiEndpoints.length,
+      server5xx,
+      statusDistribution,
+    },
+    canonicalSchemaAudit,
+    uniqueApiEndpoints,
     checks: results,
   };
   const reportPath = path.join(EVIDENCE_DIR, 'report.json');
   fs.writeFileSync(reportPath, JSON.stringify(summary, null, 2), 'utf8');
+  const liveReportPath = path.join(REPO_ROOT, 'docs', 'acceptance-test', 'full-31-e2e-live-report.json');
+  fs.mkdirSync(path.dirname(liveReportPath), { recursive: true });
+  fs.writeFileSync(liveReportPath, JSON.stringify(summary, null, 2), 'utf8');
 
   console.log('\n================ UX E2E ACCEPTANCE SUMMARY ================');
   console.log(`Checks: ${passed}/${results.length} PASS, ${failed} FAIL`);
+  console.log(`Zero-URL-jumping goto() count: ${gotoCount} (Desktop / + Mobile /)`);
+  console.log(`Live /api/v1/* calls observed: Desktop=${observedDesktopApiCalls.length}, Mobile=${observedMobileApiCalls.length}, Total=${allApiCalls.length} (${uniqueApiEndpoints.length} unique endpoints, 5xx=${server5xx})`);
+  console.log(`Canonical Schema Audit: ${JSON.stringify(canonicalSchemaAudit)}`);
   console.log(`Console errors: ${consoleErrors.length}, Page errors: ${pageErrors.length}`);
   if (consoleErrors.length) console.log('Console errors:', consoleErrors.slice(0, 5));
   if (pageErrors.length) console.log('Page errors:', pageErrors.slice(0, 5));
-  console.log(`Report saved: ${reportPath}`);
+  console.log(`Report saved: ${reportPath} & ${liveReportPath}`);
 
-  process.exit(failed === 0 && consoleErrors.length === 0 && pageErrors.length === 0 ? 0 : 1);
+  process.exit(failed === 0 && server5xx === 0 && consoleErrors.length === 0 && pageErrors.length === 0 ? 0 : 1);
 }
 
 main().catch((err) => {

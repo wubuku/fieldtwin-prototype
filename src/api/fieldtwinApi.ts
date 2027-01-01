@@ -757,7 +757,119 @@ export const fieldtwinApi = {
   getWorkspaceState(ctx?: ApiContextHeaders) {
     return requestJson<WorkspaceStateSnapshot>('/workspace/state', { method: 'GET' }, ctx);
   },
+
+  // --- Wave 10/11: Canonical 100-Table V6 Domain API ---
+  getCanonicalSchemaAudit(ctx?: ApiContextHeaders) {
+    return requestJson<CanonicalSchemaAudit>('/canonical/schema-audit', { method: 'GET' }, ctx);
+  },
+
+  getCanonicalHomePulse(ctx?: ApiContextHeaders) {
+    return requestJson<CanonicalHomePulse>('/canonical/home-pulse', { method: 'GET' }, ctx);
+  },
+
+  queryCanonicalTable(tableName: string, ctx?: ApiContextHeaders) {
+    return requestJson<CanonicalTableRows>(
+      `/canonical/tables/${encodeURIComponent(tableName)}`,
+      { method: 'GET' },
+      ctx,
+    );
+  },
 };
+
+export interface CanonicalSchemaAudit {
+  totalPlanned: number;
+  existingCount: number;
+  populatedCount: number;
+  tenantScopedTableCount?: number;
+  rlsEnabledCount?: number;
+  tables: Array<{
+    tableName: string;
+    exists: boolean;
+    rowCount: number;
+    populated: boolean;
+    tenantScoped?: boolean;
+    rlsEnabled?: boolean;
+  }>;
+}
+
+export interface CanonicalTableRows {
+  tableName: string;
+  tenantId: string;
+  limit: number;
+  rowCount: number;
+  rows: Array<Record<string, unknown>>;
+}
+
+export interface CanonicalHomePulse {
+  dealerContext?: {
+    tenantId?: string;
+    dealerCode?: string;
+    dealerName?: string;
+    currency?: string;
+    agreementCode?: string;
+    agreementStatus?: string;
+    periodLabel?: string;
+    quotaUnits?: number;
+    ytdUnits?: number;
+    quotaStatus?: string;
+    annualQuotaCad?: number;
+    ytdQualifyingCad?: number;
+    minimumPartsStockCad?: number;
+    currentPartsStockCad?: number;
+  };
+  assets?: Array<{
+    serialNo: string;
+    modelName?: string;
+    category?: string;
+    dealerCode?: string;
+    siteCode?: string;
+    regionProvince?: string;
+    engineHours?: number;
+    meterSource?: string | null;
+    batteryVoltage?: number;
+    telemetryStatus?: string;
+    geofenceBreach?: boolean;
+    dispatchedClaimNo?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+  }>;
+  actionQueue?: Array<{
+    kind: string;
+    ref: string;
+    serialNo?: string;
+    status?: string;
+    severity?: string;
+    summary?: string;
+  }>;
+  rebateSummary?: {
+    pricingRedacted?: boolean;
+    periodLabel?: string;
+    statusId?: string;
+    currentTierTermId?: string;
+    quotaUnits?: number;
+    ytdUnits?: number;
+    annualQuotaCad?: number;
+    ytdQualifyingCad?: number;
+    salesTransactionCount?: number;
+    salesNetTotalCad?: number;
+  };
+  twinHotspots?: Array<{
+    productCode?: string;
+    assocId?: string;
+    childProductCode?: string;
+    calloutCode?: string;
+    meshNodeId?: string;
+    ecnCode?: string;
+    srtCode?: string | null;
+    srtOperation?: string | null;
+    srtHours?: number | null;
+  }>;
+  semanticLayers?: Array<{
+    layer: string;
+    table: string;
+    rowCount: number;
+  }>;
+}
 
 export interface WorkspaceStateSnapshot {
   tenants?: Array<{

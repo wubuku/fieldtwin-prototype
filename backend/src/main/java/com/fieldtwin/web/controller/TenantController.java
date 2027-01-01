@@ -1,8 +1,10 @@
 package com.fieldtwin.web.controller;
 
 import com.fieldtwin.config.ApiException;
+import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.service.CanonicalDualWriteService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -26,9 +28,11 @@ import java.util.Map;
 public class TenantController {
 
     private final TenantRepository tenantRepository;
+    private final CanonicalDualWriteService dualWriteService;
 
-    public TenantController(TenantRepository tenantRepository) {
+    public TenantController(TenantRepository tenantRepository, CanonicalDualWriteService dualWriteService) {
         this.tenantRepository = tenantRepository;
+        this.dualWriteService = dualWriteService;
     }
 
     @GetMapping
@@ -94,6 +98,9 @@ public class TenantController {
         entity.setUpdatedAt(Instant.now());
 
         TenantEntity saved = tenantRepository.save(entity);
+        String actor = RequestContext.current().personaId();
+        dualWriteService.syncTenantEntitlements(saved, actor);
+        dualWriteService.syncIdentityMaskingPolicy(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved));
     }
 
@@ -115,7 +122,9 @@ public class TenantController {
         if (modules.containsKey("erpIntegration")) entity.setErpIntegration(Boolean.TRUE.equals(modules.get("erpIntegration")));
         if (modules.containsKey("tradeUpstream")) entity.setTradeUpstream(Boolean.TRUE.equals(modules.get("tradeUpstream")));
         entity.setUpdatedAt(Instant.now());
-        return toDto(tenantRepository.save(entity));
+        TenantEntity saved = tenantRepository.save(entity);
+        dualWriteService.syncTenantEntitlements(saved, RequestContext.current().personaId());
+        return toDto(saved);
     }
 
     @PatchMapping("/{tenantId}/masking")
@@ -141,7 +150,9 @@ public class TenantController {
             entity.setDisableHouseAccountCarveout(Boolean.TRUE.equals(masking.get("disableHouseAccountCarveout")));
         }
         entity.setUpdatedAt(Instant.now());
-        return toDto(tenantRepository.save(entity));
+        TenantEntity saved = tenantRepository.save(entity);
+        dualWriteService.syncIdentityMaskingPolicy(saved);
+        return toDto(saved);
     }
 
     public record StatusRequest(@NotBlank String status) {}

@@ -4,6 +4,7 @@ import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.OpsElevationSessionEntity;
 import com.fieldtwin.repository.OpsElevationSessionRepository;
+import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,9 +28,11 @@ import java.util.Map;
 public class OpsGovernanceController {
 
     private final OpsElevationSessionRepository opsRepo;
+    private final CanonicalDualWriteService dualWriteService;
 
-    public OpsGovernanceController(OpsElevationSessionRepository opsRepo) {
+    public OpsGovernanceController(OpsElevationSessionRepository opsRepo, CanonicalDualWriteService dualWriteService) {
         this.opsRepo = opsRepo;
+        this.dualWriteService = dualWriteService;
     }
 
     @GetMapping
@@ -57,7 +60,9 @@ public class OpsGovernanceController {
         session.setStatus("ACTIVE");
         session.setRevokedOnce(false);
         session.setUpdatedAt(Instant.now());
-        return opsRepo.save(session);
+        OpsElevationSessionEntity saved = opsRepo.save(session);
+        dualWriteService.syncSupportElevation(saved, saved.getTenantId(), "UL-P9-ADMIN");
+        return saved;
     }
 
     @PostMapping("/{sessionId}/write-probe")
@@ -88,6 +93,8 @@ public class OpsGovernanceController {
         session.setStatus("REVOKED");
         session.setRevokedOnce(true);
         session.setUpdatedAt(Instant.now());
-        return opsRepo.save(session);
+        OpsElevationSessionEntity saved = opsRepo.save(session);
+        dualWriteService.revokeSupportElevation(sessionId, RequestContext.current().personaId());
+        return saved;
     }
 }

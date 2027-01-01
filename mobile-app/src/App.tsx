@@ -231,6 +231,10 @@ const App: React.FC = () => {
     () => (mobileRole === 'p6_sub' ? MOBILE_ASSETS.filter((a) => a.serial === 'PH-G100-2024-88412') : MOBILE_ASSETS),
     [mobileRole],
   );
+  const visibleQueue: readonly SyncQueueItem[] = React.useMemo(
+    () => (mobileRole === 'p6_sub' ? queue.filter((q) => q.assetSerial === 'PH-G100-2024-88412') : queue),
+    [mobileRole, queue],
+  );
   const asset: MobileAsset =
     mobileRole === 'p6_sub' ? visibleAssets[0] : MOBILE_ASSETS[assetIdx];
   const activeBomParts: readonly CutawayPart[] =
@@ -2603,7 +2607,7 @@ const App: React.FC = () => {
                   </button>
                 </div>
 
-                {queue.map((item) => (
+                {visibleQueue.map((item) => (
                   <article
                     key={item.id}
                     className={`rounded-[10px] border border-hairline border-l-4 bg-paper p-3.5 ${

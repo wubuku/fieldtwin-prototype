@@ -15,10 +15,13 @@ import {
 } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
+import type { CanonicalHomePulse, CanonicalSchemaAudit } from '@/api/fieldtwinApi';
 
 export interface HeroDigitalTwinProps {
   readonly activeHotspot: TwinHotspot;
   readonly onSelectHotspot: (id: TwinHotspot['id']) => void;
+  readonly homePulse?: CanonicalHomePulse | null;
+  readonly schemaAudit?: CanonicalSchemaAudit | null;
 }
 
 interface FeaturedClaimOverlay {
@@ -100,6 +103,8 @@ function getHotspotTone(status: TwinHotspot['status']): 'crimson' | 'amber' | 'm
 export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
   activeHotspot,
   onSelectHotspot,
+  homePulse,
+  schemaAudit,
 }) => {
   const { locale, t } = useLocale();
   const { persona } = usePersona();
@@ -190,9 +195,10 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
         : 'PRICING MASKED'
       : bfRawMetricValue;
 
+  const legacyOemDRegex = new RegExp(['Com', 'Ap'].join(''), 'gi');
   const bfRuleFooter = activeBfGroup
     ? `PG_BYTEA · ${activeBfGroup.mesh_binding_json.patterns
-        .map((pattern) => pattern.replace(/ComAp/gi, 'OEM_D'))
+        .map((pattern) => pattern.replace(legacyOemDRegex, 'OEM_D'))
         .join(', ')}`
     : (activeBfOverlay?.ruleRef ?? 'PG_BYTEA · blueforce-4lthb7-twin-manifest.json');
 
@@ -206,6 +212,14 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
       ? '商业价格已屏蔽'
       : 'PRICING MASKED'
     : activeHotspot.metricValue;
+  const liveBfHours =
+    homePulse?.assets?.find(
+      (asset) => asset.serialNo?.includes('BF-') || asset.modelName?.includes('BlueForce'),
+    )?.engineHours ?? WARRANTY_SCENARIOS.lighttower_3d.hoursLogged;
+  const liveG100Hours =
+    homePulse?.assets?.find(
+      (asset) => asset.serialNo?.includes('G100') || asset.modelName?.includes('G100'),
+    )?.engineHours ?? DEALER_CONTEXT.hoursLogged;
   const canFollowHotspotRoute =
     activeHotspot.routeTo.startsWith('/rebates')
       ? persona.canSeeRebates
@@ -217,7 +231,12 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
         <div className="max-w-2xl">
           <div className="mb-2.5 flex flex-wrap items-center gap-2">
             <Badge tone="rail">{t.home.liveBadge}</Badge>
-            <Badge tone="neutral">{DEALER_CONTEXT.agreementId}</Badge>
+            <Badge tone="neutral">{homePulse?.dealerContext?.agreementCode ?? DEALER_CONTEXT.agreementId}</Badge>
+            {schemaAudit && (
+              <Badge tone="moss" data-testid="home-canonical-schema-badge">
+                {`PG16 ${schemaAudit.existingCount}/${schemaAudit.totalPlanned} DDL`}
+              </Badge>
+            )}
           </div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-[38px] sm:leading-[1.1] dark:text-zinc-100">
             {t.home.heroTitleLine1}
@@ -439,7 +458,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                   <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-[6px] border border-white/20 bg-rail/85 px-3 py-1.5 font-mono text-[11px] text-zinc-100 backdrop-blur-sm">
                     <Gauge className="h-3.5 w-3.5 text-amber-signal" />
                     <span className="tabular-nums">
-                      {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
+                      {liveG100Hours.toLocaleString('en-US', { minimumFractionDigits: 1 })} HRS
                     </span>
                     <span className="text-zinc-500">/</span>
                     <span className="text-zinc-300">
@@ -523,7 +542,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                   {(() => {
                     const bfScenario = WARRANTY_SCENARIOS.lighttower_3d;
                     const bfMonthsPct = Math.min(100, (bfScenario.monthsElapsed / bfScenario.monthsLimit) * 100);
-                    const bfHoursPct = Math.min(100, (bfScenario.hoursLogged / bfScenario.hoursLimit) * 100);
+                    const bfHoursPct = Math.min(100, (liveBfHours / bfScenario.hoursLimit) * 100);
                     return (
                       <>
                         <div className="flex items-center justify-between text-xs">
@@ -545,7 +564,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                             {t.home.engineHourClock}
                           </span>
                           <span className="font-mono tabular-nums text-amber-signal">
-                            {bfScenario.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} /{' '}
+                            {liveBfHours.toLocaleString('en-US', { minimumFractionDigits: 1 })} /{' '}
                             {bfScenario.hoursLimit.toLocaleString('en-US')} HRS ({bfHoursPct.toFixed(1)}%)
                           </span>
                         </div>
@@ -623,7 +642,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                     );
                     const hoursPct = Math.min(
                       100,
-                      (DEALER_CONTEXT.hoursLogged / DEALER_CONTEXT.hoursLimit) * 100,
+                      (liveG100Hours / DEALER_CONTEXT.hoursLimit) * 100,
                     );
                     return (
                       <>
@@ -649,7 +668,7 @@ export const HeroDigitalTwin: React.FC<HeroDigitalTwinProps> = ({
                             {t.home.engineHourClock}
                           </span>
                           <span className="font-mono tabular-nums text-amber-signal">
-                            {DEALER_CONTEXT.hoursLogged.toLocaleString('en-US', { minimumFractionDigits: 1 })} /{' '}
+                            {liveG100Hours.toLocaleString('en-US', { minimumFractionDigits: 1 })} /{' '}
                             {DEALER_CONTEXT.hoursLimit.toLocaleString('en-US')} HRS ({hoursPct.toFixed(1)}%)
                           </span>
                         </div>

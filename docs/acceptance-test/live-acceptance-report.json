@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T15:53:56.249Z",
+  "executedAt": "2027-01-01T16:01:37.242Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T15:53:27.466158Z"
+    "serverTime": "2027-01-01T16:01:05.407495Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 18,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 153,
+  "observedDesktopApiCallsCount": 157,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 170,
+  "observedApiCallsCount": 174,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -32,12 +32,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -47,12 +42,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/canonical/home-pulse",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -178,6 +178,16 @@
     {
       "method": "POST",
       "url": "/api/v1/warranty/claims/batch-auto-approve",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/note",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891/redact",
       "status": 200
     },
     {
@@ -412,12 +422,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions",
+      "url": "/api/v1/channel/agreements",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/channel/agreements",
+      "url": "/api/v1/rule-engine/agreements/AGR-CA-2026-DLR001/versions",
       "status": 200
     },
     {
@@ -493,6 +503,16 @@
     {
       "method": "POST",
       "url": "/api/v1/settlements/fx-settlement",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/finance/credit-hold/offset",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/settlements",
       "status": 200
     },
     {
@@ -627,7 +647,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -637,7 +657,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {

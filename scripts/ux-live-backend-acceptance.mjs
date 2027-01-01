@@ -362,7 +362,11 @@ async function main() {
       await dPage.getByTestId('p1-batch-auto-approve-btn').click();
       await dPage.getByTestId('p1-batch-approve-result').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('warranty-agency-proxy-panel').scrollIntoViewIfNeeded();
-      await dPage.getByTestId('warranty-proxy-submit-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/media/resources/DR-PHOTO-0891/redact') && r.status() === 200, { timeout: 5000 }),
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/guardrails/claims/WC-2026-0891/note') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('warranty-proxy-submit-btn').click(),
+      ]);
       await dPage.getByTestId('warranty-proxy-submitted-banner').waitFor({ state: 'visible', timeout: 3000 });
       await assertNoRealBrandLeaks(dPage, 'UX-03 Warranty');
       const overflowPx = await checkNoOverflow(dPage);
@@ -509,7 +513,13 @@ async function main() {
       await dPage.waitForTimeout(200);
       await dPage.getByTestId('p3-batch-netting-btn').click();
       await dPage.getByTestId('p3-fx-usd-cad-btn').click();
-      await dPage.waitForTimeout(300);
+      await dPage.getByTestId('p3-credit-hold-btn').click();
+      await dPage.getByTestId('p3-rebate-offset-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/settlements') && r.request().method() === 'POST' && (r.status() === 200 || r.status() === 201), { timeout: 5000 }),
+        dPage.getByTestId('p3-rebate-offset-btn').click(),
+      ]);
+      await dPage.waitForTimeout(250);
       await assertNoRealBrandLeaks(dPage, 'UX-12 P3 Finance');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '12-desktop-p3-finance-netting-fx-live.png');

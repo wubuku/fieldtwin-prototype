@@ -1312,6 +1312,16 @@ export const FinanceLedgerView: React.FC = () => {
               disabled={rebateOffsetExecuted}
               onClick={() => {
                 void fieldtwinApi.offsetArWithRebate(18500, { tenantId: tenant.id, personaId: 'p3' });
+                void fieldtwinApi.appendSettlement(
+                  {
+                    docType: 'REBATE_OFFSET',
+                    referenceNo: 'AR-2026-DLR001',
+                    dealerCode: 'DLR-001',
+                    currency: 'CAD',
+                    amountCad: -18500,
+                  },
+                  { tenantId: tenant.id, personaId: 'p3' },
+                );
                 setRebateOffsetExecuted(true);
               }}
               data-testid="p3-rebate-offset-btn"

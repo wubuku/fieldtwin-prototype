@@ -333,7 +333,17 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 size="sm"
                 variant={photoRedacted ? 'secondary' : 'primary'}
                 data-testid="warranty-toggle-redaction-btn"
-                onClick={() => setPhotoRedacted((v) => !v)}
+                onClick={() => {
+                  const next = !photoRedacted;
+                  setPhotoRedacted(next);
+                  if (next) {
+                    void fieldtwinApi.redactMediaResource(
+                      'DR-PHOTO-0891',
+                      '{"regions":[{"type":"LOGO","x":12,"y":18}]}',
+                      { tenantId: tenant.id, personaId: persona.id },
+                    );
+                  }
+                }}
               >
                 <EyeOff className="h-3.5 w-3.5" />
                 {photoRedacted
@@ -350,12 +360,34 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 data-testid="warranty-proxy-submit-btn"
                 disabled={maskingPolicy.requirePhotoRedactionForUpstream && !photoRedacted}
                 onClick={() => {
+                  const claimNo = scenario.claimNumber.replace('#', '');
                   setProxySubmitted(true);
+                  if (photoRedacted) {
+                    void fieldtwinApi.redactMediaResource(
+                      'DR-PHOTO-0891',
+                      '{"regions":[{"type":"LOGO","x":12,"y":18},{"type":"EXIF","strip":true}]}',
+                      { tenantId: tenant.id, personaId: persona.id },
+                    );
+                  }
                   void fieldtwinApi.submitUpstreamProxyClaim(
-                    scenario.claimNumber.replace('#', ''),
+                    claimNo,
                     photoRedacted,
                     { tenantId: tenant.id, personaId: persona.id },
                   );
+                  if (claimNo === 'WC-2026-0891' && liveClaimVersion !== null) {
+                    void fieldtwinApi
+                      .updateClaimNoteOptimistic(
+                        claimNo,
+                        'Upstream proxy submitted with EXIF_STRIPPED + LOGO_BLURRED redaction',
+                        `"${liveClaimVersion}"`,
+                        undefined,
+                        { tenantId: tenant.id, personaId: persona.id },
+                      )
+                      .then((res) => {
+                        const nextV = res.data?.rowVersion;
+                        if (res.ok && typeof nextV === 'number') setLiveClaimVersion(nextV);
+                      });
+                  }
                 }}
               >
                 <Send className="h-3.5 w-3.5" />

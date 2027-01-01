@@ -31,10 +31,27 @@ export const OemFactoryPortalPage: React.FC = () => {
     'PO_RECEIVED' | 'IN_PRODUCTION' | 'PRE_SHIP_QC_PASSED' | 'READY_TO_SHIP'
   >('PO_RECEIVED');
   const [tradeProbeBlocked, setTradeProbeBlocked] = React.useState(false);
+  const [liveOverviewLoaded, setLiveOverviewLoaded] = React.useState(false);
 
   // Hydrate persisted PostgreSQL 16 OEM Factory PO & proxy claim state on mount / F5 reload
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.getOemFactoryOverview({ tenantId: tenant.id, personaId: 'oem_a' }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      setLiveOverviewLoaded(true);
+      const ov = res.data as {
+        purchaseOrder?: { stage?: string };
+        proxyClaim?: { decision?: string };
+      };
+      const st = ov.purchaseOrder?.stage;
+      if (st === 'PO_RECEIVED' || st === 'IN_PRODUCTION' || st === 'PRE_SHIP_QC_PASSED' || st === 'READY_TO_SHIP') {
+        setPoStage(st);
+      }
+      const dec = ov.proxyClaim?.decision;
+      if (dec === 'PENDING_OEM_REVIEW' || dec === 'OEM_ACK_ACCEPTED' || dec === 'REQUEST_MORE_EVIDENCE') {
+        setFactoryDecision(dec);
+      }
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'oem_a' }).then((res) => {
       if (!active || !res.ok || !res.data?.oemFactory) return;
       const o = res.data.oemFactory;
@@ -81,6 +98,11 @@ export const OemFactoryPortalPage: React.FC = () => {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {liveOverviewLoaded && (
+              <Badge tone="moss" data-testid="oem-a-live-overview-badge">
+                PG16 LIVE
+              </Badge>
+            )}
             <Badge tone={masked ? 'crimson' : 'moss'} data-testid="oem-a-isolation-badge">
               <Lock className="h-3 w-3" />
               {masked

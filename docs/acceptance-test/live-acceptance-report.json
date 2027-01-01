@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T15:04:35.767Z",
+  "executedAt": "2027-01-01T15:25:40.203Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T15:04:06.995621Z"
+    "serverTime": "2027-01-01T15:25:11.082537Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 18,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 125,
+  "observedDesktopApiCallsCount": 133,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 142,
+  "observedApiCallsCount": 150,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -37,17 +37,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -72,6 +72,16 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/telemetry/assets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/telemetry/assets",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/workspace/state",
       "status": 200
     },
@@ -87,7 +97,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/telemetry/assets",
       "status": 200
     },
     {
@@ -97,12 +117,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/telemetry/assets",
       "status": 200
     },
     {
@@ -147,6 +167,16 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/trade/overview",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/trade/overview",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/workspace/state",
       "status": 200
     },
@@ -163,6 +193,16 @@
     {
       "method": "POST",
       "url": "/api/v1/trade/shipments/intake",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/oem-factory/overview",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/oem-factory/overview",
       "status": 200
     },
     {
@@ -212,12 +252,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/lots",
+      "url": "/api/v1/products",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
+      "url": "/api/v1/lots",
       "status": 200
     },
     {
@@ -572,7 +612,32 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/canonical/schema-audit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/me",
       "status": 200
     },
     {
@@ -592,37 +657,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/auth/me",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -746,7 +786,7 @@
       "id": "UX-02",
       "title": "P1 Telemetry via Sidebar — GPS Map & GEOFENCE_BREACH Recovery Dispatch",
       "status": "PASS",
-      "details": "Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 persisted across F5 reload + TenantModuleContext hydrated from PG16",
+      "details": "Navigated via sidebar; GET /api/v1/telemetry/assets (200) + GEOFENCE_BREACH + RECOVERY-2026-0418 persisted across F5 reload",
       "screenshot": "docs/acceptance-test/screenshots/02-desktop-telemetry-geofence-live.png",
       "overflowPx": 0
     },
@@ -762,7 +802,7 @@
       "id": "UX-04",
       "title": "P1 Trade Upstream via Sidebar — FX Margin Gate, Customs Hold & M:N Links",
       "status": "PASS",
-      "details": "RFQ->PO/SO conversion, M:N SPLIT_ALLOCATION & SN intake verified",
+      "details": "GET /api/v1/trade/overview (200) + RFQ->PO/SO conversion, M:N SPLIT_ALLOCATION & SN intake verified",
       "screenshot": "docs/acceptance-test/screenshots/04-desktop-trade-principal-and-mn-links.png",
       "overflowPx": 0
     },

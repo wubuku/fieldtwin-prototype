@@ -151,6 +151,8 @@ export const TelemetryMonitorPage: React.FC = () => {
 
   const [selectedSn, setSelectedSn] = React.useState<string>(TELEMATICS_ASSETS[0].sn);
   const [dispatchedClaimSn, setDispatchedClaimSn] = React.useState<string | null>(null);
+  const [liveAssetsBySn, setLiveAssetsBySn] = React.useState<Record<string, { engineHours?: number | null; geofenceBreach?: boolean; dispatchedClaimNo?: string | null; recoveryWorkOrderNo?: string | null }>>({});
+  const [liveAlarmCount, setLiveAlarmCount] = React.useState<number | null>(null);
   const [anomalyMode, setAnomalyMode] = React.useState<
     'NORMAL' | 'STALE_OFFLINE' | 'ROLLBACK_TAMPER' | 'GEOFENCE_BREACH'
   >('NORMAL');
@@ -158,6 +160,42 @@ export const TelemetryMonitorPage: React.FC = () => {
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.getTelemetryAssets({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const d = res.data as {
+        assets?: Array<{
+          serialNo?: string;
+          engineHours?: number | null;
+          geofenceBreach?: boolean;
+          dispatchedClaimNo?: string | null;
+          recoveryWorkOrderNo?: string | null;
+        }>;
+        alarms?: Array<unknown>;
+      };
+      if (Array.isArray(d.assets)) {
+        const map: Record<string, { engineHours?: number | null; geofenceBreach?: boolean; dispatchedClaimNo?: string | null; recoveryWorkOrderNo?: string | null }> = {};
+        for (const a of d.assets) {
+          if (a.serialNo) {
+            map[a.serialNo] = {
+              engineHours: a.engineHours,
+              geofenceBreach: a.geofenceBreach,
+              dispatchedClaimNo: a.dispatchedClaimNo,
+              recoveryWorkOrderNo: a.recoveryWorkOrderNo,
+            };
+            if (a.geofenceBreach) {
+              setGeofenceDispatched(true);
+            }
+            if (a.dispatchedClaimNo) {
+              setDispatchedClaimSn(a.serialNo);
+            }
+          }
+        }
+        setLiveAssetsBySn(map);
+      }
+      if (Array.isArray(d.alarms)) {
+        setLiveAlarmCount(d.alarms.length);
+      }
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
       if (!active || !res.ok || !res.data?.telemetry) return;
       if (res.data.telemetry.geofenceDispatched) {
@@ -177,19 +215,26 @@ export const TelemetryMonitorPage: React.FC = () => {
   const locationMasked = isUpstreamOemViewer && maskingPolicy.maskGpsLocationToUpstream;
 
   const visibleAssets = React.useMemo(() => {
+    const merged = TELEMATICS_ASSETS.map((a) => {
+      const live = liveAssetsBySn[a.sn];
+      if (!live || typeof live.engineHours !== 'number') return a;
+      return { ...a, engineHours: live.engineHours };
+    });
     const dealerScoped = isDealerViewer
-      ? TELEMATICS_ASSETS.filter((a) => a.dealerCode === 'DLR-001')
-      : TELEMATICS_ASSETS;
+      ? merged.filter((a) => a.dealerCode === 'DLR-001')
+      : merged;
     if (!modules.gpsTelemetry) {
       return dealerScoped.filter((a) => a.category === 'TIRE' || a.category === 'LIGHT_TOWER');
     }
     return dealerScoped;
-  }, [isDealerViewer, modules.gpsTelemetry]);
+  }, [isDealerViewer, modules.gpsTelemetry, liveAssetsBySn]);
 
   const selected =
     visibleAssets.find((a) => a.sn === selectedSn) ?? visibleAssets[0];
 
-  const alarmCount = visibleAssets.filter((a) => a.onlineStatus === 'ALARM').length;
+  const alarmCount = liveAlarmCount !== null && modules.gpsTelemetry
+    ? Math.max(visibleAssets.filter((a) => a.onlineStatus === 'ALARM').length, liveAlarmCount)
+    : visibleAssets.filter((a) => a.onlineStatus === 'ALARM').length;
 
   return (
     <div data-testid="telemetry-monitor-page">

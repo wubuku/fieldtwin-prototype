@@ -1,6 +1,6 @@
 # FieldTwin 全业务真后端补齐与用户体验级验收总规划
 
-> **状态**：Completed（Waves 10–14 全部完成并通过 3/3 自审 + `w45:p2` 三轮对抗式终审 `VERDICT: ZERO_SUBSTANTIVE_ISSUES` + 38/38 Maven 集成测试 + Flyway 16/16 + 49/49 全量真 PG16 用户体验级验收与视觉肉眼确认）  
+> **状态**：Completed（Waves 10–15 全部完成并通过 3/3 自审 + `w45:p2` 三轮对抗式终审 `VERDICT: ZERO_SUBSTANTIVE_ISSUES` + 38/38 Maven 集成测试 + Flyway 16/16 + 49/49 全量真 PG16 用户体验级验收与视觉肉眼确认）  
 > **适用范围**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`（桌面端 `src/`、移动端 `mobile-app/`、Spring Boot 后端 `backend/`、PostgreSQL 16.13 迁移与验收套件 `scripts/`）  
 > **方法论对齐**：严格遵循 `PLANNING-QUALITY.md`（探索先行、自包含六要素、低风险渐进、三轮不同视角自审 + 与 `w45:p2` 多轮对抗式审核直至零实质缺陷）  
 > **真相源基准**：`docs/user-manual/07-ux-to-data-model-traceability.md`（147 项 UX→DDL 追踪、100 表 + 1 脱敏视图）、`docs/architecture/04*.sql`（84 + 2 + 14 = 100 表 + 1 视图）、`docs/architecture/GLOSSARY.md`、`AGENTS.md`
@@ -132,8 +132,12 @@ PostgreSQL 16.13 (Docker `fieldtwin-pg16`, 127.0.0.1:55480)
 ### 4.5 Wave 13（已完成 · 38/38 Maven + 49/49 真 PG16 UX 验收通过，`5657c3c`）：真实账密/JWT 登录认证
 - **落盘文件**：`V12__wave13_user_login_credentials.sql`、`JwtTokenService.java`（PBKDF2-HMAC-SHA256 100k + HS256 JWT + `jti` 吊销）、`AuthController.java`（`/auth/login` 五态与 5 次错密自动锁定、`/auth/me`、`/auth/logout`、`/auth/demo-accounts`）、`Wave13AuthCredentialSeeder.java`、`RequestContextFilter.java`（Bearer 防伪造 + `fieldtwin.auth.allow-demo-headers`）、`Wave13AuthJwtIntegrationTest.java`、桌面端 `AuthContext.tsx` / `AuthLoginModal.tsx` / `PersonaSwitcher.tsx` / `fieldtwinApi.ts`（`Authorization: Bearer` + `VITE_STRICT_AUTH`）及 `UX-18` 真浏览器验收用例。
 
-### 4.6 Wave 14（已完成 · Flyway 16/16 + 38/38 Maven + 49/49 真 PG16 UX 验收通过）：JWT 吊销 DB 持久化 + X-Ray 实时表采样
+### 4.6 Wave 14（已完成 · Flyway 16/16 + 38/38 Maven + 49/49 真 PG16 UX 验收通过，`25c991c`）：JWT 吊销 DB 持久化 + X-Ray 实时表采样
 - **落盘文件**：`V13__wave14_jwt_revocation_persistence.sql`（`revoked_jwt_tokens` + `idx_revoked_jwt_expires_at`）、`RevokedJwtTokenEntity.java`、`RevokedJwtTokenRepository.java`、`JwtTokenService.java`（移除内存 `ConcurrentHashMap`，改为 DB 持久化吊销并清理过期行）、`Wave13AuthJwtIntegrationTest.java`（新增 `JdbcTemplate` 校验 `revoked_jwt_tokens` COUNT == 1）、`src/components/home/SemanticBindingRail.tsx`（展开 X-Ray 时实时调用 `queryCanonicalTable` 并渲染 `xray-live-table-sample`）及 `scripts/ux-live-backend-acceptance.mjs`（`UX-01` 实时表采样断言）。
+
+### 4.7 Wave 15（已完成 · 49/49 真 PG16 UX 验收通过 · 77 唯一端点 / 440+150 实时调用）：3 个专用域总览接口直连桌面端
+- **落盘文件**：`src/pages/TelemetryMonitorPage.tsx`（直连 `GET /api/v1/telemetry/assets` 水合实时小时数、围栏告警与派单号）、`src/pages/TradeUpstreamPage.tsx`（直连 `GET /api/v1/trade/overview` + `trade-live-overview-badge`）、`src/pages/OemFactoryPortalPage.tsx`（直连 `GET /api/v1/oem-factory/overview` + `oem-a-live-overview-badge`）及 `scripts/ux-live-backend-acceptance.mjs`（`UX-02` / `UX-04` / `UX-05` 实时 200 断言与徽章校验）。
+- **实证结果**：`fieldtwinApi` 104 个方法中已有 **89 个**被前端直接调用（剩余 15 个为低层列表/工具辅助方法），后端 `.java` 源码内存暂存/`TODO`/`mock` 命中数为 **0**；Suite A **31/31 PASS**（440 次调用 / 77 唯一端点 / 0 5xx）、Suite B **18/18 PASS**（150 次调用）。
 
 ---
 

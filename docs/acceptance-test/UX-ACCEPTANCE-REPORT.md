@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–14 · 100/100 规范 DDL + 100/100 FORCE RLS + 持久化 JWT 吊销 + 实时 X-Ray 表采样 + 49/49 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–15 · 100/100 规范 DDL + 100/100 FORCE RLS + 持久化 JWT 吊销 + 实时域总览水合 + 49/49 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-01
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -25,7 +25,8 @@
 | **Wave 11** | **前端零遗漏水合与 `docs:lint` 零告警**：`HomePage` 3 组件（`HeroDigitalTwin` 实时小时数/`PG16 100/100 DDL` 徽章、`AlbertaFieldPulse` 实时待办与净采购额、`SemanticBindingRail` 实时表名行数）、`RebatesQuotaPage`、`WarrantyWorkbenchPage` 全量消费真实 `/api/v1/*` 响应；修复 `HeroDigitalTwin.tsx` 品牌词告警与 `mobile-app` 外协 `visibleQueue` 最小权限隔离；`w45:p2` 3 轮对抗式终审签核 `VERDICT: ZERO_SUBSTANTIVE_ISSUES` | 同上 | **100 规范表 + 1 视图** | 前端单测 **34/34 PASS**、`docs:lint` 0 告警 | 本次交付 |
 | **Wave 12** | **全量 48/48 真 PG16 用户体验级验收闭环**：`ux-e2e-acceptance.mjs` **31/31 PASS** + `ux-live-backend-acceptance.mjs` **17/17 PASS**，逐批截图肉眼确认通过 | `V1`–`V11` + PG 专属（14/14） | **100 规范表 + 1 视图** | **48/48 PASS** | `2131950` |
 | **Wave 13** | **生产级真实账密登录与 HS256 JWT Bearer 认证闭环**：`V12`（`password_hash` / `failed_login_attempts` / `last_login_at`）、`JwtTokenService`（PBKDF2-HMAC-SHA256 100k + HS256 JWT + `jti` 注销吊销）、`AuthController`（`/auth/login` 五态拦截 + 5 次错密自动锁定、`/auth/me`、`/auth/logout`、`/auth/demo-accounts`）、`RequestContextFilter` Bearer 验签防 Header 伪造、`AuthLoginModal` 真实登录/注销 UI 与 `UX-18` 真浏览器验收 | `V12`（累计 **15/15**） | **100 规范表 + 1 视图**（100/100 `FORCE RLS`） | **38/38 PASS** + **49/49 UX PASS** | `5657c3c` |
-| **Wave 14** | **JWT 吊销持久化落库 + Architecture X-Ray 实时表采样**：`V13`（`revoked_jwt_tokens` 表 + `idx_revoked_jwt_expires_at`）、`RevokedJwtTokenEntity`/`Repository`、`JwtTokenService` 移除内存 `ConcurrentHashMap` 改为 DB 持久化吊销并在注销时清理过期行；`SemanticBindingRail` 打开 X-Ray 时实时调用 `GET /api/v1/canonical/tables/{tableName}` 并回显 `xray-live-table-sample`；`UX-01` 增加实时表采样断言 | `V13`（累计 **16/16**） | **100 规范表 + 1 视图** + `revoked_jwt_tokens` | **38/38 PASS** + **49/49 UX PASS** | 本次交付 |
+| **Wave 14** | **JWT 吊销持久化落库 + Architecture X-Ray 实时表采样**：`V13`（`revoked_jwt_tokens` 表 + `idx_revoked_jwt_expires_at`）、`RevokedJwtTokenEntity`/`Repository`、`JwtTokenService` 移除内存 `ConcurrentHashMap` 改为 DB 持久化吊销并在注销时清理过期行；`SemanticBindingRail` 打开 X-Ray 时实时调用 `GET /api/v1/canonical/tables/{tableName}` 并回显 `xray-live-table-sample`；`UX-01` 增加实时表采样断言 | `V13`（累计 **16/16**） | **100 规范表 + 1 视图** + `revoked_jwt_tokens` | **38/38 PASS** + **49/49 UX PASS** | `25c991c` |
+| **Wave 15** | **3 个专用域总览接口直连桌面端水合**：`TelemetryMonitorPage` 直连 `GET /api/v1/telemetry/assets`、`TradeUpstreamPage` 直连 `GET /api/v1/trade/overview`（`trade-live-overview-badge`）、`OemFactoryPortalPage` 直连 `GET /api/v1/oem-factory/overview`（`oem-a-live-overview-badge`）；`UX-02` / `UX-04` / `UX-05` 增加实时 200 断言 | 同上（**16/16**） | **100 规范表 + 1 视图** + `revoked_jwt_tokens` | **34/34 单测** + **49/49 UX PASS** | 本次交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -47,17 +48,17 @@
 ## 二、双套件全量用户体验级验收结果（49/49 PASS，零旁门左道）
 
 ### 1. 套件 A：全量 31 场景真 PG16 端到端验收（`scripts/ux-e2e-acceptance.mjs`）
-- **执行时间**：`2027-01-01T15:03:56.037Z`（证据文件：`docs/acceptance-test/full-31-e2e-live-report.json`）
+- **执行时间**：`2027-01-01T15:27:16.281Z`（证据文件：`docs/acceptance-test/full-31-e2e-live-report.json`）
 - **通过率**：**31/31 PASS**（桌面 `D01`–`D25` 25/25 全绿 + 移动 `M01`–`M06` 6/6 全绿；Desktop 与 Mobile 套件之间通过 `FIELDTWIN_BETWEEN_SUITES_CMD` 干净重置 PG16 共享种子态）
 - **零旁门左道**：`zeroUrlJumpingGotoCount === 2`（仅访问 Desktop `/` 与 Mobile `/` 各一次）
-- **实时后端 API 交互统计**：**406 次**真实 `/api/v1/*` 调用（Desktop **391 次** + Mobile **15 次**），覆盖 **74 个唯一后端端点**（含 `/api/v1/canonical/tables/fixed_assets`），**`server5xx = 0`**，状态码分布 `{"200": 385, "201": 2, "400": 1, "403": 14, "409": 2, "413": 1, "422": 1}`
+- **实时后端 API 交互统计**：**440 次**真实 `/api/v1/*` 调用（Desktop **425 次** + Mobile **15 次**），覆盖 **77 个唯一后端端点**（含 `/api/v1/canonical/tables/fixed_assets`、`/api/v1/telemetry/assets`、`/api/v1/trade/overview`、`/api/v1/oem-factory/overview`），**`server5xx = 0`**，状态码分布 `{"200": 419, "201": 2, "400": 1, "403": 14, "409": 2, "413": 1, "422": 1}`
 - **硬指标**：`consoleErrors: []`、`pageErrors: []`、全量 0px 水平溢出、全 16 角色 + 4 移动角色中英双语 0 CJK 泄漏、严格 `NO PRICING`（0 `$`）、`canonicalSchemaAudit` **100/100/100/100/100**。
 
 ### 2. 套件 B：18 场景真后端 F5 刷新保真与真实 JWT 登录验收（`scripts/ux-live-backend-acceptance.mjs`）
-- **执行时间**：`2027-01-01T15:04:35.767Z`（证据文件：`docs/acceptance-test/live-acceptance-report.json`）
-- **通过率**：**18/18 PASS**（`UX-01`–`UX-18`，覆盖全 15+ 业务角色、5 处真实浏览器 F5 `page.reload()` 实库水合验证、`UX-01` X-Ray 实时 `/api/v1/canonical/tables/fixed_assets` 采样与 Wave 13/14 真实账密 JWT 登录/423/401/DB 持久化注销吊销闭环）
+- **执行时间**：`2027-01-01T15:25:40.203Z`（证据文件：`docs/acceptance-test/live-acceptance-report.json`）
+- **通过率**：**18/18 PASS**（`UX-01`–`UX-18`，覆盖全 15+ 业务角色、5 处真实浏览器 F5 `page.reload()` 实库水合验证、`UX-01` X-Ray 实时 `/api/v1/canonical/tables/fixed_assets` 采样、`UX-02` `/api/v1/telemetry/assets`、`UX-04` `/api/v1/trade/overview`、`UX-05` `/api/v1/oem-factory/overview` 与 Wave 13/14 真实账密 JWT 登录/423/401/DB 持久化注销吊销闭环）
 - **零旁门左道**：`zeroUrlJumpingGotoCount === 2`
-- **实时后端 API 交互统计**：**142 次**真实 `/api/v1/*` 调用（Desktop **125 次** + Mobile **17 次**），含 `GET /api/v1/canonical/tables/fixed_assets`（`200`）、`POST /api/v1/auth/login`（`423`/`401`/`200`）、`GET /api/v1/auth/me`（`200`）、`POST /api/v1/auth/logout`（`200`）、`GET /api/v1/canonical/home-pulse`、`GET /api/v1/canonical/schema-audit`、`POST /api/v1/media/resources` 真实 **HTTP `413`**（68 MiB）、`consoleErrors: []`、`pageErrors: []`、0px 水平溢出。
+- **实时后端 API 交互统计**：**150 次**真实 `/api/v1/*` 调用（Desktop **133 次** + Mobile **17 次**），含 `GET /api/v1/telemetry/assets`（`200`）、`GET /api/v1/trade/overview`（`200`）、`GET /api/v1/oem-factory/overview`（`200`）、`GET /api/v1/canonical/tables/fixed_assets`（`200`）、`POST /api/v1/auth/login`（`423`/`401`/`200`）、`GET /api/v1/auth/me`（`200`）、`POST /api/v1/auth/logout`（`200`）、`GET /api/v1/canonical/home-pulse`、`GET /api/v1/canonical/schema-audit`、`POST /api/v1/media/resources` 真实 **HTTP `413`**（68 MiB）、`consoleErrors: []`、`pageErrors: []`、0px 水平溢出。
 
 ---
 
@@ -72,16 +73,17 @@
 | **UX-08** OPS 租户冻结 F5 刷新水合 | `docs/acceptance-test/screenshots/08-desktop-ops-tenant-onboarding-suspended.png` | `page.reload()` 后仍展示 `5 TENANTS` 矩阵与 `northstar-rental` **`SUSPENDED`** 红色状态徽章及 HTTP 423 只读冻结横幅，全屏无 `$` 商业价格。 | **PASS** |
 | **UX-09 / M03** Mobile P6 真离线→在线清空同步 | `docs/acceptance-test/screenshots/09-mobile-p6-real-offline-sync-and-proxy.png` & `docs/user-manual/dist/ux-e2e-evidence/08-mobile-online-zero-pending-synced.png` | 顶部 `无价格权限`、`Wi-Fi 已连接`、`0 待同步 · 全部已同步`、`冲突 0`；全部离线草稿（含 `OF-2026-023` L0 新建单与 `OF-2026-018` 409 裁决单）均为 `SUBMITTED`；底部 412 乐观锁卡片为 `REBASED_SYNCED (v5)`；全屏 0 个 `$`。 | **PASS** |
 | **UX-10 / M04** Mobile P11 RMA 英文无价 & F5 刷新水合 | `docs/acceptance-test/screenshots/10-mobile-eu-qr-and-p11-rma-en-no-pricing.png` & `docs/user-manual/dist/ux-e2e-evidence/09-mobile-p11-sn-mismatch-en.png` | `Mobile RMA Inspection` 全英文 **0 个中文字符泄漏**、`NO PRICING`（0 个 `$`）、`CORE_SWAP_DETECTED · Serial Swap Blocked` 与 `DOCK-SCAN-2026-0419` 清晰渲染，且 F5 刷新后由 PG16 完整还原。 | **PASS** |
-| **UX-02 – UX-07 / UX-11 – UX-17** 其余全 15 角色业务闭环 | `docs/acceptance-test/screenshots/02`–`07`, `11`–`17`（17/17 全部生成） | 涵盖围栏派单 F5 保真、质保 EXIF 脱敏、贸易 M:N 入库、原厂 A 双盲 403、P4 3D BOM 无价、P9 FORCE RLS 0 泄漏、P2 GiST/宽限期、P3 防篡改/红冲/汇兑、P5 68 MiB 真实 HTTP 413、P7/P8 追偿仲裁、P10 四眼合规冻结、P11/P12 盘亏补货 F5 保真、AGT/EU 无价托管，全部 0px 溢出、0 报错。 | **PASS** |
+| **UX-02 / UX-04 / UX-05** Wave 15 三个专用域总览接口直连 PG16 | `docs/acceptance-test/screenshots/02-desktop-telemetry-geofence-live.png`, `04-desktop-trade-principal-and-mn-links.png`, `05-desktop-oem-a-double-blind-po-qc.png` | 遥测页实时展示 `GEOFENCE_BREACH`、`#RECOVERY-2026-0418` 与 `4 台/件`（`GET /api/v1/telemetry/assets` 200）；贸易页展示绿色 **`PG16 · BL-2026-88412`** 徽章与 10 台入库台账（`GET /api/v1/trade/overview` 200）；原厂 A 页展示绿色 **`PG16 LIVE`** 徽章、`PENDING_OEM_REVIEW`、`READY_TO_SHIP` 与 EXIF/Logo/Site 打码标签（`GET /api/v1/oem-factory/overview` 200）。全部 0px 溢出、0 真实品牌词。 | **PASS** |
+| **UX-03 / UX-06 – UX-07 / UX-11 – UX-17** 其余全 15 角色业务闭环 | `docs/acceptance-test/screenshots/03`, `06`–`07`, `11`–`17`（18/18 全部生成） | 涵盖质保 EXIF 脱敏、P4 3D BOM 无价、P9 FORCE RLS 0 泄漏、P2 GiST/宽限期、P3 防篡改/红冲/汇兑、P5 68 MiB 真实 HTTP 413、P7/P8 追偿仲裁、P10 四眼合规冻结、P11/P12 盘亏补货 F5 保真、AGT/EU 无价托管，全部 0px 溢出、0 报错。 | **PASS** |
 
 ---
 
 ## 四、最终验收结论
 
-- **后端自动化测试**：`mvn -f backend/pom.xml test` **38/38 PASS**（0 Failures, 0 Errors，含 `Wave13AuthJwtIntegrationTest`），**18 个控制器 / 119 个真实 REST 端点**。
+- **后端自动化测试**：`mvn -f backend/pom.xml test` **38/38 PASS**（0 Failures, 0 Errors，含 `Wave13AuthJwtIntegrationTest`），**18 个控制器 / 119 个真实 REST 端点**，后端 `.java` 源码内存暂存/`TODO`/`mock` 命中数为 **0**。
 - **PostgreSQL 16.13 + Flyway**：`V1`–`V13` + PG 专属 `V6_1` / `V11_1` / `V11_2` **16/16 成功**（含 `V13` `revoked_jwt_tokens` 持久化吊销表）；**100/100 规划 V6.0 规范业务表 + 1 脱敏视图 `v_oem_telemetry_sanitized`**，**100/100 开启 `FORCE ROW LEVEL SECURITY`**，`fieldtwin_app` 跨租户泄漏为 0。
-- **前端构建、单测与文档门禁**：`npm run typecheck` PASS、`cd mobile-app && npx tsc --noEmit` PASS、`npm test` **34/34 PASS**、双端 `vite build` PASS、`npm run docs:lint` **0 告警**；`w45:p2` 三轮对抗式终审签核 **`VERDICT: ZERO_SUBSTANTIVE_ISSUES`**。
+- **前端构建、单测与文档门禁**：`npm run typecheck` PASS、`cd mobile-app && npx tsc --noEmit` PASS、`npm test` **34/34 PASS**、双端 `vite build` PASS、`npm run docs:lint` **0 告警**；`fieldtwinApi` 104 个方法中 **89 个**已被前端直接调用（剩余 15 个为低层列表/工具辅助方法）；`w45:p2` 三轮对抗式终审签核 **`VERDICT: ZERO_SUBSTANTIVE_ISSUES`**。
 - **全量真 PG16 用户体验级验收（49/49 PASS）**：
-  - `scripts/ux-e2e-acceptance.mjs`：**31/31 PASS**，**406 次**真实 `/api/v1/*` 调用（74 唯一端点，Desktop 391 + Mobile 15，0 5xx），`gotoCount === 2`，`canonicalSchemaAudit` **100/100/100/100/100**。
-  - `scripts/ux-live-backend-acceptance.mjs`：**18/18 PASS**（含 `UX-01` X-Ray 实时 `/api/v1/canonical/tables/fixed_assets` 采样与 `UX-18` 真实账密 PBKDF2/HS256 JWT 登录/423/401/F5刷新/DB 持久化注销吊销），**142 次**真实 `/api/v1/*` 调用（Desktop 125 + Mobile 17），`gotoCount === 2`，5 处 F5 `page.reload()` 实库水合验证通过，真实 HTTP `413` 生效。
+  - `scripts/ux-e2e-acceptance.mjs`：**31/31 PASS**，**440 次**真实 `/api/v1/*` 调用（77 唯一端点，Desktop 425 + Mobile 15，0 5xx），`gotoCount === 2`，`canonicalSchemaAudit` **100/100/100/100/100**。
+  - `scripts/ux-live-backend-acceptance.mjs`：**18/18 PASS**（含 `UX-01` X-Ray 实时 `/api/v1/canonical/tables/fixed_assets` 采样、`UX-02`/`UX-04`/`UX-05` 三个专用域总览实时端点与 `UX-18` 真实账密 PBKDF2/HS256 JWT 登录/423/401/F5刷新/DB 持久化注销吊销），**150 次**真实 `/api/v1/*` 调用（Desktop 133 + Mobile 17），`gotoCount === 2`，5 处 F5 `page.reload()` 实库水合验证通过，真实 HTTP `413` 生效。
 - **结论**：**用户手册描述的全部业务操作、规划的 100 张 V6.0 规范表与生产级真实账密 HS256 JWT 认证已 100% 由真实 Spring Boot + Flyway + PostgreSQL 16.13 后端服务闭环支持，并通过双套件 49/49 零后门用户体验级验收与视觉肉眼确认，全部完成，准予交付。**

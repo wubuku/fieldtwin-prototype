@@ -73,10 +73,34 @@ export const TradeUpstreamPage: React.FC = () => {
   const [orderLinkType, setOrderLinkType] = React.useState<'BACK_TO_BACK' | 'SPLIT_ALLOCATION' | 'CONSOLIDATED_SOURCING' | 'DROPSHIP'>('BACK_TO_BACK');
   const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
+  const [liveOverview, setLiveOverview] = React.useState<{ doubleBlindIsolated?: boolean; fxCadPerUsd?: number; oceanBlNo?: string } | null>(null);
 
   // Hydrate persisted PostgreSQL 16 trade state on mount / F5 reload
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.getTradeOverview({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const ov = res.data as {
+        doubleBlindIsolated?: boolean;
+        rfqConverted?: boolean;
+        paymentMilestoneStep?: number;
+        intakeCompleted?: boolean;
+        customsStatus?: string;
+        fxCadPerUsd?: number;
+        oceanBlNo?: string;
+      };
+      setLiveOverview({
+        doubleBlindIsolated: ov.doubleBlindIsolated,
+        fxCadPerUsd: ov.fxCadPerUsd,
+        oceanBlNo: ov.oceanBlNo,
+      });
+      if (ov.rfqConverted) setRfqConverted(true);
+      if (typeof ov.paymentMilestoneStep === 'number' && ov.paymentMilestoneStep >= 1) {
+        setMilestoneStep(ov.paymentMilestoneStep);
+      }
+      if (ov.intakeCompleted) setIntakedToAssets(true);
+      if (ov.customsStatus === 'CUSTOMS_CLEARED') setCustomsHoldActive(false);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
       if (!active || !res.ok || !res.data?.trade) return;
       const t = res.data.trade;
@@ -374,6 +398,15 @@ export const TradeUpstreamPage: React.FC = () => {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {liveOverview && (
+              <Badge tone="moss" data-testid="trade-live-overview-badge">
+                {liveOverview.doubleBlindIsolated
+                  ? 'PG16 · ISOLATED'
+                  : liveOverview.oceanBlNo
+                    ? `PG16 · ${liveOverview.oceanBlNo}`
+                    : 'PG16 LIVE'}
+              </Badge>
+            )}
             <Badge tone="moss">
               <Lock className="h-3 w-3" />
               {isZh ? '自营交易主体 · 非撮合市场' : 'Principal-Led · Non-Marketplace'}

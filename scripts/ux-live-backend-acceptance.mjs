@@ -340,11 +340,13 @@ async function main() {
       await dPage.getByTestId('telemetry-geofence-dispatched-toast').waitFor({ state: 'visible', timeout: 5000 });
       const tenantsHydrated = observedApiCalls.some((c) => c.url === '/api/v1/tenants' && c.status === 200);
       if (!tenantsHydrated) throw new Error('TenantModuleContext did not hydrate from live GET /api/v1/tenants');
+      const telemetryAssetsSeen = observedApiCalls.some((c) => c.url === '/api/v1/telemetry/assets' && c.status === 200);
+      if (!telemetryAssetsSeen) throw new Error('TelemetryMonitorPage did not hydrate from live GET /api/v1/telemetry/assets');
       await assertNoRealBrandLeaks(dPage, 'UX-02 Telemetry');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '02-desktop-telemetry-geofence-live.png');
       await dPage.getByTestId('telemetry-sim-normal').click();
-      return { details: 'Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 persisted across F5 reload + TenantModuleContext hydrated from PG16', shot, overflowPx };
+      return { details: 'Navigated via sidebar; GET /api/v1/telemetry/assets (200) + GEOFENCE_BREACH + RECOVERY-2026-0418 persisted across F5 reload', shot, overflowPx };
     });
 
     await runCase('UX-03', 'P1 Warranty via Sidebar — Rule Branches & EXIF_STRIPPED Upstream Proxy', async () => {
@@ -364,6 +366,9 @@ async function main() {
     await runCase('UX-04', 'P1 Trade Upstream via Sidebar — FX Margin Gate, Customs Hold & M:N Links', async () => {
       await clickSidebarLink(dPage, /双向贸易|Trade/);
       await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('trade-live-overview-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const tradeOverviewSeen = observedApiCalls.some((c) => c.url === '/api/v1/trade/overview' && c.status === 200);
+      if (!tradeOverviewSeen) throw new Error('TradeUpstreamPage did not hydrate from live GET /api/v1/trade/overview');
       await dPage.getByTestId('trade-tab-rfq').click();
       await dPage.getByTestId('trade-convert-rfq-btn').click();
       await dPage.getByTestId('trade-tab-orders').click();
@@ -375,12 +380,15 @@ async function main() {
       await assertNoRealBrandLeaks(dPage, 'UX-04 Trade');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '04-desktop-trade-principal-and-mn-links.png');
-      return { details: 'RFQ->PO/SO conversion, M:N SPLIT_ALLOCATION & SN intake verified', shot, overflowPx };
+      return { details: 'GET /api/v1/trade/overview (200) + RFQ->PO/SO conversion, M:N SPLIT_ALLOCATION & SN intake verified', shot, overflowPx };
     });
 
     await runCase('UX-05', 'OEM-A via Persona Switcher — Double-Blind PO QC & 403 Trade Isolation', async () => {
       await switchDesktopPersona(dPage, 'OEM-A');
       await dPage.getByTestId('oem-factory-portal-page').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('oem-a-live-overview-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const oemOverviewSeen = observedApiCalls.some((c) => c.url === '/api/v1/oem-factory/overview' && c.status === 200);
+      if (!oemOverviewSeen) throw new Error('OemFactoryPortalPage did not hydrate from live GET /api/v1/oem-factory/overview');
       await dPage.getByTestId('oem-a-trade-po-card').scrollIntoViewIfNeeded();
       await dPage.getByTestId('oem-a-po-start-prod-btn').click();
       await dPage.getByTestId('oem-a-po-qc-pass-btn').click();

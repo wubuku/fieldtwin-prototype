@@ -43,9 +43,9 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(jsonPath("$.tenantCount", is(4)));
 
         Integer appliedMigrations = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4', '5')",
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1', '2', '3', '4', '5', '6')",
                 Integer.class);
-        assertEquals(5, appliedMigrations);
+        assertEquals(6, appliedMigrations);
 
         Integer sanitizedViewCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM v_oem_telemetry_sanitized WHERE dealer_code = 'MASKED_BY_DISTRIBUTOR'",
@@ -673,5 +673,84 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exifStripped", is(true)))
                 .andExpect(jsonPath("$.status", is("EXIF_STRIPPED")));
+    }
+
+    @Test
+    void wave5OptimisticLockingIfMatch412AndIdempotencyKey409() throws Exception {
+        // Fetch initial row_version = 1
+        mockMvc.perform(get("/api/v1/guardrails/claims/WC-2026-0891/version")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rowVersion", is(1)));
+
+        // Stale If-Match "99" returns 412 STALE_ROW_VERSION_CONFLICT
+        mockMvc.perform(patch("/api/v1/guardrails/claims/WC-2026-0891/note")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .header("If-Match", "\"99\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"stale update\"}"))
+                .andExpect(status().isPreconditionFailed())
+                .andExpect(jsonPath("$.errorCode", is("STALE_ROW_VERSION_CONFLICT")));
+
+        // Matching If-Match "1" with Idempotency-Key succeeds and bumps rowVersion -> 2
+        mockMvc.perform(patch("/api/v1/guardrails/claims/WC-2026-0891/note")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .header("If-Match", "\"1\"")
+                        .header("Idempotency-Key", "idem-w5-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"valid update\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rowVersion", is(2)));
+
+        // Replaying same Idempotency-Key returns 409 DUPLICATE_IDEMPOTENCY_KEY
+        mockMvc.perform(patch("/api/v1/guardrails/claims/WC-2026-0891/note")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .header("If-Match", "\"2\"")
+                        .header("Idempotency-Key", "idem-w5-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"duplicate replay\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode", is("DUPLICATE_IDEMPOTENCY_KEY")));
+    }
+
+    @Test
+    void wave5FourEyesSelfApprovalBlock403AndIndependentP10Pass() throws Exception {
+        mockMvc.perform(post("/api/v1/guardrails/four-eyes-check")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"submitterPersonaId\":\"p1\",\"approverPersonaId\":\"p1\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("FOUR_EYES_SELF_APPROVAL_DENIED")));
+
+        mockMvc.perform(post("/api/v1/guardrails/four-eyes-check")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"submitterPersonaId\":\"p1\",\"approverPersonaId\":\"p10\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fourEyesPassed", is(true)));
+    }
+
+    @Test
+    void wave5RlsIsolationRedTeamProbeZeroLeakedAndAuditPersisted() throws Exception {
+        mockMvc.perform(post("/api/v1/guardrails/rls-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scopedDealer\":\"DLR-001\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rowsLeaked", is(0)))
+                .andExpect(jsonPath("$.verdict", is("ISOLATION_VERIFIED")));
+
+        mockMvc.perform(get("/api/v1/guardrails/audit-logs")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p9"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
     }
 }

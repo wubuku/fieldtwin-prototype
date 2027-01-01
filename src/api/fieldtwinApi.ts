@@ -571,4 +571,54 @@ export const fieldtwinApi = {
       ctx,
     );
   },
+
+  // --- Wave 5: Production Guardrails (Optimistic Lock 412, Idempotency 409, Four-Eyes, PG16 FORCE RLS Probe) ---
+  getClaimVersion(claimNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/guardrails/claims/${encodeURIComponent(claimNo)}/version`,
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  updateClaimNoteOptimistic(
+    claimNo: string,
+    note: string,
+    ifMatch: string,
+    idempotencyKey?: string,
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<Record<string, unknown>>(
+      `/guardrails/claims/${encodeURIComponent(claimNo)}/note`,
+      {
+        method: 'PATCH',
+        headers: {
+          'If-Match': ifMatch,
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+        body: JSON.stringify({ note }),
+      },
+      ctx,
+    );
+  },
+
+  verifyFourEyes(submitterPersonaId: string, approverPersonaId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/guardrails/four-eyes-check',
+      { method: 'POST', body: JSON.stringify({ submitterPersonaId, approverPersonaId }) },
+      ctx,
+    );
+  },
+
+  runRlsIsolationProbe(scopedDealer = 'DLR-001', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/guardrails/rls-probe',
+      { method: 'POST', body: JSON.stringify({ scopedDealer }) },
+      ctx,
+    );
+  },
+
+  listRlsAuditLogs(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/guardrails/audit-logs', { method: 'GET' }, ctx);
+  },
 };

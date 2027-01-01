@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T14:50:07.103Z",
+  "executedAt": "2027-01-01T15:03:56.037Z",
   "zeroUrlJumpingGotoCount": 2,
   "total": 31,
   "passed": 31,
@@ -8,17 +8,17 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 390,
+    "desktop": 391,
     "mobile": 15,
-    "total": 405,
-    "uniqueEndpoints": 73,
+    "total": 406,
+    "uniqueEndpoints": 74,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 383,
+      "200": 385,
       "201": 2,
       "400": 1,
       "403": 14,
-      "409": 3,
+      "409": 2,
       "413": 1,
       "422": 1
     }
@@ -37,6 +37,7 @@
     "/api/v1/auth/bindings",
     "/api/v1/canonical/home-pulse",
     "/api/v1/canonical/schema-audit",
+    "/api/v1/canonical/tables/fixed_assets",
     "/api/v1/channel/agreements/AGR-CA-2026-DLR001/activate",
     "/api/v1/channel/agreements/AGR-CA-2026-DLR001/cure",
     "/api/v1/channel/agreements/AGR-CA-2026-DLR001/force-majeure",

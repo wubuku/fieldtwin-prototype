@@ -2,8 +2,11 @@ package com.fieldtwin.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fieldtwin.domain.entity.RevokedJwtTokenEntity;
+import com.fieldtwin.repository.RevokedJwtTokenRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
@@ -18,13 +21,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Pure-JDK21 PBKDF2-HMAC-SHA256 password hashing & RFC 7519 HS256 JWT token service.
- * Supports constant-time signature verification, expiration enforcement, and jti revocation.
+ * Persists revoked `jti` entries in `revoked_jwt_tokens` (PostgreSQL 16 / H2)
+ * so logout revocation survives service restarts and horizontal scaling.
  */
 @Service
 public class JwtTokenService {
@@ -37,10 +39,10 @@ public class JwtTokenService {
     private static final Base64.Decoder URL_DEC = Base64.getUrlDecoder();
 
     private final ObjectMapper objectMapper;
+    private final RevokedJwtTokenRepository revokedJwtTokenRepository;
     private final byte[] jwtSecretBytes;
     private final long ttlSeconds;
     private final SecureRandom secureRandom = new SecureRandom();
-    private final Set<String> revokedJtis = ConcurrentHashMap.newKeySet();
 
     public record VerifiedClaims(
             String jti,
@@ -56,10 +58,12 @@ public class JwtTokenService {
 
     public JwtTokenService(
             ObjectMapper objectMapper,
+            RevokedJwtTokenRepository revokedJwtTokenRepository,
             @Value("${fieldtwin.auth.jwt-secret:fieldtwin-v6-hmac-sha256-signing-secret-2026-change-in-production}") String jwtSecret,
             @Value("${fieldtwin.auth.jwt-ttl-seconds:28800}") long ttlSeconds
     ) {
         this.objectMapper = objectMapper;
+        this.revokedJwtTokenRepository = revokedJwtTokenRepository;
         this.jwtSecretBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
         this.ttlSeconds = ttlSeconds;
     }
@@ -131,7 +135,6 @@ public class JwtTokenService {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public Optional<VerifiedClaims> verifyToken(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
@@ -158,7 +161,7 @@ public class JwtTokenService {
                 return Optional.empty();
             }
             String jti = String.valueOf(payload.getOrDefault("jti", ""));
-            if (jti.isBlank() || revokedJtis.contains(jti)) {
+            if (jti.isBlank() || revokedJwtTokenRepository.existsById(jti)) {
                 return Optional.empty();
             }
 
@@ -182,9 +185,17 @@ public class JwtTokenService {
         }
     }
 
+    @Transactional
     public boolean revokeToken(String token) {
         return verifyToken(token).map(claims -> {
-            revokedJtis.add(claims.jti());
+            revokedJwtTokenRepository.deleteByExpiresAtBefore(Instant.now());
+            revokedJwtTokenRepository.save(new RevokedJwtTokenEntity(
+                    claims.jti(),
+                    claims.tenantId(),
+                    claims.userLoginId(),
+                    Instant.ofEpochSecond(claims.expiresAtEpochSec()),
+                    Instant.now()
+            ));
             return true;
         }).orElse(false);
     }

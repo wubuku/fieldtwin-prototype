@@ -14,7 +14,11 @@ import { cn, redactMonetaryText } from '@/lib/utils';
 import { SEMANTIC_LAYERS, type SemanticLayerItem } from '@/data/mockData';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
-import type { CanonicalHomePulse, CanonicalSchemaAudit } from '@/api/fieldtwinApi';
+import {
+  fieldtwinApi,
+  type CanonicalHomePulse,
+  type CanonicalSchemaAudit,
+} from '@/api/fieldtwinApi';
 
 export interface SemanticBindingRailProps {
   readonly activeLayer: SemanticLayerItem;
@@ -33,6 +37,7 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
   const { persona } = usePersona();
   const isZh = locale === 'zh';
   const [showXray, setShowXray] = useState<boolean>(false);
+  const [liveTableSample, setLiveTableSample] = useState<{ tableName: string; rowCount: number } | null>(null);
   const activeCopy = t.layers[activeLayer.id as 'layer-1' | 'layer-2' | 'layer-3' | 'layer-4'];
   const canFollowLayerRoute = activeLayer.routeTo.startsWith('/rebates')
     ? persona.canSeeRebates
@@ -47,6 +52,25 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
     const idx = idxMap[activeLayer.id] ?? 0;
     return layers[idx] ?? layers[0];
   }, [homePulse?.semanticLayers, activeLayer.id]);
+
+  React.useEffect(() => {
+    if (!showXray || maskLayerSnippet || !matchedLiveLayer?.table) {
+      return;
+    }
+    let cancelled = false;
+    void fieldtwinApi.queryCanonicalTable(matchedLiveLayer.table, { personaId: persona.id }).then((res) => {
+      if (!cancelled && res.ok && res.data) {
+        setLiveTableSample({
+          tableName: res.data.tableName,
+          rowCount: res.data.rowCount,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showXray, maskLayerSnippet, matchedLiveLayer?.table, persona.id]);
+
   const resolvedSnippet = maskLayerSnippet
     ? `{ "redacted_for_role": "${persona.roleCode}", "reason": "RBAC_COMMERCIAL_MASK" }`
     : matchedLiveLayer
@@ -218,6 +242,14 @@ export const SemanticBindingRail: React.FC<SemanticBindingRailProps> = ({
               {homePulse?.semanticLayers && homePulse.semanticLayers.length > 0 && (
                 <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-300">
                   {`${homePulse.semanticLayers.reduce((acc, item) => acc + item.rowCount, 0)} live rows`}
+                </span>
+              )}
+              {liveTableSample && !maskLayerSnippet && (
+                <span
+                  data-testid="xray-live-table-sample"
+                  className="rounded bg-amber-signal/20 px-1.5 py-0.5 text-[10px] text-amber-300"
+                >
+                  {`${liveTableSample.tableName}: ${liveTableSample.rowCount} sampled`}
                 </span>
               )}
             </div>

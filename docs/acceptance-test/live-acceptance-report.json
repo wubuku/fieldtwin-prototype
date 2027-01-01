@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T14:50:48.540Z",
+  "executedAt": "2027-01-01T15:04:35.767Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T14:50:18.949298Z"
+    "serverTime": "2027-01-01T15:04:06.995621Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 18,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 124,
+  "observedDesktopApiCallsCount": 125,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 141,
+  "observedApiCallsCount": 142,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -67,6 +67,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/canonical/tables/fixed_assets",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/workspace/state",
       "status": 200
     },
@@ -82,12 +87,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -297,12 +302,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -587,12 +592,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -612,12 +617,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -733,7 +738,7 @@
       "id": "UX-01",
       "title": "Desktop Home `/` (P1) — Live PG16 Health, Agent MCP Probe, 3D WebGL & ZH i18n",
       "status": "PASS",
-      "details": "Live /api/v1/health + /api/v1/canonical/home-pulse + /api/v1/canonical/schema-audit (100/100 PG16) + /api/v1/agent/sandbox-probe verified",
+      "details": "Live /api/v1/health + /api/v1/canonical/home-pulse + /api/v1/canonical/schema-audit (100/100 PG16) + X-Ray /api/v1/canonical/tables/* + /api/v1/agent/sandbox-probe verified",
       "screenshot": "docs/acceptance-test/screenshots/01-desktop-home-p1-live-pg16.png",
       "overflowPx": 0
     },

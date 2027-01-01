@@ -315,9 +315,16 @@ async function main() {
       await dPage.getByTestId('home-canonical-schema-badge').waitFor({ state: 'visible', timeout: 5000 });
       const probeSeen = observedApiCalls.some((c) => c.url === '/api/v1/agent/sandbox-probe');
       if (!probeSeen) throw new Error('AgentAssistDrawer did not hit live /api/v1/agent/sandbox-probe');
+      const xraySwitch = dPage.locator('button[role="switch"]').first();
+      await xraySwitch.click();
+      await dPage.getByTestId('xray-live-table-sample').waitFor({ state: 'visible', timeout: 5000 });
+      const canonicalSampleSeen = observedApiCalls.some((c) => c.url.startsWith('/api/v1/canonical/tables/') && c.status === 200);
+      if (!canonicalSampleSeen) {
+        throw new Error('Architecture X-Ray toggle did not hit live /api/v1/canonical/tables/* (200)');
+      }
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '01-desktop-home-p1-live-pg16.png');
-      return { details: 'Live /api/v1/health + /api/v1/canonical/home-pulse + /api/v1/canonical/schema-audit (100/100 PG16) + /api/v1/agent/sandbox-probe verified', shot, overflowPx };
+      return { details: 'Live /api/v1/health + /api/v1/canonical/home-pulse + /api/v1/canonical/schema-audit (100/100 PG16) + X-Ray /api/v1/canonical/tables/* + /api/v1/agent/sandbox-probe verified', shot, overflowPx };
     });
 
     await runCase('UX-02', 'P1 Telemetry via Sidebar — GPS Map & GEOFENCE_BREACH Recovery Dispatch', async () => {

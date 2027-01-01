@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -30,6 +31,9 @@ class Wave13AuthJwtIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void loginIssuesValidJwtBearerPreventsHeaderSpoofingAndRevokesOnLogout() throws Exception {
@@ -79,6 +83,9 @@ class Wave13AuthJwtIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.loggedOut", is(true)))
                 .andExpect(jsonPath("$.tokenRevoked", is(true)));
+
+        Integer revokedCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM revoked_jwt_tokens", Integer.class);
+        org.junit.jupiter.api.Assertions.assertEquals(1, revokedCount, "Revoked JWT jti must be persisted in revoked_jwt_tokens");
 
         mockMvc.perform(get("/api/v1/auth/me")
                         .header("Authorization", "Bearer " + token))

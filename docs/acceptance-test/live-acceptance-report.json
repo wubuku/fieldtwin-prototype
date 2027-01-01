@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T16:01:37.242Z",
+  "executedAt": "2027-01-01T16:10:28.342Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,17 +8,17 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T16:01:05.407495Z"
+    "serverTime": "2027-01-01T16:09:55.684357Z"
   },
   "zeroUrlJumpingGotoCount": 2,
-  "total": 18,
-  "passed": 18,
+  "total": 19,
+  "passed": 19,
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 157,
+  "observedDesktopApiCallsCount": 168,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 174,
+  "observedApiCallsCount": 185,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -32,7 +32,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -42,17 +47,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/canonical/home-pulse",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -97,11 +97,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
@@ -122,6 +117,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/telemetry/assets",
       "status": 200
     },
@@ -137,7 +137,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
+      "url": "/api/v1/warranty/claims",
       "status": 200
     },
     {
@@ -147,7 +147,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/warranty/claims",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
       "status": 200
     },
     {
@@ -187,12 +187,12 @@
     },
     {
       "method": "POST",
-      "url": "/api/v1/media/resources/DR-PHOTO-0891/redact",
+      "url": "/api/v1/warranty/claims/WC-2026-0891/proxy-submit",
       "status": 200
     },
     {
       "method": "POST",
-      "url": "/api/v1/warranty/claims/WC-2026-0891/proxy-submit",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891/redact",
       "status": 200
     },
     {
@@ -282,11 +282,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/workspace/state",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/products",
       "status": 200
     },
@@ -298,6 +293,11 @@
     {
       "method": "GET",
       "url": "/api/v1/products/BF-4LTHB7P/twin-manifest",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -382,12 +382,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -507,12 +507,12 @@
     },
     {
       "method": "POST",
-      "url": "/api/v1/finance/credit-hold/offset",
+      "url": "/api/v1/settlements",
       "status": 200
     },
     {
       "method": "POST",
-      "url": "/api/v1/settlements",
+      "url": "/api/v1/finance/credit-hold/offset",
       "status": 200
     },
     {
@@ -537,13 +537,13 @@
     },
     {
       "method": "POST",
-      "url": "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
-      "status": 200
+      "url": "/api/v1/media/resources",
+      "status": 413
     },
     {
       "method": "POST",
-      "url": "/api/v1/media/resources",
-      "status": 413
+      "url": "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
+      "status": 200
     },
     {
       "method": "POST",
@@ -647,12 +647,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -668,11 +673,6 @@
     {
       "method": "GET",
       "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -747,6 +747,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/auth/me",
       "status": 200
     },
@@ -757,7 +762,22 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/auth/me",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -768,26 +788,6 @@
     {
       "method": "GET",
       "url": "/api/v1/canonical/schema-audit",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/auth/me",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
       "status": 200
     },
     {
@@ -803,6 +803,61 @@
     {
       "method": "POST",
       "url": "/api/v1/auth/logout",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rebates/summary",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rebates/summary",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/rule-engine/rebates/evaluate",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/rebates/ledger",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rebates/summary",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rebates/summary",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/rebates/summary",
       "status": 200
     }
   ],
@@ -1020,6 +1075,14 @@
       "status": "PASS",
       "details": "LOCKED 423 + Wrong PW 401 + Real PBKDF2/HS256 JWT login + F5 reload /auth/me + /auth/logout revocation PASS",
       "screenshot": "docs/acceptance-test/screenshots/18-desktop-wave13-real-jwt-auth-session.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-19",
+      "title": "P1 Rebates & Quota via Sidebar — Live PG16 Summary, Server Rule Eval & Persistent Ledger Post (201)",
+      "status": "PASS",
+      "details": "GET /api/v1/rebates/summary (200) + POST /api/v1/rebates/ledger (201) + F5 PG16 ledger persistence PASS",
+      "screenshot": "docs/acceptance-test/screenshots/19-desktop-rebates-live-ledger.png",
       "overflowPx": 0
     },
     {

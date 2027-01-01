@@ -249,6 +249,24 @@ export const fieldtwinApi = {
     return requestJson<Record<string, unknown>>('/rebates/summary', { method: 'GET' }, ctx);
   },
 
+  appendRebateLedgerEntry(
+    payload: {
+      invoiceNo: string;
+      track: 'WHOLEGOODS_FY26' | 'PARTS_FY26';
+      descriptionZh: string;
+      descriptionEn?: string;
+      amountCad: number;
+      houseAccountCarveout?: boolean;
+    },
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<Record<string, unknown>>(
+      '/rebates/ledger',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
   getTradeOverview(ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>('/trade/overview', { method: 'GET' }, ctx);
   },

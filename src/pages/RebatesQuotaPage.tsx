@@ -52,29 +52,95 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
 
   const [liveSummary, setLiveSummary] = React.useState<{
     readonly netYtdCad?: number;
+    readonly accruedRebateCad?: number;
     readonly ledgerCount?: number;
     readonly agreementNo?: string;
     readonly activeTier?: string;
+    readonly ledger?: ReadonlyArray<{
+      readonly invoiceNo: string;
+      readonly track: string;
+      readonly descriptionZh: string;
+      readonly descriptionEn: string;
+      readonly postingDate: string;
+      readonly amountCad?: number;
+    }>;
   } | null>(null);
   const [serverEvalRebateCad, setServerEvalRebateCad] = React.useState<number | null>(null);
+  const [postedLedgerNo, setPostedLedgerNo] = React.useState<string | null>(null);
+  const [postingLedger, setPostingLedger] = React.useState(false);
+
+  const hydrateLiveSummary = React.useCallback(async () => {
+    if (!modules.rebateQuota) return;
+    const res = await fieldtwinApi.getRebatesSummary({ tenantId: tenant.id, personaId: persona.id });
+    if (!res.ok || !res.data) return;
+    const d = res.data as Record<string, unknown>;
+    const rawLedger = Array.isArray(d.ledger)
+      ? d.ledger
+      : Array.isArray(d.ledgerEntries)
+        ? d.ledgerEntries
+        : [];
+    const parsedLedger = rawLedger.map((item) => {
+      const r = item as Record<string, unknown>;
+      return {
+        invoiceNo: String(r.invoiceNo ?? ''),
+        track: String(r.track ?? 'WHOLEGOODS_FY26'),
+        descriptionZh: String(r.descriptionZh ?? r.descriptionEn ?? ''),
+        descriptionEn: String(r.descriptionEn ?? r.descriptionZh ?? ''),
+        postingDate: String(r.postingDate ?? ''),
+        amountCad: typeof r.amountCad === 'number' ? r.amountCad : undefined,
+      };
+    });
+    const qVol =
+      typeof d.qualifiedVolumeCad === 'number'
+        ? d.qualifiedVolumeCad
+        : typeof d.salesNetTotalCad === 'number'
+          ? d.salesNetTotalCad
+          : typeof d.ytdQualifyingCad === 'number'
+            ? d.ytdQualifyingCad
+            : undefined;
+    setLiveSummary({
+      netYtdCad: qVol,
+      accruedRebateCad: typeof d.accruedRebateCad === 'number' ? d.accruedRebateCad : undefined,
+      ledgerCount: parsedLedger.length > 0 ? parsedLedger.length : typeof d.ledgerCount === 'number' ? d.ledgerCount : undefined,
+      agreementNo: typeof d.agreementNo === 'string' ? d.agreementNo : undefined,
+      activeTier: typeof d.activeTier === 'string' ? d.activeTier : undefined,
+      ledger: parsedLedger,
+    });
+  }, [tenant.id, persona.id, modules.rebateQuota]);
 
   React.useEffect(() => {
-    if (!modules.rebateQuota) return;
     let active = true;
-    void fieldtwinApi.getRebatesSummary({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
-      if (!active || !res.ok || !res.data) return;
-      const d = res.data as Record<string, unknown>;
-      setLiveSummary({
-        netYtdCad: typeof d.salesNetTotalCad === 'number' ? d.salesNetTotalCad : typeof d.ytdQualifyingCad === 'number' ? d.ytdQualifyingCad : undefined,
-        ledgerCount: Array.isArray(d.ledgerEntries) ? d.ledgerEntries.length : typeof d.ledgerCount === 'number' ? d.ledgerCount : undefined,
-        agreementNo: typeof d.agreementNo === 'string' ? d.agreementNo : undefined,
-        activeTier: typeof d.activeTier === 'string' ? d.activeTier : undefined,
-      });
+    if (!modules.rebateQuota) return;
+    void hydrateLiveSummary().then(() => {
+      if (!active) return;
     });
     return () => {
       active = false;
     };
-  }, [tenant.id, persona.id, modules.rebateQuota]);
+  }, [hydrateLiveSummary, modules.rebateQuota]);
+
+  const handlePostLiveLedgerEntry = async () => {
+    if (postingLedger) return;
+    setPostingLedger(true);
+    const seq = (liveSummary?.ledgerCount ?? 4) + 1;
+    const invoiceNo = `INV-2026-PG${String(seq).padStart(3, '0')}`;
+    const res = await fieldtwinApi.appendRebateLedgerEntry(
+      {
+        invoiceNo,
+        track: 'WHOLEGOODS_FY26',
+        descriptionZh: 'BF-4LTHB7P 高寒灯塔整机补单过账 (PG16 实盘)',
+        descriptionEn: 'BF-4LTHB7P Cold-Weather Light Tower Restock Order (PG16 Live)',
+        amountCad: 85000,
+        houseAccountCarveout: false,
+      },
+      { tenantId: tenant.id, personaId: persona.id },
+    );
+    setPostingLedger(false);
+    if (res.ok) {
+      setPostedLedgerNo(invoiceNo);
+      await hydrateLiveSummary();
+    }
+  };
   const backLabel =
     persona.id === 'p1'
       ? t.rebates.backToHome
@@ -224,11 +290,16 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl dark:text-zinc-100">
             {t.rebates.pageTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-muted">
-            {DEALER_CONTEXT.dealerName} · {liveSummary?.agreementNo ?? DEALER_CONTEXT.agreementId} · {t.rebates.subtitleSuffix}
-            {liveSummary?.netYtdCad !== undefined && (
-              <span className="ml-2 font-mono text-[11px] text-moss">
-                {`[PG16 LIVE${serverEvalRebateCad !== null ? ` · ${formatCad(serverEvalRebateCad)}` : ''}]`}
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-muted">
+            <span>
+              {DEALER_CONTEXT.dealerName} · {liveSummary?.agreementNo ?? DEALER_CONTEXT.agreementId} · {t.rebates.subtitleSuffix}
+            </span>
+            {liveSummary && (
+              <span
+                data-testid="rebates-live-summary-badge"
+                className="inline-flex items-center gap-1 rounded-[4px] border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300"
+              >
+                {`PG16 LIVE · ${liveSummary.ledgerCount ?? 0} ${isZh ? '条台账' : 'rows'}${liveSummary.activeTier ? ` · ${liveSummary.activeTier}` : ''}${serverEvalRebateCad !== null ? ` · ${formatCad(serverEvalRebateCad)}` : ''}`}
               </span>
             )}
           </p>
@@ -978,13 +1049,34 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5 dark:border-zinc-800">
-          <h2 className="font-display text-base font-semibold text-ink dark:text-zinc-100">
-            {t.rebates.ledgerTitle}
-          </h2>
-          <span className="font-mono text-[11px] text-slate-muted">
-            {ledgerEntries.length} {t.rebates.postedEventsSuffix}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-ink dark:text-zinc-100">
+              {t.rebates.ledgerTitle}
+            </h2>
+            {postedLedgerNo && (
+              <Badge tone="moss" data-testid="rebates-ledger-posted-badge">
+                {isZh ? `PG16 已落库 · ${postedLedgerNo}` : `PG16 POSTED · ${postedLedgerNo}`}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={postingLedger}
+              onClick={() => void handlePostLiveLedgerEntry()}
+              data-testid="rebates-post-ledger-btn"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              {postingLedger
+                ? isZh ? '过账中…' : 'Posting…'
+                : isZh ? '过账补单至 PG16 台账 (+$85k)' : 'Post Order to PG16 Ledger (+$85k)'}
+            </Button>
+            <span className="font-mono text-[11px] text-slate-muted">
+              {ledgerEntries.length + (liveSummary?.ledger?.filter((r) => r.invoiceNo.startsWith('INV-2026-PG')).length ?? 0)} {t.rebates.postedEventsSuffix}
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -1000,6 +1092,32 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline bg-paper dark:divide-zinc-800 dark:bg-zinc-950">
+              {(liveSummary?.ledger ?? [])
+                .filter((r) => r.invoiceNo.startsWith('INV-2026-PG'))
+                .map((row) => (
+                  <tr key={row.invoiceNo} className="bg-emerald-500/5">
+                    <td className="whitespace-nowrap px-5 py-3 font-mono tabular-nums text-slate-muted">
+                      {row.postingDate}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 font-mono font-medium tabular-nums text-ink dark:text-zinc-100">
+                      {row.invoiceNo}
+                    </td>
+                    <td className="px-5 py-3 text-ink dark:text-zinc-200">
+                      {isZh ? row.descriptionZh : row.descriptionEn}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right font-mono tabular-nums text-slate-muted">
+                      +1
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                      {row.amountCad !== undefined ? formatCad(row.amountCad) : '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                      <Badge tone="moss">
+                        {isZh ? 'PG16 已过账' : 'PG16 POSTED'}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
               {ledgerEntries.map((row) => (
                 <tr
                   key={row.id}

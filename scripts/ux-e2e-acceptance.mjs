@@ -368,13 +368,20 @@ async function main() {
       return { details: `${modes.length} deterministic rule modes + partial approval + SLA workqueue batch BATCH_SETTLED verified`, overflowPx };
     });
 
-    await runCheck('D04', 'P1 `/rebates` via Sidebar — Cliff, Clawback & House Account', async () => {
+    await runCheck('D04', 'P1 `/rebates` via Sidebar — Cliff, Clawback, Live PG16 Ledger Post & House Account', async () => {
       await clickSidebarLink(dPage, /返利|配额|Rebate/);
       await dPage.getByTestId('toggle-sim-invoice-btn').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('rebates-live-summary-badge').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('toggle-sim-invoice-btn').click();
       await dPage.getByTestId('toggle-parts-restock-btn').click();
       await dPage.getByTestId('toggle-return-clawback-btn').click();
       await dPage.getByTestId('return-clawback-alert').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('rebates-post-ledger-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/rebates/ledger') && r.request().method() === 'POST' && r.status() === 201, { timeout: 5000 }),
+        dPage.getByTestId('rebates-post-ledger-btn').click(),
+      ]);
+      await dPage.getByTestId('rebates-ledger-posted-badge').waitFor({ state: 'visible', timeout: 5000 });
       // V6.0: Under BlueForce (MASTER_DISTRIBUTOR), House Account Carve-out is locked by default
       await dPage.getByTestId('switch-to-oem-direct-btn').waitFor({ state: 'visible', timeout: 3000 });
       if ((await dPage.getByTestId('toggle-house-account-btn').count()) !== 0) {

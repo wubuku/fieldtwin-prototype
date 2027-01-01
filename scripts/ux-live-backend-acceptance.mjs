@@ -665,6 +665,34 @@ async function main() {
       return { details: 'LOCKED 423 + Wrong PW 401 + Real PBKDF2/HS256 JWT login + F5 reload /auth/me + /auth/logout revocation PASS', shot, overflowPx };
     });
 
+    await runCase('UX-19', 'P1 Rebates & Quota via Sidebar — Live PG16 Summary, Server Rule Eval & Persistent Ledger Post (201)', async () => {
+      await switchDesktopPersona(dPage, 'P1');
+      await clickSidebarLink(dPage, /返利|配额|Rebate/);
+      await dPage.getByTestId('rebates-live-summary-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/rebates/summary' && c.status === 200)) {
+        throw new Error('RebatesQuotaPage did not hydrate from live GET /api/v1/rebates/summary');
+      }
+      await dPage.getByTestId('toggle-sim-invoice-btn').click();
+      await dPage.getByTestId('rebates-post-ledger-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/rebates/ledger') && r.request().method() === 'POST' && r.status() === 201, { timeout: 5000 }),
+        dPage.getByTestId('rebates-post-ledger-btn').click(),
+      ]);
+      await dPage.getByTestId('rebates-ledger-posted-badge').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.waitForTimeout(250);
+      await assertNoRealBrandLeaks(dPage, 'UX-19 Rebates');
+      const overflowPx = await checkNoOverflow(dPage);
+      const shot = await saveShot(dPage, '19-desktop-rebates-live-ledger.png');
+      // Verify F5 reload re-hydrates persisted PG16 ledger row
+      await dPage.reload({ waitUntil: 'networkidle' });
+      await dPage.getByTestId('rebates-live-summary-badge').waitFor({ state: 'visible', timeout: 5000 });
+      const liveRowsText = await dPage.locator('table').last().innerText();
+      if (!liveRowsText.includes('INV-2026-PG')) {
+        throw new Error(`Expected persisted INV-2026-PG* ledger row after F5 reload, got: ${liveRowsText.slice(0, 200)}`);
+      }
+      return { details: 'GET /api/v1/rebates/summary (200) + POST /api/v1/rebates/ledger (201) + F5 PG16 ledger persistence PASS', shot, overflowPx };
+    });
+
     await dCtx.close();
 
     // =========================================================================

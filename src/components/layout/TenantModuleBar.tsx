@@ -38,6 +38,8 @@ export const TenantModuleBar: React.FC = () => {
     modules,
     toggleModule,
     maskingPolicy,
+    backendHealth,
+    backendOnline,
   } = useTenantModule();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
@@ -90,6 +92,16 @@ export const TenantModuleBar: React.FC = () => {
               {isZh ? '双盲隔离 ON · 上游屏蔽位置/真名' : 'Double-Blind ON · GPS/ID Masked'}
             </Badge>
           )}
+          <Badge
+            tone={backendOnline ? 'moss' : 'neutral'}
+            data-testid="backend-status-badge"
+          >
+            {backendOnline
+              ? `API: LIVE · ${backendHealth?.dbEngine === 'POSTGRESQL_16' ? 'PostgreSQL 16' : 'Spring Boot JPA'}`
+              : isZh
+                ? 'API: 离线降级 (Mock)'
+                : 'API: Offline Fallback'}
+          </Badge>
         </div>
 
         {/* Right: Product-Line Preset Quick Switcher + Custom Toggle Drawer */}

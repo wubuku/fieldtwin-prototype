@@ -1,0 +1,206 @@
+package com.fieldtwin.web.controller;
+
+import com.fieldtwin.config.ApiException;
+import com.fieldtwin.domain.entity.TenantEntity;
+import com.fieldtwin.repository.TenantRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/tenants")
+public class TenantController {
+
+    private final TenantRepository tenantRepository;
+
+    public TenantController(TenantRepository tenantRepository) {
+        this.tenantRepository = tenantRepository;
+    }
+
+    @GetMapping
+    public List<Map<String, Object>> listTenants() {
+        return tenantRepository.findAll().stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    public record CreateTenantRequest(
+            @NotBlank String tenantCode,
+            @NotBlank String brandNameZh,
+            String brandNameEn,
+            String businessMode,
+            String preset
+    ) {}
+
+    @PostMapping
+    @Transactional
+    public ResponseEntity<Map<String, Object>> createTenant(@Valid @RequestBody CreateTenantRequest req) {
+        String code = req.tenantCode().trim().toLowerCase();
+        if (tenantRepository.existsByTenantCodeIgnoreCase(code) || tenantRepository.existsById(code)) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "TENANT_CODE_CONFLICT",
+                    "Tenant code '" + code + "' already exists (UNIQUE constraint tenants.tenant_code)."
+            );
+        }
+
+        String businessMode = (req.businessMode() == null || req.businessMode().isBlank())
+                ? "DEALER_OPERATOR" : req.businessMode().trim().toUpperCase();
+        String preset = (req.preset() == null || req.preset().isBlank())
+                ? "utv_dealer" : req.preset().trim().toLowerCase();
+        boolean isMasterDist = "MASTER_DISTRIBUTOR".equals(businessMode);
+        boolean isDirectOem = "DIRECT_OEM".equals(businessMode);
+
+        TenantEntity entity = new TenantEntity();
+        entity.setTenantId(code);
+        entity.setTenantCode(code);
+        entity.setBrandNameZh(req.brandNameZh().trim());
+        entity.setBrandNameEn((req.brandNameEn() == null || req.brandNameEn().isBlank())
+                ? req.brandNameZh().trim() : req.brandNameEn().trim());
+        entity.setBusinessMode(businessMode);
+        entity.setStatus("ACTIVE");
+        entity.setActivePreset(preset);
+        entity.setErpConnectorName(isMasterDist ? "NorthStar ERP Bridge" : "Standalone Mode");
+        entity.setDefaultCurrency("CAD");
+        entity.setGpsTelemetry(!"tire_minimal".equals(preset));
+        entity.setRequiresGpsHours("full_enterprise".equals(preset));
+        entity.setPdiCommissioning(true);
+        entity.setMobileOffline(true);
+        entity.setParts3dTwin(!"tire_minimal".equals(preset) && !"utv_dealer".equals(preset));
+        entity.setRmaInspection("full_enterprise".equals(preset));
+        entity.setRebateQuota(isMasterDist || isDirectOem);
+        entity.setOemSubrogation(isMasterDist);
+        entity.setErpIntegration("full_enterprise".equals(preset));
+        entity.setTradeUpstream(isMasterDist);
+        entity.setMaskDownstreamToUpstream(!isDirectOem);
+        entity.setMaskUpstreamToDownstream(!isDirectOem);
+        entity.setMaskGpsLocationToUpstream(!isDirectOem);
+        entity.setRequirePhotoRedactionForUpstream(!isDirectOem);
+        entity.setDisableHouseAccountCarveout("DEALER_OPERATOR".equals(businessMode));
+        entity.setUpdatedAt(Instant.now());
+
+        TenantEntity saved = tenantRepository.save(entity);
+        return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved));
+    }
+
+    @PatchMapping("/{tenantId}/modules")
+    @Transactional
+    public Map<String, Object> updateModules(
+            @PathVariable String tenantId,
+            @RequestBody Map<String, Boolean> modules
+    ) {
+        TenantEntity entity = findTenantOrThrow(tenantId);
+        if (modules.containsKey("gpsTelemetry")) entity.setGpsTelemetry(Boolean.TRUE.equals(modules.get("gpsTelemetry")));
+        if (modules.containsKey("requiresGpsHours")) entity.setRequiresGpsHours(Boolean.TRUE.equals(modules.get("requiresGpsHours")));
+        if (modules.containsKey("pdiCommissioning")) entity.setPdiCommissioning(Boolean.TRUE.equals(modules.get("pdiCommissioning")));
+        if (modules.containsKey("mobileOffline")) entity.setMobileOffline(Boolean.TRUE.equals(modules.get("mobileOffline")));
+        if (modules.containsKey("parts3dTwin")) entity.setParts3dTwin(Boolean.TRUE.equals(modules.get("parts3dTwin")));
+        if (modules.containsKey("rmaInspection")) entity.setRmaInspection(Boolean.TRUE.equals(modules.get("rmaInspection")));
+        if (modules.containsKey("rebateQuota")) entity.setRebateQuota(Boolean.TRUE.equals(modules.get("rebateQuota")));
+        if (modules.containsKey("oemSubrogation")) entity.setOemSubrogation(Boolean.TRUE.equals(modules.get("oemSubrogation")));
+        if (modules.containsKey("erpIntegration")) entity.setErpIntegration(Boolean.TRUE.equals(modules.get("erpIntegration")));
+        if (modules.containsKey("tradeUpstream")) entity.setTradeUpstream(Boolean.TRUE.equals(modules.get("tradeUpstream")));
+        entity.setUpdatedAt(Instant.now());
+        return toDto(tenantRepository.save(entity));
+    }
+
+    @PatchMapping("/{tenantId}/masking")
+    @Transactional
+    public Map<String, Object> updateMasking(
+            @PathVariable String tenantId,
+            @RequestBody Map<String, Boolean> masking
+    ) {
+        TenantEntity entity = findTenantOrThrow(tenantId);
+        if (masking.containsKey("maskDownstreamToUpstream")) {
+            entity.setMaskDownstreamToUpstream(Boolean.TRUE.equals(masking.get("maskDownstreamToUpstream")));
+        }
+        if (masking.containsKey("maskUpstreamToDownstream")) {
+            entity.setMaskUpstreamToDownstream(Boolean.TRUE.equals(masking.get("maskUpstreamToDownstream")));
+        }
+        if (masking.containsKey("maskGpsLocationToUpstream")) {
+            entity.setMaskGpsLocationToUpstream(Boolean.TRUE.equals(masking.get("maskGpsLocationToUpstream")));
+        }
+        if (masking.containsKey("requirePhotoRedactionForUpstream")) {
+            entity.setRequirePhotoRedactionForUpstream(Boolean.TRUE.equals(masking.get("requirePhotoRedactionForUpstream")));
+        }
+        if (masking.containsKey("disableHouseAccountCarveout")) {
+            entity.setDisableHouseAccountCarveout(Boolean.TRUE.equals(masking.get("disableHouseAccountCarveout")));
+        }
+        entity.setUpdatedAt(Instant.now());
+        return toDto(tenantRepository.save(entity));
+    }
+
+    public record StatusRequest(@NotBlank String status) {}
+
+    @PatchMapping("/{tenantId}/status")
+    @Transactional
+    public Map<String, Object> updateStatus(
+            @PathVariable String tenantId,
+            @Valid @RequestBody StatusRequest req
+    ) {
+        TenantEntity entity = findTenantOrThrow(tenantId);
+        String nextStatus = req.status().trim().toUpperCase();
+        if (!"ACTIVE".equals(nextStatus) && !"SUSPENDED".equals(nextStatus)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TENANT_STATUS", "Status must be ACTIVE or SUSPENDED");
+        }
+        entity.setStatus(nextStatus);
+        entity.setUpdatedAt(Instant.now());
+        return toDto(tenantRepository.save(entity));
+    }
+
+    private TenantEntity findTenantOrThrow(String tenantId) {
+        return tenantRepository.findById(tenantId)
+                .or(() -> tenantRepository.findByTenantCodeIgnoreCase(tenantId))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TENANT_NOT_FOUND", "Tenant not found: " + tenantId));
+    }
+
+    private Map<String, Object> toDto(TenantEntity t) {
+        Map<String, Object> modules = new LinkedHashMap<>();
+        modules.put("gpsTelemetry", t.isGpsTelemetry());
+        modules.put("requiresGpsHours", t.isRequiresGpsHours());
+        modules.put("pdiCommissioning", t.isPdiCommissioning());
+        modules.put("mobileOffline", t.isMobileOffline());
+        modules.put("parts3dTwin", t.isParts3dTwin());
+        modules.put("rmaInspection", t.isRmaInspection());
+        modules.put("rebateQuota", t.isRebateQuota());
+        modules.put("oemSubrogation", t.isOemSubrogation());
+        modules.put("erpIntegration", t.isErpIntegration());
+        modules.put("tradeUpstream", t.isTradeUpstream());
+
+        Map<String, Object> masking = new LinkedHashMap<>();
+        masking.put("maskDownstreamToUpstream", t.isMaskDownstreamToUpstream());
+        masking.put("maskUpstreamToDownstream", t.isMaskUpstreamToDownstream());
+        masking.put("maskGpsLocationToUpstream", t.isMaskGpsLocationToUpstream());
+        masking.put("requirePhotoRedactionForUpstream", t.isRequirePhotoRedactionForUpstream());
+        masking.put("disableHouseAccountCarveout", t.isDisableHouseAccountCarveout());
+
+        Map<String, Object> dto = new LinkedHashMap<>();
+        dto.put("id", t.getTenantId());
+        dto.put("code", t.getTenantCode());
+        dto.put("nameZh", t.getBrandNameZh());
+        dto.put("nameEn", t.getBrandNameEn());
+        dto.put("businessMode", t.getBusinessMode());
+        dto.put("status", t.getStatus());
+        dto.put("preset", t.getActivePreset());
+        dto.put("erpConnectorName", t.getErpConnectorName());
+        dto.put("defaultCurrency", t.getDefaultCurrency());
+        dto.put("modules", modules);
+        dto.put("masking", masking);
+        dto.put("updatedAt", t.getUpdatedAt().toString());
+        return dto;
+    }
+}

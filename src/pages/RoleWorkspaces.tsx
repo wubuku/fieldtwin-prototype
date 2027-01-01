@@ -40,6 +40,7 @@ import { SAMPLE_AGREEMENT_RULE } from '@/domain/rule-engine/sampleRule';
 import { FORBIDDEN_AGENT_FINAL_STATUSES, MCP_TOOL_MANIFEST, fieldtwin_adjudicate_warranty_claim } from '@/domain/mcp/tools';
 import { useLocale } from '@/i18n/LocaleContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 import { cn, formatCad, formatCadCompact, formatCadWhole } from '@/lib/utils';
 
 const PageHeader: React.FC<{
@@ -6775,24 +6776,49 @@ export const PlatformOpsView: React.FC = () => {
     ]);
     if (!rawCode || existingCodes.has(rawCode)) {
       setProvisionConflict(rawCode || 'empty');
+      if (rawCode) {
+        void fieldtwinApi.createTenant(
+          {
+            tenantCode: rawCode,
+            brandNameZh: newTenantName.trim() || `新开通租户 (${rawCode})`,
+            businessMode: newBusinessMode,
+            preset: newPreset,
+          },
+          { personaId: 'ops' },
+        );
+      }
       return;
     }
     setProvisionConflict(null);
+    const brandNameZh = newTenantName.trim() || `新开通租户 (${rawCode})`;
+    const brandNameEn = `Provisioned Tenant (${rawCode})`;
     setProvisionedTenants((prev) => [
       ...prev,
       {
         code: rawCode,
-        nameZh: newTenantName.trim() || `新开通租户 (${rawCode})`,
-        nameEn: `Provisioned Tenant (${rawCode})`,
+        nameZh: brandNameZh,
+        nameEn: brandNameEn,
         businessMode: newBusinessMode,
         preset: newPreset,
         status: 'ACTIVE',
       },
     ]);
+    void fieldtwinApi.createTenant(
+      {
+        tenantCode: rawCode,
+        brandNameZh,
+        brandNameEn,
+        businessMode: newBusinessMode,
+        preset: newPreset,
+      },
+      { personaId: 'ops' },
+    );
   };
 
   const toggleTenantSuspension = (code: string) => {
-    setSuspendedTenantCodes((prev) => ({ ...prev, [code]: !prev[code] }));
+    const nextSuspended = !suspendedTenantCodes[code];
+    setSuspendedTenantCodes((prev) => ({ ...prev, [code]: nextSuspended }));
+    void fieldtwinApi.updateTenantStatus(code, nextSuspended ? 'SUSPENDED' : 'ACTIVE', { personaId: 'ops' });
   };
 
   return (

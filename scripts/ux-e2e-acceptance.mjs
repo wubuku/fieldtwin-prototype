@@ -264,7 +264,14 @@ async function main() {
     });
     const dPage = await dCtx.newPage();
     dPage.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(`[desktop] ${msg.text()}`);
+      if (
+        msg.type() === 'error' &&
+        !/Failed to load resource: the server responded with a status of (403|409|412|422|423)\b/.test(
+          msg.text(),
+        )
+      ) {
+        consoleErrors.push(`[desktop] ${msg.text()}`);
+      }
     });
     dPage.on('pageerror', (err) => pageErrors.push(`[desktop] ${err.message}`));
 

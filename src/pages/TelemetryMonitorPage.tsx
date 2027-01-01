@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 import { cn } from '@/lib/utils';
 
 interface TelematicsAsset {
@@ -383,7 +384,14 @@ export const TelemetryMonitorPage: React.FC = () => {
                     size="sm"
                     variant="primary"
                     data-testid="telemetry-geofence-dispatch-btn"
-                    onClick={() => setGeofenceDispatched(true)}
+                    onClick={() => {
+                      setGeofenceDispatched(true);
+                      void fieldtwinApi.dispatchGeofenceRecovery(
+                        selected.sn,
+                        'GEOFENCE_BREACH_18_4KM',
+                        { tenantId: tenant.id, personaId: persona.id },
+                      );
+                    }}
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     {isZh ? '派发风控核查 & 锁定跨区质保' : 'Dispatch Recovery & Hold Warranty'}
@@ -664,7 +672,14 @@ export const TelemetryMonitorPage: React.FC = () => {
                         variant="primary"
                         data-testid="telemetry-create-claim-btn"
                         disabled={anomalyMode === 'ROLLBACK_TAMPER'}
-                        onClick={() => setDispatchedClaimSn(selected.sn)}
+                        onClick={() => {
+                          setDispatchedClaimSn(selected.sn);
+                          void fieldtwinApi.dispatchTelemetryClaim(
+                            selected.sn,
+                            anomalyMode === 'STALE_OFFLINE' ? 'OCR' : 'GPS',
+                            { tenantId: tenant.id, personaId: persona.id },
+                          );
+                        }}
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
                         {anomalyMode === 'ROLLBACK_TAMPER'

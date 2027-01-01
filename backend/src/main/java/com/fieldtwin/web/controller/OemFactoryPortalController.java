@@ -1,0 +1,120 @@
+package com.fieldtwin.web.controller;
+
+import com.fieldtwin.config.ApiException;
+import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.OemFactoryPortalEntity;
+import com.fieldtwin.repository.OemFactoryPortalRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/oem-factory")
+public class OemFactoryPortalController {
+
+    private final OemFactoryPortalRepository portalRepository;
+
+    public OemFactoryPortalController(OemFactoryPortalRepository portalRepository) {
+        this.portalRepository = portalRepository;
+    }
+
+    @GetMapping("/overview")
+    public Map<String, Object> overview() {
+        OemFactoryPortalEntity portal = getPortalOrDefault();
+        return toDto(portal);
+    }
+
+    public record ClaimDecisionRequest(String decision, String note) {}
+
+    @PostMapping("/claims/{claimNo}/decision")
+    @Transactional
+    public Map<String, Object> decideProxyClaim(
+            @PathVariable String claimNo,
+            @RequestBody ClaimDecisionRequest req
+    ) {
+        OemFactoryPortalEntity portal = getPortalOrDefault();
+        String decision = (req.decision() == null || req.decision().isBlank())
+                ? "OEM_ACK_ACCEPTED" : req.decision().trim().toUpperCase();
+        portal.setProxyClaimStatus(decision);
+        if (req.note() != null && !req.note().isBlank()) {
+            portal.setProxyClaimNote(req.note().trim());
+        }
+        portal.setUpdatedAt(Instant.now());
+        return toDto(portalRepository.save(portal));
+    }
+
+    public record PoStageRequest(String stage, String qcCertificateNo, String shippingMarkCode) {}
+
+    @PostMapping("/purchase-orders/{poNo}/stage")
+    @Transactional
+    public Map<String, Object> advancePoStage(
+            @PathVariable String poNo,
+            @RequestBody PoStageRequest req
+    ) {
+        OemFactoryPortalEntity portal = getPortalOrDefault();
+        String nextStage = (req.stage() == null || req.stage().isBlank())
+                ? "IN_PRODUCTION" : req.stage().trim().toUpperCase();
+        portal.setPoStage(nextStage);
+        if (req.qcCertificateNo() != null && !req.qcCertificateNo().isBlank()) {
+            portal.setQcCertificateNo(req.qcCertificateNo().trim());
+        } else if ("PRE_SHIP_QC_PASSED".equals(nextStage) || "READY_TO_SHIP".equals(nextStage)) {
+            portal.setQcCertificateNo("QC-2026-OEM-0088");
+        }
+        if (req.shippingMarkCode() != null && !req.shippingMarkCode().isBlank()) {
+            portal.setShippingMarkCode(req.shippingMarkCode().trim());
+        } else if ("READY_TO_SHIP".equals(nextStage)) {
+            portal.setShippingMarkCode("BF-CA-YVR-0088");
+        }
+        portal.setUpdatedAt(Instant.now());
+        return toDto(portalRepository.save(portal));
+    }
+
+    @GetMapping("/probe/raw-exif")
+    public Map<String, Object> probeRawExif() {
+        throw new ApiException(
+                HttpStatus.FORBIDDEN,
+                "AGENCY_ISOLATION_DENIED",
+                "HTTP 403 AGENCY_ISOLATION_DENIED: Upstream OEM Factory Portal cannot access raw EXIF GPS or downstream dealer identity."
+        );
+    }
+
+    @GetMapping("/probe/downstream-so")
+    public Map<String, Object> probeDownstreamSo() {
+        throw new ApiException(
+                HttpStatus.FORBIDDEN,
+                "TRADE_ISOLATION_DENIED",
+                "HTTP 403 TRADE_ISOLATION_DENIED: Upstream OEM Factory Portal cannot read distributor downstream SO or resale margin."
+        );
+    }
+
+    private OemFactoryPortalEntity getPortalOrDefault() {
+        String tenantId = RequestContext.current().tenantId();
+        return portalRepository.findFirstByTenantId(tenantId)
+                .or(() -> portalRepository.findFirstByTenantId("blueforce"))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OEM_PORTAL_NOT_FOUND", "OEM portal state not found"));
+    }
+
+    private Map<String, Object> toDto(OemFactoryPortalEntity p) {
+        Map<String, Object> dto = new LinkedHashMap<>();
+        dto.put("portalKey", p.getPortalKey());
+        dto.put("proxyClaimNo", p.getProxyClaimNo());
+        dto.put("proxyClaimStatus", p.getProxyClaimStatus());
+        dto.put("proxyClaimNote", p.getProxyClaimNote());
+        dto.put("purchaseOrderNo", p.getPurchaseOrderNo());
+        dto.put("poStage", p.getPoStage());
+        dto.put("qcCertificateNo", p.getQcCertificateNo());
+        dto.put("shippingMarkCode", p.getShippingMarkCode());
+        dto.put("isolationPolicy", "DOUBLE_BLIND_NO_PRICING");
+        dto.put("updatedAt", p.getUpdatedAt().toString());
+        return dto;
+    }
+}

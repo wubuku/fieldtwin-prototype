@@ -5,6 +5,7 @@ import {
   type TenantId,
   type TenantProfile,
 } from '@/data/entityRegistry';
+import { fieldtwinApi, type BackendHealth } from '@/api/fieldtwinApi';
 
 export type ProductPresetId =
   | 'light_tower_mvp'
@@ -175,6 +176,9 @@ export interface TenantModuleContextValue {
   readonly toggleModule: (key: keyof ModuleFlags) => void;
   readonly maskingPolicy: IdentityMaskingPolicy;
   readonly toggleMasking: (key: keyof IdentityMaskingPolicy) => void;
+  /** Live Spring Boot backend health status (`null` when running in offline/static fallback) */
+  readonly backendHealth: BackendHealth | null;
+  readonly backendOnline: boolean;
   /** Helper: returns masked or real dealer label depending on viewer role & policy */
   readonly formatDealerForViewer: (
     viewerId: string,
@@ -208,6 +212,23 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
   const [maskingPolicy, setMaskingPolicy] = React.useState<IdentityMaskingPolicy>(() =>
     defaultMaskingForTenant(getTenantById('blueforce')),
   );
+  const [backendHealth, setBackendHealth] = React.useState<BackendHealth | null>(null);
+
+  // Probe live Spring Boot backend on mount & tenant switch
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getHealth({ tenantId }).then((res) => {
+      if (!active) return;
+      if (res.ok && res.data && res.data.status === 'UP') {
+        setBackendHealth(res.data);
+      } else {
+        setBackendHealth(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenantId]);
 
   const tenant = React.useMemo(() => getTenantById(tenantId), [tenantId]);
 
@@ -227,27 +248,43 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
     }
   }, []);
 
-  const applyPreset = React.useCallback((nextPreset: ProductPresetId) => {
-    setPresetId(nextPreset);
-    const found = PRODUCT_PRESETS.find((p) => p.id === nextPreset);
-    if (found) {
-      setModules(found.flags);
-    }
-  }, []);
-
-  const toggleModule = React.useCallback((key: keyof ModuleFlags) => {
-    setModules((prev) => {
-      const nextVal = !prev[key];
-      if (key === 'gpsTelemetry') {
-        return { ...prev, gpsTelemetry: nextVal, requiresGpsHours: nextVal };
+  const applyPreset = React.useCallback(
+    (nextPreset: ProductPresetId) => {
+      setPresetId(nextPreset);
+      const found = PRODUCT_PRESETS.find((p) => p.id === nextPreset);
+      if (found) {
+        setModules(found.flags);
+        void fieldtwinApi.updateTenantModules(tenantId, { ...found.flags }, { tenantId });
       }
-      return { ...prev, [key]: nextVal };
-    });
-  }, []);
+    },
+    [tenantId],
+  );
 
-  const toggleMasking = React.useCallback((key: keyof IdentityMaskingPolicy) => {
-    setMaskingPolicy((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
+  const toggleModule = React.useCallback(
+    (key: keyof ModuleFlags) => {
+      setModules((prev) => {
+        const nextVal = !prev[key];
+        const updated =
+          key === 'gpsTelemetry'
+            ? { ...prev, gpsTelemetry: nextVal, requiresGpsHours: nextVal }
+            : { ...prev, [key]: nextVal };
+        void fieldtwinApi.updateTenantModules(tenantId, { ...updated }, { tenantId });
+        return updated;
+      });
+    },
+    [tenantId],
+  );
+
+  const toggleMasking = React.useCallback(
+    (key: keyof IdentityMaskingPolicy) => {
+      setMaskingPolicy((prev) => {
+        const updated = { ...prev, [key]: !prev[key] };
+        void fieldtwinApi.updateTenantMasking(tenantId, { ...updated }, { tenantId });
+        return updated;
+      });
+    },
+    [tenantId],
+  );
 
   const formatDealerForViewer = React.useCallback(
     (viewerId: string, isZh: boolean, dealerCode: 'DLR-001' | 'DLR-002' | 'DLR-003' = 'DLR-001') => {
@@ -298,6 +335,8 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
       toggleModule,
       maskingPolicy,
       toggleMasking,
+      backendHealth,
+      backendOnline: Boolean(backendHealth),
       formatDealerForViewer,
       formatSiteForViewer,
       formatUpstreamOemForViewer,
@@ -311,6 +350,7 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
       toggleModule,
       maskingPolicy,
       toggleMasking,
+      backendHealth,
       formatDealerForViewer,
       formatSiteForViewer,
       formatUpstreamOemForViewer,

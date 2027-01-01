@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useLocale } from '@/i18n/LocaleContext';
 import { usePersona } from '@/context/PersonaContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 import { cn } from '@/lib/utils';
 
 type TradeTab = 'catalog' | 'rfq' | 'orders' | 'logistics';
@@ -541,7 +542,10 @@ export const TradeUpstreamPage: React.FC = () => {
               variant="primary"
               data-testid="trade-convert-rfq-btn"
               disabled={fxShockActive}
-              onClick={() => setRfqConverted(true)}
+              onClick={() => {
+                setRfqConverted(true);
+                void fieldtwinApi.convertTradeRfq({ tenantId: tenant.id, personaId: persona.id });
+              }}
             >
               <Layers className="h-4 w-4" />
               {fxShockActive
@@ -585,7 +589,11 @@ export const TradeUpstreamPage: React.FC = () => {
               variant="primary"
               data-testid="trade-advance-milestone-btn"
               disabled={milestoneStep >= 4}
-              onClick={() => setMilestoneStep((s) => Math.min(4, s + 1))}
+              onClick={() => {
+                const nextStep = Math.min(4, milestoneStep + 1);
+                setMilestoneStep(nextStep);
+                void fieldtwinApi.advanceTradeMilestone(nextStep, { tenantId: tenant.id, personaId: persona.id });
+              }}
             >
               {milestoneStep >= 4
                 ? isZh
@@ -727,7 +735,11 @@ export const TradeUpstreamPage: React.FC = () => {
                 onClick={() => {
                   setCustomsHoldActive((v) => {
                     const next = !v;
-                    if (next) setIntakedToAssets(false);
+                    if (next) {
+                      setIntakedToAssets(false);
+                    } else {
+                      void fieldtwinApi.clearTradeCustoms({ tenantId: tenant.id, personaId: persona.id });
+                    }
                     return next;
                   });
                 }}
@@ -744,7 +756,10 @@ export const TradeUpstreamPage: React.FC = () => {
                 variant="primary"
                 data-testid="trade-intake-assets-btn"
                 disabled={customsHoldActive}
-                onClick={() => setIntakedToAssets(true)}
+                onClick={() => {
+                  setIntakedToAssets(true);
+                  void fieldtwinApi.completeTradeIntake(true, { tenantId: tenant.id, personaId: persona.id });
+                }}
               >
                 <Ship className="h-4 w-4" />
                 {customsHoldActive

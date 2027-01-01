@@ -1,0 +1,29 @@
+server:
+  port: 18080
+  address: 127.0.0.1
+
+spring:
+  application:
+    name: fieldtwin-backend
+  datasource:
+    url: jdbc:h2:mem:fieldtwin;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+fieldtwin:
+  db-engine: H2_POSTGRES_MODE

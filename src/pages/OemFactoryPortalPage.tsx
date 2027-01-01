@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/i18n/LocaleContext';
 import { useTenantModule } from '@/context/TenantModuleContext';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 
 export const OemFactoryPortalPage: React.FC = () => {
   const { locale } = useLocale();
@@ -190,7 +191,10 @@ export const OemFactoryPortalPage: React.FC = () => {
             <Button
               variant="primary"
               data-testid="oem-a-accept-btn"
-              onClick={() => setFactoryDecision('OEM_ACK_ACCEPTED')}
+              onClick={() => {
+                setFactoryDecision('OEM_ACK_ACCEPTED');
+                void fieldtwinApi.decideOemProxyClaim('UP-WC-2026-0891', 'OEM_ACK_ACCEPTED', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               <CheckCircle2 className="h-4 w-4" />
               {isZh ? '确认原厂质保赔付（结算给总代）' : 'Approve Factory Credit (To Principal)'}
@@ -198,7 +202,10 @@ export const OemFactoryPortalPage: React.FC = () => {
             <Button
               variant="secondary"
               data-testid="oem-a-request-info-btn"
-              onClick={() => setFactoryDecision('REQUEST_MORE_EVIDENCE')}
+              onClick={() => {
+                setFactoryDecision('REQUEST_MORE_EVIDENCE');
+                void fieldtwinApi.decideOemProxyClaim('UP-WC-2026-0891', 'REQUEST_MORE_EVIDENCE', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               <FileWarning className="h-4 w-4" />
               {isZh ? '要求补充打码照片 / 故障码日志' : 'Request Redacted Photo / DTC Log'}
@@ -206,7 +213,10 @@ export const OemFactoryPortalPage: React.FC = () => {
             <Button
               variant="secondary"
               data-testid="oem-a-probe-unmasked-btn"
-              onClick={() => setUnmaskedProbeBlocked(true)}
+              onClick={() => {
+                setUnmaskedProbeBlocked(true);
+                void fieldtwinApi.probeOemRawExif({ tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               <Lock className="h-4 w-4" />
               {isZh ? '尝试查看原始 EXIF / 经销商联系方式' : 'Probe Raw EXIF / Dealer Contacts'}
@@ -304,7 +314,10 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant={poStage === 'IN_PRODUCTION' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-start-prod-btn"
-              onClick={() => setPoStage('IN_PRODUCTION')}
+              onClick={() => {
+                setPoStage('IN_PRODUCTION');
+                void fieldtwinApi.advanceOemPoStage('PO-2026-BF-0088', 'IN_PRODUCTION', { tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               {isZh ? '1. 确认接单排产' : '1. Confirm Production'}
             </Button>
@@ -312,7 +325,10 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant={poStage === 'PRE_SHIP_QC_PASSED' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-qc-pass-btn"
-              onClick={() => setPoStage('PRE_SHIP_QC_PASSED')}
+              onClick={() => {
+                setPoStage('PRE_SHIP_QC_PASSED');
+                void fieldtwinApi.advanceOemPoStage('PO-2026-BF-0088', 'PRE_SHIP_QC_PASSED', { tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               <PackageCheck className="h-3.5 w-3.5" />
               {isZh ? '2. 提交装运前检验合格（QC Pass）' : '2. Submit Pre-Ship QC Pass'}
@@ -321,7 +337,10 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant={poStage === 'READY_TO_SHIP' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-ready-ship-btn"
-              onClick={() => setPoStage('READY_TO_SHIP')}
+              onClick={() => {
+                setPoStage('READY_TO_SHIP');
+                void fieldtwinApi.advanceOemPoStage('PO-2026-BF-0088', 'READY_TO_SHIP', { tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               <Ship className="h-3.5 w-3.5" />
               {isZh ? '3. 锁定集装箱待发运' : '3. Lock Container (Ready to Ship)'}
@@ -330,7 +349,10 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant="secondary"
               data-testid="oem-a-probe-downstream-so-btn"
-              onClick={() => setTradeProbeBlocked(true)}
+              onClick={() => {
+                setTradeProbeBlocked(true);
+                void fieldtwinApi.probeOemDownstreamSo({ tenantId: tenant.id, personaId: 'oem_a' });
+              }}
             >
               <Lock className="h-3.5 w-3.5" />
               {isZh ? '尝试查看下游经销商销售单 / 毛利' : 'Probe Downstream Dealer SO / Margin'}

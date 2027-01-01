@@ -1386,6 +1386,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             }
             size="lg"
             className="w-full"
+            data-testid="warranty-settle-btn"
             onClick={onSettle}
           >
             {scenario.verdictTone === 'crimson' ? (

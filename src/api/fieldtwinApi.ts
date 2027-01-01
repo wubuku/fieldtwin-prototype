@@ -481,7 +481,11 @@ export const fieldtwinApi = {
   },
 
   listMobileQueue(ctx?: ApiContextHeaders) {
-    return requestJson<Record<string, unknown>>('/mobile/queue', { method: 'GET' }, ctx);
+    return requestJson<{ pricingRedacted?: boolean; pendingCount?: number; items?: Array<Record<string, unknown>> }>(
+      '/mobile/queue',
+      { method: 'GET' },
+      ctx,
+    );
   },
 
   resolveMobileConflict409(queueId: string, ctx?: ApiContextHeaders) {
@@ -847,6 +851,59 @@ export const fieldtwinApi = {
     return requestJson<{ allowDemoHeaders: boolean; accounts: DemoAccountSummary[] }>(
       '/auth/demo-accounts',
       { method: 'GET' },
+    );
+  },
+
+  // --- Wave 20: Remaining Live GET Hydration Endpoints (100% E2E Parity) ---
+  listBomInbox(ctx?: ApiContextHeaders) {
+    return requestJson<{ pricingRedacted?: boolean; candidates?: Array<Record<string, unknown>> }>(
+      '/products/bom-inbox',
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  getMediaResource(resourceId: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/media/resources/${encodeURIComponent(resourceId)}`,
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  listOpsElevations(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/ops/elevations', { method: 'GET' }, ctx);
+  },
+
+  listPdiInspections(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/pdi/inspections', { method: 'GET' }, ctx);
+  },
+
+  listSubcontractors(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/subcontractors', { method: 'GET' }, ctx);
+  },
+
+  listSubrogationCases(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/subrogation/cases', { method: 'GET' }, ctx);
+  },
+
+  listRmaInspections(ctx?: ApiContextHeaders) {
+    return requestJson<{ pricingRedacted?: boolean; inspections?: Array<Record<string, unknown>> }>(
+      '/rma/inspections',
+      { method: 'GET' },
+      ctx,
+    );
+  },
+
+  listPartsBackorders(ctx?: ApiContextHeaders) {
+    return requestJson<Array<Record<string, unknown>>>('/parts/backorders', { method: 'GET' }, ctx);
+  },
+
+  listEndUserTickets(ctx?: ApiContextHeaders) {
+    return requestJson<{ pricingRedacted?: boolean; tickets?: Array<Record<string, unknown>> }>(
+      '/end-user/tickets',
+      { method: 'GET' },
+      ctx,
     );
   },
 };

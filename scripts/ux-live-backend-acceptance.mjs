@@ -359,6 +359,15 @@ async function main() {
       if (!observedApiCalls.some((c) => c.url === '/api/v1/guardrails/claims/WC-2026-0891/version' && c.status === 200)) {
         throw new Error('WarrantyWorkbenchPage did not hydrate from live GET /api/v1/guardrails/claims/WC-2026-0891/version');
       }
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/media/resources/DR-PHOTO-0891' && c.status === 200)) {
+        throw new Error('WarrantyWorkbenchPage did not hydrate from live GET /api/v1/media/resources/DR-PHOTO-0891');
+      }
+      await dPage.getByTestId('warranty-settle-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/warranty/claims/WC-2026-0891/settle') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('warranty-settle-btn').click(),
+      ]);
+      await dPage.getByTestId('p1-batch-auto-approve-btn').scrollIntoViewIfNeeded();
       await dPage.getByTestId('p1-batch-auto-approve-btn').click();
       await dPage.getByTestId('p1-batch-approve-result').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('warranty-agency-proxy-panel').scrollIntoViewIfNeeded();
@@ -418,6 +427,13 @@ async function main() {
       if (!observedApiCalls.some((c) => c.url === '/api/v1/products/BF-4LTHB7P/twin-manifest' && c.status === 200)) {
         throw new Error('P4 EngineeringBomView did not hydrate from live GET /api/v1/products/BF-4LTHB7P/twin-manifest');
       }
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/products/bom-inbox' && c.status === 200)) {
+        throw new Error('P4 EngineeringBomView did not hydrate from live GET /api/v1/products/bom-inbox');
+      }
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/products/G100-T4F/ecn-cutover') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p4-ecn-cutover-btn').click(),
+      ]);
       await checkWebglCanvas(dPage, 'UX-06 P4 Engineering');
       await dPage.getByTestId('p4-lot-recall-btn').click();
       const approveBtn = dPage.locator('button', { hasText: /批准并沉淀为 L2 BOM|Approve & Promote to L2/ }).first();
@@ -450,6 +466,10 @@ async function main() {
 
     await runCase('UX-08', 'OPS via Switcher — Atomic Tenant Onboarding, 409 Guard, SUSPENDED Freeze & Reload', async () => {
       await switchDesktopPersona(dPage, 'OPS');
+      await dPage.getByTestId('ops-live-elevations-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/ops/elevations' && c.status === 200)) {
+        throw new Error('OPS PlatformOpsView did not hydrate from live GET /api/v1/ops/elevations');
+      }
       await dPage.getByTestId('ops-tenant-onboarding-card').waitFor({ state: 'visible', timeout: 5000 });
       const [provisionRes] = await Promise.all([
         dPage.waitForResponse((r) => r.url().endsWith('/api/v1/tenants') && r.request().method() === 'POST', { timeout: 5000 }),
@@ -528,6 +548,13 @@ async function main() {
 
     await runCase('UX-13', 'P5 Dealer Service via Switcher — Appeal, Tamper 403, Resale Void, 50 MiB 413 & Dup 409', async () => {
       await switchDesktopPersona(dPage, 'P5');
+      await dPage.getByTestId('p5-live-service-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/pdi/inspections' && c.status === 200)) {
+        throw new Error('P5 DealerServiceView did not hydrate from live GET /api/v1/pdi/inspections');
+      }
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/subcontractors' && c.status === 200)) {
+        throw new Error('P5 DealerServiceView did not hydrate from live GET /api/v1/subcontractors');
+      }
       await dPage.locator('button', { hasText: /发起 15 天申诉|File 15d Appeal/ }).first().click();
       await dPage.locator('button', { hasText: /测试越权改价触发器拦截|Test Dealer Tamper Block/ }).first().click();
       await dPage.getByTestId('p5-resale-transfer-btn').click();
@@ -551,6 +578,10 @@ async function main() {
       await dPage.getByTestId('p7-renewal-countersign-btn').click();
       await dPage.waitForTimeout(250);
       await switchDesktopPersona(dPage, 'P8');
+      await dPage.getByTestId('p8-live-subrogation-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/subrogation/cases' && c.status === 200)) {
+        throw new Error('P8 EngineOemSubrogationView did not hydrate from live GET /api/v1/subrogation/cases');
+      }
       const counterBtn = dPage.locator('button', { hasText: /还价|Counter/ }).first();
       if ((await counterBtn.count()) > 0) {
         await counterBtn.scrollIntoViewIfNeeded();
@@ -582,11 +613,18 @@ async function main() {
 
     await runCase('UX-16', 'P11 Desktop RMA & P12 Dealer Finance via Switcher — Inventory Variance (-1) & Min-Max PO', async () => {
       await switchDesktopPersona(dPage, 'P11');
+      await dPage.getByTestId('p11-live-rma-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/rma/inspections' && c.status === 200)) {
+        throw new Error('P11 RmaInspectorView did not hydrate from live GET /api/v1/rma/inspections');
+      }
       await checkNoPricing(dPage, 'UX-16 P11 Desktop RMA');
       await switchDesktopPersona(dPage, 'P12');
       await dPage.getByTestId('p12-live-inventory-badge').waitFor({ state: 'visible', timeout: 5000 });
       if (!observedApiCalls.some((c) => c.url === '/api/v1/inventory/items' && c.status === 200)) {
         throw new Error('P12 Dealer Finance did not hydrate from live GET /api/v1/inventory/items');
+      }
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/parts/backorders' && c.status === 200)) {
+        throw new Error('P12 Dealer Finance did not hydrate from live GET /api/v1/parts/backorders');
       }
       await dPage.locator('button', { hasText: /登记盘点差异|Log Cycle Variance/ }).first().click();
       await dPage.getByTestId('p12-minmax-po-btn').click();
@@ -600,11 +638,20 @@ async function main() {
       return { details: 'P11 NO PRICING + P12 variance (-1) & Min-Max PO persisted across F5 page.reload() from PG16', shot, overflowPx };
     });
 
-    await runCase('UX-17', 'AGT AI Pipeline & Desktop EU via Switcher — Read-Only MCP 403 & Custody Handover (NO PRICING)', async () => {
+    await runCase('UX-17', 'P6 Mobile Frame, AGT AI Pipeline & Desktop EU via Switcher — Live Queue, MCP 403 & Tickets (NO PRICING)', async () => {
+      await switchDesktopPersona(dPage, 'P6');
+      await dPage.getByTestId('p6-live-queue-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/mobile/queue' && c.status === 200)) {
+        throw new Error('P6 FieldTechMobileView did not hydrate from live GET /api/v1/mobile/queue');
+      }
+      await checkNoPricing(dPage, 'UX-17 Desktop P6');
       await switchDesktopPersona(dPage, 'AGT');
       await dPage.waitForTimeout(250);
       await switchDesktopPersona(dPage, 'EU');
-      await dPage.waitForTimeout(250);
+      await dPage.getByTestId('eu-live-tickets-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/end-user/tickets' && c.status === 200)) {
+        throw new Error('Desktop EU EndUserQrView did not hydrate from live GET /api/v1/end-user/tickets');
+      }
       await checkNoPricing(dPage, 'UX-17 Desktop EU');
       await assertNoRealBrandLeaks(dPage, 'UX-17 Desktop EU');
       const overflowPx = await checkNoOverflow(dPage);
@@ -733,13 +780,19 @@ async function main() {
         await zhBtn.tap();
         await mPage.waitForTimeout(200);
       }
-      // Exercise Wave 7 P6 field events while online so they persist to mobile_field_events
+      // Exercise Wave 7 P6 field events + Wave 20 online draft save (POST /api/v1/mobile/queue/drafts)
+      await mPage.getByTestId('mobile-switch-net-btn').tap();
       await mPage.getByTestId('mobile-p6-time-entries-btn').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-p6-time-entries-btn').tap();
       await mPage.getByTestId('mobile-p6-pm-mode-btn').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-p6-pm-mode-btn').tap();
       await mPage.getByTestId('mobile-p6-meter-replaced-btn').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-p6-meter-replaced-btn').tap();
+      await mPage.getByTestId('mobile-save-draft-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        mPage.waitForResponse((r) => r.url().includes('/api/v1/mobile/queue/drafts') && (r.status() === 200 || r.status() === 201), { timeout: 5000 }),
+        mPage.getByTestId('mobile-save-draft-btn').tap(),
+      ]);
       await mPage.waitForTimeout(250);
       // Real offline/online cycle
       await mCtx.setOffline(true);

@@ -1594,11 +1594,16 @@ export const EngineeringBomView: React.FC = () => {
   const [featuresMatrixOpen, setFeaturesMatrixOpen] = React.useState(false);
   const [visibilityMatrixOpen, setVisibilityMatrixOpen] = React.useState(false);
   const [liveTwinManifestReady, setLiveTwinManifestReady] = React.useState(false);
+  const [liveBomInboxCount, setLiveBomInboxCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.getProductTwinManifest('BF-4LTHB7P', { tenantId: tenant.id, personaId: 'p4' }).then((res) => {
       if (active && res.ok && res.data) setLiveTwinManifestReady(true);
+    });
+    void fieldtwinApi.listBomInbox({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+      const rows = res.data?.candidates;
+      if (active && res.ok && Array.isArray(rows)) setLiveBomInboxCount(rows.length);
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
       if (!active || !res.ok || !res.data?.engineering) return;
@@ -1738,18 +1743,21 @@ export const EngineeringBomView: React.FC = () => {
         badgeVariant={ecnCutover ? 'amber' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {liveTwinManifestReady && (
+            {(liveTwinManifestReady || liveBomInboxCount !== null) && (
               <span
                 data-testid="p4-live-twin-badge"
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {isZh ? 'PG16 LIVE · 3D 清单已连接' : 'PG16 LIVE · 3D Manifest'}
+                {isZh
+                  ? `PG16 LIVE · 3D 清单${liveBomInboxCount !== null ? ` · ${liveBomInboxCount} 候选BOM` : ''}`
+                  : `PG16 LIVE · 3D Manifest${liveBomInboxCount !== null ? ` · ${liveBomInboxCount} Inbox` : ''}`}
               </span>
             )}
             <Button
               size="sm"
               variant={ecnCutover ? 'primary' : 'secondary'}
+              data-testid="p4-ecn-cutover-btn"
               onClick={() => {
                 if (!ecnCutover) {
                   void fieldtwinApi.applyEcnCutover(
@@ -2452,9 +2460,17 @@ export const DealerServiceView: React.FC = () => {
   const [subDispatchStatus, setSubDispatchStatus] = React.useState<'UNASSIGNED' | 'ASSIGNED_SCOPED' | 'REVOKED'>('UNASSIGNED');
   const [proxyEntryMode, setProxyEntryMode] = React.useState<'SELF_TECH' | 'ZERO_LOGIN_CONTRACTOR'>('ZERO_LOGIN_CONTRACTOR');
   const [claimAssocType, setClaimAssocType] = React.useState<'PROXY_UPSTREAM_OF' | 'SUBROGATION_FOR'>('PROXY_UPSTREAM_OF');
+  const [livePdiCount, setLivePdiCount] = React.useState<number | null>(null);
+  const [liveSubcontractorCount, setLiveSubcontractorCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listPdiInspections({ tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLivePdiCount(res.data.length);
+    });
+    void fieldtwinApi.listSubcontractors({ tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveSubcontractorCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p5' }).then((res) => {
       if (!active || !res.ok || !res.data) return;
       if (res.data.telemetry?.bfG100Status === 'TERMINATED_ON_RESALE') {
@@ -2542,6 +2558,17 @@ export const DealerServiceView: React.FC = () => {
         badgeVariant="moss"
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {(livePdiCount !== null || liveSubcontractorCount !== null) && (
+              <span
+                data-testid="p5-live-service-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh
+                  ? `PG16 LIVE · ${livePdiCount ?? 0} PDI · ${liveSubcontractorCount ?? 0} 外协`
+                  : `PG16 LIVE · ${livePdiCount ?? 0} PDI · ${liveSubcontractorCount ?? 0} Subs`}
+              </span>
+            )}
             <Button
               size="sm"
               variant={showNewClaim ? 'secondary' : 'amber'}
@@ -3335,9 +3362,14 @@ export const FieldTechMobileView: React.FC = () => {
   const [saved, setSaved] = React.useState(false);
   const [p6ConflictResolved, setP6ConflictResolved] = React.useState(false);
   const [p6SyncAllDone, setP6SyncAllDone] = React.useState(false);
+  const [liveMobileQueueCount, setLiveMobileQueueCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listMobileQueue({ tenantId: tenant.id, personaId: 'p6' }).then((res) => {
+      const items = res.data?.items;
+      if (active && res.ok && Array.isArray(items)) setLiveMobileQueueCount(items.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p6' }).then((res) => {
       if (!active || !res.ok || !res.data?.mobile) return;
       if (res.data.mobile.pendingQueueCount === 0) {
@@ -3361,6 +3393,17 @@ export const FieldTechMobileView: React.FC = () => {
         }
         badge={isZh ? '商业价格已屏蔽 · 离线优先' : 'Pricing Hidden · Offline-First'}
         badgeVariant="amber"
+        action={
+          liveMobileQueueCount !== null ? (
+            <span
+              data-testid="p6-live-queue-badge"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {isZh ? `PG16 LIVE · ${liveMobileQueueCount} 同步队列` : `PG16 LIVE · ${liveMobileQueueCount} Queue Items`}
+            </span>
+          ) : undefined
+        }
       />
 
       {!modules.mobileOffline ? (
@@ -4021,8 +4064,13 @@ export const EngineOemSubrogationView: React.FC = () => {
   const [counterOfferStatus, setCounterOfferStatus] = React.useState<'NONE' | 'COUNTER_OFFER_50_50_PROPOSED' | 'INDEPENDENT_LAB_RETEST_REQUESTED'>('NONE');
   const [arbStatus, setArbStatus] = React.useState<'DEADLOCK_PENDING' | 'IN_ARBITRATION' | 'ARBITRATION_FINAL_LOCKED'>('DEADLOCK_PENDING');
 
+  const [liveSubrogationCount, setLiveSubrogationCount] = React.useState<number | null>(null);
+
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveSubrogationCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p8' }).then((res) => {
       if (!active || !res.ok || !res.data?.subrogation) return;
       const st = res.data.subrogation.arbStatus;
@@ -4087,6 +4135,15 @@ export const EngineOemSubrogationView: React.FC = () => {
         badgeVariant="neutral"
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveSubrogationCount !== null && (
+              <span
+                data-testid="p8-live-subrogation-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveSubrogationCount} 追偿案` : `PG16 LIVE · ${liveSubrogationCount} Cases`}
+              </span>
+            )}
             <Button variant="secondary" size="sm" onClick={() => setExported((v) => !v)} data-testid="p8-export-zip-btn">
               {exported ? (
                 <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
@@ -5386,9 +5443,14 @@ export const RmaInspectorView: React.FC = () => {
   const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
   const [shipmentRouteOpen, setShipmentRouteOpen] = React.useState(false);
   const [dockStatus, setDockStatus] = React.useState<'RECEIVING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('RECEIVING');
+  const [liveRmaCount, setLiveRmaCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listRmaInspections({ tenantId: tenant.id, personaId: 'p11' }).then((res) => {
+      const rows = res.data?.inspections;
+      if (active && res.ok && Array.isArray(rows)) setLiveRmaCount(rows.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p11' }).then((res) => {
       if (!active || !res.ok || !res.data?.rma) return;
       const dock = res.data.rma.dockStatus;
@@ -5515,6 +5577,15 @@ export const RmaInspectorView: React.FC = () => {
         badgeVariant="neutral"
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveRmaCount !== null && (
+              <span
+                data-testid="p11-live-rma-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveRmaCount} RMA 单` : `PG16 LIVE · ${liveRmaCount} RMAs`}
+              </span>
+            )}
             <Button
               size="sm"
               variant={overdueReceiptFlagged ? 'primary' : 'danger'}
@@ -5923,12 +5994,16 @@ export const DealerFinancePartsView: React.FC = () => {
   const [aogDispatched, setAogDispatched] = React.useState(false);
   const [coreRefundPending, setCoreRefundPending] = React.useState(false);
   const [liveInventoryCount, setLiveInventoryCount] = React.useState<number | null>(null);
+  const [liveBackorderCount, setLiveBackorderCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.listInventoryItems({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
       const items = res.data?.items;
       if (active && res.ok && Array.isArray(items)) setLiveInventoryCount(items.length);
+    });
+    void fieldtwinApi.listPartsBackorders({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveBackorderCount(res.data.length);
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
       if (!active || !res.ok || !res.data?.parts) return;
@@ -6042,13 +6117,15 @@ export const DealerFinancePartsView: React.FC = () => {
         badgeVariant={simulateShortfall ? 'crimson' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {liveInventoryCount !== null && (
+            {(liveInventoryCount !== null || liveBackorderCount !== null) && (
               <span
                 data-testid="p12-live-inventory-badge"
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {isZh ? `PG16 LIVE · ${liveInventoryCount} 备件SKU` : `PG16 LIVE · ${liveInventoryCount} SKUs`}
+                {isZh
+                  ? `PG16 LIVE · ${liveInventoryCount ?? 0} 备件SKU${liveBackorderCount !== null ? ` · ${liveBackorderCount} 欠货单` : ''}`
+                  : `PG16 LIVE · ${liveInventoryCount ?? 0} SKUs${liveBackorderCount !== null ? ` · ${liveBackorderCount} Backorders` : ''}`}
               </span>
             )}
             <Button size="sm" variant="secondary" onClick={() => { setTransferPosted((v) => !v); void fieldtwinApi.createInventoryTransfer({ invItemId: 'INV-DLR001-ST44', toFacilityCode: 'TRK-04', quantity: 2 }, { tenantId: tenant.id, personaId: 'p12' }); }}>
@@ -6547,9 +6624,14 @@ export const EndUserQrView: React.FC = () => {
   const [pdiSigned, setPdiSigned] = React.useState(true);
   const [downtimeReported, setDowntimeReported] = React.useState(false);
   const [custodyStatus, setCustodyStatus] = React.useState<'PENDING_HANDOVER' | 'CUSTODY_TRANSFERRED' | 'DOSSIER_ARCHIVED'>('PENDING_HANDOVER');
+  const [liveEuTicketCount, setLiveEuTicketCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listEndUserTickets({ tenantId: tenant.id, personaId: 'eu' }).then((res) => {
+      const rows = res.data?.tickets;
+      if (active && res.ok && Array.isArray(rows)) setLiveEuTicketCount(rows.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'eu' }).then((res) => {
       if (!active || !res.ok || !res.data?.mobile) return;
       if (res.data.mobile.euPdiSigned) {
@@ -6578,6 +6660,15 @@ export const EndUserQrView: React.FC = () => {
         badgeVariant="neutral"
         action={
           <div className="flex flex-wrap items-center gap-1.5">
+            {liveEuTicketCount !== null && (
+              <span
+                data-testid="eu-live-tickets-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveEuTicketCount} 报修单` : `PG16 LIVE · ${liveEuTicketCount} Tickets`}
+              </span>
+            )}
             {([
               { id: 'IN_WARRANTY', zh: '在保常规设备', en: 'In-Warranty' },
               { id: 'OUT_OF_WARRANTY', zh: '超保 + 逾期保养', en: 'Expired + Overdue PM' },
@@ -7213,9 +7304,13 @@ export const PlatformOpsView: React.FC = () => {
   >([]);
   const [provisionConflict, setProvisionConflict] = React.useState<string | null>(null);
   const [suspendedTenantCodes, setSuspendedTenantCodes] = React.useState<Record<string, boolean>>({});
+  const [liveOpsElevationCount, setLiveOpsElevationCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listOpsElevations({ tenantId: tenant.id, personaId: 'ops' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveOpsElevationCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'ops' }).then((res) => {
       if (!active || !res.ok || !res.data?.tenants) return;
       const builtIn = new Set(tenants.flatMap((t) => [t.id.toLowerCase(), t.code.toLowerCase()]));
@@ -7311,6 +7406,15 @@ export const PlatformOpsView: React.FC = () => {
         badgeVariant={elevationActive ? 'amber' : 'crimson'}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveOpsElevationCount !== null && (
+              <span
+                data-testid="ops-live-elevations-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveOpsElevationCount} 提权会话` : `PG16 LIVE · ${liveOpsElevationCount} Elevations`}
+              </span>
+            )}
             <Button
               size="sm"
               variant={elevationActive ? 'danger' : 'secondary'}

@@ -459,6 +459,7 @@ const App: React.FC = () => {
           </div>
           <button
             type="button"
+            data-testid="mobile-switch-net-btn"
             aria-label={isZh ? '切换模拟网络' : 'Cycle simulated network'}
             onClick={() =>
               setNetworkMode((m) =>
@@ -2132,6 +2133,7 @@ const App: React.FC = () => {
               {/* Inline Primary Save Button */}
               <button
                 type="button"
+                data-testid="mobile-save-draft-btn"
                 onClick={handleSaveDraft}
                 className="flex min-h-[52px] w-full flex-col items-center justify-center rounded-[10px] bg-rail px-4 py-2 text-white active:scale-[0.98]"
               >

@@ -54,6 +54,7 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
   >({});
   const [liveClaimLinesCount, setLiveClaimLinesCount] = React.useState<number | null>(null);
   const [liveClaimVersion, setLiveClaimVersion] = React.useState<number | null>(null);
+  const [liveMediaVerified, setLiveMediaVerified] = React.useState(false);
 
   // Hydrate persisted PostgreSQL 16 warranty state on mount / F5 reload
   React.useEffect(() => {
@@ -79,6 +80,9 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
     void fieldtwinApi.getClaimVersion('WC-2026-0891', { tenantId: tenant.id, personaId: persona.id }).then((res) => {
       const v = res.data?.rowVersion;
       if (active && res.ok && typeof v === 'number') setLiveClaimVersion(v);
+    });
+    void fieldtwinApi.getMediaResource('DR-PHOTO-0891', { tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (active && res.ok && res.data) setLiveMediaVerified(true);
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
       if (!active || !res.ok || !res.data?.warranty) return;
@@ -153,15 +157,15 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(liveClaimLinesCount !== null || liveClaimVersion !== null) && (
+          {(liveClaimLinesCount !== null || liveClaimVersion !== null || liveMediaVerified) && (
             <span
               data-testid="warranty-live-lines-version-badge"
               className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {isZh
-                ? `PG16 LIVE · ${liveClaimLinesCount ?? 0} 行${liveClaimVersion !== null ? ` · v${liveClaimVersion}` : ''}`
-                : `PG16 LIVE · ${liveClaimLinesCount ?? 0} Lines${liveClaimVersion !== null ? ` · v${liveClaimVersion}` : ''}`}
+                ? `PG16 LIVE · ${liveClaimLinesCount ?? 0} 行${liveClaimVersion !== null ? ` · v${liveClaimVersion}` : ''}${liveMediaVerified ? ' · 证据已验' : ''}`
+                : `PG16 LIVE · ${liveClaimLinesCount ?? 0} Lines${liveClaimVersion !== null ? ` · v${liveClaimVersion}` : ''}${liveMediaVerified ? ' · Media OK' : ''}`}
             </span>
           )}
           <Badge tone={scenario.has3DModel ? 'amber' : 'neutral'}>

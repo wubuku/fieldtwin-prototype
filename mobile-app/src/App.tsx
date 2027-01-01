@@ -42,6 +42,7 @@ import {
   type SyncQueueItem,
 } from './data/mobileData';
 import { MobileThreeTwinViewer } from './components/MobileThreeTwinViewer';
+import { mobileApi } from './api/mobileApi';
 
 type TabId = 'capture' | 'twin' | 'queue' | 'assets';
 type MobileRoleId = 'p6_inhouse' | 'p6_sub' | 'eu_qr' | 'p11_rma';
@@ -141,6 +142,10 @@ const App: React.FC = () => {
       toastTimerRef.current = null;
     }, 2200);
   };
+
+  React.useEffect(() => {
+    void mobileApi.getHealth();
+  }, []);
 
   React.useEffect(() => {
     return () => {
@@ -263,6 +268,11 @@ const App: React.FC = () => {
       );
       return;
     }
+    void mobileApi.syncAllQueue({
+      networkMode,
+      wifiOnly,
+      itemCount: pendingCount,
+    });
     setQueue((prev) =>
       prev.map((item) =>
         item.status === 'conflict'
@@ -286,6 +296,7 @@ const App: React.FC = () => {
   const handleResolveConflict = (choice: 'adopt_new' | 'keep_history') => {
     if (!conflictItem) return;
     const adoptNew = choice === 'adopt_new';
+    void mobileApi.resolveQueue409(conflictItem.id, adoptNew ? 'ADOPT_NEW' : 'KEEP_HISTORY');
     const localH = (conflictItem.localHours ?? 2104).toLocaleString('en-US');
     const serverH = (conflictItem.serverHours ?? 2118).toLocaleString('en-US');
     setQueue((prev) =>
@@ -644,6 +655,17 @@ const App: React.FC = () => {
                     data-testid="mobile-eu-dispatch-btn"
                     disabled={euScenario === 'HOUSE_ACCOUNT' && euBusinessMode === 'MASTER_DISTRIBUTOR'}
                     onClick={() => {
+                      void mobileApi.dispatchEndUserTicket({
+                        assetSerial:
+                          euScenario === 'OUT_OF_WARRANTY'
+                            ? 'PH-G100-2022-51009'
+                            : euScenario === 'HOUSE_ACCOUNT'
+                              ? 'Key Account Y-G250-2025-00412'
+                              : 'PH-G100-2024-88412',
+                        scenario: euScenario,
+                        businessMode: euBusinessMode,
+                        offlineQueued: euOfflineMode,
+                      });
                       setEuDispatched((v) => !v);
                       showToast(
                         euScenario === 'OUT_OF_WARRANTY'
@@ -877,7 +899,10 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   data-testid="mobile-eu-guest-merge-btn"
-                  onClick={() => setEuGuestMerged((v) => !v)}
+                  onClick={() => {
+                    void mobileApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-FLEET-OPS-01');
+                    setEuGuestMerged((v) => !v);
+                  }}
                   className="flex min-h-[42px] w-full items-center justify-center rounded-[8px] border border-rail bg-rail px-3 font-mono text-[10.5px] font-semibold text-white transition-colors"
                 >
                   {euGuestMerged
@@ -920,6 +945,7 @@ const App: React.FC = () => {
                       type="button"
                       data-testid={v === 'SN_MISMATCH' ? 'mobile-p11-verdict-sn-mismatch' : undefined}
                       onClick={() => {
+                        void mobileApi.recordRmaLabVerdict('RMA-2026-0318', v);
                         setRmaVerdict(v);
                         showToast(isZh ? `已提交验真结果：${v}` : `Verdict logged: ${v}`);
                       }}
@@ -1036,7 +1062,10 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-p11-sn-mismatch-btn"
                     disabled={mobileDockStatus === 'SN_MISMATCH_BLOCKED'}
-                    onClick={() => setMobileDockStatus('SN_MISMATCH_BLOCKED')}
+                    onClick={() => {
+                      void mobileApi.recordRmaDockScan('RMA-2026-0318', 'SN_MISMATCH_BLOCKED');
+                      setMobileDockStatus('SN_MISMATCH_BLOCKED');
+                    }}
                     className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-1.5 font-mono text-[9px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isZh ? '拦截 SN 不符' : 'Block SN Mismatch'}
@@ -1045,7 +1074,10 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-p11-hazmat-btn"
                     disabled={mobileDockStatus === 'HAZMAT_QUARANTINE'}
-                    onClick={() => setMobileDockStatus('HAZMAT_QUARANTINE')}
+                    onClick={() => {
+                      void mobileApi.recordRmaDockScan('RMA-2026-0318', 'HAZMAT_QUARANTINE');
+                      setMobileDockStatus('HAZMAT_QUARANTINE');
+                    }}
                     className="min-h-[40px] rounded-[7px] border border-amber-signal bg-amber-signal px-1.5 font-mono text-[9px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isZh ? '危废隔离' : 'Quarantine Hazmat'}
@@ -1178,7 +1210,11 @@ const App: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPhotoRedactionEnabled((v) => !v)}
+                    onClick={() => {
+                      const next = !photoRedactionEnabled;
+                      void mobileApi.redactMediaExif('DR-PHOTO-0891', next);
+                      setPhotoRedactionEnabled(next);
+                    }}
                     data-testid="mobile-v6-redaction-toggle"
                     className={`rounded-[8px] border px-2.5 py-2 text-left text-[11px] font-semibold active:scale-[0.99] ${
                       photoRedactionEnabled
@@ -1608,7 +1644,15 @@ const App: React.FC = () => {
                   <button
                     type="button"
                     data-testid="mobile-p6-van-transfer-btn"
-                    onClick={() => setTransferRequested(true)}
+                    onClick={() => {
+                      void mobileApi.requestVanTransfer({
+                        fromFacilityId: 'FAC-PH-TRK02',
+                        toFacilityId: 'FAC-PH-TRK04',
+                        productId: 'ST-4420-12V',
+                        quantity: 1,
+                      });
+                      setTransferRequested(true);
+                    }}
                     className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold ${
                       transferRequested ? 'bg-moss text-white' : 'bg-rail text-white'
                     }`}
@@ -2574,7 +2618,10 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-p6-rebase-btn"
                       disabled={staleVersionStatus === 'REBASED_SYNCED'}
-                      onClick={() => setStaleVersionStatus('REBASED_SYNCED')}
+                      onClick={() => {
+                        void mobileApi.rebaseQueue412('OF-2026-021', 3);
+                        setStaleVersionStatus('REBASED_SYNCED');
+                      }}
                       className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {isZh ? '拉取 v4 并重基重试' : 'Rebase & Retry (If-Match: v4)'}

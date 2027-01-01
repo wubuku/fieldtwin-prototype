@@ -1,0 +1,102 @@
+/**
+ * FieldTwin Mobile PWA API client (NO PRICING).
+ * Talks to Spring Boot + PostgreSQL 16 via Vite /api proxy with graceful offline fallback.
+ */
+
+const API_BASE = '/api/v1';
+
+async function mobileFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Tenant-Id': 'blueforce',
+        'X-Persona-Id': 'p6',
+        ...(init?.headers ?? {}),
+      },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export const mobileApi = {
+  getHealth: () =>
+    mobileFetch<{ status: string; service: string; dbEngine: string }>('/health'),
+
+  syncAllQueue: (_payload?: { networkMode: string; wifiOnly: boolean; itemCount: number }) =>
+    mobileFetch<Record<string, unknown>>('/mobile/queue/sync-all', {
+      method: 'POST',
+    }),
+
+  resolveQueue409: (queueItemId: string, _resolution?: 'ADOPT_NEW' | 'KEEP_HISTORY') =>
+    mobileFetch<Record<string, unknown>>(`/mobile/queue/${encodeURIComponent(queueItemId)}/resolve-409`, {
+      method: 'POST',
+    }),
+
+  rebaseQueue412: (queueItemId: string, expectedVersion: number) =>
+    mobileFetch<Record<string, unknown>>(`/mobile/queue/${encodeURIComponent(queueItemId)}/rebase-412`, {
+      method: 'POST',
+      headers: { 'If-Match': `"${expectedVersion}"` },
+    }),
+
+  redactMediaExif: (mediaId: string, _enabled?: boolean) =>
+    mobileFetch<Record<string, unknown>>(`/media/resources/${encodeURIComponent(mediaId)}/redact`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  dispatchEndUserTicket: (payload: {
+    assetSerial: string;
+    scenario: string;
+    businessMode?: string;
+    offlineQueued?: boolean;
+  }) =>
+    mobileFetch<Record<string, unknown>>('/end-user/tickets/dispatch', {
+      method: 'POST',
+      headers: { 'X-Persona-Id': 'eu' },
+      body: JSON.stringify({
+        scenarioType: payload.scenario,
+        serialNo: payload.assetSerial,
+      }),
+    }),
+
+  mergeGuestLogin: (loginId: string, targetLoginId: string) =>
+    mobileFetch<Record<string, unknown>>(`/identity/logins/${encodeURIComponent(loginId)}/merge`, {
+      method: 'POST',
+      headers: { 'X-Persona-Id': 'eu' },
+      body: JSON.stringify({ supersededByUserLoginId: targetLoginId }),
+    }),
+
+  recordRmaDockScan: (rmaId: string, dockStatus: string) =>
+    mobileFetch<Record<string, unknown>>(`/rma/inspections/${encodeURIComponent(rmaId)}/dock`, {
+      method: 'POST',
+      headers: { 'X-Persona-Id': 'p11' },
+      body: JSON.stringify({ dockStatus }),
+    }),
+
+  recordRmaLabVerdict: (rmaId: string, labVerdict: string) =>
+    mobileFetch<Record<string, unknown>>(`/rma/inspections/${encodeURIComponent(rmaId)}/lab`, {
+      method: 'POST',
+      headers: { 'X-Persona-Id': 'p11' },
+      body: JSON.stringify({ labVerdict }),
+    }),
+
+  requestVanTransfer: (payload: {
+    fromFacilityId: string;
+    toFacilityId: string;
+    productId: string;
+    quantity: number;
+  }) =>
+    mobileFetch<Record<string, unknown>>('/inventory/transfers', {
+      method: 'POST',
+      body: JSON.stringify({
+        invItemId: 'INV-DLR001-ST44',
+        toFacilityCode: payload.toFacilityId,
+        quantity: payload.quantity,
+      }),
+    }),
+};

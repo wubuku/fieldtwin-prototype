@@ -20,6 +20,7 @@ import {
   fieldtwin_prepare_agreement_draft_diff,
   fieldtwin_prepare_claim_appeal_packet,
 } from '@/domain/mcp/tools';
+import { fieldtwinApi } from '@/api/fieldtwinApi';
 import { cn, formatCad } from '@/lib/utils';
 
 type DemoActionId =
@@ -68,6 +69,18 @@ export const AgentAssistDrawer: React.FC = () => {
   }, [persona.code]);
 
   const runAction = (id: DemoActionId) => {
+    const probeActionMap: Record<DemoActionId, string> = {
+      draft_ok: 'PREPARE_AGREEMENT_DRAFT',
+      block_active: 'DIRECT_ACTIVE_ACTIVATION',
+      block_overage: 'COLD_WEATHER_OVERAGE_CAP',
+      block_second_appeal: 'SECOND_APPEAL_BLOCK',
+      block_stale_version: 'STALE_ROW_VERSION_412',
+      block_double_blind_leak: 'CROSS_DOUBLE_BLIND_READ',
+    };
+    void fieldtwinApi.runAgentSandboxProbe(probeActionMap[id], 'WC-2026-0891', {
+      tenantId: tenant.id,
+      personaId: persona.id,
+    });
     if (id === 'draft_ok') {
       const res = fieldtwin_prepare_agreement_draft_diff({
         agreement_code: 'OEM-PH-2026-V1',

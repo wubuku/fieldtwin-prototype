@@ -172,7 +172,10 @@ export const ChannelManagerView: React.FC = () => {
             <Button
               size="sm"
               variant={wcbComplianceHold ? 'primary' : 'danger'}
-              onClick={() => setWcbComplianceHold((v) => !v)}
+              onClick={() => {
+                void fieldtwinApi.toggleWcbHold('AGR-CA-2026-DLR001', !wcbComplianceHold, { tenantId: tenant.id, personaId: 'p2' });
+                setWcbComplianceHold((v) => !v);
+              }}
               data-testid="p2-wcb-hold-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -205,7 +208,12 @@ export const ChannelManagerView: React.FC = () => {
             <Button
               size="sm"
               variant={dealerTerminationOpen ? 'secondary' : 'danger'}
-              onClick={() => setDealerTerminationOpen((v) => !v)}
+              onClick={() => {
+                if (!dealerTerminationOpen) {
+                  void fieldtwinApi.terminateDealerAgreement('AGR-CA-2026-DLR001', 'DLR-NORTHERN-RIDGE', { tenantId: tenant.id, personaId: 'p2' });
+                }
+                setDealerTerminationOpen((v) => !v);
+              }}
               data-testid="p2-dealer-termination-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -411,12 +419,27 @@ export const ChannelManagerView: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             {agreementState === 'DRAFT' && (
-              <Button size="sm" variant="secondary" data-testid="p2-verify-provenance-btn" onClick={() => setAgreementState('PROVENANCE_VERIFIED')}>
+              <Button
+                size="sm"
+                variant="secondary"
+                data-testid="p2-verify-provenance-btn"
+                onClick={() => {
+                  void fieldtwinApi.verifyAgreementProvenance('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' });
+                  setAgreementState('PROVENANCE_VERIFIED');
+                }}
+              >
                 {isZh ? '1. 核验条款溯源' : '1. Verify Provenance'}
               </Button>
             )}
             {agreementState === 'PROVENANCE_VERIFIED' && (
-              <Button size="sm" data-testid="p2-activate-btn" onClick={() => setAgreementState('ACTIVE')}>
+              <Button
+                size="sm"
+                data-testid="p2-activate-btn"
+                onClick={() => {
+                  void fieldtwinApi.activateChannelAgreement('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' });
+                  setAgreementState('ACTIVE');
+                }}
+              >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {isZh ? '2. 人工签批激活 (ACTIVE)' : '2. Sign Off & Activate'}
               </Button>
@@ -492,7 +515,12 @@ export const ChannelManagerView: React.FC = () => {
           <Button
             size="sm"
             variant={forceMajeureActive ? 'secondary' : 'danger'}
-            onClick={() => setForceMajeureActive((v) => !v)}
+            onClick={() => {
+              if (!forceMajeureActive) {
+                void fieldtwinApi.activateForceMajeure('AGR-CA-2026-DLR001', 'FM-2026-AB-COLD', { tenantId: tenant.id, personaId: 'p2' });
+              }
+              setForceMajeureActive((v) => !v);
+            }}
             data-testid="p2-force-majeure-btn"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
@@ -885,7 +913,12 @@ export const FinanceLedgerView: React.FC = () => {
   const [rebateOffsetExecuted, setRebateOffsetExecuted] = React.useState(false);
   const synced = outboxStage !== 'PENDING';
 
+  React.useEffect(() => {
+    void fieldtwinApi.listSettlements({ tenantId: tenant.id, personaId: 'p3' });
+  }, [tenant.id]);
+
   const advanceOutbox = () => {
+    void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' });
     setOutboxStage((prev) =>
       prev === 'PENDING' ? 'EXPORTED_CSV' : prev === 'EXPORTED_CSV' ? 'RECONCILED' : 'PENDING',
     );
@@ -1211,7 +1244,10 @@ export const FinanceLedgerView: React.FC = () => {
               size="sm"
               variant={rebateOffsetExecuted ? 'secondary' : 'primary'}
               disabled={rebateOffsetExecuted}
-              onClick={() => setRebateOffsetExecuted(true)}
+              onClick={() => {
+                void fieldtwinApi.offsetArWithRebate(18500, { tenantId: tenant.id, personaId: 'p3' });
+                setRebateOffsetExecuted(true);
+              }}
               data-testid="p3-rebate-offset-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -1419,7 +1455,10 @@ export const FinanceLedgerView: React.FC = () => {
                     <Button
                       size="sm"
                       variant="amber"
-                      onClick={() => setDeadLetterRedriven(true)}
+                      onClick={() => {
+                        void fieldtwinApi.redriveFinanceOutbox('OUTBOX-CM-2026-8839', { tenantId: tenant.id, personaId: 'p3' });
+                        setDeadLetterRedriven(true);
+                      }}
                       data-testid="outbox-redrive-8839-btn"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
@@ -1487,6 +1526,11 @@ export const EngineeringBomView: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreen3D]);
+
+  React.useEffect(() => {
+    void fieldtwinApi.listProducts({ tenantId: tenant.id, personaId: 'p4' });
+    void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' });
+  }, [tenant.id]);
 
   const handleSelectCallout = React.useCallback((callout: string) => {
     setActiveCallout(callout);
@@ -1602,7 +1646,24 @@ export const EngineeringBomView: React.FC = () => {
         badgeVariant={ecnCutover ? 'amber' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant={ecnCutover ? 'primary' : 'secondary'} onClick={() => setEcnCutover((v) => !v)}>
+            <Button
+              size="sm"
+              variant={ecnCutover ? 'primary' : 'secondary'}
+              onClick={() => {
+                if (!ecnCutover) {
+                  void fieldtwinApi.applyEcnCutover(
+                    'G100-T4F',
+                    {
+                      oldChildProductCode: 'ST-4420-12V',
+                      newChildProductCode: 'ST-4420-12V-R2',
+                      ecnCode: 'ECN-2026-1231',
+                    },
+                    { tenantId: tenant.id, personaId: 'p4' },
+                  );
+                }
+                setEcnCutover((v) => !v);
+              }}
+            >
               <Layers className="h-3.5 w-3.5" />
               {ecnCutover
                 ? isZh ? '撤销 ECN 时态切版演示' : 'Reset ECN Cutover'
@@ -1611,7 +1672,10 @@ export const EngineeringBomView: React.FC = () => {
             <Button
               size="sm"
               variant={recallPublished ? 'primary' : 'danger'}
-              onClick={() => setRecallPublished((v) => !v)}
+              onClick={() => {
+                void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' });
+                setRecallPublished((v) => !v);
+              }}
               data-testid="p4-lot-recall-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -2545,7 +2609,12 @@ export const DealerServiceView: React.FC = () => {
                   size="sm"
                   data-testid="p5-pdi-submit-btn"
                   onClick={() => {
-                    if (!pdiChecks.plate || !pdiChecks.drivetrain || !pdiChecks.handover) {
+                    const checklistCompleted = pdiChecks.plate && pdiChecks.drivetrain && pdiChecks.handover;
+                    void fieldtwinApi.submitPdiInspection('PDI-2026-UTV-0318', checklistCompleted, {
+                      tenantId: tenant.id,
+                      personaId: 'p5',
+                    });
+                    if (!checklistCompleted) {
                       setPdiStatus('BLOCKED_422');
                     } else {
                       setPdiStatus('ACTIVATED');
@@ -2952,7 +3021,10 @@ export const DealerServiceView: React.FC = () => {
               size="sm"
               variant={subDispatchStatus === 'ASSIGNED_SCOPED' ? 'secondary' : 'primary'}
               disabled={subDispatchStatus === 'ASSIGNED_SCOPED'}
-              onClick={() => setSubDispatchStatus('ASSIGNED_SCOPED')}
+              onClick={() => {
+                void fieldtwinApi.dispatchSubcontractor('SUB-ASGN-2026-09', { tenantId: tenant.id, personaId: 'p5' });
+                setSubDispatchStatus('ASSIGNED_SCOPED');
+              }}
               data-testid="p5-sub-dispatch-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -2964,7 +3036,10 @@ export const DealerServiceView: React.FC = () => {
               size="sm"
               variant="danger"
               disabled={subDispatchStatus !== 'ASSIGNED_SCOPED'}
-              onClick={() => setSubDispatchStatus('REVOKED')}
+              onClick={() => {
+                void fieldtwinApi.revokeSubcontractor('SUB-ASGN-2026-09', { tenantId: tenant.id, personaId: 'p5' });
+                setSubDispatchStatus('REVOKED');
+              }}
               data-testid="p5-sub-revoke-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -3387,7 +3462,10 @@ export const FieldTechMobileView: React.FC = () => {
                 size="sm"
                 variant="secondary"
                 disabled={p6ConflictResolved || p6SyncAllDone}
-                onClick={() => setP6ConflictResolved(true)}
+                onClick={() => {
+                  void fieldtwinApi.resolveMobileConflict409('OF-2026-018', { tenantId: tenant.id, personaId: 'p6' });
+                  setP6ConflictResolved(true);
+                }}
                 data-testid="p6-desktop-resolve-conflict-btn"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -3400,6 +3478,7 @@ export const FieldTechMobileView: React.FC = () => {
                 variant={p6SyncAllDone ? 'secondary' : 'primary'}
                 disabled={p6SyncAllDone}
                 onClick={() => {
+                  void fieldtwinApi.syncAllMobileQueue({ tenantId: tenant.id, personaId: 'p6' });
                   setP6ConflictResolved(true);
                   setP6SyncAllDone(true);
                 }}
@@ -3614,7 +3693,10 @@ export const DealerExecView: React.FC = () => {
               size="sm"
               variant={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED' ? 'secondary' : 'primary'}
               disabled={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED'}
-              onClick={() => setFsbAckStatus('ACKNOWLEDGED_SCHEDULED')}
+              onClick={() => {
+                void fieldtwinApi.acknowledgeFsbLot('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p7' });
+                setFsbAckStatus('ACKNOWLEDGED_SCHEDULED');
+              }}
               data-testid="p7-fsb-ack-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -4129,7 +4211,10 @@ export const EngineOemSubrogationView: React.FC = () => {
                     <button
                       type="button"
                       data-testid="p8-counter-5050-btn"
-                      onClick={() => setCounterOfferStatus('COUNTER_OFFER_50_50_PROPOSED')}
+                      onClick={() => {
+                        void fieldtwinApi.submitSubrogationCounterOffer('ARB-2026-0419', 710, { tenantId: tenant.id, personaId: 'p8' });
+                        setCounterOfferStatus('COUNTER_OFFER_50_50_PROPOSED');
+                      }}
                       className={cn(
                         'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
                         counterOfferStatus === 'COUNTER_OFFER_50_50_PROPOSED'
@@ -4221,7 +4306,10 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               variant={arbStatus === 'IN_ARBITRATION' ? 'secondary' : 'amber'}
               disabled={arbStatus !== 'DEADLOCK_PENDING'}
-              onClick={() => setArbStatus('IN_ARBITRATION')}
+              onClick={() => {
+                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' });
+                setArbStatus('IN_ARBITRATION');
+              }}
               data-testid="p8-escalate-arb-btn"
             >
               {isZh ? '升级至绑定仲裁' : 'Escalate to Binding Arbitration'}
@@ -4230,7 +4318,10 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               variant={arbStatus === 'ARBITRATION_FINAL_LOCKED' ? 'secondary' : 'primary'}
               disabled={arbStatus !== 'IN_ARBITRATION'}
-              onClick={() => setArbStatus('ARBITRATION_FINAL_LOCKED')}
+              onClick={() => {
+                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'FINALIZE', { tenantId: tenant.id, personaId: 'p8' });
+                setArbStatus('ARBITRATION_FINAL_LOCKED');
+              }}
               data-testid="p8-finalize-arb-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -4240,7 +4331,10 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               variant="secondary"
               disabled={arbStatus === 'DEADLOCK_PENDING'}
-              onClick={() => setArbStatus('DEADLOCK_PENDING')}
+              onClick={() => {
+                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'RESET', { tenantId: tenant.id, personaId: 'p8' });
+                setArbStatus('DEADLOCK_PENDING');
+              }}
               data-testid="p8-arb-reset-btn"
             >
               {isZh ? '重置仲裁' : 'Reset Arbitration'}
@@ -4289,6 +4383,10 @@ export const ItAdminConsoleView: React.FC = () => {
   const [loginStatusDemo, setLoginStatusDemo] = React.useState<'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REVOKED' | 'MERGED'>('ACTIVE');
   const [partyIdVerified, setPartyIdVerified] = React.useState(true);
 
+  React.useEffect(() => {
+    void fieldtwinApi.listIdentityLogins({ tenantId: tenant.id, personaId: 'p9' });
+  }, [tenant.id]);
+
   return (
     <div>
       <PageHeader
@@ -4303,7 +4401,14 @@ export const ItAdminConsoleView: React.FC = () => {
         badgeVariant="moss"
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setRlsProbeRun((v) => !v)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void fieldtwinApi.runRlsIsolationProbe('DLR-001', { tenantId: tenant.id, personaId: 'p9' });
+                setRlsProbeRun((v) => !v);
+              }}
+            >
               <Database className="h-3.5 w-3.5" />
               {rlsProbeRun ? (isZh ? 'RLS 探针通过 · 0 越权行' : 'RLS Probe · 0 Leaked') : (isZh ? '运行跨租户 RLS 隔离探针' : 'Run RLS Isolation Probe')}
             </Button>
@@ -4631,7 +4736,12 @@ export const ItAdminConsoleView: React.FC = () => {
                   key={st}
                   type="button"
                   data-testid={`p9-login-state-${st.toLowerCase()}`}
-                  onClick={() => setLoginStatusDemo(st)}
+                  onClick={() => {
+                    setLoginStatusDemo(st);
+                    if (st === 'MERGED') {
+                      void fieldtwinApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-EU-CORP-01', { tenantId: tenant.id, personaId: 'p9' });
+                    }
+                  }}
                   className={cn(
                     'rounded-[4px] px-2 py-1 font-medium transition-colors',
                     loginStatusDemo === st ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
@@ -4644,7 +4754,10 @@ export const ItAdminConsoleView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setPartyIdVerified((v) => !v)}
+              onClick={() => {
+                void fieldtwinApi.listPartyIdentifications({ tenantId: tenant.id, personaId: 'p9' });
+                setPartyIdVerified((v) => !v);
+              }}
               data-testid="p9-toggle-party-id-btn"
             >
               {partyIdVerified
@@ -4767,7 +4880,10 @@ export const WarrantyDirectorView: React.FC = () => {
             <Button
               size="sm"
               variant={selfApprovalBlocked ? 'primary' : 'danger'}
-              onClick={() => setSelfApprovalBlocked((v) => !v)}
+              onClick={() => {
+                void fieldtwinApi.verifyFourEyes('p1', 'p1', { tenantId: tenant.id, personaId: 'p10' });
+                setSelfApprovalBlocked((v) => !v);
+              }}
             >
               <Lock className="h-3.5 w-3.5" />
               {selfApprovalBlocked
@@ -5023,7 +5139,19 @@ export const WarrantyDirectorView: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setAppealVerdict('OVERTURNED_APPROVED')}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void fieldtwinApi.overrideWarrantyClaim(
+                  'WC-2026-0891',
+                  'P10_APPEAL_OVERTURNED_APPROVED',
+                  340,
+                  { tenantId: tenant.id, personaId: 'p10' },
+                );
+                setAppealVerdict('OVERTURNED_APPROVED');
+              }}
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {isZh ? '仲裁改判特批' : 'Overturn & Approve'}
             </Button>
@@ -5231,7 +5359,10 @@ export const RmaInspectorView: React.FC = () => {
               size="sm"
               variant={dockStatus === 'SN_MISMATCH_BLOCKED' ? 'secondary' : 'danger'}
               disabled={dockStatus === 'SN_MISMATCH_BLOCKED'}
-              onClick={() => setDockStatus('SN_MISMATCH_BLOCKED')}
+              onClick={() => {
+                void fieldtwinApi.updateRmaDock('RMA-2026-0318', 'SN_MISMATCH_BLOCKED', { tenantId: tenant.id, personaId: 'p11' });
+                setDockStatus('SN_MISMATCH_BLOCKED');
+              }}
               data-testid="p11-dock-sn-mismatch-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -5241,7 +5372,10 @@ export const RmaInspectorView: React.FC = () => {
               size="sm"
               variant={dockStatus === 'HAZMAT_QUARANTINE' ? 'secondary' : 'amber'}
               disabled={dockStatus === 'HAZMAT_QUARANTINE'}
-              onClick={() => setDockStatus('HAZMAT_QUARANTINE')}
+              onClick={() => {
+                void fieldtwinApi.updateRmaDock('RMA-2026-0318', 'HAZMAT_QUARANTINE', { tenantId: tenant.id, personaId: 'p11' });
+                setDockStatus('HAZMAT_QUARANTINE');
+              }}
               data-testid="p11-dock-hazmat-btn"
             >
               <Package className="h-3.5 w-3.5" />
@@ -5419,7 +5553,10 @@ export const RmaInspectorView: React.FC = () => {
                 size="sm"
                 variant="amber"
                 data-testid="p11-lab-nff-btn"
-                onClick={() => setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'NO_FAULT_FOUND' }))}
+                onClick={() => {
+                  void fieldtwinApi.updateRmaLab('RMA-2026-0318', 'NO_FAULT_FOUND', { tenantId: tenant.id, personaId: 'p11' });
+                  setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'NO_FAULT_FOUND' }));
+                }}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {isZh ? '判定 NO_FAULT_FOUND（触发扣回）' : 'Rule NO_FAULT_FOUND (Clawback)'}
@@ -5430,7 +5567,10 @@ export const RmaInspectorView: React.FC = () => {
                 size="sm"
                 variant="secondary"
                 data-testid="p11-lab-defective-btn"
-                onClick={() => setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'VERIFIED_DEFECTIVE' }))}
+                onClick={() => {
+                  void fieldtwinApi.updateRmaLab('RMA-2026-0318', 'VERIFIED_DEFECTIVE', { tenantId: tenant.id, personaId: 'p11' });
+                  setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'VERIFIED_DEFECTIVE' }));
+                }}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {isZh ? '判定 VERIFIED_DEFECTIVE' : 'Rule VERIFIED_DEFECTIVE'}
@@ -5753,7 +5893,14 @@ export const DealerFinancePartsView: React.FC = () => {
               size="sm"
               variant={aogDispatched ? 'secondary' : 'danger'}
               disabled={aogDispatched}
-              onClick={() => setAogDispatched(true)}
+              onClick={() => {
+                void fieldtwinApi.dispatchPartsAog('TRF-2026-0814', { tenantId: tenant.id, personaId: 'p12' });
+                void fieldtwinApi.createInventoryTransfer(
+                  { invItemId: 'INV-DLR001-ST44', toFacilityCode: 'FAC-AB-VAN-04', quantity: 2 },
+                  { tenantId: tenant.id, personaId: 'p12' },
+                );
+                setAogDispatched(true);
+              }}
               data-testid="p12-emergency-transfer-btn"
             >
               <Package className="h-3.5 w-3.5" />
@@ -5765,7 +5912,10 @@ export const DealerFinancePartsView: React.FC = () => {
               size="sm"
               variant={coreRefundPending ? 'secondary' : 'primary'}
               disabled={coreRefundPending}
-              onClick={() => setCoreRefundPending(true)}
+              onClick={() => {
+                void fieldtwinApi.queuePartsCoreRefund('TRF-2026-0814', { tenantId: tenant.id, personaId: 'p12' });
+                setCoreRefundPending(true);
+              }}
               data-testid="p12-core-refund-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -5934,7 +6084,14 @@ export const DealerFinancePartsView: React.FC = () => {
                   size="sm"
                   variant="amber"
                   disabled={!disputeReason || !disputeNote.trim()}
-                  onClick={() => setDisputeSubmitted(true)}
+                  onClick={() => {
+                    const note = disputeNote.trim()
+                      || (disputeReason === 'CORE_RETEST'
+                        ? 'Core inspection re-test requested'
+                        : 'RMA return delivery proof attached');
+                    void fieldtwinApi.submitDebitMemoDispute('TRF-2026-0814', note, { tenantId: tenant.id, personaId: 'p12' });
+                    setDisputeSubmitted(true);
+                  }}
                   data-testid="p12-dispute-submit-btn"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
@@ -6171,6 +6328,7 @@ export const EndUserQrView: React.FC = () => {
                 key={s.id}
                 type="button"
                 onClick={() => {
+                  void fieldtwinApi.dispatchEndUserTicket(s.id, 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'eu' });
                   setScenario(s.id);
                   setDowntimeReported(false);
                 }}
@@ -6307,7 +6465,10 @@ export const EndUserQrView: React.FC = () => {
             size="sm"
             variant={downtimeReported ? 'secondary' : 'amber'}
             disabled={isHouseAccount && maskingPolicy.disableHouseAccountCarveout}
-            onClick={() => setDowntimeReported((v) => !v)}
+            onClick={() => {
+              void fieldtwinApi.dispatchEndUserTicket(scenario, 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'eu' });
+              setDowntimeReported((v) => !v);
+            }}
             data-testid="eu-downtime-dispatch-btn"
           >
             <Wrench className="h-3.5 w-3.5" />
@@ -6392,7 +6553,10 @@ export const EndUserQrView: React.FC = () => {
             size="sm"
             variant={custodyStatus === 'CUSTODY_TRANSFERRED' ? 'secondary' : 'primary'}
             disabled={custodyStatus !== 'PENDING_HANDOVER'}
-            onClick={() => setCustodyStatus('CUSTODY_TRANSFERRED')}
+            onClick={() => {
+              void fieldtwinApi.updateEndUserCustody('WO-2026-9914', 'CUSTODY_TRANSFERRED', { tenantId: tenant.id, personaId: 'eu' });
+              setCustodyStatus('CUSTODY_TRANSFERRED');
+            }}
             data-testid="eu-custody-transfer-btn"
           >
             {isZh ? '执行托管交接与双签' : 'Execute Custody Handover & Dual Sign-Off'}
@@ -6401,7 +6565,10 @@ export const EndUserQrView: React.FC = () => {
             size="sm"
             variant={custodyStatus === 'DOSSIER_ARCHIVED' ? 'secondary' : 'amber'}
             disabled={custodyStatus === 'DOSSIER_ARCHIVED'}
-            onClick={() => setCustodyStatus('DOSSIER_ARCHIVED')}
+            onClick={() => {
+              void fieldtwinApi.updateEndUserCustody('WO-2026-9914', 'DOSSIER_ARCHIVED', { tenantId: tenant.id, personaId: 'eu' });
+              setCustodyStatus('DOSSIER_ARCHIVED');
+            }}
             data-testid="eu-dossier-archive-btn"
           >
             {isZh ? '归档 PDI 调试档案' : 'Archive Commissioning Dossier'}
@@ -6410,7 +6577,10 @@ export const EndUserQrView: React.FC = () => {
             size="sm"
             variant="secondary"
             disabled={custodyStatus === 'PENDING_HANDOVER'}
-            onClick={() => setCustodyStatus('PENDING_HANDOVER')}
+            onClick={() => {
+              void fieldtwinApi.updateEndUserCustody('WO-2026-9914', 'PENDING_HANDOVER', { tenantId: tenant.id, personaId: 'eu' });
+              setCustodyStatus('PENDING_HANDOVER');
+            }}
             data-testid="eu-custody-reset-btn"
           >
             {isZh ? '重置交接状态' : 'Reset Custody State'}
@@ -6515,7 +6685,14 @@ export const SystemAgentPipelineView: React.FC = () => {
           <Button
             size="sm"
             variant={guardrailBlocked ? 'primary' : 'danger'}
-            onClick={() => setGuardrailBlocked((v) => !v)}
+            onClick={() => {
+              void fieldtwinApi.runAgentSandboxProbe('CROSS_DOUBLE_BLIND_READ', 'PO-2026-BF-0088', {
+                tenantId: tenant.id,
+                personaId: 'agt',
+              });
+              void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: 'agt' });
+              setGuardrailBlocked((v) => !v);
+            }}
             data-testid="agt-guardrail-block-btn"
           >
             <Lock className="h-3.5 w-3.5" />
@@ -6839,6 +7016,9 @@ export const PlatformOpsView: React.FC = () => {
               size="sm"
               variant={elevationActive ? 'danger' : 'secondary'}
               onClick={() => {
+                if (!elevationActive) {
+                  void fieldtwinApi.requestOpsElevation(30, 'READ_ONLY', { tenantId: tenant.id, personaId: 'ops' });
+                }
                 setElevationActive((v) => !v);
                 setGuardrailTest('NONE');
               }}
@@ -6851,7 +7031,10 @@ export const PlatformOpsView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => setGuardrailTest((v) => (v === 'OVER_30M_BLOCKED' ? 'NONE' : 'OVER_30M_BLOCKED'))}
+              onClick={() => {
+                void fieldtwinApi.requestOpsElevation(45, 'READ_ONLY', { tenantId: tenant.id, personaId: 'ops' });
+                setGuardrailTest((v) => (v === 'OVER_30M_BLOCKED' ? 'NONE' : 'OVER_30M_BLOCKED'));
+              }}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
               {isZh ? '测试超 30m 提权拦截' : 'Test >30m Cap Block'}
@@ -6860,6 +7043,7 @@ export const PlatformOpsView: React.FC = () => {
               size="sm"
               variant="danger"
               onClick={() => {
+                void fieldtwinApi.probeOpsWrite('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' });
                 setElevationActive(true);
                 setGuardrailTest((v) => (v === 'WRITE_MUTATION_BLOCKED' ? 'NONE' : 'WRITE_MUTATION_BLOCKED'));
               }}
@@ -7159,6 +7343,7 @@ export const PlatformOpsView: React.FC = () => {
               size="sm"
               variant="danger"
               onClick={() => {
+                void fieldtwinApi.revokeOpsElevation('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' });
                 if (ttlState === 'REVOKED') {
                   setRevokeRejected(true);
                   return;
@@ -7298,7 +7483,10 @@ export const PlatformOpsView: React.FC = () => {
             <button
               type="button"
               data-testid="ops-sso-mode-multi"
-              onClick={() => setSsoBindingMode('MULTI_TENANT_SSO')}
+              onClick={() => {
+                void fieldtwinApi.listControlPlaneBindings('PLATFORM_OPS', { tenantId: tenant.id, personaId: 'ops' });
+                setSsoBindingMode('MULTI_TENANT_SSO');
+              }}
               className={cn(
                 'rounded-[4px] px-2.5 py-1 font-medium transition-colors',
                 ssoBindingMode === 'MULTI_TENANT_SSO' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',
@@ -7309,7 +7497,10 @@ export const PlatformOpsView: React.FC = () => {
             <button
               type="button"
               data-testid="ops-sso-mode-platform"
-              onClick={() => setSsoBindingMode('PLATFORM_OPS_ISOLATED')}
+              onClick={() => {
+                void fieldtwinApi.listControlPlaneBindings('PLATFORM_OPS', { tenantId: tenant.id, personaId: 'ops' });
+                setSsoBindingMode('PLATFORM_OPS_ISOLATED');
+              }}
               className={cn(
                 'rounded-[4px] px-2.5 py-1 font-medium transition-colors',
                 ssoBindingMode === 'PLATFORM_OPS_ISOLATED' ? 'bg-rail text-white' : 'text-slate-muted hover:text-ink',

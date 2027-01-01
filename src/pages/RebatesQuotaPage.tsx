@@ -102,6 +102,38 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     quotaPctBeforeHouseAccount,
   } = useRebateSimulator();
 
+  const evaluateRebateOnServer = (overrides?: {
+    calcMode?: 'INCREMENTAL' | 'CLIFF_RETROACTIVE';
+    quotaPacingMode?: 'SPRING_BREAKUP' | 'LINEAR';
+  }) => {
+    const method = overrides?.calcMode ?? calcMode;
+    const pacing = overrides?.quotaPacingMode ?? quotaPacingMode;
+    void fieldtwinApi.evaluateRebateRule(
+      {
+        agreementNo: 'AGR-CA-2026-DLR001',
+        programs: [
+          {
+            programCode: 'WHOLEGOODS_FY26',
+            qualifyingAmount: netYtdCad,
+            qualifyingUnits: 18,
+            calcMethodOverride: method,
+          },
+          {
+            programCode: 'PARTS_FY26',
+            qualifyingAmount: partsYtdCad,
+            calcMethodOverride: 'INCREMENTAL',
+          },
+        ],
+        seasonalQuota: {
+          throughQuarter: 2,
+          quarterlyActuals: [q2CumulativeActualCad * 0.45, q2CumulativeActualCad * 0.55, 0, 0],
+          weightOverridePct: pacing === 'SPRING_BREAKUP' ? [25, 15, 25, 35] : [25, 25, 25, 25],
+        },
+      },
+      { tenantId: tenant.id, personaId: persona.id },
+    );
+  };
+
   if (!modules.rebateQuota) {
     return (
       <div data-testid="module-disabled-guard" className="mx-auto max-w-2xl py-10">
@@ -168,7 +200,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <div className="inline-flex rounded-[6px] border border-hairline bg-paper p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
             <button
               type="button"
-              onClick={() => setCalcMode('INCREMENTAL')}
+              onClick={() => {
+                setCalcMode('INCREMENTAL');
+                evaluateRebateOnServer({ calcMode: 'INCREMENTAL' });
+              }}
               className={cn(
                 'rounded-[4px] px-3 py-1.5 font-mono text-[11px] font-medium transition-colors',
                 calcMode === 'INCREMENTAL'
@@ -180,7 +215,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setCalcMode('CLIFF_RETROACTIVE')}
+              onClick={() => {
+                setCalcMode('CLIFF_RETROACTIVE');
+                evaluateRebateOnServer({ calcMode: 'CLIFF_RETROACTIVE' });
+              }}
               className={cn(
                 'rounded-[4px] px-3 py-1.5 font-mono text-[11px] font-medium transition-colors',
                 calcMode === 'CLIFF_RETROACTIVE'
@@ -195,7 +233,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <Button
             variant={hasSimulatedInvoice ? 'secondary' : 'amber'}
             size="md"
-            onClick={toggleSimulatedInvoice}
+            onClick={() => {
+              toggleSimulatedInvoice();
+              evaluateRebateOnServer();
+            }}
             data-testid="toggle-sim-invoice-btn"
           >
             {hasSimulatedInvoice ? (
@@ -214,7 +255,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <Button
             variant={hasSimulatedUnitShortfall ? 'amber' : 'secondary'}
             size="md"
-            onClick={toggleSimulatedUnitShortfall}
+            onClick={() => {
+              toggleSimulatedUnitShortfall();
+              evaluateRebateOnServer();
+            }}
             data-testid="toggle-unit-shortfall-btn"
           >
             <AlertTriangle className="h-4 w-4" />
@@ -226,7 +270,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           <Button
             variant={hasSimulatedReturnClawback ? 'secondary' : 'danger'}
             size="md"
-            onClick={toggleSimulatedReturnClawback}
+            onClick={() => {
+              toggleSimulatedReturnClawback();
+              evaluateRebateOnServer();
+            }}
             data-testid="toggle-return-clawback-btn"
           >
             <AlertTriangle className="h-4 w-4" />
@@ -422,7 +469,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             <Button
               variant={hasSimulatedPartsRestock ? 'secondary' : 'amber'}
               size="sm"
-              onClick={toggleSimulatedPartsRestock}
+              onClick={() => {
+                toggleSimulatedPartsRestock();
+                evaluateRebateOnServer();
+              }}
               data-testid="toggle-parts-restock-btn"
             >
               {hasSimulatedPartsRestock ? (
@@ -512,7 +562,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
             <div className="inline-flex rounded-[6px] border border-hairline bg-canvas p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
               <button
                 type="button"
-                onClick={() => setQuotaPacingMode('SPRING_BREAKUP')}
+                onClick={() => {
+                  setQuotaPacingMode('SPRING_BREAKUP');
+                  evaluateRebateOnServer({ quotaPacingMode: 'SPRING_BREAKUP' });
+                }}
                 data-testid="pacing-spring-btn"
                 className={cn(
                   'rounded-[4px] px-2.5 py-1 font-mono text-[10px] font-medium transition-colors',
@@ -525,7 +578,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setQuotaPacingMode('LINEAR')}
+                onClick={() => {
+                  setQuotaPacingMode('LINEAR');
+                  evaluateRebateOnServer({ quotaPacingMode: 'LINEAR' });
+                }}
                 data-testid="pacing-linear-btn"
                 className={cn(
                   'rounded-[4px] px-2.5 py-1 font-mono text-[10px] font-medium transition-colors',
@@ -658,7 +714,10 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
               type="button"
               role="switch"
               aria-checked={hasSimulatedHouseAccount}
-              onClick={toggleSimulatedHouseAccount}
+              onClick={() => {
+                toggleSimulatedHouseAccount();
+                evaluateRebateOnServer();
+              }}
               data-testid="toggle-house-account-btn"
               className={cn(
                 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-signal',

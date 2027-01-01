@@ -1,14 +1,14 @@
 {
-  "executedAt": "2027-01-01T09:41:29.652Z",
+  "executedAt": "2027-01-01T10:00:13.826Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
     "framework": "Spring Boot 3.3 / JPA / Hibernate / WebMVC",
     "dbEngine": "POSTGRESQL_16",
-    "tenantCount": 5,
+    "tenantCount": 0,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T09:41:15.182063Z"
+    "serverTime": "2027-01-01T09:59:54.779116Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 10,
@@ -16,8 +16,10 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedApiCallsCount": 18,
-  "observedApiCallsSample": [
+  "observedDesktopApiCallsCount": 28,
+  "observedMobileApiCallsCount": 7,
+  "observedApiCallsCount": 35,
+  "observedDesktopApiCalls": [
     {
       "method": "GET",
       "url": "/api/v1/health",
@@ -27,6 +29,11 @@
       "method": "GET",
       "url": "/api/v1/health",
       "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
     },
     {
       "method": "POST",
@@ -84,6 +91,51 @@
       "status": 403
     },
     {
+      "method": "GET",
+      "url": "/api/v1/products",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/products",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/identity/logins",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/identity/logins",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/guardrails/rls-probe",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/identity/logins/UL-EU-GUEST-01/merge",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/tenants",
       "status": 409
@@ -91,7 +143,7 @@
     {
       "method": "POST",
       "url": "/api/v1/tenants",
-      "status": 409
+      "status": 201
     },
     {
       "method": "PATCH",
@@ -109,12 +161,49 @@
       "status": 200
     }
   ],
+  "observedMobileApiCalls": [
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/queue/OF-2026-021/rebase-412",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/queue/OF-2026-018/resolve-409",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/queue/sync-all",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/identity/logins/UL-EU-GUEST-01/merge",
+      "status": 409
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/rma/inspections/RMA-2026-0318/lab",
+      "status": 200
+    }
+  ],
   "checks": [
     {
       "id": "UX-01",
-      "title": "Desktop Home `/` (P1) — Live PG16 Health, 3D WebGL & ZH i18n",
+      "title": "Desktop Home `/` (P1) — Live PG16 Health, Agent MCP Probe, 3D WebGL & ZH i18n",
       "status": "PASS",
-      "details": "Live /api/v1/health 200 verified, 3D WebGL rendered, ZH i18n active",
+      "details": "Live /api/v1/health 200 + /api/v1/agent/sandbox-probe verified, 3D WebGL rendered, ZH i18n active",
       "screenshot": "docs/acceptance-test/screenshots/01-desktop-home-p1-live-pg16.png",
       "overflowPx": 0
     },
@@ -186,7 +275,7 @@
       "id": "UX-10",
       "title": "Mobile EU Guest->MERGED & P11 RMA EN Mode (0 CJK, Strict NO PRICING)",
       "status": "PASS",
-      "details": "EU Guest MERGED + P11 RMA EN (0 CJK, 0 $, SN_MISMATCH alert)",
+      "details": "EU Guest MERGED + P11 RMA EN (0 CJK, 0 $, 7 live Mobile /api/v1 calls)",
       "screenshot": "docs/acceptance-test/screenshots/10-mobile-eu-qr-and-p11-rma-en-no-pricing.png",
       "overflowPx": 0
     }

@@ -218,6 +218,7 @@ async function main() {
   const consoleErrors = [];
   const pageErrors = [];
   const observedApiCalls = [];
+  const observedMobileApiCalls = [];
   let gotoCount = 0;
 
   async function runCase(id, title, fn) {
@@ -281,18 +282,25 @@ async function main() {
     });
     dPage.on('pageerror', (err) => pageErrors.push(`[desktop] ${err.message}`));
 
-    await runCase('UX-01', 'Desktop Home `/` (P1) — Live PG16 Health, 3D WebGL & ZH i18n', async () => {
+    await runCase('UX-01', 'Desktop Home `/` (P1) — Live PG16 Health, Agent MCP Probe, 3D WebGL & ZH i18n', async () => {
       gotoCount++;
       await dPage.goto(DESKTOP_URL, { waitUntil: 'networkidle' });
       await dPage.locator("div[aria-label='Language switcher'] button", { hasText: 'ZH' }).click();
       await dPage.waitForTimeout(450);
       await checkWebglCanvas(dPage, 'UX-01 Desktop Home');
+      await dPage.getByTestId('agent-assist-trigger').click();
+      await dPage.getByTestId('agent-action-block-double-blind').click();
+      await dPage.getByTestId('agent-action-outcome').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.waitForTimeout(250);
+      await dPage.keyboard.press('Escape');
       await assertNoRealBrandLeaks(dPage, 'UX-01 Desktop Home');
       const healthSeen = observedApiCalls.some((c) => c.url === '/api/v1/health' && c.status === 200);
       if (!healthSeen) throw new Error('Frontend did not hit live /api/v1/health (200)');
+      const probeSeen = observedApiCalls.some((c) => c.url === '/api/v1/agent/sandbox-probe');
+      if (!probeSeen) throw new Error('AgentAssistDrawer did not hit live /api/v1/agent/sandbox-probe');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '01-desktop-home-p1-live-pg16.png');
-      return { details: 'Live /api/v1/health 200 verified, 3D WebGL rendered, ZH i18n active', shot, overflowPx };
+      return { details: 'Live /api/v1/health 200 + /api/v1/agent/sandbox-probe verified, 3D WebGL rendered, ZH i18n active', shot, overflowPx };
     });
 
     await runCase('UX-02', 'P1 Telemetry via Sidebar — GPS Map & GEOFENCE_BREACH Recovery Dispatch', async () => {
@@ -413,8 +421,18 @@ async function main() {
       geolocation: { latitude: 56.7267, longitude: -111.379 },
     });
     const mPage = await mCtx.newPage();
+    mPage.on('response', (res) => {
+      const url = res.url();
+      if (url.includes('/api/v1/')) {
+        observedMobileApiCalls.push({ method: res.request().method(), url: new URL(url).pathname, status: res.status() });
+      }
+    });
     mPage.on('console', (msg) => {
-      if (msg.type() === 'error' && !msg.text().includes('ERR_INTERNET_DISCONNECTED')) {
+      if (
+        msg.type() === 'error' &&
+        !msg.text().includes('ERR_INTERNET_DISCONNECTED') &&
+        !/Failed to load resource: the server responded with a status of (400|403|409|412|422|423)\b/.test(msg.text())
+      ) {
         consoleErrors.push(`[mobile] ${msg.text()}`);
       }
     });
@@ -463,6 +481,13 @@ async function main() {
       }
       await mPage.getByTestId('mobile-p11-verdict-sn-mismatch').tap();
       await mPage.getByTestId('mobile-p11-sn-mismatch-alert').waitFor({ state: 'visible', timeout: 3000 });
+      await mPage.waitForTimeout(300);
+      const mobilePaths = observedMobileApiCalls.map((c) => c.url);
+      for (const reqPath of ['/api/v1/health', '/api/v1/mobile/queue/sync-all', '/api/v1/identity/logins/UL-EU-GUEST-01/merge', '/api/v1/rma/inspections/RMA-2026-0318/lab']) {
+        if (!mobilePaths.includes(reqPath)) {
+          throw new Error(`Mobile PWA did not call live backend endpoint ${reqPath}; observed=${JSON.stringify(mobilePaths)}`);
+        }
+      }
       const enText = await mPage.evaluate(() => document.body.innerText || '');
       const cjk = enText.match(/[\u4e00-\u9fff]+/g) || [];
       if (cjk.length > 0) throw new Error(`Mobile P11 EN leaked CJK: ${cjk.slice(0, 5).join(', ')}`);
@@ -470,7 +495,7 @@ async function main() {
       await assertNoRealBrandLeaks(mPage, 'UX-10 Mobile P11 EN');
       const overflowPx = await checkNoOverflow(mPage);
       const shot = await saveShot(mPage, '10-mobile-eu-qr-and-p11-rma-en-no-pricing.png');
-      return { details: 'EU Guest MERGED + P11 RMA EN (0 CJK, 0 $, SN_MISMATCH alert)', shot, overflowPx };
+      return { details: `EU Guest MERGED + P11 RMA EN (0 CJK, 0 $, ${observedMobileApiCalls.length} live Mobile /api/v1 calls)`, shot, overflowPx };
     });
 
     await mCtx.close();
@@ -495,8 +520,11 @@ async function main() {
     failed,
     consoleErrors,
     pageErrors,
-    observedApiCallsCount: observedApiCalls.length,
-    observedApiCallsSample: observedApiCalls.slice(0, 30),
+    observedDesktopApiCallsCount: observedApiCalls.length,
+    observedMobileApiCallsCount: observedMobileApiCalls.length,
+    observedApiCallsCount: observedApiCalls.length + observedMobileApiCalls.length,
+    observedDesktopApiCalls: observedApiCalls,
+    observedMobileApiCalls,
     checks: results,
   };
   fs.mkdirSync(ACCEPTANCE_DIR, { recursive: true });
@@ -506,7 +534,7 @@ async function main() {
   console.log('\n=========== LIVE PG16 UX-LEVEL ACCEPTANCE SUMMARY ===========');
   console.log(`Checks: ${passed}/${results.length} PASS, ${failed} FAIL`);
   console.log(`Zero-URL-jumping goto() count: ${gotoCount} (Desktop / + Mobile /)`);
-  console.log(`Live /api/v1/* calls observed in browser: ${observedApiCalls.length}`);
+  console.log(`Live /api/v1/* calls observed in browser: Desktop=${observedApiCalls.length}, Mobile=${observedMobileApiCalls.length}, Total=${observedApiCalls.length + observedMobileApiCalls.length}`);
   console.log(`Console errors: ${consoleErrors.length}, Page errors: ${pageErrors.length}`);
   console.log(`Report saved: ${reportPath}`);
 

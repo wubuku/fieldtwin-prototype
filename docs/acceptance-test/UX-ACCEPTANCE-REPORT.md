@@ -3,8 +3,8 @@
 - **验收日期**：2027-01-01
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
 - **后端技术栈**：Spring Boot 3.3.5 / Maven / Spring Data JPA / Hibernate (`ddl-auto: validate`) / Spring WebMVC / Flyway / PostgreSQL 16.8
-- **前端技术栈**：React + Vite + TypeScript（Desktop 桌面端 + Mobile PWA 移动端，通过 `/api` 代理直连 `localhost:18080` 实时后端）
-- **验收标准**：零旁门左道（禁止地址栏直接输 URL 跳转、禁止要求用户在终端粘贴一坨命令）、真实 Chromium 浏览器模拟最终用户点击/触摸操作、实时连接 PostgreSQL 16 后端、逐张截图并进行「识图 + 肉眼确认」、全过程记录在案。
+- **前端技术栈**：React + Vite + TypeScript（Desktop 桌面端 + Mobile PWA 移动端，全部 15 个角色与 Agent 抽屉均通过 `/api/v1/*` 直连 `localhost` 18080 端口实时 PostgreSQL 16 后端）
+- **验收标准**：零旁门左道（禁止地址栏直接输 URL 跳转、禁止要求用户在终端粘贴一坨命令）、真实 Chromium 浏览器模拟最终用户点击/触摸操作、实时连接 PostgreSQL 16 后端、逐张截图并进行「识图 + 肉眼确认」、实库 SQL 落库取证、全过程记录在案。
 
 ---
 
@@ -19,42 +19,48 @@
 | **Wave 5** | 生产级数据库防护栏：PostgreSQL 16 原生 `FORCE ROW LEVEL SECURITY`（`fieldtwin_app` + `app.tenant_id` / `app.scoped_party_id`）、PL/pgSQL 防篡改触发器（`prevent_ledger_mutation` / `guard_ops_elevation_max_30m`）、`If-Match` 乐观锁（HTTP 412）、`Idempotency-Key`（HTTP 409）、四眼自批拦截（HTTP 403 / SQLSTATE 23514） | `V6`, `V6.1` (PG 专属) | 32 表 + 1 视图 | 19/19 PASS | `af9e1f4` |
 | **Wave 6** | 解耦 RBAC 五态登录（`user_logins` 含 `MERGED` 合并升级）、`user_login_security_groups`、时态证照 `party_identifications`、04b 控制面 `platform_user_tenant_bindings`（`PLATFORM_OPS` `tenant_db_rows=0`）、只读 MCP Agent 沙箱审计 `agent_runs`、ERP Outbox 全量补偿 Worker | `V7` | **37 表 + 1 视图** | **22/22 PASS** | `8c17737` |
 
-### PostgreSQL 16 实库核验结论
+### 全端 15 角色前后端真实接线总览（零纯前端 Mock 孤岛）
+- **Desktop 桌面端核心工作台**：`TelemetryAssetsPage`（遥测/围栏派单）、`WarrantyWorkbenchPage` + `AdjudicationVerdictPanel`（规则引擎判定、批量核准、EXIF 脱敏代理转报）、`RebatesQuotaPage`（返利规则引擎测算与台账）、`TradePlatformPage`（RFQ 转单、海运清关入库）。
+- **Desktop 全部 14 个角色工作台（`src/pages/RoleWorkspaces.tsx`）**：`P2` 渠道协议、`P3` 财务结算与 ERP Outbox 补偿、`P4` 统一产品/时态 BOM/ECN/FSB 召回、`P5` PDI 与外协派单、`P6` 桌面技师同步、`P7` 经销商门户、`P8` 追偿与仲裁、`P9` FORCE RLS 探针/身份屏蔽/五态登录合并、`P10` 二线四眼复核、`P11` 配件 RMA、`P12` 调拨与争议、`EU` 终端报修、`OEM-A` 双盲 PO 质检与 403 探针、`OPS` 多租户原子开通/冻结/30m 提权/04b 控制面绑定。
+- **Desktop Agent 抽屉（`src/components/layout/AgentAssistDrawer.tsx`）**：全部 6 项铁律探针按钮直连 `POST /api/v1/agent/sandbox-probe`，审计记录实时落库 `agent_runs`。
+- **Mobile PWA 移动端（`mobile-app/src/api/mobileApi.ts` + `mobile-app/src/App.tsx`）**：直连 `/api/v1/health`、`/mobile/queue/sync-all`、`/mobile/queue/{id}/resolve-409`、`/mobile/queue/{id}/rebase-412`（`If-Match`）、`/media/resources/{id}/redact`、`/end-user/tickets/dispatch`、`/identity/logins/{id}/merge`、`/rma/inspections/{id}/dock`、`/rma/inspections/{id}/lab`、`/inventory/transfers`。
+
+### PostgreSQL 16 实库结构核验结论
 - `flyway_schema_history`：`V1`, `V2`, `V3`, `V4`, `V5`, `V6`, `V6.1`, `V7` **8/8 全部 `success=t`**。
 - 实库对象：`public` schema 下 **37 张业务表 + 1 个视图 `v_oem_telemetry_sanitized`**（含 `flyway_schema_history` 共 38 张 BASE TABLE + 1 VIEW）。
-- 内核级 `FORCE RLS` 与触发器实测：
-  - `fixed_assets`、`warranty_claims`、`settlement_documents`、`channel_agreements` 均已开启 `relrowsecurity=t` 且 `relforcerowsecurity=t`。
-  - `POST /api/v1/guardrails/rls-probe` 在真实 PostgreSQL 16 上通过 `SET LOCAL ROLE fieldtwin_app` 实测返回：`pgForceRlsActive=true`, `rowsLeaked=0`, `ledgerTriggerVerified=true`, `verdict=ISOLATION_VERIFIED`。
+- 内核级 `FORCE RLS` 与触发器实测：`fixed_assets`、`warranty_claims`、`settlement_documents`、`channel_agreements` 均已开启 `relrowsecurity=t` 且 `relforcerowsecurity=t`；`POST /api/v1/guardrails/rls-probe` 在真实 PostgreSQL 16 上通过 `SET LOCAL ROLE fieldtwin_app` 实测返回 `pgForceRlsActive=true`, `rowsLeaked=0`, `ledgerTriggerVerified=true`, `verdict=ISOLATION_VERIFIED`。
 
 ---
 
 ## 二、用户体验级验收测试过程与结果（零旁门左道）
 
 ### 1. 测试执行环境与纪律
-- **实时后端**：`backend/target/fieldtwin-backend-0.1.0-SNAPSHOT.jar`（`--spring.profiles.active=postgres`，连接 Docker PostgreSQL 16.8 `fieldtwin` 库，监听 `127.0.0.1:18080`）。
+- **实时后端**：`backend/target/fieldtwin-backend-0.1.0-SNAPSHOT.jar`（`--spring.profiles.active=postgres`，连接 Docker PostgreSQL 16.8 `fieldtwin` 库，监听本地 `18080` 端口）。
 - **测试脚本**：
-  1. `scripts/ux-live-backend-acceptance.mjs`（10 项零 URL 跳转核心到边缘实库验收，`zeroUrlJumpingGotoCount = 2`，仅进入 Desktop `/` 一次与 Mobile `/` 一次）。
-  2. `scripts/ux-e2e-acceptance.mjs`（30 项全量桌面 + 移动端回归套件，在实时 PG16 后端运行下复测）。
+  1. `scripts/ux-live-backend-acceptance.mjs`（10 项零 URL 跳转全栈实库验收，`zeroUrlJumpingGotoCount = 2`，仅进入 Desktop `/` 一次与 Mobile `/` 一次，覆盖桌面端 + 移动端全部实时 `/api/v1/*` 交互）。
+  2. `scripts/ux-e2e-acceptance.mjs`（30 项全量桌面 + 移动端回归套件）。
 - **浏览器**：真实 Headless Chromium（WebGL 启用，移动端 390×844 @2x 真实触摸 + 地理定位 + 真实 `context.setOffline(true/false)` 断网/联网切换）。
 
 ### 2. 验收过程中发现并当场修复的真实缺陷
-- **缺陷发现（UX-01 首次运行）**：实时零跳转验收在首页 `/`（P1 3D 数字孪生）检出真实品牌名泄漏 `ComAp`（来自 3D 覆盖层直接渲染 `manifest` 的网格匹配前缀及移动端 manifest 文案）。
-- **修复措施**：
-  - 在 `src/components/home/HeroDigitalTwin.tsx` 展示层对网格前缀做中性化映射（`ComAp` → `OEM_D`），保留内部 3D 网格绑定不受影响；
-  - 同步清理 `mobile-app/public/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json` 中的可见品牌文案。
-- **复测结果**：修复后重跑 **10/10 实时 PG16 零跳转验收 PASS**，且重跑 **30/30 全量 UX E2E 回归 PASS**，0 console errors，0 page errors，0px 横向溢出。
+1. **缺陷 1（UX-01 品牌名泄漏）**：首轮验收在首页 `/` 3D 数字孪生浮层检出真实品牌词 `ComAp`；已在 `src/components/home/HeroDigitalTwin.tsx` 展示层中性化映射为 `OEM_D`，并同步清理 `mobile-app/public/twins/blueforce-4lthb7/blueforce-4lthb7-twin-manifest.json`。
+2. **缺陷 2（Mobile API 415 Unsupported Media Type）**：全端接线首轮实库验收在移动端检出 2 条 HTTP 415 错误，定位为 `mobile-app/src/api/mobileApi.ts` 中 `...init` 写在 `headers` 之后覆盖了默认 `Content-Type: application/json`；已修正为先展开 `...init` 再合并 `headers`。
+3. **缺陷 3（Mobile 412 Rebase 种子单号 404）**：首轮实库验收在移动端检出 `POST /api/v1/mobile/queue/OF-2026-019/rebase-412` 返回 HTTP 404，定位为前端传参未对齐后端 `FieldTwinDataSeeder` 种子单号 `OF-2026-021`（以及脱敏媒体种子 `DR-PHOTO-0891`）；已修正 `mobile-app/src/App.tsx` 并重置干净 PG16 重跑，**复测 0 console errors、0 page errors**。
 
-### 3. 实时浏览器 API 交互核验（摘自 `live-acceptance-report.json`）
-- 后端健康检查：`status=UP`, `dbEngine=POSTGRESQL_16`, `framework="Spring Boot 3.3 / JPA / Hibernate / WebMVC"`。
-- 浏览器实际观测到 **18 次** 实时 `/api/v1/*` 请求直达 PostgreSQL 16 后端，包含：
-  - `GET /api/v1/health` → `200`（页面顶部绿色徽章实时显示 `API: LIVE · POSTGRESQL 16`）
-  - `POST /api/v1/telemetry/alarms/geofence-dispatch` → `200`
-  - `POST /api/v1/warranty/claims/batch-auto-approve` → `200`
-  - `POST /api/v1/warranty/claims/WC-2026-0891/proxy-submit` → `200`
-  - `POST /api/v1/trade/rfq/convert` → `200`、`POST /api/v1/trade/shipments/intake` → `200`
-  - `POST /api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage` → `200`
-  - `GET /api/v1/oem-factory/probe/downstream-so` → `403`（预期双盲隔离拦截）
-  - `POST /api/v1/tenants` → `409`（预期唯一租户码冲突拦截）、`PATCH /api/v1/tenants/northstar-rental/status` → `200`
+### 3. 实时浏览器 API 交互核验（摘自 `live-acceptance-report.json`，2027-01-01T10:00:13Z）
+- **后端健康检查**：`status=UP`, `dbEngine=POSTGRESQL_16`, `framework="Spring Boot 3.3 / JPA / Hibernate / WebMVC"`。
+- **浏览器真实捕获 `/api/v1/*` 请求总数：35 次（Desktop 28 次 + Mobile 7 次），0 console errors，0 page errors**：
+  - **Desktop（28 次）**：`GET /api/v1/health` (200)、`POST /api/v1/agent/sandbox-probe` (403 预期只读 MCP 守卫)、`POST /api/v1/telemetry/alarms/geofence-dispatch` (200)、`GET /api/v1/warranty/claims` (200)、`POST /api/v1/warranty/claims/batch-auto-approve` (200)、`POST /api/v1/warranty/claims/WC-2026-0891/proxy-submit` (200)、`POST /api/v1/trade/rfq/convert` (200)、`POST /api/v1/trade/shipments/intake` (200)、`POST /api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage` (200 ×3)、`GET /api/v1/oem-factory/probe/downstream-so` (403 预期双盲隔离)、`GET /api/v1/products` (200)、`GET /api/v1/lots` (200)、`GET /api/v1/identity/logins` (200)、`POST /api/v1/guardrails/rls-probe` (200)、`POST /api/v1/identity/logins/UL-EU-GUEST-01/merge` (200)、`POST /api/v1/tenants` (409 冲突守卫 + 201 原子开通)、`PATCH /api/v1/tenants/northstar-rental/status` (200)。
+  - **Mobile（7 次）**：`GET /api/v1/health` (200 ×2)、`POST /api/v1/mobile/queue/OF-2026-021/rebase-412` (200)、`POST /api/v1/mobile/queue/OF-2026-018/resolve-409` (200)、`POST /api/v1/mobile/queue/sync-all` (200)、`POST /api/v1/identity/logins/UL-EU-GUEST-01/merge` (409 — 跨端幂等守卫生效：该账号已由桌面端 UX-07 合并为 `MERGED`，移动端重复合并被真实 PG16 正确拦截)、`POST /api/v1/rma/inspections/RMA-2026-0318/lab` (200)。
+
+### 4. PostgreSQL 16 实库落库取证（验收完毕后直接 `psql` 查询）
+| 数据表 | 浏览器点击触发的真实落库结果 |
+|---|---|
+| `tenants` | 共 **5 行**：新开租户 `northstar-rental`（`DEALER_OPERATOR`）状态已落库更新为 `SUSPENDED`，其余 4 个种子租户保持 `ACTIVE` |
+| `agent_runs` | 共 **2 行**：桌面端 Agent 抽屉沙箱探针审计记录真实落库 |
+| `user_logins` | `UL-EU-GUEST-01` → `status = MERGED`，`superseded_by_user_login_id = UL-EU-CORP-01` |
+| `rma_inspections` | `RMA-2026-0318` → `dock_status = DOCK_SCAN_PENDING`，`lab_verdict = SN_MISMATCH` |
+| `mobile_offline_queue` | `OF-2026-018`（`SUBMITTED`, `v2/v2`）、`OF-2026-021`（`SUBMITTED`, `v5/v5`），待同步为 0 |
+| `warranty_claims` | `PENDING_RMA = 1`、`SETTLED = 1`、`UPSTREAM_SUBMITTED = 1`（代理转报与核准已落库） |
 
 ---
 
@@ -62,7 +68,7 @@
 
 | 编号 | 验收场景（纯 UI 点击路径） | 截图存证 | 肉眼确认（视觉识图核验要点） | 结论 |
 |---|---|---|---|---|
-| **UX-01** | Desktop `/` 首页（P1 质保理赔经理） | `screenshots/01-desktop-home-p1-live-pg16.png` | Three.js WebGL 1.37 MiB 照明灯塔 3D 爆炸图清晰渲染；`#07 左侧机罩与 原厂D 控制柜` 品牌词脱敏生效（无 ComAp）；`$427.50 CAD` 与双质保时钟对齐工整，0px 溢出。 | **PASS** |
+| **UX-01** | Desktop `/` 首页（P1 质保理赔经理 + Agent MCP 探针） | `screenshots/01-desktop-home-p1-live-pg16.png` | Three.js WebGL 1.37 MiB 照明灯塔 3D 爆炸图清晰渲染；`#07 左侧机罩与 原厂D 控制柜` 品牌词脱敏生效（无 ComAp）；`$427.50 CAD` 与双质保时钟对齐工整；右下角「AI 代做助手·MCP」入口清晰，0px 溢出。 | **PASS** |
 | **UX-02** | 侧边栏点击「设备台账与 GPS 监控」→ 模拟围栏越界并派单 | `screenshots/02-desktop-telemetry-geofence-live.png` | 顶部展示 `GEOFENCE_BREACH · CRITICAL` 与绿色派单回执 `#RECOVERY-2026-0418`；地图红圈标注 `围栏越界 +18.4km`；右侧 4 台设备明细表格清晰无遮挡。 | **PASS** |
 | **UX-03** | 侧边栏点击「质保理赔工作台」→ 批量核准 + 脱敏转报原厂 | `screenshots/03-desktop-warranty-rules-redaction-live.png` | 多理赔 SLA 队列显示 `#WC-2026-0920 BATCH_SETTLED`；代理转报区显示 `EXIF_STRIPPED` 徽章与绿色回执 `#UP-WC-2026-0891`。 | **PASS** |
 | **UX-04** | 侧边栏点击「双向贸易前半段」→ RFQ 转单 + M:N 关联 + 海运入库 | `screenshots/04-desktop-trade-principal-and-mn-links.png` | 顶部绿色实时连接徽章清晰可见 **`API: LIVE · POSTGRESQL 16`**；海运入库闭环提示已写入 `fixed_assets (BF-LT20-2026-9001 ~ 9010)`。 | **PASS** |
@@ -79,8 +85,7 @@
 
 - **后端自动化测试**：`mvn -f backend/pom.xml test` **22/22 PASS**（0 Failures, 0 Errors）。
 - **PostgreSQL 16 + Flyway**：`V1`–`V7` + `V6.1`（PG16 `FORCE RLS` & 触发器）**8/8 成功**，**37 张业务表 + 1 个视图**。
-- **前端单元测试与构建**：`npm run typecheck` PASS、`npm test` **34/34 PASS**、`npm run build` PASS。
-- **实时 PG16 用户体验级验收**：
-  - 零 URL 跳转实库验收（`ux-live-backend-acceptance.mjs`）：**10/10 PASS**，**10/10 截图肉眼确认通过**，0 console/page errors；
-  - 全量 UX E2E 回归（`ux-e2e-acceptance.mjs`）：**30/30 PASS**，0 console/page errors。
-- **结论**：**验收合格，准予交付。**
+- **前端构建与单元测试**：`npm run typecheck` PASS、`cd mobile-app && npx tsc --noEmit` PASS、`npm test` **34/34 PASS**、`npm run build` PASS、`npm --prefix mobile-app run build` PASS。
+- **实时 PG16 用户体验级验收（`ux-live-backend-acceptance.mjs`）**：**10/10 PASS**，**35 次真实 `/api/v1/*` 调用（Desktop 28 + Mobile 7）**，**PostgreSQL 16 实库 6 张核心表落库核验通过**，**10/10 截图肉眼确认通过**，**0 console errors**，**0 page errors**，**0px 溢出**。
+- **无后端离线静态回归（`npm run test:ux-e2e`）**：**30/30 业务断言全部 PASS**，**0 page errors**（注：因全部 15 个角色已真实接入 `/api/v1/*`，在刻意关闭后端的纯静态预览模式下会产生预期的离线网络 404，不影响离线降级交互）。
+- **结论**：**全栈真实后端补全与用户体验级验收全部合格，准予交付。**

@@ -129,6 +129,7 @@ export interface AdjudicationVerdictPanelProps {
   readonly onSubmitAppeal?: () => void;
   readonly canApproveOverride?: boolean;
   readonly canSeePricing?: boolean;
+  readonly onRuleProbe?: (payload: { readonly mode: string; readonly partialApproved: boolean }) => void;
 }
 
 const CHECKLIST_ZH: Record<string, { readonly label: string; readonly detail: string }> = {
@@ -259,6 +260,7 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
   onSubmitAppeal,
   canApproveOverride = true,
   canSeePricing = true,
+  onRuleProbe,
 }) => {
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
@@ -576,7 +578,10 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setSimMode(opt.id)}
+                onClick={() => {
+                  setSimMode(opt.id);
+                  onRuleProbe?.({ mode: opt.id, partialApproved: mixedPartialApproved });
+                }}
                 data-testid={`sim-mode-${opt.id}`}
                 className={cn(
                   'rounded-[5px] border px-2 py-1 font-medium transition-colors',
@@ -798,7 +803,11 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
           <Button
             size="sm"
             variant={mixedPartialApproved ? 'secondary' : 'amber'}
-            onClick={() => setMixedPartialApproved((v) => !v)}
+            onClick={() => {
+              const nextPartialApproved = !mixedPartialApproved;
+              setMixedPartialApproved(nextPartialApproved);
+              onRuleProbe?.({ mode: simMode, partialApproved: nextPartialApproved });
+            }}
             data-testid="warranty-partial-approve-btn"
           >
             <Scale className="h-3.5 w-3.5" />
@@ -1004,7 +1013,11 @@ export const AdjudicationVerdictPanel: React.FC<AdjudicationVerdictPanelProps> =
             </span>
             <button
               type="button"
-              onClick={() => setSimMode((m) => (m === 'comeback' ? 'normal' : 'comeback'))}
+              onClick={() => {
+                const nextMode = simMode === 'comeback' ? 'normal' : 'comeback';
+                setSimMode(nextMode);
+                onRuleProbe?.({ mode: nextMode, partialApproved: mixedPartialApproved });
+              }}
               data-testid="comeback-status-toggle"
               title={isZh ? '点击切换 60d/200h 返修命中模拟' : 'Click to toggle 60d/200h comeback simulation'}
               className={cn(

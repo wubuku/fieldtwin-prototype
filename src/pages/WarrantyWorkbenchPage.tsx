@@ -381,6 +381,41 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             onSubmitAppeal={submitAppealCurrentScenario}
             canApproveOverride={persona.canApproveOverride}
             canSeePricing={persona.canSeePricing}
+            onRuleProbe={({ mode, partialApproved }) => {
+              void fieldtwinApi.adjudicateWarrantyRule(
+                {
+                  agreementNo: 'AGR-CA-2026-DLR001',
+                  claimNumber: scenario.claimNumber.replace('#', ''),
+                  monthsElapsed: mode === 'stock_expired' ? 20 : 18.3,
+                  hoursLogged: mode === 'hours_expired' ? 2140 : 1842.4,
+                  hasMaintenanceLog: mode !== 'no_maintenance_log',
+                  attachedEvidenceTypes: mode === 'missing_weather' ? [] : ['MAINTENANCE_LOG'],
+                  meterSource: mode === 'low_ocr_confidence' ? 'OCR_PHOTO' : 'GPS_TELEMETRY',
+                  ocrMinConfidence: mode === 'low_ocr_confidence' ? 0.74 : 0.994,
+                  daysSinceRepairCompletion: mode === 'late_submission' ? 45 : 7,
+                  lines: [
+                    {
+                      lineCode: 'ST-4420-12V',
+                      lineType: 'PART',
+                      claimedQty: 1,
+                      claimedUnitRate: 1820,
+                      partCategory: 'ELECTRICAL',
+                      catalogMatchStatus: 'CATALOG_MATCHED',
+                    },
+                    {
+                      lineCode: 'LBR-SRT-442',
+                      lineType: 'LABOR',
+                      claimedQty: 1.5,
+                      claimedUnitRate: 125,
+                      catalogMatchStatus: 'CATALOG_MATCHED',
+                    },
+                  ],
+                  simulationMode: mode,
+                  partialApproved,
+                },
+                { tenantId: tenant.id, personaId: persona.id },
+              );
+            }}
           />
         </div>
       </div>

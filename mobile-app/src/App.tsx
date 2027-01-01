@@ -913,7 +913,15 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-eu-queue-btn"
                     disabled={!euOfflineMode || euTicketStatus === 'QUEUED_OFFLINE'}
-                    onClick={() => setEuTicketStatus('QUEUED_OFFLINE')}
+                    onClick={() => {
+                      setEuTicketStatus('QUEUED_OFFLINE');
+                      void mobileApi.saveOfflineDraft({
+                        queueId: 'EU-OFFLINE-9914',
+                        serialNo: 'BF-G100-2024-88412',
+                        partNo: 'ST-4420-12V',
+                        coldOverride: false,
+                      });
+                    }}
                     className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {euTicketStatus === 'QUEUED_OFFLINE'
@@ -924,7 +932,16 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-eu-sync-btn"
                     disabled={euOfflineMode || euTicketStatus !== 'QUEUED_OFFLINE'}
-                    onClick={() => setEuTicketStatus('SYNCED_DISPATCHED')}
+                    onClick={() => {
+                      setEuTicketStatus('SYNCED_DISPATCHED');
+                      void mobileApi.dispatchEndUserTicket({
+                        assetSerial: 'BF-G100-2024-88412',
+                        scenario: euScenario,
+                        businessMode: euBusinessMode,
+                        offlineQueued: false,
+                      });
+                      void mobileApi.syncAllQueue();
+                    }}
                     className="min-h-[40px] rounded-[7px] border border-moss bg-moss px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {euTicketStatus === 'SYNCED_DISPATCHED'

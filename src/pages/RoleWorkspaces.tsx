@@ -1447,7 +1447,13 @@ export const FinanceLedgerView: React.FC = () => {
               <Button
                 size="sm"
                 variant={stagingFixed ? 'secondary' : 'primary'}
-                onClick={() => setStagingFixed((v) => !v)}
+                onClick={() => {
+                  const next = !stagingFixed;
+                  setStagingFixed(next);
+                  if (next) {
+                    void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' });
+                  }
+                }}
                 data-testid="fix-staging-rows-btn"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -3015,7 +3021,14 @@ export const DealerServiceView: React.FC = () => {
                   size="sm"
                   disabled={isWholeUnitBlocked}
                   data-testid="p5-submit-claim-draft-btn"
-                  onClick={() => setDraftSubmitted(true)}
+                  onClick={() => {
+                    setDraftSubmitted(true);
+                    void fieldtwinApi.submitClaimIdempotent(
+                      `P5-DRAFT-WC-0935-${Date.now()}`,
+                      'BF-G100-2024-88412',
+                      { tenantId: tenant.id, personaId: 'p5' },
+                    );
+                  }}
                 >
                   {isWholeUnitBlocked
                     ? isZh ? '已拦截 · 禁止提交' : 'Blocked · Cannot Submit'
@@ -3060,7 +3073,17 @@ export const DealerServiceView: React.FC = () => {
           <Button
             size="sm"
             variant={rentalFleetTransferred ? 'secondary' : 'amber'}
-            onClick={() => setRentalFleetTransferred((v) => !v)}
+            onClick={() => {
+              const next = !rentalFleetTransferred;
+              setRentalFleetTransferred(next);
+              if (next) {
+                void fieldtwinApi.transferAssetResale(
+                  'BF-G100-2024-88412',
+                  'BlueForce Self-Owned Rental Fleet',
+                  { tenantId: tenant.id, personaId: 'p5' },
+                );
+              }
+            }}
             data-testid="p5-transfer-rental-btn"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -3325,7 +3348,16 @@ export const DealerServiceView: React.FC = () => {
               {'canShipRma' in c && c.canShipRma && (
                 <button
                   type="button"
-                  onClick={() => setRmaShipped((v) => !v)}
+                  data-testid="p5-log-rma-shipment-btn"
+                  onClick={() => {
+                    const next = !rmaShipped;
+                    setRmaShipped(next);
+                    void fieldtwinApi.updateRmaDock(
+                      'RMA-2026-0318',
+                      next ? 'RETURN_IN_TRANSIT' : 'DOCK_SCAN_PENDING',
+                      { tenantId: tenant.id, personaId: 'p5' },
+                    );
+                  }}
                   className="rounded-[4px] border border-hairline bg-canvas px-2 py-0.5 text-[10px] font-semibold text-ink hover:bg-well"
                 >
                   {rmaShipped
@@ -4144,7 +4176,15 @@ export const EngineOemSubrogationView: React.FC = () => {
                 {isZh ? `PG16 LIVE · ${liveSubrogationCount} 追偿案` : `PG16 LIVE · ${liveSubrogationCount} Cases`}
               </span>
             )}
-            <Button variant="secondary" size="sm" onClick={() => setExported((v) => !v)} data-testid="p8-export-zip-btn">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setExported((v) => !v);
+                void fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' });
+              }}
+              data-testid="p8-export-zip-btn"
+            >
               {exported ? (
                 <CheckCircle2 className="h-3.5 w-3.5 text-moss" />
               ) : (
@@ -4154,20 +4194,39 @@ export const EngineOemSubrogationView: React.FC = () => {
                 ? isZh ? '已导出证据 ZIP' : 'Evidence ZIP Exported'
                 : isZh ? '导出追偿证据 ZIP' : 'Export Evidence ZIP'}
             </Button>
-            <Button size="sm" variant={subState === 'RECOVERY_APPROVED' ? 'secondary' : 'primary'} onClick={() => setSubState('RECOVERY_APPROVED')} data-testid="p8-approve-btn">
+            <Button
+              size="sm"
+              variant={subState === 'RECOVERY_APPROVED' ? 'secondary' : 'primary'}
+              onClick={() => {
+                setSubState('RECOVERY_APPROVED');
+                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'FINALIZE', { tenantId: tenant.id, personaId: 'p8' });
+              }}
+              data-testid="p8-approve-btn"
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {isZh ? '确认追偿赔付' : 'Approve Recovery'}
             </Button>
             <Button
               size="sm"
               variant={subState === 'PARTIAL_RECOVERY' ? 'secondary' : 'amber'}
-              onClick={() => setSubState('PARTIAL_RECOVERY')}
+              onClick={() => {
+                setSubState('PARTIAL_RECOVERY');
+                void fieldtwinApi.submitSubrogationCounterOffer('ARB-2026-0419', 994, { tenantId: tenant.id, personaId: 'p8' });
+              }}
               data-testid="p8-partial-btn"
             >
               <Layers className="h-3.5 w-3.5" />
               {isZh ? '原厂B 70% 折让分摊' : 'Accept 70% Partial Split'}
             </Button>
-            <Button size="sm" variant="danger" onClick={() => setSubState('DISPUTED_REQUEST_CORE')} data-testid="p8-dispute-btn">
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                setSubState('DISPUTED_REQUEST_CORE');
+                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' });
+              }}
+              data-testid="p8-dispute-btn"
+            >
               <AlertTriangle className="h-3.5 w-3.5" />
               {isZh ? '争议：要求寄回旧件复检' : 'Dispute: Request VENDOR_RETURN'}
             </Button>
@@ -4435,7 +4494,10 @@ export const EngineOemSubrogationView: React.FC = () => {
                     <button
                       type="button"
                       data-testid="p8-counter-lab-retest-btn"
-                      onClick={() => setCounterOfferStatus('INDEPENDENT_LAB_RETEST_REQUESTED')}
+                      onClick={() => {
+                        setCounterOfferStatus('INDEPENDENT_LAB_RETEST_REQUESTED');
+                        void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' });
+                      }}
                       className={cn(
                         'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
                         counterOfferStatus === 'INDEPENDENT_LAB_RETEST_REQUESTED'
@@ -5148,7 +5210,13 @@ export const WarrantyDirectorView: React.FC = () => {
             <Button
               size="sm"
               variant={recallEscalatedToP4 ? 'secondary' : 'amber'}
-              onClick={() => setRecallEscalatedToP4((v) => !v)}
+              onClick={() => {
+                const next = !recallEscalatedToP4;
+                setRecallEscalatedToP4(next);
+                if (next) {
+                  void fieldtwinApi.acknowledgeFsbLot('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p10' });
+                }
+              }}
               data-testid="p10-recall-escalate-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -5159,7 +5227,18 @@ export const WarrantyDirectorView: React.FC = () => {
             <Button
               size="sm"
               variant={goodwillSplitOpen ? 'secondary' : 'primary'}
-              onClick={() => setGoodwillSplitOpen((v) => !v)}
+              onClick={() => {
+                const next = !goodwillSplitOpen;
+                setGoodwillSplitOpen(next);
+                if (next) {
+                  void fieldtwinApi.overrideWarrantyClaim(
+                    'WC-2026-0891',
+                    'Out-of-warranty 50/50 commercial goodwill split approved by P10',
+                    225,
+                    { tenantId: tenant.id, personaId: 'p10' },
+                  );
+                }
+              }}
               data-testid="p10-goodwill-split-btn"
             >
               <Scale className="h-3.5 w-3.5" />
@@ -5589,7 +5668,13 @@ export const RmaInspectorView: React.FC = () => {
             <Button
               size="sm"
               variant={overdueReceiptFlagged ? 'primary' : 'danger'}
-              onClick={() => setOverdueReceiptFlagged((v) => !v)}
+              onClick={() => {
+                const next = !overdueReceiptFlagged;
+                setOverdueReceiptFlagged(next);
+                if (next) {
+                  void fieldtwinApi.updateRmaDock('RMA-2026-0318', 'OVERDUE_DAMAGED_VARIANCE', { tenantId: tenant.id, personaId: 'p11' });
+                }
+              }}
               data-testid="p11-overdue-receipt-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -5600,7 +5685,13 @@ export const RmaInspectorView: React.FC = () => {
             <Button
               size="sm"
               variant={shipmentRouteOpen ? 'primary' : 'secondary'}
-              onClick={() => setShipmentRouteOpen((v) => !v)}
+              onClick={() => {
+                const next = !shipmentRouteOpen;
+                setShipmentRouteOpen(next);
+                if (next) {
+                  void fieldtwinApi.queryCanonicalTable('shipment_route_segments', { tenantId: tenant.id, personaId: 'p11' });
+                }
+              }}
               data-testid="p11-shipment-route-btn"
             >
               <Package className="h-3.5 w-3.5" />
@@ -7160,7 +7251,10 @@ export const SystemAgentPipelineView: React.FC = () => {
             <Button
               size="sm"
               variant={clauseStatus === 'VERIFIED' ? 'secondary' : 'primary'}
-              onClick={() => setClauseStatus('VERIFIED')}
+              onClick={() => {
+                setClauseStatus('VERIFIED');
+                void fieldtwinApi.verifyAgreementProvenance('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'agt' });
+              }}
               data-testid="verify-clause-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -7169,7 +7263,10 @@ export const SystemAgentPipelineView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setClauseStatus('HUMAN_OVERRIDDEN')}
+              onClick={() => {
+                setClauseStatus('HUMAN_OVERRIDDEN');
+                void fieldtwinApi.runAgentSandboxProbe('CLAUSE_HUMAN_OVERRIDE', 'AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'agt' });
+              }}
               data-testid="override-clause-btn"
             >
               {isZh ? '人工修订 (HUMAN_OVERRIDDEN)' : 'Override (HUMAN_OVERRIDDEN)'}

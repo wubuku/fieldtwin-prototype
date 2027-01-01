@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T16:32:50.552Z",
+  "executedAt": "2027-01-01T16:51:06.820Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T16:32:19.747477Z"
+    "serverTime": "2027-01-01T16:50:32.682471Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 19,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 196,
-  "observedMobileApiCallsCount": 18,
-  "observedApiCallsCount": 214,
+  "observedDesktopApiCallsCount": 208,
+  "observedMobileApiCallsCount": 21,
+  "observedApiCallsCount": 229,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -37,11 +37,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
@@ -53,6 +48,11 @@
     {
       "method": "GET",
       "url": "/api/v1/canonical/home-pulse",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -142,6 +142,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/warranty/claims",
       "status": 200
     },
@@ -152,22 +157,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/media/resources/DR-PHOTO-0891",
+      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891",
       "status": 200
     },
     {
@@ -282,12 +282,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/lots",
+      "url": "/api/v1/products/bom-inbox",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/products/bom-inbox",
+      "url": "/api/v1/lots",
       "status": 200
     },
     {
@@ -307,7 +307,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/products/bom-inbox",
+      "url": "/api/v1/products",
       "status": 200
     },
     {
@@ -317,7 +317,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
+      "url": "/api/v1/products/bom-inbox",
       "status": 200
     },
     {
@@ -422,6 +422,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/ops/elevations",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
@@ -438,11 +443,6 @@
     {
       "method": "GET",
       "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/ops/elevations",
       "status": 200
     },
     {
@@ -557,22 +557,27 @@
     },
     {
       "method": "POST",
+      "url": "/api/v1/finance/credit-hold/offset",
+      "status": 200
+    },
+    {
+      "method": "POST",
       "url": "/api/v1/settlements",
       "status": 200
     },
     {
       "method": "POST",
-      "url": "/api/v1/finance/credit-hold/offset",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/pdi/inspections",
+      "url": "/api/v1/finance/outbox/reconcile-all",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/subcontractors",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/pdi/inspections",
       "status": 200
     },
     {
@@ -608,6 +613,16 @@
     {
       "method": "POST",
       "url": "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/rma/inspections/RMA-2026-0318/dock",
       "status": 200
     },
     {
@@ -657,6 +672,21 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/subrogation/cases",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/subrogation/cases/ARB-2026-0419/counter-offer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/subrogation/cases/ARB-2026-0419/arbitrate",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/rule-engine/logs",
       "status": 200
     },
@@ -673,6 +703,16 @@
     {
       "method": "GET",
       "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/lots/LOT-2026-ST44-B09/acknowledge",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/WC-2026-0891/override",
       "status": 200
     },
     {
@@ -706,8 +746,13 @@
       "status": 200
     },
     {
+      "method": "POST",
+      "url": "/api/v1/rma/inspections/RMA-2026-0318/dock",
+      "status": 200
+    },
+    {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/canonical/tables/shipment_route_segments",
       "status": 200
     },
     {
@@ -723,6 +768,11 @@
     {
       "method": "GET",
       "url": "/api/v1/parts/backorders",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -757,17 +807,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/parts/backorders",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
@@ -777,6 +822,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/parts/backorders",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
@@ -824,6 +874,16 @@
       "method": "GET",
       "url": "/api/v1/agent/runs",
       "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/agent/sandbox-probe",
+      "status": 403
     },
     {
       "method": "GET",
@@ -872,12 +932,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
+      "url": "/api/v1/canonical/home-pulse",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -912,7 +972,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/auth/me",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -922,7 +982,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/auth/me",
       "status": 200
     },
     {
@@ -1060,6 +1120,21 @@
     {
       "method": "POST",
       "url": "/api/v1/mobile/field-events",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/queue/drafts",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/end-user/tickets/dispatch",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/queue/sync-all",
       "status": 200
     },
     {
@@ -1242,7 +1317,7 @@
       "id": "UX-10",
       "title": "Mobile EU PDI Sign-Off + Guest->MERGED & P11 RMA EN Mode (0 CJK, Strict NO PRICING)",
       "status": "PASS",
-      "details": "EU PDI + Guest MERGED + P11 RMA EN (0 CJK, 0 $) + F5 page.reload() PG16 re-hydration PASS (18 live Mobile /api/v1 calls)",
+      "details": "EU PDI + Guest MERGED + P11 RMA EN (0 CJK, 0 $) + F5 page.reload() PG16 re-hydration PASS (21 live Mobile /api/v1 calls)",
       "screenshot": "docs/acceptance-test/screenshots/10-mobile-eu-qr-and-p11-rma-en-no-pricing.png",
       "overflowPx": 0
     }

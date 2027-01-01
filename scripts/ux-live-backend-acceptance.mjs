@@ -539,6 +539,11 @@ async function main() {
         dPage.waitForResponse((r) => r.url().endsWith('/api/v1/settlements') && r.request().method() === 'POST' && (r.status() === 200 || r.status() === 201), { timeout: 5000 }),
         dPage.getByTestId('p3-rebate-offset-btn').click(),
       ]);
+      await dPage.getByTestId('fix-staging-rows-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/finance/outbox/reconcile-all') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('fix-staging-rows-btn').click(),
+      ]);
       await dPage.waitForTimeout(250);
       await assertNoRealBrandLeaks(dPage, 'UX-12 P3 Finance');
       const overflowPx = await checkNoOverflow(dPage);
@@ -558,6 +563,16 @@ async function main() {
       await dPage.locator('button', { hasText: /发起 15 天申诉|File 15d Appeal/ }).first().click();
       await dPage.locator('button', { hasText: /测试越权改价触发器拦截|Test Dealer Tamper Block/ }).first().click();
       await dPage.getByTestId('p5-resale-transfer-btn').click();
+      await dPage.getByTestId('p5-transfer-rental-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p5-transfer-rental-btn').click(),
+      ]);
+      await dPage.getByTestId('p5-log-rma-shipment-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/rma/inspections/RMA-2026-0318/dock') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p5-log-rma-shipment-btn').click(),
+      ]);
       await dPage.getByTestId('p5-blob-cap-btn').click();
       await dPage.getByTestId('p5-dup-claim-btn').click();
       await dPage.waitForTimeout(450);
@@ -582,6 +597,18 @@ async function main() {
       if (!observedApiCalls.some((c) => c.url === '/api/v1/subrogation/cases' && c.status === 200)) {
         throw new Error('P8 EngineOemSubrogationView did not hydrate from live GET /api/v1/subrogation/cases');
       }
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/subrogation/cases') && r.request().method() === 'GET' && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p8-export-zip-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/subrogation/cases/ARB-2026-0419/counter-offer') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p8-partial-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/subrogation/cases/ARB-2026-0419/arbitrate') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p8-approve-btn').click(),
+      ]);
       const counterBtn = dPage.locator('button', { hasText: /还价|Counter/ }).first();
       if ((await counterBtn.count()) > 0) {
         await counterBtn.scrollIntoViewIfNeeded();
@@ -600,6 +627,14 @@ async function main() {
       if (!observedApiCalls.some((c) => c.url === '/api/v1/rule-engine/logs' && c.status === 200)) {
         throw new Error('P10 Warranty Director did not hydrate from live GET /api/v1/rule-engine/logs');
       }
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/acknowledge') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p10-recall-escalate-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/warranty/claims/WC-2026-0891/override') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p10-goodwill-split-btn').click(),
+      ]);
       await dPage.getByTestId('p10-compliance-hold-btn').scrollIntoViewIfNeeded();
       await dPage.getByTestId('p10-compliance-hold-btn').click();
       await dPage.waitForTimeout(250);
@@ -617,6 +652,14 @@ async function main() {
       if (!observedApiCalls.some((c) => c.url === '/api/v1/rma/inspections' && c.status === 200)) {
         throw new Error('P11 RmaInspectorView did not hydrate from live GET /api/v1/rma/inspections');
       }
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/rma/inspections/RMA-2026-0318/dock') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p11-overdue-receipt-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/canonical/tables/shipment_route_segments') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p11-shipment-route-btn').click(),
+      ]);
       await checkNoPricing(dPage, 'UX-16 P11 Desktop RMA');
       await switchDesktopPersona(dPage, 'P12');
       await dPage.getByTestId('p12-live-inventory-badge').waitFor({ state: 'visible', timeout: 5000 });
@@ -646,6 +689,15 @@ async function main() {
       }
       await checkNoPricing(dPage, 'UX-17 Desktop P6');
       await switchDesktopPersona(dPage, 'AGT');
+      await dPage.getByTestId('verify-clause-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('verify-clause-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/agent/sandbox-probe'), { timeout: 5000 }),
+        dPage.getByTestId('override-clause-btn').click(),
+      ]);
       await dPage.waitForTimeout(250);
       await switchDesktopPersona(dPage, 'EU');
       await dPage.getByTestId('eu-live-tickets-badge').waitFor({ state: 'visible', timeout: 5000 });
@@ -820,6 +872,17 @@ async function main() {
       await mPage.getByTestId('mobile-role-eu_qr').tap();
       await mPage.getByTestId('mobile-eu-sign-pdi-btn').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-eu-sign-pdi-btn').tap();
+      await mPage.getByTestId('mobile-eu-offline-toggle-btn').scrollIntoViewIfNeeded();
+      await mPage.getByTestId('mobile-eu-offline-toggle-btn').tap();
+      await Promise.all([
+        mPage.waitForResponse((r) => r.url().includes('/api/v1/mobile/queue/drafts') && (r.status() === 200 || r.status() === 201), { timeout: 5000 }),
+        mPage.getByTestId('mobile-eu-queue-btn').tap(),
+      ]);
+      await mPage.getByTestId('mobile-eu-offline-toggle-btn').tap();
+      await Promise.all([
+        mPage.waitForResponse((r) => r.url().includes('/api/v1/end-user/tickets/dispatch') && r.status() === 200, { timeout: 5000 }),
+        mPage.getByTestId('mobile-eu-sync-btn').tap(),
+      ]);
       await mPage.getByTestId('mobile-eu-guest-merge-btn').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-eu-guest-merge-btn').tap();
       await mPage.getByTestId('mobile-eu-guest-merge-badge').waitFor({ state: 'visible', timeout: 3000 });

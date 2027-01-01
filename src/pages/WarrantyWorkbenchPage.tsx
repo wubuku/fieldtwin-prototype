@@ -28,10 +28,6 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
   const [photoRedacted, setPhotoRedacted] = React.useState(true);
   const [proxySubmitted, setProxySubmitted] = React.useState(false);
 
-  React.useEffect(() => {
-    void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id });
-  }, [tenant.id, persona.id]);
-
   const backLabel =
     persona.id === 'p1'
       ? t.warranty.backToHome
@@ -53,6 +49,21 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
     closeLightbox,
   } = useWarrantyAdjudication();
   const [batchSettled, setBatchSettled] = React.useState(false);
+
+  // Hydrate persisted PostgreSQL 16 warranty state on mount / F5 reload
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id });
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data?.warranty) return;
+      if (res.data.warranty.batchApproved) setBatchSettled(true);
+      if (res.data.warranty.proxySubmitted) setProxySubmitted(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenant.id, persona.id]);
+
   const canBatchApprove = Boolean(persona.canApproveOverride && persona.canSeePricing);
   const eligibleCount = batchSettled ? 0 : 1;
   const slaQueue = [

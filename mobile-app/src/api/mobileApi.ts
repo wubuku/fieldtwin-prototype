@@ -110,4 +110,21 @@ export const mobileApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getWorkspaceState: () =>
+    mobileFetch<{
+      identity?: { guestLoginStatus?: string };
+      rma?: { dockStatus?: string; labVerdict?: string };
+      mobile?: {
+        pendingQueueCount?: number;
+        queueItems?: Array<{
+          queueId: string;
+          status: string;
+          localVersion?: number;
+          serverVersion?: number;
+        }>;
+        fieldEventTypes?: string[];
+        euPdiSigned?: boolean;
+      };
+    }>('/workspace/state'),
 };

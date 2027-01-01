@@ -1,0 +1,338 @@
+package com.fieldtwin.web.controller;
+
+import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.BomInboxCandidateEntity;
+import com.fieldtwin.domain.entity.ChannelAgreementEntity;
+import com.fieldtwin.domain.entity.ErpOutboxEventEntity;
+import com.fieldtwin.domain.entity.MobileFieldEventEntity;
+import com.fieldtwin.domain.entity.MobileOfflineQueueEntity;
+import com.fieldtwin.domain.entity.OemFactoryPortalEntity;
+import com.fieldtwin.domain.entity.PartsCoreBackorderEntity;
+import com.fieldtwin.domain.entity.RmaInspectionEntity;
+import com.fieldtwin.domain.entity.SettlementDocumentEntity;
+import com.fieldtwin.domain.entity.SubrogationCaseEntity;
+import com.fieldtwin.domain.entity.TelematicsAssetEntity;
+import com.fieldtwin.domain.entity.TenantEntity;
+import com.fieldtwin.domain.entity.TradeStateEntity;
+import com.fieldtwin.domain.entity.UserLoginEntity;
+import com.fieldtwin.domain.entity.WarrantyClaimEntity;
+import com.fieldtwin.repository.BomInboxCandidateRepository;
+import com.fieldtwin.repository.ChannelAgreementRepository;
+import com.fieldtwin.repository.ErpOutboxEventRepository;
+import com.fieldtwin.repository.InventoryVarianceRepository;
+import com.fieldtwin.repository.MobileFieldEventRepository;
+import com.fieldtwin.repository.MobileOfflineQueueRepository;
+import com.fieldtwin.repository.OemFactoryPortalRepository;
+import com.fieldtwin.repository.PartsCoreBackorderRepository;
+import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
+import com.fieldtwin.repository.RmaInspectionRepository;
+import com.fieldtwin.repository.SettlementDocumentRepository;
+import com.fieldtwin.repository.SubrogationCaseRepository;
+import com.fieldtwin.repository.TelematicsAssetRepository;
+import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.repository.TradeStateRepository;
+import com.fieldtwin.repository.UserLoginRepository;
+import com.fieldtwin.repository.WarrantyClaimRepository;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Wave 8 unified read-only workspace hydration snapshot.
+ * Returns the tenant/persona scoped PostgreSQL state so the frontend can rehydrate
+ * after F5 refresh. Never includes pricing/cost amounts for any persona.
+ */
+@RestController
+@RequestMapping("/api/v1/workspace")
+public class WorkspaceStateController {
+
+    private final TenantRepository tenantRepo;
+    private final TradeStateRepository tradeRepo;
+    private final OemFactoryPortalRepository oemPortalRepo;
+    private final ChannelAgreementRepository agreementRepo;
+    private final SettlementDocumentRepository settlementRepo;
+    private final ErpOutboxEventRepository outboxRepo;
+    private final BomInboxCandidateRepository bomInboxRepo;
+    private final WarrantyClaimRepository warrantyRepo;
+    private final TelematicsAssetRepository assetRepo;
+    private final SubrogationCaseRepository subrogationRepo;
+    private final UserLoginRepository userLoginRepo;
+    private final RmaInspectionRepository rmaRepo;
+    private final InventoryVarianceRepository varianceRepo;
+    private final PartsCoreBackorderRepository partsRepo;
+    private final MobileOfflineQueueRepository mobileQueueRepo;
+    private final MobileFieldEventRepository fieldEventRepo;
+    private final RlsSecurityAuditLogRepository auditLogRepo;
+
+    public WorkspaceStateController(
+            TenantRepository tenantRepo,
+            TradeStateRepository tradeRepo,
+            OemFactoryPortalRepository oemPortalRepo,
+            ChannelAgreementRepository agreementRepo,
+            SettlementDocumentRepository settlementRepo,
+            ErpOutboxEventRepository outboxRepo,
+            BomInboxCandidateRepository bomInboxRepo,
+            WarrantyClaimRepository warrantyRepo,
+            TelematicsAssetRepository assetRepo,
+            SubrogationCaseRepository subrogationRepo,
+            UserLoginRepository userLoginRepo,
+            RmaInspectionRepository rmaRepo,
+            InventoryVarianceRepository varianceRepo,
+            PartsCoreBackorderRepository partsRepo,
+            MobileOfflineQueueRepository mobileQueueRepo,
+            MobileFieldEventRepository fieldEventRepo,
+            RlsSecurityAuditLogRepository auditLogRepo
+    ) {
+        this.tenantRepo = tenantRepo;
+        this.tradeRepo = tradeRepo;
+        this.oemPortalRepo = oemPortalRepo;
+        this.agreementRepo = agreementRepo;
+        this.settlementRepo = settlementRepo;
+        this.outboxRepo = outboxRepo;
+        this.bomInboxRepo = bomInboxRepo;
+        this.warrantyRepo = warrantyRepo;
+        this.assetRepo = assetRepo;
+        this.subrogationRepo = subrogationRepo;
+        this.userLoginRepo = userLoginRepo;
+        this.rmaRepo = rmaRepo;
+        this.varianceRepo = varianceRepo;
+        this.partsRepo = partsRepo;
+        this.mobileQueueRepo = mobileQueueRepo;
+        this.fieldEventRepo = fieldEventRepo;
+        this.auditLogRepo = auditLogRepo;
+    }
+
+    @GetMapping("/state")
+    public Map<String, Object> getWorkspaceState() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
+
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("tenants", buildTenants());
+        state.put("trade", buildTrade(tenantId));
+        state.put("oemFactory", buildOemFactory(tenantId));
+        state.put("channel", buildChannel(tenantId));
+        state.put("finance", buildFinance(tenantId));
+        state.put("engineering", buildEngineering(tenantId));
+        state.put("warranty", buildWarranty(tenantId));
+        state.put("telemetry", buildTelemetry(tenantId));
+        state.put("subrogation", buildSubrogation(tenantId));
+        state.put("identity", buildIdentity(tenantId));
+        state.put("rma", buildRma(tenantId));
+        state.put("parts", buildParts(tenantId));
+        state.put("mobile", buildMobile(tenantId));
+        return state;
+    }
+
+    private List<Map<String, Object>> buildTenants() {
+        List<TenantEntity> tenants = new ArrayList<>(tenantRepo.findAll());
+        tenants.sort(Comparator.comparing(TenantEntity::getTenantId));
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (TenantEntity t : tenants) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("tenantCode", t.getTenantCode());
+            row.put("brandNameZh", t.getBrandNameZh());
+            row.put("status", t.getStatus());
+            row.put("businessMode", t.getBusinessMode());
+            row.put("preset", t.getActivePreset());
+            result.add(row);
+        }
+        return result;
+    }
+
+    private Map<String, Object> buildTrade(String tenantId) {
+        TradeStateEntity t = tradeRepo.findFirstByTenantId(tenantId).orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("rfqConverted", t != null && t.isRfqConverted());
+        m.put("customsCleared", t != null && "CUSTOMS_CLEARED".equalsIgnoreCase(t.getCustomsStatus()));
+        m.put("intakeCompleted", t != null && t.isIntakeCompleted());
+        m.put("milestoneStep", t != null ? t.getPaymentMilestoneStep() : 0);
+        return m;
+    }
+
+    private Map<String, Object> buildOemFactory(String tenantId) {
+        OemFactoryPortalEntity p = oemPortalRepo.findFirstByTenantId(tenantId).orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("poStage", p != null ? p.getPoStage() : null);
+        m.put("proxyClaimDecision", p != null ? p.getProxyClaimStatus() : null);
+        return m;
+    }
+
+    private Map<String, Object> buildChannel(String tenantId) {
+        List<ChannelAgreementEntity> agreements = agreementRepo.findByTenantIdOrderByAgreementNoAsc(tenantId);
+        ChannelAgreementEntity dlr001 = agreements.stream()
+                .filter(a -> "AGR-CA-2026-DLR001".equals(a.getAgreementNo()))
+                .findFirst().orElse(null);
+        ChannelAgreementEntity fy27 = agreements.stream()
+                .filter(a -> "AGR-CA-2027-PH01".equals(a.getAgreementNo()))
+                .findFirst().orElse(null);
+        String status = dlr001 != null ? dlr001.getStatus() : "DRAFT";
+        String cureAction = "NONE";
+        if ("CURE_PERIOD".equalsIgnoreCase(status)) cureAction = "START_CURE";
+        else if ("BUY_UP_SETTLED".equalsIgnoreCase(status)) cureAction = "BUY_UP";
+        else if ("REVOKED".equalsIgnoreCase(status)) cureAction = "REVOKE";
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("dlr001Status", status);
+        m.put("cureAction", cureAction);
+        m.put("wcbHold", dlr001 != null && dlr001.isWcbHold());
+        m.put("forceMajeureActive", dlr001 != null && dlr001.isForceMajeureActive());
+        m.put("fy27Status", fy27 != null ? fy27.getStatus() : "PENDING_DEALER_REVIEW");
+        return m;
+    }
+
+    private Map<String, Object> buildFinance(String tenantId) {
+        List<SettlementDocumentEntity> docs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        boolean hasBatchNetting = docs.stream().anyMatch(d ->
+                "BAT-2026-12-0041".equals(d.getDocNo()) || "BATCH_NETTING".equalsIgnoreCase(d.getDocType()));
+        boolean hasFxSettlement = docs.stream().anyMatch(d ->
+                "FX-2026-1201".equals(d.getDocNo()) || "FX_REALIZED_VARIANCE".equalsIgnoreCase(d.getDocType()));
+        boolean hasReversal = docs.stream().anyMatch(d ->
+                (d.getDocNo() != null && d.getDocNo().startsWith("REV-")) || d.getReversedDocNo() != null);
+
+        List<ErpOutboxEventEntity> outbox = outboxRepo.findByTenantIdOrderByEventIdAsc(tenantId);
+        long pending = outbox.stream().filter(e -> !"RECONCILED".equalsIgnoreCase(e.getStatus())).count();
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("settlementCount", docs.size());
+        m.put("hasBatchNetting", hasBatchNetting);
+        m.put("hasFxSettlement", hasFxSettlement);
+        m.put("hasReversal", hasReversal);
+        m.put("outboxPendingCount", pending);
+        return m;
+    }
+
+    private Map<String, Object> buildEngineering(String tenantId) {
+        BomInboxCandidateEntity c = bomInboxRepo.findById("BOM-CAND-LH750K-001").orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("bomInboxStatus", c != null && tenantId.equals(c.getTenantId()) ? c.getStatus() : "PENDING_REVIEW");
+        return m;
+    }
+
+    private Map<String, Object> buildWarranty(String tenantId) {
+        List<WarrantyClaimEntity> claims = warrantyRepo.findByTenantIdOrderByClaimNoAsc(tenantId);
+        WarrantyClaimEntity wc0891 = claims.stream()
+                .filter(c -> "WC-2026-0891".equals(c.getClaimNo())).findFirst().orElse(null);
+        boolean batchApproved = claims.stream().anyMatch(c ->
+                "BATCH_SETTLED".equalsIgnoreCase(c.getStatus())
+                        || ("WC-2026-0904".equals(c.getClaimNo()) && "SETTLED".equalsIgnoreCase(c.getStatus())));
+        boolean proxySubmitted = wc0891 != null && (wc0891.getUpstreamProxyClaimNo() != null
+                || "UPSTREAM_SUBMITTED".equalsIgnoreCase(wc0891.getStatus()));
+
+        String complianceStatus = auditLogRepo
+                .findFirstByTenantIdAndProbeTypeOrderByCreatedAtDesc(tenantId, "COMPLIANCE_HOLD_AUDIT")
+                .map(a -> a.getVerdict())
+                .orElseGet(() -> {
+                    if (wc0891 != null && ("COMPLIANCE_HOLD".equalsIgnoreCase(wc0891.getStatus())
+                            || "CLEARED".equalsIgnoreCase(wc0891.getStatus()))) {
+                        return wc0891.getStatus();
+                    }
+                    return "MONITORING";
+                });
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("batchApproved", batchApproved);
+        m.put("proxySubmitted", proxySubmitted);
+        m.put("wc0891Status", wc0891 != null ? wc0891.getStatus() : null);
+        m.put("complianceHoldStatus", complianceStatus);
+        return m;
+    }
+
+    private Map<String, Object> buildTelemetry(String tenantId) {
+        TelematicsAssetEntity asset = assetRepo.findById("BF-G100-2024-88412").orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("bfG100Status", asset != null && tenantId.equals(asset.getTenantId())
+                ? asset.getTelemetryStatus() : null);
+        return m;
+    }
+
+    private Map<String, Object> buildSubrogation(String tenantId) {
+        List<SubrogationCaseEntity> cases = subrogationRepo.findByTenantIdOrderByCaseNoAsc(tenantId);
+        String status = cases.stream()
+                .filter(c -> "ARB-2026-0419".equals(c.getCaseNo()))
+                .map(SubrogationCaseEntity::getStatus)
+                .findFirst().orElse("DEADLOCK_PENDING");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("arbStatus", status);
+        return m;
+    }
+
+    private Map<String, Object> buildIdentity(String tenantId) {
+        UserLoginEntity login = userLoginRepo.findById("UL-EU-GUEST-01").orElse(null);
+        String status = login != null && tenantId.equals(login.getTenantId())
+                ? login.getStatus() : "ACTIVE";
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("guestLoginStatus", status);
+        return m;
+    }
+
+    private Map<String, Object> buildRma(String tenantId) {
+        List<RmaInspectionEntity> rows = rmaRepo.findByTenantIdOrderByRmaNoAsc(tenantId);
+        RmaInspectionEntity rma = rows.stream()
+                .filter(r -> "RMA-2026-0318".equals(r.getRmaNo())).findFirst().orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("dockStatus", rma != null ? rma.getDockStatus() : "DOCK_SCAN_PENDING");
+        m.put("labVerdict", rma != null ? rma.getLabVerdict() : "PENDING");
+        return m;
+    }
+
+    private Map<String, Object> buildParts(String tenantId) {
+        int varianceCount = varianceRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).size();
+        List<PartsCoreBackorderEntity> parts = partsRepo.findByTenantIdOrderByOrderNoAsc(tenantId);
+        boolean hasReplenishmentPo = parts.stream().anyMatch(p -> "PO-REPL-2026-0412".equals(p.getOrderNo()));
+        PartsCoreBackorderEntity trf = parts.stream()
+                .filter(p -> "TRF-2026-0814".equals(p.getOrderNo())).findFirst().orElse(null);
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("varianceCount", varianceCount);
+        m.put("hasReplenishmentPo", hasReplenishmentPo);
+        m.put("aogDispatched", trf != null && "DISPATCHED_AOG".equalsIgnoreCase(trf.getAogStatus()));
+        m.put("coreRefundQueued", trf != null && "CORE_REFUND_PENDING_RMA".equalsIgnoreCase(trf.getCoreRefundStatus()));
+        m.put("disputeSubmitted", trf != null && "DISPUTED".equalsIgnoreCase(trf.getDisputeStatus()));
+        return m;
+    }
+
+    private Map<String, Object> buildMobile(String tenantId) {
+        List<MobileOfflineQueueEntity> queue = mobileQueueRepo.findByTenantIdOrderByQueueIdAsc(tenantId);
+        long pending = queue.stream()
+                .filter(q -> !"SUBMITTED".equalsIgnoreCase(q.getSyncStatus())
+                        && !"REBASED_SYNCED".equalsIgnoreCase(q.getSyncStatus()))
+                .count();
+        List<Map<String, Object>> queueItems = new ArrayList<>();
+        for (MobileOfflineQueueEntity q : queue) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("queueId", q.getQueueId());
+            row.put("serialNo", q.getSerialNo());
+            row.put("partNo", q.getPartNo());
+            row.put("syncStatus", q.getSyncStatus());
+            row.put("clientVersion", q.getClientVersion());
+            row.put("serverVersion", q.getServerVersion());
+            queueItems.add(row);
+        }
+
+        List<MobileFieldEventEntity> events = fieldEventRepo.findByTenantIdOrderByEventIdAsc(tenantId);
+        Set<String> types = new LinkedHashSet<>();
+        boolean euPdiSigned = false;
+        for (MobileFieldEventEntity e : events) {
+            types.add(e.getEventType());
+            if (e.getEventType() != null && e.getEventType().toUpperCase().startsWith("EU_PDI")) {
+                euPdiSigned = true;
+            }
+        }
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("pendingQueueCount", pending);
+        m.put("queueItems", queueItems);
+        m.put("fieldEventTypes", new ArrayList<>(types));
+        m.put("euPdiSigned", euPdiSigned);
+        return m;
+    }
+}

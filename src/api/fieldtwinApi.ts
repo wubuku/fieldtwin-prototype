@@ -752,4 +752,86 @@ export const fieldtwinApi = {
   createPartsReplenishment(ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>('/parts/replenishment', { method: 'POST' }, ctx);
   },
+
+  // --- Wave 8: Unified Live PG16 Hydration Snapshot (Survives F5 Reload) ---
+  getWorkspaceState(ctx?: ApiContextHeaders) {
+    return requestJson<WorkspaceStateSnapshot>('/workspace/state', { method: 'GET' }, ctx);
+  },
 };
+
+export interface WorkspaceStateSnapshot {
+  tenants?: Array<{
+    tenantCode: string;
+    brandNameZh?: string;
+    brandNameEn?: string;
+    status: string;
+    businessMode?: string;
+    preset?: string;
+  }>;
+  trade?: {
+    rfqConverted?: boolean;
+    customsCleared?: boolean;
+    intakeCompleted?: boolean;
+    milestoneStep?: number;
+  };
+  oemFactory?: {
+    poStage?: string;
+    proxyClaimDecision?: string;
+  };
+  channel?: {
+    dlr001Status?: string;
+    cureAction?: string;
+    wcbHold?: boolean;
+    forceMajeureActive?: boolean;
+    fy27Status?: string;
+  };
+  finance?: {
+    settlementCount?: number;
+    hasBatchNetting?: boolean;
+    hasFxSettlement?: boolean;
+    hasReversal?: boolean;
+    outboxPendingCount?: number;
+  };
+  engineering?: {
+    bomInboxStatus?: string;
+  };
+  warranty?: {
+    batchApproved?: boolean;
+    proxySubmitted?: boolean;
+    wc0891Status?: string;
+    complianceHoldStatus?: string;
+  };
+  telemetry?: {
+    bfG100Status?: string;
+  };
+  subrogation?: {
+    arbStatus?: string;
+  };
+  identity?: {
+    guestLoginStatus?: string;
+  };
+  rma?: {
+    dockStatus?: string;
+    labVerdict?: string;
+  };
+  parts?: {
+    varianceCount?: number;
+    hasReplenishmentPo?: boolean;
+    aogDispatched?: boolean;
+    coreRefundQueued?: boolean;
+    disputeSubmitted?: boolean;
+  };
+  mobile?: {
+    pendingQueueCount?: number;
+    queueItems?: Array<{
+      queueId: string;
+      serialNo?: string;
+      partNo?: string;
+      syncStatus?: string;
+      clientVersion?: number;
+      serverVersion?: number;
+    }>;
+    fieldEventTypes?: string[];
+    euPdiSigned?: boolean;
+  };
+}

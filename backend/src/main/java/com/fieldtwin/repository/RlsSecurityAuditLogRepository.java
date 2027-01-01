@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface RlsSecurityAuditLogRepository extends JpaRepository<RlsSecurityAuditLogEntity, String> {
     List<RlsSecurityAuditLogEntity> findByTenantIdOrderByCreatedAtDesc(String tenantId);
+    java.util.Optional<RlsSecurityAuditLogEntity> findFirstByTenantIdAndProbeTypeOrderByCreatedAtDesc(String tenantId, String probeType);
 }

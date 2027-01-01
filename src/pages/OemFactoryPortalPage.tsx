@@ -32,6 +32,33 @@ export const OemFactoryPortalPage: React.FC = () => {
   >('PO_RECEIVED');
   const [tradeProbeBlocked, setTradeProbeBlocked] = React.useState(false);
 
+  // Hydrate persisted PostgreSQL 16 OEM Factory PO & proxy claim state on mount / F5 reload
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'oem_a' }).then((res) => {
+      if (!active || !res.ok || !res.data?.oemFactory) return;
+      const o = res.data.oemFactory;
+      if (
+        o.poStage === 'PO_RECEIVED' ||
+        o.poStage === 'IN_PRODUCTION' ||
+        o.poStage === 'PRE_SHIP_QC_PASSED' ||
+        o.poStage === 'READY_TO_SHIP'
+      ) {
+        setPoStage(o.poStage);
+      }
+      if (
+        o.proxyClaimDecision === 'PENDING_OEM_REVIEW' ||
+        o.proxyClaimDecision === 'OEM_ACK_ACCEPTED' ||
+        o.proxyClaimDecision === 'REQUEST_MORE_EVIDENCE'
+      ) {
+        setFactoryDecision(o.proxyClaimDecision);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenant.id]);
+
   const masked = maskingPolicy.maskDownstreamToUpstream;
 
   return (

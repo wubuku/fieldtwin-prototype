@@ -74,6 +74,22 @@ export const TradeUpstreamPage: React.FC = () => {
   const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
 
+  // Hydrate persisted PostgreSQL 16 trade state on mount / F5 reload
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data?.trade) return;
+      const t = res.data.trade;
+      if (t.rfqConverted) setRfqConverted(true);
+      if (typeof t.milestoneStep === 'number' && t.milestoneStep >= 1) setMilestoneStep(t.milestoneStep);
+      if (t.intakeCompleted) setIntakedToAssets(true);
+      if (t.customsCleared) setCustomsHoldActive(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenant.id, persona.id]);
+
   if (!modules.tradeUpstream) {
     return (
       <div data-testid="module-disabled-guard" className="mx-auto max-w-2xl py-10">

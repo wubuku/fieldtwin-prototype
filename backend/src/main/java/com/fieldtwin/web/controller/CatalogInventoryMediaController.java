@@ -397,12 +397,18 @@ public class CatalogInventoryMediaController {
         byte[] contentBytes = body.get("contentBase64") != null
                 ? Base64.getDecoder().decode(String.valueOf(body.get("contentBase64")))
                 : ("PG-BYTEA-PAYLOAD:" + name).getBytes(StandardCharsets.UTF_8);
-        long declaredSize = body.get("declaredByteSize") != null
-                ? Long.parseLong(String.valueOf(body.get("declaredByteSize")))
+        Object declaredRaw = body.get("declaredByteSize");
+        if (declaredRaw == null) declaredRaw = body.get("byteSize");
+        if (declaredRaw == null) declaredRaw = body.get("sizeBytes");
+        long declaredSize = declaredRaw != null
+                ? Long.parseLong(String.valueOf(declaredRaw))
                 : contentBytes.length;
 
         long limit = ("CATALOG_SHARED".equals(scope) || "TENANT_INTERNAL".equals(scope))
                 ? MAX_CATALOG_BYTES : MAX_CLAIM_BYTES;
+        if ("TWIN_ASSET".equals(scope)) {
+            limit = MAX_CLAIM_BYTES;
+        }
         if (declaredSize > limit) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE",
                     "Zero-S3 PG BYTEA cap exceeded: " + declaredSize + " bytes > " + limit + " bytes for scope " + scope);

@@ -144,7 +144,59 @@ const App: React.FC = () => {
   };
 
   React.useEffect(() => {
+    let active = true;
     void mobileApi.getHealth();
+    void mobileApi.getWorkspaceState().then((state) => {
+      if (!active || !state) return;
+      if (state.identity?.guestLoginStatus === 'MERGED') {
+        setEuGuestMerged(true);
+      }
+      const verdict = state.rma?.labVerdict;
+      if (
+        verdict === 'VERIFIED_DEFECTIVE' ||
+        verdict === 'INSPECTION_ON_HOLD' ||
+        verdict === 'NO_FAULT_FOUND' ||
+        verdict === 'NON_OEM_PART' ||
+        verdict === 'SN_MISMATCH'
+      ) {
+        setRmaVerdict(verdict);
+      }
+      const dock = state.rma?.dockStatus;
+      if (dock === 'SN_MISMATCH_BLOCKED' || dock === 'HAZMAT_QUARANTINE') {
+        setMobileDockStatus(dock);
+      }
+      const eventTypes = state.mobile?.fieldEventTypes ?? [];
+      if (eventTypes.includes('EU_PDI_SIGNOFF')) {
+        setEuPdiReceiptSigned(true);
+      }
+      if (eventTypes.includes('CLOCK_IN_OUT')) {
+        setTimeEntriesLogged(true);
+      }
+      if (eventTypes.includes('PM_500H')) {
+        setPm500hLogged(true);
+      }
+      if (state.mobile?.pendingQueueCount === 0) {
+        setQueue((prev) =>
+          prev.map((item) => ({
+            ...item,
+            status: 'synced',
+            custRequestStatus: 'SUBMITTED',
+          })),
+        );
+        setStaleVersionStatus('REBASED_SYNCED');
+      } else if (
+        (state.mobile?.queueItems ?? []).some(
+          (q) =>
+            (q as { syncStatus?: string; status?: string }).syncStatus === 'REBASED_SYNCED' ||
+            q.status === 'REBASED_SYNCED',
+        )
+      ) {
+        setStaleVersionStatus('REBASED_SYNCED');
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   React.useEffect(() => {

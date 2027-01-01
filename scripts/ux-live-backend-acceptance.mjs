@@ -407,7 +407,8 @@ async function main() {
       const shot = await saveShot(dPage, '08-desktop-ops-tenant-onboarding-suspended.png');
       await dPage.reload({ waitUntil: 'networkidle' });
       await dPage.getByTestId('ops-tenant-onboarding-card').waitFor({ state: 'visible', timeout: 5000 });
-      return { details: 'Atomic onboarding + 409 conflict + SUSPENDED freeze + page.reload() persistence PASS', shot, overflowPx };
+      await dPage.getByTestId('ops-suspended-banner').waitFor({ state: 'visible', timeout: 5000 });
+      return { details: 'Atomic onboarding + 409 conflict + SUSPENDED freeze + F5 page.reload() PG16 re-hydration PASS', shot, overflowPx };
     });
 
     // --- Wave 7 Full 15-Persona Coverage (P2, P3, P5, P7, P8, P10, P11, P12, AGT, EU) ---
@@ -447,11 +448,15 @@ async function main() {
       await dPage.getByTestId('p5-resale-transfer-btn').click();
       await dPage.getByTestId('p5-blob-cap-btn').click();
       await dPage.getByTestId('p5-dup-claim-btn').click();
-      await dPage.waitForTimeout(350);
+      await dPage.waitForTimeout(450);
+      const has413 = observedApiCalls.some((c) => c.url === '/api/v1/media/resources' && c.status === 413);
+      if (!has413) {
+        throw new Error(`Expected live HTTP 413 on /api/v1/media/resources for 68 MiB upload, observed=${JSON.stringify(observedApiCalls.filter((c) => c.url === '/api/v1/media/resources'))}`);
+      }
       await assertNoRealBrandLeaks(dPage, 'UX-13 P5 Dealer Service');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '13-desktop-p5-dealer-guardrails-live.png');
-      return { details: 'Appeal + 403 dealer tamper + resale transfer + 50 MiB 413 cap + duplicate 409 verified', shot, overflowPx };
+      return { details: 'Appeal + 403 dealer tamper + resale transfer + LIVE HTTP 413 (68 MiB) + duplicate check verified', shot, overflowPx };
     });
 
     await runCase('UX-14', 'P7 Dealer Exec & P8 Subrogation via Switcher — FY27 Countersign, Counter-Offer & Arbitration', async () => {
@@ -492,11 +497,14 @@ async function main() {
       await switchDesktopPersona(dPage, 'P12');
       await dPage.locator('button', { hasText: /登记盘点差异|Log Cycle Variance/ }).first().click();
       await dPage.getByTestId('p12-minmax-po-btn').click();
-      await dPage.waitForTimeout(300);
+      await dPage.getByTestId('p12-minmax-po-card').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.waitForTimeout(350);
+      await dPage.reload({ waitUntil: 'networkidle' });
+      await dPage.getByTestId('p12-minmax-po-card').waitFor({ state: 'visible', timeout: 5000 });
       await assertNoRealBrandLeaks(dPage, 'UX-16 P12 Parts');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '16-desktop-p12-parts-variance-replenishment.png');
-      return { details: 'P11 NO PRICING + P12 inventory_variances (-1) & Min-Max Replenishment PO persisted', shot, overflowPx };
+      return { details: 'P11 NO PRICING + P12 variance (-1) & Min-Max PO persisted across F5 page.reload() from PG16', shot, overflowPx };
     });
 
     await runCase('UX-17', 'AGT AI Pipeline & Desktop EU via Switcher — Read-Only MCP 403 & Custody Handover (NO PRICING)', async () => {
@@ -601,6 +609,7 @@ async function main() {
       const mobilePaths = observedMobileApiCalls.map((c) => c.url);
       for (const reqPath of [
         '/api/v1/health',
+        '/api/v1/workspace/state',
         '/api/v1/mobile/field-events',
         '/api/v1/mobile/queue/sync-all',
         '/api/v1/identity/logins/UL-EU-GUEST-01/merge',
@@ -617,7 +626,20 @@ async function main() {
       await assertNoRealBrandLeaks(mPage, 'UX-10 Mobile P11 EN');
       const overflowPx = await checkNoOverflow(mPage);
       const shot = await saveShot(mPage, '10-mobile-eu-qr-and-p11-rma-en-no-pricing.png');
-      return { details: `EU PDI Sign-Off + Guest MERGED + P11 RMA EN (0 CJK, 0 $, ${observedMobileApiCalls.length} live Mobile /api/v1 calls)`, shot, overflowPx };
+      // Wave 8: Real F5 reload persistence verification on Mobile PWA from PG16
+      await mPage.reload({ waitUntil: 'networkidle' });
+      await mPage.waitForTimeout(350);
+      await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
+      await mPage.getByTestId('queue-zero-synced-badge').waitFor({ state: 'visible', timeout: 5000 });
+      await mPage.getByTestId('mobile-role-eu_qr').tap();
+      await mPage.getByTestId('mobile-eu-pdi-receipt-card').waitFor({ state: 'visible', timeout: 5000 });
+      const mergeBadgeText = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
+      if (!mergeBadgeText.includes('MERGED')) {
+        throw new Error(`Expected EU guest merge badge MERGED after F5 reload, got "${mergeBadgeText}"`);
+      }
+      await mPage.getByTestId('mobile-role-p11_rma').tap();
+      await mPage.getByTestId('mobile-p11-sn-mismatch-alert').waitFor({ state: 'visible', timeout: 5000 });
+      return { details: `EU PDI + Guest MERGED + P11 RMA EN (0 CJK, 0 $) + F5 page.reload() PG16 re-hydration PASS (${observedMobileApiCalls.length} live Mobile /api/v1 calls)`, shot, overflowPx };
     });
 
     await mCtx.close();

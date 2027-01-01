@@ -85,6 +85,30 @@ export const ChannelManagerView: React.FC = () => {
   const [dealerTerminationOpen, setDealerTerminationOpen] = React.useState(false);
   const [successorCustodian, setSuccessorCustodian] = React.useState<'NORTHERN_RIDGE' | 'OEM_DIRECT' | null>(null);
   const [forceMajeureActive, setForceMajeureActive] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p2' }).then((res) => {
+      if (!active || !res.ok || !res.data?.channel) return;
+      const ch = res.data.channel;
+      if (ch.dlr001Status === 'ACTIVE' || ch.dlr001Status === 'PROVENANCE_VERIFIED') {
+        setAgreementState(ch.dlr001Status);
+      }
+      if (ch.cureAction && ch.cureAction !== 'NONE') {
+        setCureStarted(true);
+        if (ch.cureAction === 'BUY_UP' || ch.cureAction === 'REVOKE') {
+          setCureOutcome(ch.cureAction);
+        }
+      }
+      if (typeof ch.forceMajeureActive === 'boolean') {
+        setForceMajeureActive(ch.forceMajeureActive);
+      }
+      if (typeof ch.wcbHold === 'boolean') {
+        setWcbComplianceHold(ch.wcbHold);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
   const quotaSpec = SAMPLE_AGREEMENT_RULE.exclusivity_quota;
   const curePeriodDays = quotaSpec.cure_period_days;
   const allowBuyUp = quotaSpec.allow_buy_up !== false;
@@ -914,7 +938,17 @@ export const FinanceLedgerView: React.FC = () => {
   const synced = outboxStage !== 'PENDING';
 
   React.useEffect(() => {
+    let active = true;
     void fieldtwinApi.listSettlements({ tenantId: tenant.id, personaId: 'p3' });
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+      if (!active || !res.ok || !res.data?.finance) return;
+      const fin = res.data.finance;
+      if (fin.outboxPendingCount === 0) setOutboxStage('RECONCILED');
+      if (fin.hasFxSettlement) setFxUsdCadLocked(true);
+      if (fin.hasBatchNetting) setBatchNettingPosted(true);
+      if (fin.hasReversal) setLedgerGuardMode('REVERSAL_POSTED');
+    });
+    return () => { active = false; };
   }, [tenant.id]);
 
   const advanceOutbox = () => {
@@ -1517,6 +1551,18 @@ export const EngineeringBomView: React.FC = () => {
   const [crossRefPmOpen, setCrossRefPmOpen] = React.useState(false);
   const [featuresMatrixOpen, setFeaturesMatrixOpen] = React.useState(false);
   const [visibilityMatrixOpen, setVisibilityMatrixOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+      if (!active || !res.ok || !res.data?.engineering) return;
+      const status = res.data.engineering.bomInboxStatus;
+      if (status === 'APPROVED' || status === 'REJECTED') {
+        setInboxStatus(status);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
 
   React.useEffect(() => {
     if (!fullscreen3D) return;
@@ -2351,6 +2397,17 @@ export const DealerServiceView: React.FC = () => {
   const [subDispatchStatus, setSubDispatchStatus] = React.useState<'UNASSIGNED' | 'ASSIGNED_SCOPED' | 'REVOKED'>('UNASSIGNED');
   const [proxyEntryMode, setProxyEntryMode] = React.useState<'SELF_TECH' | 'ZERO_LOGIN_CONTRACTOR'>('ZERO_LOGIN_CONTRACTOR');
   const [claimAssocType, setClaimAssocType] = React.useState<'PROXY_UPSTREAM_OF' | 'SUBROGATION_FOR'>('PROXY_UPSTREAM_OF');
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      if (res.data.telemetry?.bfG100Status === 'TERMINATED_ON_RESALE') {
+        setResaleTransferred(true);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
   const coverageClockSpec = SAMPLE_AGREEMENT_RULE.warranty_policy.coverage_clock;
   const rentalFleetAutoStart = coverageClockSpec.rental_fleet_auto_start === true;
   const stockGraceLimitMonths = coverageClockSpec.stock_grace_limit_months;
@@ -3549,6 +3606,18 @@ export const DealerExecView: React.FC = () => {
   const [renewalReviewOpen, setRenewalReviewOpen] = React.useState(false);
   const [renewalStatus, setRenewalStatus] = React.useState<'PENDING_DEALER_REVIEW' | 'DEALER_COUNTERSIGNED' | 'AMENDMENT_REQUESTED'>('PENDING_DEALER_REVIEW');
   const [fsbAckStatus, setFsbAckStatus] = React.useState<'PENDING_ACK' | 'ACKNOWLEDGED_SCHEDULED'>('PENDING_ACK');
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p7' }).then((res) => {
+      if (!active || !res.ok || !res.data?.channel) return;
+      const st = res.data.channel.fy27Status;
+      if (st === 'DEALER_COUNTERSIGNED' || st === 'AMENDMENT_REQUESTED') {
+        setRenewalStatus(st);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
   const baseNetYtdCad = INITIAL_LEDGER_ENTRIES.reduce((sum, entry) => sum + entry.amountCad, 0);
   const netYtdCad = baseNetYtdCad + extraUnits * 42_500;
   const currentTier = [...REBATE_TIERS].reverse().find((tier) => netYtdCad >= tier.minCad) ?? REBATE_TIERS[0];
@@ -4866,6 +4935,18 @@ export const WarrantyDirectorView: React.FC = () => {
   const [goodwillSplitOpen, setGoodwillSplitOpen] = React.useState(false);
   const [complianceHoldStatus, setComplianceHoldStatus] = React.useState<'MONITORING' | 'COMPLIANCE_HOLD' | 'CLEARED'>('MONITORING');
 
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p10' }).then((res) => {
+      if (!active || !res.ok || !res.data?.warranty) return;
+      const hold = res.data.warranty.complianceHoldStatus;
+      if (hold === 'COMPLIANCE_HOLD' || hold === 'CLEARED') {
+        setComplianceHoldStatus(hold);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
+
   return (
     <div>
       <PageHeader
@@ -5705,6 +5786,20 @@ export const DealerFinancePartsView: React.FC = () => {
   const [disputeSubmitted, setDisputeSubmitted] = React.useState(false);
   const [aogDispatched, setAogDispatched] = React.useState(false);
   const [coreRefundPending, setCoreRefundPending] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
+      if (!active || !res.ok || !res.data?.parts) return;
+      const p = res.data.parts;
+      if (p.varianceCount && p.varianceCount > 1) setVariancePosted(true);
+      if (p.hasReplenishmentPo) setReplenishmentPoCreated(true);
+      if (p.aogDispatched) setAogDispatched(true);
+      if (p.coreRefundQueued) setCoreRefundPending(true);
+      if (p.disputeSubmitted) setDisputeSubmitted(true);
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
   const coreBackorderStatus = aogDispatched && coreRefundPending
     ? 'DISPATCHED_AOG · CORE_REFUND_PENDING_RMA'
     : aogDispatched
@@ -6946,6 +7041,35 @@ export const PlatformOpsView: React.FC = () => {
   >([]);
   const [provisionConflict, setProvisionConflict] = React.useState<string | null>(null);
   const [suspendedTenantCodes, setSuspendedTenantCodes] = React.useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'ops' }).then((res) => {
+      if (!active || !res.ok || !res.data?.tenants) return;
+      const builtIn = new Set(tenants.flatMap((t) => [t.id.toLowerCase(), t.code.toLowerCase()]));
+      const extra: Array<{ code: string; nameZh: string; nameEn: string; businessMode: 'DEALER_OPERATOR' | 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM'; preset: string; status: 'ACTIVE' | 'SUSPENDED' }> = [];
+      const suspended: Record<string, boolean> = {};
+      for (const item of res.data.tenants) {
+        const code = item.tenantCode.toLowerCase();
+        if (item.status === 'SUSPENDED') {
+          suspended[code] = true;
+        }
+        if (!builtIn.has(code)) {
+          extra.push({
+            code,
+            nameZh: item.brandNameZh || code,
+            nameEn: item.brandNameEn || code,
+            businessMode: (item.businessMode as 'DEALER_OPERATOR' | 'MASTER_DISTRIBUTOR' | 'DIRECT_OEM') || 'DEALER_OPERATOR',
+            preset: item.preset || 'utv_dealer',
+            status: item.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+          });
+        }
+      }
+      if (extra.length > 0) setProvisionedTenants(extra);
+      if (Object.keys(suspended).length > 0) setSuspendedTenantCodes(suspended);
+    });
+    return () => { active = false; };
+  }, [tenant.id, tenants]);
 
   const handleProvisionTenant = (overrideCode?: string) => {
     const rawCode = (overrideCode ?? newTenantCode).trim().toLowerCase();

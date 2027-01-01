@@ -2,8 +2,10 @@ package com.fieldtwin.web.controller;
 
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.RlsSecurityAuditLogEntity;
 import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.domain.entity.WarrantyClaimEntity;
+import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/warranty/claims")
@@ -28,13 +31,16 @@ public class WarrantyController {
 
     private final WarrantyClaimRepository claimRepository;
     private final TenantRepository tenantRepository;
+    private final RlsSecurityAuditLogRepository auditLogRepository;
 
     public WarrantyController(
             WarrantyClaimRepository claimRepository,
-            TenantRepository tenantRepository
+            TenantRepository tenantRepository,
+            RlsSecurityAuditLogRepository auditLogRepository
     ) {
         this.claimRepository = claimRepository;
         this.tenantRepository = tenantRepository;
+        this.auditLogRepository = auditLogRepository;
     }
 
     @GetMapping
@@ -193,6 +199,20 @@ public class WarrantyController {
         claim.setOverrideReason("COMPLIANCE_AUDIT:" + auditCaseNo);
         claim.setUpdatedAt(Instant.now());
         WarrantyClaimEntity saved = claimRepository.save(claim);
+
+        RlsSecurityAuditLogEntity audit = new RlsSecurityAuditLogEntity();
+        audit.setAuditId("COMP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        audit.setTenantId(ctx.tenantId());
+        audit.setPersonaId(ctx.personaId());
+        audit.setProbeType("COMPLIANCE_HOLD_AUDIT");
+        audit.setTargetResource(auditCaseNo);
+        audit.setRowsLeaked(0);
+        audit.setBlockedBy("P10_FOUR_EYES_COMPLIANCE_GOVERNANCE");
+        audit.setVerdict(nextStatus);
+        audit.setDetailText("Compliance hold " + (hold ? "placed" : "cleared") + " on claim " + saved.getClaimNo()
+                + " under audit case " + auditCaseNo);
+        audit.setCreatedAt(Instant.now());
+        auditLogRepository.save(audit);
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("auditCaseNo", auditCaseNo);

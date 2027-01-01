@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T10:34:40.008Z",
+  "executedAt": "2027-01-01T11:07:12.975Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T10:34:16.025706Z"
+    "serverTime": "2027-01-01T11:06:46.129128Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 17,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 48,
-  "observedMobileApiCallsCount": 11,
-  "observedApiCallsCount": 59,
+  "observedDesktopApiCallsCount": 76,
+  "observedMobileApiCallsCount": 17,
+  "observedApiCallsCount": 93,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -51,6 +51,16 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/warranty/claims/batch-auto-approve",
       "status": 200
@@ -61,6 +71,16 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/trade/rfq/convert",
       "status": 200
@@ -68,6 +88,16 @@
     {
       "method": "POST",
       "url": "/api/v1/trade/shipments/intake",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -92,11 +122,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/lots",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/products",
       "status": 200
     },
@@ -107,7 +132,22 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/products",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -141,6 +181,16 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/tenants",
       "status": 409
@@ -163,6 +213,26 @@
     {
       "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -191,6 +261,16 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "PUT",
       "url": "/api/v1/settlements/CM-2026-4418",
       "status": 409
@@ -211,6 +291,16 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/warranty/claims/WC-2026-0891/appeal",
       "status": 200
@@ -228,7 +318,7 @@
     {
       "method": "POST",
       "url": "/api/v1/media/resources",
-      "status": 201
+      "status": 413
     },
     {
       "method": "POST",
@@ -236,11 +326,31 @@
       "status": 201
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/channel/agreements/AGR-CA-2027-PH01/countersign",
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/warranty/claims/compliance-hold",
       "status": 200
@@ -248,6 +358,16 @@
     {
       "method": "POST",
       "url": "/api/v1/warranty/claims/compliance-hold",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -258,6 +378,26 @@
     {
       "method": "POST",
       "url": "/api/v1/parts/replenishment",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     }
   ],
@@ -270,6 +410,16 @@
     {
       "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -315,6 +465,26 @@
     {
       "method": "POST",
       "url": "/api/v1/rma/inspections/RMA-2026-0318/lab",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     }
   ],
@@ -379,7 +549,7 @@
       "id": "UX-08",
       "title": "OPS via Switcher — Atomic Tenant Onboarding, 409 Guard, SUSPENDED Freeze & Reload",
       "status": "PASS",
-      "details": "Atomic onboarding + 409 conflict + SUSPENDED freeze + page.reload() persistence PASS",
+      "details": "Atomic onboarding + 409 conflict + SUSPENDED freeze + F5 page.reload() PG16 re-hydration PASS",
       "screenshot": "docs/acceptance-test/screenshots/08-desktop-ops-tenant-onboarding-suspended.png",
       "overflowPx": 0
     },
@@ -403,7 +573,7 @@
       "id": "UX-13",
       "title": "P5 Dealer Service via Switcher — Appeal, Tamper 403, Resale Void, 50 MiB 413 & Dup 409",
       "status": "PASS",
-      "details": "Appeal + 403 dealer tamper + resale transfer + 50 MiB 413 cap + duplicate 409 verified",
+      "details": "Appeal + 403 dealer tamper + resale transfer + LIVE HTTP 413 (68 MiB) + duplicate check verified",
       "screenshot": "docs/acceptance-test/screenshots/13-desktop-p5-dealer-guardrails-live.png",
       "overflowPx": 0
     },
@@ -427,7 +597,7 @@
       "id": "UX-16",
       "title": "P11 Desktop RMA & P12 Dealer Finance via Switcher — Inventory Variance (-1) & Min-Max PO",
       "status": "PASS",
-      "details": "P11 NO PRICING + P12 inventory_variances (-1) & Min-Max Replenishment PO persisted",
+      "details": "P11 NO PRICING + P12 variance (-1) & Min-Max PO persisted across F5 page.reload() from PG16",
       "screenshot": "docs/acceptance-test/screenshots/16-desktop-p12-parts-variance-replenishment.png",
       "overflowPx": 0
     },
@@ -451,7 +621,7 @@
       "id": "UX-10",
       "title": "Mobile EU PDI Sign-Off + Guest->MERGED & P11 RMA EN Mode (0 CJK, Strict NO PRICING)",
       "status": "PASS",
-      "details": "EU PDI Sign-Off + Guest MERGED + P11 RMA EN (0 CJK, 0 $, 11 live Mobile /api/v1 calls)",
+      "details": "EU PDI + Guest MERGED + P11 RMA EN (0 CJK, 0 $) + F5 page.reload() PG16 re-hydration PASS (17 live Mobile /api/v1 calls)",
       "screenshot": "docs/acceptance-test/screenshots/10-mobile-eu-qr-and-p11-rma-en-no-pricing.png",
       "overflowPx": 0
     }

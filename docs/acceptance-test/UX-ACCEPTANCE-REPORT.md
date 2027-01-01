@@ -375,3 +375,20 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（652 calls / 111 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（246 calls / 0 console / 0 page error）。
 - 关键截图肉眼确认无回归（首页 100/100、P2/P3/P4/P5/P7/P9/P10/P11/P12/EU/OPS、移动端 4 角色），所有业务写按钮均由真实后端接口驱动并可跨 F5 水合，严格 NO PRICING、0 溢出。
 - 剩余仅为明确标注的 what-if 场景模拟器开关（如 P12 “模拟跌破 $75K” 视图态切换、遥测异常场景切换等），其背后的真实业务写入均已由上述后端接口覆盖。
+
+---
+
+## 二十、Wave 37 实施与验收记录（2027-01-02）
+
+### 20.1 本轮落地（剩余本地态全部接入真实后端写入）
+- **Guardrails 四眼校验真实化**：`POST /api/v1/guardrails/four-eyes-check` 不再信任请求体 `approverPersonaId`：审批人强制取当前服务端会话角色（不一致返回 403 `FOUR_EYES_APPROVER_MISMATCH`），并支持可选 `claimNo` 校验持久化 `claim_adjudication_overrides` 的 `approved_by != second_approved_by`（无记录 404 `OVERRIDE_NOT_FOUND`）。前端 P10 自批越权按钮改为以 P1 会话调用负向探针，仅收到 `FOUR_EYES_SELF_APPROVAL_DENIED` 才展示阻断态；正常四眼通过测试保持通过。
+- **P8 追偿证据导出真实审计**：新增 `POST /api/v1/subrogation/cases/{caseNo}/export-evidence`（校验租户与案件，写入 `communication_events` 的 `EVIDENCE_EXPORT` 审计事件并返回 `exportId`）；前端导出按钮等待成功后再展示已导出并刷新案件列表。
+- **P12 备件库存考核真实持久化**：新增 `POST /api/v1/parts/stock-covenant`（无定价角色 403，更新租户 ACTIVE `annual_quotas.current_parts_stock_amount` 并返回 `covenantMet`），`workspace.state.parts.currentPartsStockCad` 回读持久值；前端 P12 达标/违约切换改为调用接口、按 `covenantMet` 更新并按持久金额计算考核比例，F5 后保持一致。
+- **其余本地按钮全部响应守卫化**：P2 协议溯源/激活、P4 ECN 切版、P5 PDI 提交与 BOOL 422 阻断态、P5 外协派工/撤销、P8 赔付确认/70% 分摊/争议/反报价/仲裁升级-终局-重置、P10 合规冻结/解除、P11 收货口 SN 拦截/危废隔离与逐行实验室判定（写入真实 `rma_inspections`）、P12 借项单争议、EU 停机派单与托管交接/归档/重置、AGT 越权探针与条款核验/人工修订均在收到成功响应后才更新界面；对应 E2E 断言改为等待真实状态迁移。
+- 新增集成测试 `wave37FourEyesServerIdentityEvidenceExportAndStockCovenant`（服务端审批人一致性、持久化 override 四眼检查、证据导出审计行、库存考核持久化与 workspace 水合/无定价 403、EU 派单与托管状态写入）。Maven 测试 43 → **44**。
+
+### 20.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **44/44 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` / `vite build` / `npm test` / 移动端 `tsc -b && vite build` / `docs:lint` 全部通过。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（652 calls / 111 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（247 calls / 0 console / 0 page error）。
+- 肉眼确认：`docs/acceptance-test/screenshots/16-desktop-p12-parts-variance-replenishment.png` 在 F5 重载后显示真实补货单 `PO-REPL-2026-0412`、`ST-4420-12V × 2`、`+$840.00 CAD` 与由 `annual_quotas` 持久值计算的库存考核比例，排版正常、0 溢出、严格 NO PRICING。
+- 当前仅保留的纯前端开关为不影响业务数据的展示/场景视图切换（如遥测异常 scenario 视图、P6 表单冷库勾选等）；每个业务写操作均调用真实后端接口并持久化、可跨 F5 水合。

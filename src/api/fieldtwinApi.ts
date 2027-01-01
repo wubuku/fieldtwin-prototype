@@ -456,6 +456,35 @@ export const fieldtwinApi = {
     );
   },
 
+  verifyFourEyesCheck(
+    submitterPersonaId: string,
+    approverPersonaId: string,
+    claimNo?: string,
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<Record<string, unknown>>(
+      '/guardrails/four-eyes-check',
+      { method: 'POST', body: JSON.stringify({ submitterPersonaId, approverPersonaId, claimNo }) },
+      ctx,
+    );
+  },
+
+  exportSubrogationEvidence(caseNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/subrogation/cases/${encodeURIComponent(caseNo)}/export-evidence`,
+      { method: 'POST' },
+      ctx,
+    );
+  },
+
+  updateStockCovenant(currentStockCad: number, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/parts/stock-covenant',
+      { method: 'POST', body: JSON.stringify({ currentStockCad }) },
+      ctx,
+    );
+  },
+
   reconcileSettlement(docNo: string, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/settlements/${encodeURIComponent(docNo)}/reconcile`,
@@ -1221,6 +1250,7 @@ export interface WorkspaceStateSnapshot {
     coreRefundQueued?: boolean;
     disputeSubmitted?: boolean;
     reconciledMemos?: boolean;
+    currentPartsStockCad?: number | null;
   };
   mobile?: {
     pendingQueueCount?: number;

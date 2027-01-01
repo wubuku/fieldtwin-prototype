@@ -506,11 +506,17 @@ async function main() {
       await dPage.getByTestId('p5-blob-cap-btn').click();
       await dPage.getByTestId('p5-dup-claim-btn').click();
       await dPage.getByTestId('p5-sub-dispatch-btn').click();
+      await dPage.waitForFunction(() =>
+        (document.querySelector('[data-testid="p5-sub-dispatch-status"]')?.textContent || '').includes('ASSIGNED_SCOPED'),
+      );
       const dispatchedText = await dPage.getByTestId('p5-sub-dispatch-status').innerText();
       if (!dispatchedText.includes('ASSIGNED_SCOPED')) {
         throw new Error(`P5 subcontractor dispatch status expected ASSIGNED_SCOPED, got: ${dispatchedText}`);
       }
       await dPage.getByTestId('p5-sub-revoke-btn').click();
+      await dPage.waitForFunction(() =>
+        (document.querySelector('[data-testid="p5-sub-dispatch-status"]')?.textContent || '').includes('REVOKED'),
+      );
       const revokedText = await dPage.getByTestId('p5-sub-dispatch-status').innerText();
       if (!revokedText.includes('REVOKED')) {
         throw new Error(`P5 subcontractor revoke status expected REVOKED, got: ${revokedText}`);
@@ -601,21 +607,21 @@ async function main() {
           await dPage.getByTestId('p8-counter-offer-result').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p8-arbitration-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p8-escalate-arb-btn').click();
-          if (!(await dPage.getByTestId('p8-arb-status').innerText()).includes('IN_ARBITRATION')) {
-            throw new Error('P8 arbitration status not IN_ARBITRATION');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p8-arb-status"]')?.textContent || '').includes('IN_ARBITRATION'),
+          );
           await dPage.getByTestId('p8-finalize-arb-btn').click();
-          if (!(await dPage.getByTestId('p8-arb-status').innerText()).includes('ARBITRATION_FINAL_LOCKED')) {
-            throw new Error('P8 arbitration status not ARBITRATION_FINAL_LOCKED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p8-arb-status"]')?.textContent || '').includes('ARBITRATION_FINAL_LOCKED'),
+          );
           const p8Text = await dPage.evaluate(() => document.body.innerText);
           if (!p8Text.includes('Dealer Wholesale & Retail Pricing Redacted')) {
             throw new Error('P8 arbitration missing redaction statement');
           }
           await dPage.getByTestId('p8-arb-reset-btn').click();
-          if (!(await dPage.getByTestId('p8-arb-status').innerText()).includes('DEADLOCK_PENDING')) {
-            throw new Error('P8 arbitration reset not DEADLOCK_PENDING');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p8-arb-status"]')?.textContent || '').includes('DEADLOCK_PENDING'),
+          );
         }
         if (code === 'P9') {
           await dPage.locator('button', { hasText: /运行跨租户 RLS 隔离探针|Run RLS Isolation Probe/ }).click();
@@ -647,13 +653,13 @@ async function main() {
         if (code === 'P10') {
           await dPage.getByTestId('p10-compliance-hold-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p10-compliance-hold-btn').click();
-          if (!(await dPage.getByTestId('p10-compliance-status').innerText()).includes('COMPLIANCE_HOLD')) {
-            throw new Error('P10 compliance hold status not COMPLIANCE_HOLD');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p10-compliance-status"]')?.textContent || '').includes('COMPLIANCE_HOLD'),
+          );
           await dPage.getByTestId('p10-compliance-clear-btn').click();
-          if (!(await dPage.getByTestId('p10-compliance-status').innerText()).includes('CLEARED')) {
-            throw new Error('P10 compliance clear status not CLEARED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p10-compliance-status"]')?.textContent || '').includes('CLEARED'),
+          );
           await dPage.locator('button', { hasText: /驳回要求补证/ }).click();
           await dPage.waitForFunction(() => document.body.innerText.includes('EMERGENCY_DISPATCH_LOG'), null, { timeout: 3000 });
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('EMERGENCY_DISPATCH_LOG')) {
@@ -676,13 +682,13 @@ async function main() {
         if (code === 'P11') {
           await dPage.getByTestId('p11-dock-quarantine-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p11-dock-sn-mismatch-btn').click();
-          if (!(await dPage.getByTestId('p11-dock-status').innerText()).includes('SN_MISMATCH_BLOCKED')) {
-            throw new Error('P11 dock status missing SN_MISMATCH_BLOCKED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p11-dock-status"]')?.textContent || '').includes('SN_MISMATCH_BLOCKED'),
+          );
           await dPage.getByTestId('p11-dock-hazmat-btn').click();
-          if (!(await dPage.getByTestId('p11-dock-status').innerText()).includes('HAZMAT_QUARANTINE')) {
-            throw new Error('P11 dock status missing HAZMAT_QUARANTINE');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="p11-dock-status"]')?.textContent || '').includes('HAZMAT_QUARANTINE'),
+          );
           await dPage.getByTestId('p11-overdue-receipt-btn').click();
           await dPage.getByTestId('p11-overdue-receipt-panel').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p11-shipment-route-btn').click();
@@ -726,14 +732,14 @@ async function main() {
         }
         if (code === 'EU') {
           await dPage.locator('button', { hasText: /一键停机报修派单/ }).click();
-          await dPage.waitForTimeout(120);
+          await dPage.waitForFunction(() => document.body.innerText.includes('#WO-2026-9914'), null, { timeout: 3000 });
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('#WO-2026-9914')) {
             throw new Error('Desktop EU in-warranty dispatch missing #WO-2026-9914');
           }
           await dPage.locator('button', { hasText: /超保 \+ 逾期保养/ }).click();
           await dPage.waitForTimeout(120);
           await dPage.locator('button', { hasText: /申请超保付费维保报价/ }).click();
-          await dPage.waitForTimeout(120);
+          await dPage.waitForFunction(() => document.body.innerText.includes('#SQ-2026-4108'), null, { timeout: 3000 });
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('#SQ-2026-4108')) {
             throw new Error('Desktop EU paid quote missing #SQ-2026-4108');
           }
@@ -744,7 +750,7 @@ async function main() {
           await dPage.getByTestId('eu-switch-oem-direct-btn').click();
           await dPage.waitForTimeout(150);
           await dPage.locator('button', { hasText: /直连 OEM 总部紧急派单/ }).click();
-          await dPage.waitForTimeout(120);
+          await dPage.waitForFunction(() => document.body.innerText.includes('#WO-OEM-2026-308'), null, { timeout: 3000 });
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('#WO-OEM-2026-308')) {
             throw new Error('Desktop EU house account OEM direct missing #WO-OEM-2026-308');
           }
@@ -752,21 +758,21 @@ async function main() {
           await dPage.waitForTimeout(150);
           await dPage.getByTestId('eu-custody-dossier-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('eu-custody-transfer-btn').click();
-          if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('CUSTODY_TRANSFERRED')) {
-            throw new Error('EU custody status not CUSTODY_TRANSFERRED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="eu-custody-status"]')?.textContent || '').includes('CUSTODY_TRANSFERRED'),
+          );
           await dPage.getByTestId('eu-dossier-archive-btn').click();
-          if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('DOSSIER_ARCHIVED')) {
-            throw new Error('EU custody status not DOSSIER_ARCHIVED');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="eu-custody-status"]')?.textContent || '').includes('DOSSIER_ARCHIVED'),
+          );
           const euBody = await dPage.evaluate(() => document.body.innerText);
           if (euBody.includes('$')) {
             throw new Error('Desktop EU contains forbidden $ symbol');
           }
           await dPage.getByTestId('eu-custody-reset-btn').click();
-          if (!(await dPage.getByTestId('eu-custody-status').innerText()).includes('PENDING_HANDOVER')) {
-            throw new Error('EU custody reset not PENDING_HANDOVER');
-          }
+          await dPage.waitForFunction(() =>
+            (document.querySelector('[data-testid="eu-custody-status"]')?.textContent || '').includes('PENDING_HANDOVER'),
+          );
         }
         if (code === 'AGT') {
           await dPage.getByTestId('agt-guardrail-block-btn').click();

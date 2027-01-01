@@ -471,8 +471,11 @@ export const ChannelManagerView: React.FC = () => {
                 variant="secondary"
                 data-testid="p2-verify-provenance-btn"
                 onClick={() => {
-                  void fieldtwinApi.verifyAgreementProvenance('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' });
-                  setAgreementState('PROVENANCE_VERIFIED');
+                  void fieldtwinApi
+                    .verifyAgreementProvenance('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' })
+                    .then((res) => {
+                      if (res.ok) setAgreementState('PROVENANCE_VERIFIED');
+                    });
                 }}
               >
                 {isZh ? '1. 核验条款溯源' : '1. Verify Provenance'}
@@ -483,8 +486,11 @@ export const ChannelManagerView: React.FC = () => {
                 size="sm"
                 data-testid="p2-activate-btn"
                 onClick={() => {
-                  void fieldtwinApi.activateChannelAgreement('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' });
-                  setAgreementState('ACTIVE');
+                  void fieldtwinApi
+                    .activateChannelAgreement('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'p2' })
+                    .then((res) => {
+                      if (res.ok) setAgreementState('ACTIVE');
+                    });
                 }}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1946,8 +1952,9 @@ export const EngineeringBomView: React.FC = () => {
               variant={ecnCutover ? 'primary' : 'secondary'}
               data-testid="p4-ecn-cutover-btn"
               onClick={() => {
-                if (!ecnCutover) {
-                  void fieldtwinApi.applyEcnCutover(
+                if (ecnCutover) return;
+                void fieldtwinApi
+                  .applyEcnCutover(
                     'G100-T4F',
                     {
                       oldChildProductCode: 'ST-4420-12V',
@@ -1955,9 +1962,10 @@ export const EngineeringBomView: React.FC = () => {
                       ecnCode: 'ECN-2026-1231',
                     },
                     { tenantId: tenant.id, personaId: 'p4' },
-                  );
-                }
-                setEcnCutover((v) => !v);
+                  )
+                  .then((res) => {
+                    if (res.ok) setEcnCutover(true);
+                  });
               }}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -2982,15 +2990,14 @@ export const DealerServiceView: React.FC = () => {
                   data-testid="p5-pdi-submit-btn"
                   onClick={() => {
                     const checklistCompleted = pdiChecks.plate && pdiChecks.drivetrain && pdiChecks.handover;
-                    void fieldtwinApi.submitPdiInspection('PDI-2026-UTV-0318', checklistCompleted, {
-                      tenantId: tenant.id,
-                      personaId: 'p5',
-                    });
-                    if (!checklistCompleted) {
-                      setPdiStatus('BLOCKED_422');
-                    } else {
-                      setPdiStatus('ACTIVATED');
-                    }
+                    void fieldtwinApi
+                      .submitPdiInspection('PDI-2026-UTV-0318', checklistCompleted, {
+                        tenantId: tenant.id,
+                        personaId: 'p5',
+                      })
+                      .then((res) => {
+                        setPdiStatus(res.ok ? 'ACTIVATED' : 'BLOCKED_422');
+                      });
                   }}
                 >
                   {isZh ? '完成交车验收并激活质保时钟' : 'Complete PDI & Activate Warranty Clock'}
@@ -3411,8 +3418,11 @@ export const DealerServiceView: React.FC = () => {
               variant={subDispatchStatus === 'ASSIGNED_SCOPED' ? 'secondary' : 'primary'}
               disabled={subDispatchStatus === 'ASSIGNED_SCOPED'}
               onClick={() => {
-                void fieldtwinApi.dispatchSubcontractor('SUB-ASGN-2026-09', { tenantId: tenant.id, personaId: 'p5' });
-                setSubDispatchStatus('ASSIGNED_SCOPED');
+                void fieldtwinApi
+                  .dispatchSubcontractor('SUB-ASGN-2026-09', { tenantId: tenant.id, personaId: 'p5' })
+                  .then((res) => {
+                    if (res.ok) setSubDispatchStatus('ASSIGNED_SCOPED');
+                  });
               }}
               data-testid="p5-sub-dispatch-btn"
             >
@@ -3426,8 +3436,11 @@ export const DealerServiceView: React.FC = () => {
               variant="danger"
               disabled={subDispatchStatus !== 'ASSIGNED_SCOPED'}
               onClick={() => {
-                void fieldtwinApi.revokeSubcontractor('SUB-ASGN-2026-09', { tenantId: tenant.id, personaId: 'p5' });
-                setSubDispatchStatus('REVOKED');
+                void fieldtwinApi
+                  .revokeSubcontractor('SUB-ASGN-2026-09', { tenantId: tenant.id, personaId: 'p5' })
+                  .then((res) => {
+                    if (res.ok) setSubDispatchStatus('REVOKED');
+                  });
               }}
               data-testid="p5-sub-revoke-btn"
             >
@@ -4442,10 +4455,15 @@ export const EngineOemSubrogationView: React.FC = () => {
               variant="secondary"
               size="sm"
               onClick={() => {
-                setExported((v) => !v);
-                void fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' }).then((res) => {
-                  if (res.ok && Array.isArray(res.data)) setLiveSubrogationCount(res.data.length);
-                });
+                void fieldtwinApi
+                  .exportSubrogationEvidence('ARB-2026-0419', { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setExported(true);
+                    return fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' });
+                  })
+                  .then((res) => {
+                    if (res && res.ok && Array.isArray(res.data)) setLiveSubrogationCount(res.data.length);
+                  });
               }}
               data-testid="p8-export-zip-btn"
             >
@@ -4462,8 +4480,11 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               variant={subState === 'RECOVERY_APPROVED' ? 'secondary' : 'primary'}
               onClick={() => {
-                setSubState('RECOVERY_APPROVED');
-                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'FINALIZE', { tenantId: tenant.id, personaId: 'p8' });
+                void fieldtwinApi
+                  .arbitrateSubrogation('ARB-2026-0419', 'FINALIZE', { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setSubState('RECOVERY_APPROVED');
+                  });
               }}
               data-testid="p8-approve-btn"
             >
@@ -4474,8 +4495,11 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               variant={subState === 'PARTIAL_RECOVERY' ? 'secondary' : 'amber'}
               onClick={() => {
-                setSubState('PARTIAL_RECOVERY');
-                void fieldtwinApi.submitSubrogationCounterOffer('ARB-2026-0419', 994, { tenantId: tenant.id, personaId: 'p8' });
+                void fieldtwinApi
+                  .submitSubrogationCounterOffer('ARB-2026-0419', 994, { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setSubState('PARTIAL_RECOVERY');
+                  });
               }}
               data-testid="p8-partial-btn"
             >
@@ -4486,8 +4510,11 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               variant="danger"
               onClick={() => {
-                setSubState('DISPUTED_REQUEST_CORE');
-                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' });
+                void fieldtwinApi
+                  .arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setSubState('DISPUTED_REQUEST_CORE');
+                  });
               }}
               data-testid="p8-dispute-btn"
             >
@@ -4743,8 +4770,11 @@ export const EngineOemSubrogationView: React.FC = () => {
                       type="button"
                       data-testid="p8-counter-5050-btn"
                       onClick={() => {
-                        void fieldtwinApi.submitSubrogationCounterOffer('ARB-2026-0419', 710, { tenantId: tenant.id, personaId: 'p8' });
-                        setCounterOfferStatus('COUNTER_OFFER_50_50_PROPOSED');
+                        void fieldtwinApi
+                          .submitSubrogationCounterOffer('ARB-2026-0419', 710, { tenantId: tenant.id, personaId: 'p8' })
+                          .then((res) => {
+                            if (res.ok) setCounterOfferStatus('COUNTER_OFFER_50_50_PROPOSED');
+                          });
                       }}
                       className={cn(
                         'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
@@ -4759,8 +4789,11 @@ export const EngineOemSubrogationView: React.FC = () => {
                       type="button"
                       data-testid="p8-counter-lab-retest-btn"
                       onClick={() => {
-                        setCounterOfferStatus('INDEPENDENT_LAB_RETEST_REQUESTED');
-                        void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' });
+                        void fieldtwinApi
+                          .arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' })
+                          .then((res) => {
+                            if (res.ok) setCounterOfferStatus('INDEPENDENT_LAB_RETEST_REQUESTED');
+                          });
                       }}
                       className={cn(
                         'rounded-[6px] border px-3 py-2 text-left font-mono text-[11px] font-semibold transition-colors',
@@ -4841,8 +4874,11 @@ export const EngineOemSubrogationView: React.FC = () => {
               variant={arbStatus === 'IN_ARBITRATION' ? 'secondary' : 'amber'}
               disabled={arbStatus !== 'DEADLOCK_PENDING'}
               onClick={() => {
-                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' });
-                setArbStatus('IN_ARBITRATION');
+                void fieldtwinApi
+                  .arbitrateSubrogation('ARB-2026-0419', 'ESCALATE', { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setArbStatus('IN_ARBITRATION');
+                  });
               }}
               data-testid="p8-escalate-arb-btn"
             >
@@ -4853,8 +4889,11 @@ export const EngineOemSubrogationView: React.FC = () => {
               variant={arbStatus === 'ARBITRATION_FINAL_LOCKED' ? 'secondary' : 'primary'}
               disabled={arbStatus !== 'IN_ARBITRATION'}
               onClick={() => {
-                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'FINALIZE', { tenantId: tenant.id, personaId: 'p8' });
-                setArbStatus('ARBITRATION_FINAL_LOCKED');
+                void fieldtwinApi
+                  .arbitrateSubrogation('ARB-2026-0419', 'FINALIZE', { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setArbStatus('ARBITRATION_FINAL_LOCKED');
+                  });
               }}
               data-testid="p8-finalize-arb-btn"
             >
@@ -4866,8 +4905,11 @@ export const EngineOemSubrogationView: React.FC = () => {
               variant="secondary"
               disabled={arbStatus === 'DEADLOCK_PENDING'}
               onClick={() => {
-                void fieldtwinApi.arbitrateSubrogation('ARB-2026-0419', 'RESET', { tenantId: tenant.id, personaId: 'p8' });
-                setArbStatus('DEADLOCK_PENDING');
+                void fieldtwinApi
+                  .arbitrateSubrogation('ARB-2026-0419', 'RESET', { tenantId: tenant.id, personaId: 'p8' })
+                  .then((res) => {
+                    if (res.ok) setArbStatus('DEADLOCK_PENDING');
+                  });
               }}
               data-testid="p8-arb-reset-btn"
             >
@@ -5584,8 +5626,17 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={selfApprovalBlocked ? 'primary' : 'danger'}
               onClick={() => {
-                void fieldtwinApi.verifyFourEyes('p1', 'p1', { tenantId: tenant.id, personaId: 'p10' });
-                setSelfApprovalBlocked((v) => !v);
+                if (selfApprovalBlocked) {
+                  setSelfApprovalBlocked(false);
+                  return;
+                }
+                void fieldtwinApi
+                  .verifyFourEyesCheck('p1', 'p1', undefined, { tenantId: tenant.id, personaId: 'p1' })
+                  .then((res) => {
+                    if (!res.ok && res.error?.errorCode === 'FOUR_EYES_SELF_APPROVAL_DENIED') {
+                      setSelfApprovalBlocked(true);
+                    }
+                  });
               }}
             >
               <Lock className="h-3.5 w-3.5" />
@@ -5614,16 +5665,20 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={goodwillSplitOpen ? 'secondary' : 'primary'}
               onClick={() => {
-                const next = !goodwillSplitOpen;
-                setGoodwillSplitOpen(next);
-                if (next) {
-                  void fieldtwinApi.overrideWarrantyClaim(
+                if (goodwillSplitOpen) {
+                  setGoodwillSplitOpen(false);
+                  return;
+                }
+                void fieldtwinApi
+                  .overrideWarrantyClaim(
                     'WC-2026-0891',
                     'Out-of-warranty 50/50 commercial goodwill split approved by P10',
                     225,
                     { tenantId: tenant.id, personaId: 'p10' },
-                  );
-                }
+                  )
+                  .then((res) => {
+                    if (res.ok) setGoodwillSplitOpen(true);
+                  });
               }}
               data-testid="p10-goodwill-split-btn"
             >
@@ -5691,7 +5746,13 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={complianceHoldStatus === 'COMPLIANCE_HOLD' ? 'secondary' : 'danger'}
               disabled={complianceHoldStatus === 'COMPLIANCE_HOLD'}
-              onClick={() => { setComplianceHoldStatus('COMPLIANCE_HOLD'); void fieldtwinApi.toggleClaimComplianceHold('AUDIT-2026-0419', true, { tenantId: tenant.id, personaId: 'p10' }); }}
+              onClick={() => {
+                void fieldtwinApi
+                  .toggleClaimComplianceHold('AUDIT-2026-0419', true, { tenantId: tenant.id, personaId: 'p10' })
+                  .then((res) => {
+                    if (res.ok) setComplianceHoldStatus('COMPLIANCE_HOLD');
+                  });
+              }}
               data-testid="p10-compliance-hold-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -5703,7 +5764,13 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={complianceHoldStatus === 'CLEARED' ? 'secondary' : 'primary'}
               disabled={complianceHoldStatus === 'CLEARED' || complianceHoldStatus === 'MONITORING'}
-              onClick={() => { setComplianceHoldStatus('CLEARED'); void fieldtwinApi.toggleClaimComplianceHold('AUDIT-2026-0419', false, { tenantId: tenant.id, personaId: 'p10' }); }}
+              onClick={() => {
+                void fieldtwinApi
+                  .toggleClaimComplianceHold('AUDIT-2026-0419', false, { tenantId: tenant.id, personaId: 'p10' })
+                  .then((res) => {
+                    if (res.ok) setComplianceHoldStatus('CLEARED');
+                  });
+              }}
               data-testid="p10-compliance-clear-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -6167,8 +6234,11 @@ export const RmaInspectorView: React.FC = () => {
               variant={dockStatus === 'SN_MISMATCH_BLOCKED' ? 'secondary' : 'danger'}
               disabled={dockStatus === 'SN_MISMATCH_BLOCKED'}
               onClick={() => {
-                void fieldtwinApi.updateRmaDock('RMA-2026-0318', 'SN_MISMATCH_BLOCKED', { tenantId: tenant.id, personaId: 'p11' });
-                setDockStatus('SN_MISMATCH_BLOCKED');
+                void fieldtwinApi
+                  .updateRmaDock('RMA-2026-0318', 'SN_MISMATCH_BLOCKED', { tenantId: tenant.id, personaId: 'p11' })
+                  .then((res) => {
+                    if (res.ok) setDockStatus('SN_MISMATCH_BLOCKED');
+                  });
               }}
               data-testid="p11-dock-sn-mismatch-btn"
             >
@@ -6180,8 +6250,11 @@ export const RmaInspectorView: React.FC = () => {
               variant={dockStatus === 'HAZMAT_QUARANTINE' ? 'secondary' : 'amber'}
               disabled={dockStatus === 'HAZMAT_QUARANTINE'}
               onClick={() => {
-                void fieldtwinApi.updateRmaDock('RMA-2026-0318', 'HAZMAT_QUARANTINE', { tenantId: tenant.id, personaId: 'p11' });
-                setDockStatus('HAZMAT_QUARANTINE');
+                void fieldtwinApi
+                  .updateRmaDock('RMA-2026-0318', 'HAZMAT_QUARANTINE', { tenantId: tenant.id, personaId: 'p11' })
+                  .then((res) => {
+                    if (res.ok) setDockStatus('HAZMAT_QUARANTINE');
+                  });
               }}
               data-testid="p11-dock-hazmat-btn"
             >
@@ -6477,7 +6550,13 @@ export const RmaInspectorView: React.FC = () => {
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setVerdicts((prev) => ({ ...prev, [c.rma]: opt.value }))}
+                      onClick={() => {
+                        void fieldtwinApi
+                          .updateRmaLab('RMA-2026-0318', opt.value, { tenantId: tenant.id, personaId: 'p11' })
+                          .then((res) => {
+                            if (res.ok) setVerdicts((prev) => ({ ...prev, [c.rma]: opt.value }));
+                          });
+                      }}
                       className={cn(
                         'rounded-[4px] px-2 py-1 font-medium transition-colors',
                         current === opt.value
@@ -6513,6 +6592,7 @@ export const DealerFinancePartsView: React.FC = () => {
   const { tenant, modules, maskingPolicy } = useTenantModule();
   const [simulateShortfall, setSimulateShortfall] = React.useState(false);
   const [reconciledMemos, setReconciledMemos] = React.useState(false);
+  const [covenantStockCad, setCovenantStockCad] = React.useState<number | null>(null);
   const [transferPosted, setTransferPosted] = React.useState(false);
   const [variancePosted, setVariancePosted] = React.useState(false);
   const [replenishmentPoCreated, setReplenishmentPoCreated] = React.useState(false);
@@ -6568,6 +6648,10 @@ export const DealerFinancePartsView: React.FC = () => {
       if (p.coreRefundQueued) setCoreRefundPending(true);
       if (p.disputeSubmitted) setDisputeSubmitted(true);
       if (p.reconciledMemos) setReconciledMemos(true);
+      if (typeof p.currentPartsStockCad === 'number') {
+        setCovenantStockCad(p.currentPartsStockCad);
+        setSimulateShortfall(p.currentPartsStockCad < DEALER_CONTEXT.partsStockRequiredCad);
+      }
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -6578,7 +6662,7 @@ export const DealerFinancePartsView: React.FC = () => {
       : coreRefundPending
         ? 'CORE_REFUND_PENDING_RMA'
         : 'PENDING';
-  const currentStockCad = (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad) - (variancePosted ? 1_610 : 0);
+  const currentStockCad = (covenantStockCad ?? (simulateShortfall ? 62_400 : DEALER_CONTEXT.partsStockCurrentCad)) - (variancePosted ? 1_610 : 0);
   const partsRatioPct = (currentStockCad / DEALER_CONTEXT.partsStockRequiredCad) * 100;
   const partsBufferCad = currentStockCad - DEALER_CONTEXT.partsStockRequiredCad;
   const partsStockItems = [
@@ -6712,7 +6796,20 @@ export const DealerFinancePartsView: React.FC = () => {
               <Sliders className="h-3.5 w-3.5" />
               {variancePosted ? (isZh ? '已登记盘亏 (-1)' : 'Variance Logged (-1)') : (isZh ? '登记盘点差异 (-1)' : 'Log Cycle Variance (-1)')}
             </Button>
-            <Button size="sm" variant={simulateShortfall ? 'primary' : 'danger'} onClick={() => setSimulateShortfall((v) => !v)}>
+            <Button
+              size="sm"
+              variant={simulateShortfall ? 'primary' : 'danger'}
+              onClick={() => {
+                const nextStock = simulateShortfall ? 82000 : 62400;
+                void fieldtwinApi.updateStockCovenant(nextStock, { tenantId: tenant.id, personaId: 'p12' }).then((res) => {
+                  if (!res.ok || !res.data) return;
+                  const d = res.data as Record<string, unknown>;
+                  const value = Number(d.currentPartsStockCad ?? nextStock);
+                  setCovenantStockCad(value);
+                  setSimulateShortfall(!Boolean(d.covenantMet));
+                });
+              }}
+            >
               <AlertTriangle className="h-3.5 w-3.5" />
               {simulateShortfall ? (isZh ? '恢复达标库存' : 'Restore Compliant Stock') : (isZh ? '模拟跌破 $75K 考核线' : 'Simulate <$75K Breach')}
             </Button>
@@ -7010,8 +7107,11 @@ export const DealerFinancePartsView: React.FC = () => {
                       || (disputeReason === 'CORE_RETEST'
                         ? 'Core inspection re-test requested'
                         : 'RMA return delivery proof attached');
-                    void fieldtwinApi.submitDebitMemoDispute('TRF-2026-0814', note, { tenantId: tenant.id, personaId: 'p12' });
-                    setDisputeSubmitted(true);
+                    void fieldtwinApi
+                      .submitDebitMemoDispute('TRF-2026-0814', note, { tenantId: tenant.id, personaId: 'p12' })
+                      .then((res) => {
+                        if (res.ok) setDisputeSubmitted(true);
+                      });
                   }}
                   data-testid="p12-dispute-submit-btn"
                 >
@@ -7439,8 +7539,11 @@ export const EndUserQrView: React.FC = () => {
             variant={downtimeReported ? 'secondary' : 'amber'}
             disabled={isHouseAccount && maskingPolicy.disableHouseAccountCarveout}
             onClick={() => {
-              void fieldtwinApi.dispatchEndUserTicket(scenario, 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'eu' });
-              setDowntimeReported((v) => !v);
+              void fieldtwinApi
+                .dispatchEndUserTicket(scenario, 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'eu' })
+                .then((res) => {
+                  if (res.ok) setDowntimeReported(true);
+                });
             }}
             data-testid="eu-downtime-dispatch-btn"
           >
@@ -7527,8 +7630,11 @@ export const EndUserQrView: React.FC = () => {
             variant={custodyStatus === 'CUSTODY_TRANSFERRED' ? 'secondary' : 'primary'}
             disabled={custodyStatus !== 'PENDING_HANDOVER'}
             onClick={() => {
-              void fieldtwinApi.updateEndUserCustody('WO-2026-9914', 'CUSTODY_TRANSFERRED', { tenantId: tenant.id, personaId: 'eu' });
-              setCustodyStatus('CUSTODY_TRANSFERRED');
+              void fieldtwinApi
+                .updateEndUserCustody('WO-2026-9914', 'CUSTODY_TRANSFERRED', { tenantId: tenant.id, personaId: 'eu' })
+                .then((res) => {
+                  if (res.ok) setCustodyStatus('CUSTODY_TRANSFERRED');
+                });
             }}
             data-testid="eu-custody-transfer-btn"
           >
@@ -7539,8 +7645,11 @@ export const EndUserQrView: React.FC = () => {
             variant={custodyStatus === 'DOSSIER_ARCHIVED' ? 'secondary' : 'amber'}
             disabled={custodyStatus === 'DOSSIER_ARCHIVED'}
             onClick={() => {
-              void fieldtwinApi.updateEndUserCustody('WO-2026-9914', 'DOSSIER_ARCHIVED', { tenantId: tenant.id, personaId: 'eu' });
-              setCustodyStatus('DOSSIER_ARCHIVED');
+              void fieldtwinApi
+                .updateEndUserCustody('WO-2026-9914', 'DOSSIER_ARCHIVED', { tenantId: tenant.id, personaId: 'eu' })
+                .then((res) => {
+                  if (res.ok) setCustodyStatus('DOSSIER_ARCHIVED');
+                });
             }}
             data-testid="eu-dossier-archive-btn"
           >
@@ -7551,8 +7660,11 @@ export const EndUserQrView: React.FC = () => {
             variant="secondary"
             disabled={custodyStatus === 'PENDING_HANDOVER'}
             onClick={() => {
-              void fieldtwinApi.updateEndUserCustody('WO-2026-9914', 'PENDING_HANDOVER', { tenantId: tenant.id, personaId: 'eu' });
-              setCustodyStatus('PENDING_HANDOVER');
+              void fieldtwinApi
+                .updateEndUserCustody('WO-2026-9914', 'PENDING_HANDOVER', { tenantId: tenant.id, personaId: 'eu' })
+                .then((res) => {
+                  if (res.ok) setCustodyStatus('PENDING_HANDOVER');
+                });
             }}
             data-testid="eu-custody-reset-btn"
           >
@@ -7670,16 +7782,20 @@ export const SystemAgentPipelineView: React.FC = () => {
             size="sm"
             variant={guardrailBlocked ? 'primary' : 'danger'}
             onClick={() => {
-              void fieldtwinApi.runAgentSandboxProbe('CROSS_DOUBLE_BLIND_READ', 'PO-2026-BF-0088', {
-                tenantId: tenant.id,
-                personaId: 'agt',
-              });
-              void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: 'agt' }).then((res) => {
-                if (res.ok && Array.isArray(res.data) && res.data.some((row) => String(row.decision ?? '').includes('BLOCKED'))) {
-                  setGuardrailBlocked(true);
-                }
-              });
-              setGuardrailBlocked((v) => !v);
+              void fieldtwinApi
+                .runAgentSandboxProbe('CROSS_DOUBLE_BLIND_READ', 'PO-2026-BF-0088', {
+                  tenantId: tenant.id,
+                  personaId: 'agt',
+                })
+                .then((probe) => {
+                  if (!probe.ok) setGuardrailBlocked(true);
+                  return fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: 'agt' });
+                })
+                .then((res) => {
+                  if (res.ok && Array.isArray(res.data) && res.data.some((row) => String(row.decision ?? '').includes('BLOCKED'))) {
+                    setGuardrailBlocked(true);
+                  }
+                });
             }}
             data-testid="agt-guardrail-block-btn"
           >
@@ -7788,8 +7904,11 @@ export const SystemAgentPipelineView: React.FC = () => {
               size="sm"
               variant={clauseStatus === 'VERIFIED' ? 'secondary' : 'primary'}
               onClick={() => {
-                setClauseStatus('VERIFIED');
-                void fieldtwinApi.verifyAgreementProvenance('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'agt' });
+                void fieldtwinApi
+                  .verifyAgreementProvenance('AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'agt' })
+                  .then((res) => {
+                    if (res.ok) setClauseStatus('VERIFIED');
+                  });
               }}
               data-testid="verify-clause-btn"
             >
@@ -7800,8 +7919,11 @@ export const SystemAgentPipelineView: React.FC = () => {
               size="sm"
               variant="secondary"
               onClick={() => {
-                setClauseStatus('HUMAN_OVERRIDDEN');
-                void fieldtwinApi.runAgentSandboxProbe('CLAUSE_HUMAN_OVERRIDE', 'AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'agt' });
+                void fieldtwinApi
+                  .runAgentSandboxProbe('CLAUSE_HUMAN_OVERRIDE', 'AGR-CA-2026-DLR001', { tenantId: tenant.id, personaId: 'agt' })
+                  .then((res) => {
+                    if (res.ok) setClauseStatus('HUMAN_OVERRIDDEN');
+                  });
               }}
               data-testid="override-clause-btn"
             >

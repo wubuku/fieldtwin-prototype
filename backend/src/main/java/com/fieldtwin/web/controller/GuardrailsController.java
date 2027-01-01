@@ -197,20 +197,49 @@ public class GuardrailsController {
 
     @PostMapping("/four-eyes-check")
     public Map<String, Object> verifyFourEyes(@RequestBody Map<String, Object> body) {
+        String currentPersona = RequestContext.current().personaId().toLowerCase();
         String submitter = String.valueOf(body.getOrDefault("submitterPersonaId", "p1")).trim().toLowerCase();
-        String approver = String.valueOf(body.getOrDefault("approverPersonaId", RequestContext.current().personaId()))
+        String requestedApprover = String.valueOf(body.getOrDefault("approverPersonaId", currentPersona))
                 .trim().toLowerCase();
-        if (submitter.equals(approver)) {
+        if (!requestedApprover.equals(currentPersona)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "FOUR_EYES_APPROVER_MISMATCH",
+                    "Approver persona must match authenticated server context (" + currentPersona + ")."
+            );
+        }
+        if (submitter.equals(currentPersona)) {
             throw new ApiException(
                     HttpStatus.FORBIDDEN,
                     "FOUR_EYES_SELF_APPROVAL_DENIED",
                     "SQLSTATE 23514: Submitter (" + submitter + ") cannot self-approve four-eyes override; independent P10 Director required."
             );
         }
+        if (body.get("claimNo") != null) {
+            String claimNo = String.valueOf(body.get("claimNo")).trim();
+            List<Map<String, Object>> overrides = jdbcTemplate.query(
+                    "SELECT approved_by_user_login_id, second_approved_by_user_login_id FROM claim_adjudication_overrides WHERE tenant_id = ? AND claim_id = ?",
+                    (rs, i) -> {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("approvedBy", rs.getString("approved_by_user_login_id"));
+                        row.put("secondApprovedBy", rs.getString("second_approved_by_user_login_id"));
+                        return row;
+                    }, RequestContext.current().tenantId(), claimNo);
+            if (overrides.isEmpty()) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "OVERRIDE_NOT_FOUND",
+                        "No persisted override record for claim: " + claimNo);
+            }
+            String first = String.valueOf(overrides.get(0).get("approvedBy"));
+            String second = String.valueOf(overrides.get(0).get("secondApprovedBy"));
+            if (first.equalsIgnoreCase(second)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "FOUR_EYES_SELF_APPROVAL_DENIED",
+                        "Persisted override record violates four-eyes separation (approved_by == second_approved_by).");
+            }
+        }
         return Map.of(
                 "fourEyesPassed", true,
                 "submitterPersonaId", submitter,
-                "approverPersonaId", approver,
+                "approverPersonaId", currentPersona,
                 "checkedAt", Instant.now().toString()
         );
     }

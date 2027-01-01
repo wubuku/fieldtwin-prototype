@@ -1358,4 +1358,77 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mobile.euPdiSigned", is(true)));
     }
+
+    @Test
+    void wave37FourEyesServerIdentityEvidenceExportAndStockCovenant() throws Exception {
+        // four-eyes check rejects supplied approver not matching server context
+        mockMvc.perform(post("/api/v1/guardrails/four-eyes-check")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"submitterPersonaId\":\"p1\",\"approverPersonaId\":\"p1\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("FOUR_EYES_APPROVER_MISMATCH")));
+
+        // persisted override record check
+        mockMvc.perform(post("/api/v1/warranty/claims/WC-2026-0891/override")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"WAVE37_TEST\",\"approvedAmountCad\":225}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/guardrails/four-eyes-check")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"submitterPersonaId\":\"p1\",\"approverPersonaId\":\"p10\",\"claimNo\":\"WC-2026-0891\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fourEyesPassed", is(true)));
+
+        // subrogation evidence export persists a communication_events audit row
+        mockMvc.perform(post("/api/v1/subrogation/cases/ARB-2026-0419/export-evidence")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p8"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("EXPORTED")));
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM communication_events WHERE tenant_id = 'blueforce' AND communication_event_type_id = 'EVIDENCE_EXPORT' AND related_entity_id = 'ARB-2026-0419'",
+                Integer.class));
+
+        // stock covenant persists into annual_quotas and hydrates workspace snapshot
+        mockMvc.perform(post("/api/v1/parts/stock-covenant")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentStockCad\": 62400.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.covenantMet", is(false)))
+                .andExpect(jsonPath("$.currentPartsStockCad", is(62400.0)));
+        mockMvc.perform(get("/api/v1/workspace/state")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parts.currentPartsStockCad", is(62400.0)));
+        mockMvc.perform(post("/api/v1/parts/stock-covenant")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p11"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("NO_PRICING_STOCK_COVENANT_DENIED")));
+
+        // EU desktop dispatch + custody writes persist through workspace state
+        mockMvc.perform(post("/api/v1/end-user/tickets/dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "eu")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenarioType\":\"IN_WARRANTY\",\"serialNo\":\"BF-G100-2024-88412\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("DISPATCHED")));
+        mockMvc.perform(post("/api/v1/end-user/tickets/WO-2026-9914/custody")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "eu")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"custodyStatus\":\"CUSTODY_TRANSFERRED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.custodyStatus", is("CUSTODY_TRANSFERRED")));
+    }
 }

@@ -20,6 +20,7 @@ import com.fieldtwin.repository.SubrogationCaseRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Wave 2 Field Service / PDI (P5), Subrogation Arbitration (P8), RMA Dock/Lab (P11 - NO PRICING),
@@ -54,6 +56,7 @@ public class ServiceRmaPartsController {
     private final EndUserTicketRepository euTicketRepo;
     private final TenantRepository tenantRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final JdbcTemplate jdbcTemplate;
 
     public ServiceRmaPartsController(
             PdiInspectionRepository pdiRepo,
@@ -64,7 +67,8 @@ public class ServiceRmaPartsController {
             InventoryItemRepository inventoryItemRepo,
             EndUserTicketRepository euTicketRepo,
             TenantRepository tenantRepo,
-            CanonicalWorkflowWriteService workflowWriter
+            CanonicalWorkflowWriteService workflowWriter,
+            JdbcTemplate jdbcTemplate
     ) {
         this.pdiRepo = pdiRepo;
         this.subcontractorRepo = subcontractorRepo;
@@ -75,6 +79,7 @@ public class ServiceRmaPartsController {
         this.euTicketRepo = euTicketRepo;
         this.tenantRepo = tenantRepo;
         this.workflowWriter = workflowWriter;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     // --- P5 PDI Commissioning ---
@@ -185,6 +190,61 @@ public class ServiceRmaPartsController {
         }
         sc.setUpdatedAt(Instant.now());
         return subrogationRepo.save(sc);
+    }
+
+    @PostMapping("/subrogation/cases/{caseNo}/export-evidence")
+    public Map<String, Object> exportEvidence(@PathVariable String caseNo) {
+        String tenantId = RequestContext.current().tenantId();
+        SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
+                .filter(c -> tenantId.equals(c.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
+        String exportId = "EXP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String eventId = "CE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now());
+        jdbcTemplate.update(
+                "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                eventId, tenantId, "EVIDENCE_EXPORT", "COM_COMPLETE", RequestContext.current().personaId(), null,
+                "SUBROGATION_EVIDENCE_ZIP:" + sc.getCaseNo(), "exportId=" + exportId + "; pricingRedactedForOem=" + sc.isPricingRedactedForOem(),
+                "subrogation_cases", sc.getCaseNo(), now, now);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("exportId", exportId);
+        res.put("caseNo", sc.getCaseNo());
+        res.put("eventId", eventId);
+        res.put("status", "EXPORTED");
+        res.put("format", "ZIP");
+        res.put("exportedAt", Instant.now().toString());
+        return res;
+    }
+
+    @PostMapping("/parts/stock-covenant")
+    public Map<String, Object> updateStockCovenant(@RequestBody(required = false) Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_STOCK_COVENANT_DENIED",
+                    "Stock covenant mutations are blocked for persona: " + ctx.personaId());
+        }
+        BigDecimal stock = body != null && body.get("currentStockCad") != null
+                ? new BigDecimal(String.valueOf(body.get("currentStockCad")))
+                : new BigDecimal("62400.00");
+        if (stock.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STOCK_AMOUNT", "currentStockCad must be >= 0.");
+        }
+        int updated = jdbcTemplate.update(
+                "UPDATE annual_quotas SET current_parts_stock_amount = ? WHERE tenant_id = ? AND status_id = 'ACTIVE'",
+                stock, ctx.tenantId());
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "ANNUAL_QUOTA_NOT_FOUND",
+                    "No ACTIVE annual quota found for tenant: " + ctx.tenantId());
+        }
+        BigDecimal required = jdbcTemplate.query(
+                "SELECT minimum_parts_stock_amount FROM annual_quotas WHERE tenant_id = ? AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                rs -> rs.next() ? rs.getBigDecimal(1) : null, ctx.tenantId());
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("currentPartsStockCad", stock);
+        res.put("minimumPartsStockCad", required);
+        res.put("covenantMet", required == null || stock.compareTo(required) >= 0);
+        res.put("persisted", true);
+        return res;
     }
 
     // --- P11 RMA Dock & Lab Inspection (STRICT NO PRICING) ---

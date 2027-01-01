@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T19:59:47.427Z",
+  "executedAt": "2027-01-01T20:06:58.722Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T19:59:16.568784Z"
+    "serverTime": "2027-01-01T20:06:27.464260Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 19,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 226,
+  "observedDesktopApiCallsCount": 227,
   "observedMobileApiCallsCount": 20,
-  "observedApiCallsCount": 246,
+  "observedApiCallsCount": 247,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -42,12 +42,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -157,12 +157,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
+      "url": "/api/v1/warranty/claims",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/warranty/claims",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
       "status": 200
     },
     {
@@ -307,7 +307,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/lots",
+      "url": "/api/v1/products",
       "status": 200
     },
     {
@@ -317,7 +317,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
+      "url": "/api/v1/lots",
       "status": 200
     },
     {
@@ -372,12 +372,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/guardrails/audit-logs",
+      "url": "/api/v1/identity/party-identifications",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/identity/party-identifications",
+      "url": "/api/v1/guardrails/audit-logs",
       "status": 200
     },
     {
@@ -437,12 +437,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/auth/bindings",
+      "url": "/api/v1/ops/elevations",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/ops/elevations",
+      "url": "/api/v1/auth/bindings",
       "status": 200
     },
     {
@@ -482,6 +482,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/auth/bindings",
       "status": 200
     },
@@ -492,22 +497,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/auth/bindings",
+      "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/auth/bindings",
       "status": 200
     },
     {
@@ -577,11 +577,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/finance/outbox",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/settlements",
       "status": 200
     },
@@ -593,6 +588,11 @@
     {
       "method": "GET",
       "url": "/api/v1/settlements",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/finance/outbox",
       "status": 200
     },
     {
@@ -672,12 +672,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/subcontractors",
+      "url": "/api/v1/pdi/inspections",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/pdi/inspections",
+      "url": "/api/v1/subcontractors",
       "status": 200
     },
     {
@@ -758,6 +758,11 @@
     {
       "method": "GET",
       "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/subrogation/cases/ARB-2026-0419/export-evidence",
       "status": 200
     },
     {
@@ -847,12 +852,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/parts/backorders",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/parts/backorders",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -892,6 +897,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/inventory/items",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
@@ -907,22 +917,17 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/inventory/items",
+      "url": "/api/v1/parts/backorders",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/parts/backorders",
+      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -1127,12 +1132,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/health",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
+      "url": "/api/v1/health",
       "status": 200
     },
     {

@@ -35,6 +35,7 @@ import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.TradeStateRepository;
 import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,6 +75,7 @@ public class WorkspaceStateController {
     private final MobileOfflineQueueRepository mobileQueueRepo;
     private final MobileFieldEventRepository fieldEventRepo;
     private final RlsSecurityAuditLogRepository auditLogRepo;
+    private final JdbcTemplate jdbcTemplate;
 
     public WorkspaceStateController(
             TenantRepository tenantRepo,
@@ -93,7 +95,8 @@ public class WorkspaceStateController {
             PartsCoreBackorderRepository partsRepo,
             MobileOfflineQueueRepository mobileQueueRepo,
             MobileFieldEventRepository fieldEventRepo,
-            RlsSecurityAuditLogRepository auditLogRepo
+            RlsSecurityAuditLogRepository auditLogRepo,
+            JdbcTemplate jdbcTemplate
     ) {
         this.tenantRepo = tenantRepo;
         this.tradeRepo = tradeRepo;
@@ -113,6 +116,7 @@ public class WorkspaceStateController {
         this.mobileQueueRepo = mobileQueueRepo;
         this.fieldEventRepo = fieldEventRepo;
         this.auditLogRepo = auditLogRepo;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/state")
@@ -338,9 +342,13 @@ public class WorkspaceStateController {
                 .anyMatch(d -> "AR_RECONCILIATION".equalsIgnoreCase(d.getDocType()));
 
         Map<String, Object> m = new LinkedHashMap<>();
+        java.math.BigDecimal currentPartsStock = jdbcTemplate.query(
+                "SELECT current_parts_stock_amount FROM annual_quotas WHERE tenant_id = ? AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                rs -> rs.next() ? rs.getBigDecimal(1) : null, tenantId);
         m.put("varianceCount", varianceCount);
         m.put("hasReplenishmentPo", hasReplenishmentPo);
         m.put("reconciledMemos", reconciledMemos);
+        m.put("currentPartsStockCad", currentPartsStock);
         m.put("aogDispatched", trf != null && "DISPATCHED_AOG".equalsIgnoreCase(trf.getAogStatus()));
         m.put("coreRefundQueued", trf != null && "CORE_REFUND_PENDING_RMA".equalsIgnoreCase(trf.getCoreRefundStatus()));
         m.put("disputeSubmitted", trf != null && "DISPUTED".equalsIgnoreCase(trf.getDisputeStatus()));

@@ -99,4 +99,15 @@ export const mobileApi = {
         quantity: payload.quantity,
       }),
     }),
+
+  recordFieldEvent: (payload: {
+    eventType: 'CLOCK_IN_OUT' | 'PM_500H' | 'METER_REPLACED' | 'SUBCONTRACTOR_STATUS' | 'EU_PDI_SIGNOFF' | 'GEOFENCE_OVERRIDE';
+    assetSerial: string;
+    actorRole: string;
+    payloadJson: string;
+  }) =>
+    mobileFetch<Record<string, unknown>>('/mobile/field-events', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

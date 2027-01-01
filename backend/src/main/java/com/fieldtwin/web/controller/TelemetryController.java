@@ -11,6 +11,7 @@ import com.fieldtwin.repository.TenantRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -131,6 +132,31 @@ public class TelemetryController {
         response.put("workOrderNo", workOrderNo);
         response.put("status", "DISPATCHED");
         return response;
+    }
+
+    @PostMapping("/assets/{serialNo}/resale-transfer")
+    @Transactional
+    public Map<String, Object> recordResaleTransfer(
+            @PathVariable String serialNo,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        TelematicsAssetEntity asset = assetRepository.findById(serialNo)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
+        asset.setTelemetryStatus("TERMINATED_ON_RESALE");
+        assetRepository.save(asset);
+        Instant now = Instant.now();
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("serialNo", asset.getSerialNo());
+        res.put("status", "TERMINATED_ON_RESALE");
+        res.put("telemetryStatus", asset.getTelemetryStatus());
+        res.put("warrantyStatus", "TERMINATED_ON_RESALE");
+        res.put("exceptionCode", "WARRANTY_VOID_RESALE");
+        res.put("buyerName", body != null && body.get("buyerName") != null
+                ? String.valueOf(body.get("buyerName")) : "Northern Basin Rentals");
+        res.put("registrationNo", body != null && body.get("registrationNo") != null
+                ? String.valueOf(body.get("registrationNo")) : "REG-2026-1201");
+        res.put("updatedAt", now.toString());
+        return res;
     }
 
     private Map<String, Object> toAssetDto(TelematicsAssetEntity a, boolean maskGpsForOem) {

@@ -227,6 +227,40 @@ public class ServiceRmaPartsController {
         return partsRepo.save(p);
     }
 
+    @PostMapping("/parts/replenishment")
+    public Map<String, Object> generateMinMaxReplenishment(@RequestBody(required = false) Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        PartsCoreBackorderEntity po = partsRepo.findById("PO-REPL-2026-0412").orElseGet(() -> {
+            PartsCoreBackorderEntity created = new PartsCoreBackorderEntity();
+            created.setOrderNo("PO-REPL-2026-0412");
+            created.setTenantId(ctx.tenantId());
+            created.setPartNo(body != null && body.get("partNo") != null
+                    ? String.valueOf(body.get("partNo")) : "CMP-CTRL-IG200");
+            created.setDealerCode(body != null && body.get("dealerCode") != null
+                    ? String.valueOf(body.get("dealerCode")) : "DLR-001");
+            created.setAogStatus("REPLENISHMENT_CREATED");
+            created.setCoreRefundStatus("NOT_APPLICABLE");
+            created.setDebitMemoNo("N/A");
+            created.setDisputeStatus("NONE");
+            created.setDisputeNote("Min-Max auto-replenishment: CMP-CTRL-IG200 x4 + ST-4420-12V x2 (+$11,400.00 CAD)");
+            created.setUpdatedAt(Instant.now());
+            return partsRepo.save(created);
+        });
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("orderNo", po.getOrderNo());
+        res.put("status", po.getAogStatus());
+        res.put("aogStatus", po.getAogStatus());
+        res.put("partNo", po.getPartNo());
+        res.put("dealerCode", po.getDealerCode());
+        res.put("estimatedValueCad", new BigDecimal("11400.00"));
+        res.put("lines", List.of(
+                Map.of("partNo", "CMP-CTRL-IG200", "qty", 4),
+                Map.of("partNo", "ST-4420-12V", "qty", 2)
+        ));
+        res.put("updatedAt", po.getUpdatedAt().toString());
+        return res;
+    }
+
     // --- EU End-User QR Portal (STRICT NO PRICING + Agency Isolation Guard) ---
     @GetMapping("/end-user/tickets")
     public Map<String, Object> listEndUserTickets() {

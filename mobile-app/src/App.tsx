@@ -709,6 +709,12 @@ const App: React.FC = () => {
                       disabled={euPdiReceiptSigned}
                       onClick={() => {
                         setEuPdiReceiptSigned(true);
+                        void mobileApi.recordFieldEvent({
+                          eventType: 'EU_PDI_SIGNOFF',
+                          assetSerial: 'BF-G100-2024-88412',
+                          actorRole: 'eu',
+                          payloadJson: JSON.stringify({ status: 'WE_COMPLETED', warrantyActivated: true }),
+                        });
                         showToast(isZh ? 'PDI 交付启保已签署 · WE_COMPLETED' : 'PDI signed · WE_COMPLETED');
                       }}
                       className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] border text-xs font-semibold ${
@@ -1147,7 +1153,15 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-sub-checkin-btn"
                       disabled={subJobStatus !== 'PRTYASGN_ACCEPTED'}
-                      onClick={() => setSubJobStatus('ON_SITE')}
+                      onClick={() => {
+                        setSubJobStatus('ON_SITE');
+                        void mobileApi.recordFieldEvent({
+                          eventType: 'SUBCONTRACTOR_STATUS',
+                          assetSerial: 'BF-G100-2024-88412',
+                          actorRole: 'p6_sub',
+                          payloadJson: JSON.stringify({ subJobStatus: 'ON_SITE' }),
+                        });
+                      }}
                       className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[10px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {subJobStatus === 'PRTYASGN_ACCEPTED'
@@ -1158,7 +1172,15 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-sub-handover-btn"
                       disabled={subJobStatus !== 'ON_SITE'}
-                      onClick={() => setSubJobStatus('SUBCONTRACTOR_HANDOVER_READY')}
+                      onClick={() => {
+                        setSubJobStatus('SUBCONTRACTOR_HANDOVER_READY');
+                        void mobileApi.recordFieldEvent({
+                          eventType: 'SUBCONTRACTOR_STATUS',
+                          assetSerial: 'BF-G100-2024-88412',
+                          actorRole: 'p6_sub',
+                          payloadJson: JSON.stringify({ subJobStatus: 'SUBCONTRACTOR_HANDOVER_READY' }),
+                        });
+                      }}
                       className="min-h-[40px] rounded-[7px] border border-moss bg-moss px-2 font-mono text-[10px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {subJobStatus === 'SUBCONTRACTOR_HANDOVER_READY'
@@ -1356,7 +1378,15 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-geofence-btn"
-                onClick={() => setGeofenceMismatch((v) => !v)}
+                onClick={() => {
+                  setGeofenceMismatch((v) => !v);
+                  void mobileApi.recordFieldEvent({
+                    eventType: 'GEOFENCE_OVERRIDE',
+                    assetSerial: 'BF-G100-2024-88412',
+                    actorRole: 'p6',
+                    payloadJson: JSON.stringify({ distanceMeters: 420, overrideLogged: true }),
+                  });
+                }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   geofenceMismatch ? 'border-crimson/45 bg-crimson-bg' : 'border-amber-signal/40 bg-amber-tint/50'
                 }`}
@@ -1419,7 +1449,15 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-time-entries-btn"
-                onClick={() => setTimeEntriesLogged((v) => !v)}
+                onClick={() => {
+                  setTimeEntriesLogged((v) => !v);
+                  void mobileApi.recordFieldEvent({
+                    eventType: 'CLOCK_IN_OUT',
+                    assetSerial: 'BF-G100-2024-88412',
+                    actorRole: 'p6',
+                    payloadJson: JSON.stringify({ laborHours: 2.5, travelHours: 0.75 }),
+                  });
+                }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   timeEntriesLogged ? 'border-moss/45 bg-moss-bg/60' : 'border-hairline bg-paper'
                 }`}
@@ -1480,7 +1518,15 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-pm-mode-btn"
-                onClick={() => setPm500hLogged((v) => !v)}
+                onClick={() => {
+                  setPm500hLogged((v) => !v);
+                  void mobileApi.recordFieldEvent({
+                    eventType: 'PM_500H',
+                    assetSerial: 'BF-G100-2024-88412',
+                    actorRole: 'p6',
+                    payloadJson: JSON.stringify({ intervalHours: 500, filtersReplaced: true }),
+                  });
+                }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   pm500hLogged ? 'border-moss/45 bg-moss-bg/60' : 'border-hairline bg-paper'
                 }`}
@@ -1541,7 +1587,15 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-meter-replaced-btn"
-                onClick={() => setMeterReplacedOpen((v) => !v)}
+                onClick={() => {
+                  setMeterReplacedOpen((v) => !v);
+                  void mobileApi.recordFieldEvent({
+                    eventType: 'METER_REPLACED',
+                    assetSerial: 'BF-G100-2024-88412',
+                    actorRole: 'p6',
+                    payloadJson: JSON.stringify({ oldMeterHours: 1842, newMeterHours: 0 }),
+                  });
+                }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   meterReplacedOpen ? 'border-sky-400/50 bg-sky-50' : 'border-hairline bg-paper'
                 }`}

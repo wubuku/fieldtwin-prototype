@@ -659,4 +659,97 @@ export const fieldtwinApi = {
   reconcileAllErpOutbox(ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>('/finance/outbox/reconcile-all', { method: 'POST' }, ctx);
   },
+
+  // --- Wave 7: Full User-Manual Parity (Remaining Edge Operations) ---
+  checkChannelGeoConflict(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/channel/agreements/check-geo-conflict', { method: 'POST' }, ctx);
+  },
+
+  runChannelAgreementCure(
+    agreementNo: string,
+    action: 'START_CURE' | 'BUY_UP' | 'REVOKE',
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/cure`,
+      { method: 'POST', body: JSON.stringify({ action }) },
+      ctx,
+    );
+  },
+
+  countersignChannelAgreement(
+    agreementNo: string,
+    decision: 'DEALER_COUNTERSIGNED' | 'AMENDMENT_REQUESTED',
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<Record<string, unknown>>(
+      `/channel/agreements/${encodeURIComponent(agreementNo)}/countersign`,
+      { method: 'POST', body: JSON.stringify({ decision }) },
+      ctx,
+    );
+  },
+
+  attemptSettlementMutation(docNo: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/settlements/${encodeURIComponent(docNo)}`,
+      { method: 'PUT', body: JSON.stringify({ amountCad: 0 }) },
+      ctx,
+    );
+  },
+
+  postBatchNettingSettlement(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/settlements/batch-netting', { method: 'POST' }, ctx);
+  },
+
+  postFxSettlement(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/settlements/fx-settlement', { method: 'POST' }, ctx);
+  },
+
+  decideBomInboxCandidate(candidateId: string, decision: 'APPROVED' | 'REJECTED', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/products/bom-inbox/${encodeURIComponent(candidateId)}/decide`,
+      { method: 'POST', body: JSON.stringify({ decision }) },
+      ctx,
+    );
+  },
+
+  probeDealerTamper(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/guardrails/dealer-tamper-probe', { method: 'POST' }, ctx);
+  },
+
+  transferAssetResale(serialNo: string, buyerName = 'Northern Basin Rentals', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/telemetry/assets/${encodeURIComponent(serialNo)}/resale-transfer`,
+      { method: 'POST', body: JSON.stringify({ buyerName }) },
+      ctx,
+    );
+  },
+
+  submitClaimIdempotent(clientSubmissionId: string, serialNo = 'BF-G100-2024-88412', ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/warranty/claims/submit-idempotent',
+      { method: 'POST', body: JSON.stringify({ clientSubmissionId, serialNo }) },
+      ctx,
+    );
+  },
+
+  toggleClaimComplianceHold(auditCaseNo: string, hold: boolean, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/warranty/claims/compliance-hold',
+      { method: 'POST', body: JSON.stringify({ auditCaseNo, hold }) },
+      ctx,
+    );
+  },
+
+  recordInventoryVariance(payload: Record<string, unknown>, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/inventory/variances',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
+  createPartsReplenishment(ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>('/parts/replenishment', { method: 'POST' }, ctx);
+  },
 };

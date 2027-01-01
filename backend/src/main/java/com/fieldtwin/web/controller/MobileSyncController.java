@@ -1,13 +1,17 @@
 package com.fieldtwin.web.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.MobileFieldEventEntity;
 import com.fieldtwin.domain.entity.MobileOfflineQueueEntity;
+import com.fieldtwin.repository.MobileFieldEventRepository;
 import com.fieldtwin.repository.MobileOfflineQueueRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -15,21 +19,30 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Wave 2 Mobile PWA Offline Sync Queue (P6) endpoints with strict NO PRICING enforcement.
+ * Wave 2 / Wave 7 Mobile PWA Offline Sync Queue & Field Events endpoints with strict NO PRICING enforcement.
  */
 @RestController
-@RequestMapping("/api/v1/mobile/queue")
+@RequestMapping("/api/v1/mobile")
 public class MobileSyncController {
 
     private final MobileOfflineQueueRepository mobileRepo;
+    private final MobileFieldEventRepository fieldEventRepo;
+    private final ObjectMapper objectMapper;
 
-    public MobileSyncController(MobileOfflineQueueRepository mobileRepo) {
+    public MobileSyncController(
+            MobileOfflineQueueRepository mobileRepo,
+            MobileFieldEventRepository fieldEventRepo,
+            ObjectMapper objectMapper
+    ) {
         this.mobileRepo = mobileRepo;
+        this.fieldEventRepo = fieldEventRepo;
+        this.objectMapper = objectMapper;
     }
 
-    @GetMapping
+    @GetMapping("/queue")
     public Map<String, Object> listQueue() {
         List<MobileOfflineQueueEntity> items = mobileRepo.findByTenantIdOrderByQueueIdAsc(RequestContext.current().tenantId());
         long pending = items.stream()
@@ -42,7 +55,7 @@ public class MobileSyncController {
         return res;
     }
 
-    @PostMapping("/{queueId}/resolve-409")
+    @PostMapping("/queue/{queueId}/resolve-409")
     public MobileOfflineQueueEntity resolveConflict409(@PathVariable String queueId) {
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
@@ -51,7 +64,7 @@ public class MobileSyncController {
         return mobileRepo.save(item);
     }
 
-    @PostMapping("/{queueId}/rebase-412")
+    @PostMapping("/queue/{queueId}/rebase-412")
     public MobileOfflineQueueEntity rebaseStaleVersion412(@PathVariable String queueId) {
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
@@ -63,7 +76,7 @@ public class MobileSyncController {
         return mobileRepo.save(item);
     }
 
-    @PostMapping("/sync-all")
+    @PostMapping("/queue/sync-all")
     public Map<String, Object> syncAll() {
         List<MobileOfflineQueueEntity> items = mobileRepo.findByTenantIdOrderByQueueIdAsc(RequestContext.current().tenantId());
         Instant now = Instant.now();
@@ -79,5 +92,53 @@ public class MobileSyncController {
         res.put("syncedCount", items.size());
         res.put("items", items);
         return res;
+    }
+
+    @GetMapping("/field-events")
+    public Map<String, Object> listFieldEvents() {
+        List<MobileFieldEventEntity> rows = fieldEventRepo.findByTenantIdOrderByEventIdAsc(RequestContext.current().tenantId());
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("pricingRedacted", true);
+        res.put("count", rows.size());
+        res.put("events", rows);
+        return res;
+    }
+
+    @PostMapping("/field-events")
+    public MobileFieldEventEntity createFieldEvent(@RequestBody(required = false) Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        Map<String, Object> b = body != null ? body : Map.of();
+        String eventType = b.get("eventType") == null ? null : String.valueOf(b.get("eventType")).trim();
+        if (eventType == null || eventType.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MISSING_FIELD_EVENT_TYPE",
+                    "eventType is required for mobile field event.");
+        }
+        String assetSerial = b.get("assetSerial") != null
+                ? String.valueOf(b.get("assetSerial")) : "BF-G100-2024-88412";
+        String actorRole = b.get("actorRole") != null
+                ? String.valueOf(b.get("actorRole")) : ctx.personaId();
+        Object payloadObj = b.get("payloadJson") != null ? b.get("payloadJson") : b.get("payload_json");
+        String payloadJson;
+        if (payloadObj == null) {
+            payloadJson = "{}";
+        } else if (payloadObj instanceof String s) {
+            payloadJson = s;
+        } else {
+            try {
+                payloadJson = objectMapper.writeValueAsString(payloadObj);
+            } catch (Exception ex) {
+                payloadJson = String.valueOf(payloadObj);
+            }
+        }
+
+        MobileFieldEventEntity event = new MobileFieldEventEntity();
+        event.setEventId("MFE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        event.setTenantId(ctx.tenantId());
+        event.setEventType(eventType);
+        event.setAssetSerial(assetSerial);
+        event.setActorRole(actorRole);
+        event.setPayloadJson(payloadJson);
+        event.setCreatedAt(Instant.now());
+        return fieldEventRepo.save(event);
     }
 }

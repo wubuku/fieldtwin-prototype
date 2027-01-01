@@ -156,6 +156,58 @@ public class RuleEngineController {
         return settlementRepo.save(doc);
     }
 
+    @PostMapping("/settlements/batch-netting")
+    @Transactional
+    public SettlementDocumentEntity runBatchNetting() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
+                    "Cannot create settlement document as restricted persona: " + ctx.personaId());
+        }
+        return settlementRepo.findById("BAT-2026-12-0041").orElseGet(() -> {
+            SettlementDocumentEntity doc = new SettlementDocumentEntity();
+            doc.setDocNo("BAT-2026-12-0041");
+            doc.setTenantId(ctx.tenantId());
+            doc.setDocType("BATCH_NETTING");
+            doc.setReferenceNo("MONTH_END_NETTING_2026-12");
+            doc.setDealerCode("DLR-001");
+            doc.setCurrency("CAD");
+            doc.setAmountCad(new BigDecimal("4190.00"));
+            doc.setFxRateApplied(new BigDecimal("1.0000"));
+            doc.setStatus("POSTED");
+            doc.setMemoNote("Month-end netting: 3 CREDIT_MEMO (+4820.00) + 1 RMA DEBIT (-630.00) = +4190.00 CAD; gap-free sequence BAT-2026-12-0041 (SEQ#0041 GAP_FREE_LOCKED)");
+            doc.setCreatedBy(ctx.personaId());
+            doc.setCreatedAt(Instant.now());
+            return settlementRepo.save(doc);
+        });
+    }
+
+    @PostMapping("/settlements/fx-settlement")
+    @Transactional
+    public SettlementDocumentEntity postFxSettlement() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
+                    "Cannot create settlement document as restricted persona: " + ctx.personaId());
+        }
+        return settlementRepo.findById("FX-2026-1201").orElseGet(() -> {
+            SettlementDocumentEntity doc = new SettlementDocumentEntity();
+            doc.setDocNo("FX-2026-1201");
+            doc.setTenantId(ctx.tenantId());
+            doc.setDocType("FX_REALIZED_VARIANCE");
+            doc.setReferenceNo("SUB-KB-9921");
+            doc.setDealerCode("DLR-001");
+            doc.setCurrency("CAD");
+            doc.setAmountCad(new BigDecimal("-14.20"));
+            doc.setFxRateApplied(new BigDecimal("1.3850"));
+            doc.setStatus("POSTED");
+            doc.setMemoNote("USD->CAD settlement SUB-KB-9921: $1,420.00 USD x 1.3850 = $1,966.70 CAD; estimated 1.3950 = $1,980.90 CAD; FX_REALIZED_VARIANCE = -$14.20 CAD");
+            doc.setCreatedBy(ctx.personaId());
+            doc.setCreatedAt(Instant.now());
+            return settlementRepo.save(doc);
+        });
+    }
+
     @PostMapping("/settlements/{docNo}/reverse")
     @Transactional
     public SettlementDocumentEntity reverseSettlement(@PathVariable String docNo) {

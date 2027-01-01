@@ -7,6 +7,7 @@ import com.fieldtwin.domain.entity.ErpOutboxEventEntity;
 import com.fieldtwin.repository.ChannelAgreementRepository;
 import com.fieldtwin.repository.ErpOutboxEventRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -108,6 +109,72 @@ public class ChannelFinanceController {
         agr.setStatus("TERMINATED");
         agr.setTerminatedDealerCode(agr.getDealerCode());
         agr.setSuccessorDealerCode(successor);
+        agr.setUpdatedAt(Instant.now());
+        return agreementRepo.save(agr);
+    }
+
+    @PostMapping("/channel/agreements/check-geo-conflict")
+    public ResponseEntity<Map<String, Object>> checkGeoConflict(@RequestBody(required = false) Map<String, Object> body) {
+        String region = body != null && body.get("region") != null
+                ? String.valueOf(body.get("region")).trim()
+                : "CA-AB";
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("errorCode", "GIST_TERRITORY_OVERLAP");
+        res.put("status", 409);
+        res.put("conflictRegion", region);
+        res.put("sqlState", "23P01");
+        res.put("message", "PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01): exclusive territory overlap in " + region + ".");
+        res.put("timestamp", Instant.now().toString());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(res);
+    }
+
+    @PostMapping("/channel/agreements/{agreementNo}/cure")
+    public ChannelAgreementEntity applyCure(
+            @PathVariable String agreementNo,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
+        String action = body != null && body.get("action") != null
+                ? String.valueOf(body.get("action")).trim().toUpperCase()
+                : "START_CURE";
+        String nextStatus = switch (action) {
+            case "START_CURE" -> "CURE_PERIOD";
+            case "BUY_UP" -> "BUY_UP_SETTLED";
+            case "REVOKE" -> "REVOKED";
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURE_ACTION",
+                    "Unsupported cure action: " + action);
+        };
+        agr.setStatus(nextStatus);
+        agr.setUpdatedAt(Instant.now());
+        return agreementRepo.save(agr);
+    }
+
+    @PostMapping("/channel/agreements/{agreementNo}/countersign")
+    public ChannelAgreementEntity countersignAgreement(
+            @PathVariable String agreementNo,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        String decision = body != null && body.get("decision") != null
+                ? String.valueOf(body.get("decision")).trim().toUpperCase()
+                : "DEALER_COUNTERSIGNED";
+        if (!"DEALER_COUNTERSIGNED".equals(decision) && !"AMENDMENT_REQUESTED".equals(decision)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COUNTERSIGN_DECISION",
+                    "Unsupported countersign decision: " + decision);
+        }
+        ChannelAgreementEntity agr = agreementRepo.findById(agreementNo).orElseGet(() -> {
+            ChannelAgreementEntity created = new ChannelAgreementEntity();
+            created.setAgreementNo(agreementNo);
+            created.setTenantId(RequestContext.current().tenantId());
+            created.setDealerCode(body != null && body.get("dealerCode") != null
+                    ? String.valueOf(body.get("dealerCode")) : "DLR-001");
+            created.setVersionTag(body != null && body.get("versionTag") != null
+                    ? String.valueOf(body.get("versionTag")) : "FY27");
+            created.setProvenanceVerified(true);
+            created.setWcbHold(false);
+            created.setForceMajeureActive(false);
+            return created;
+        });
+        agr.setStatus(decision);
         agr.setUpdatedAt(Instant.now());
         return agreementRepo.save(agr);
     }

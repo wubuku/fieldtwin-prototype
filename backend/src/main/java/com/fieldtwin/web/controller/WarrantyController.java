@@ -7,6 +7,7 @@ import com.fieldtwin.domain.entity.WarrantyClaimEntity;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -102,6 +103,105 @@ public class WarrantyController {
         claim.setAppealNote(req.note() == null ? "Dealer submitted supplemental teardown evidence" : req.note().trim());
         claim.setUpdatedAt(Instant.now());
         return toClaimDto(claimRepository.save(claim), RequestContext.current().isNoPricingPersona());
+    }
+
+    @PostMapping("/submit-idempotent")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> submitClaimIdempotent(
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        Map<String, Object> b = body != null ? body : Map.of();
+        String clientSubmissionId = b.get("clientSubmissionId") == null
+                ? null : String.valueOf(b.get("clientSubmissionId")).trim();
+        if (clientSubmissionId == null || clientSubmissionId.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MISSING_CLIENT_SUBMISSION_ID",
+                    "clientSubmissionId is required for idempotent claim submission.");
+        }
+        var duplicate = claimRepository.findByTenantIdAndClientSubmissionId(ctx.tenantId(), clientSubmissionId);
+        if (duplicate.isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENT_DUPLICATE_BLOCKED",
+                    "Duplicate clientSubmissionId " + clientSubmissionId + "; reused existing claim "
+                            + duplicate.get().getClaimNo() + " (0 duplicate claims created).");
+        }
+
+        String claimNo = b.get("claimNo") != null
+                ? String.valueOf(b.get("claimNo")) : "WC-2026-0891";
+        Instant now = Instant.now();
+        WarrantyClaimEntity claim = claimRepository.findById(claimNo).orElseGet(() -> {
+            WarrantyClaimEntity created = new WarrantyClaimEntity();
+            created.setClaimNo(claimNo);
+            created.setTenantId(ctx.tenantId());
+            created.setSerialNo(b.get("serialNo") != null ? String.valueOf(b.get("serialNo")) : "BF-G100-2024-88412");
+            created.setModelName(b.get("modelName") != null
+                    ? String.valueOf(b.get("modelName")) : "BlueForce G100 Tier-4F Generator");
+            created.setDealerCode(b.get("dealerCode") != null ? String.valueOf(b.get("dealerCode")) : "DLR-001");
+            created.setDealerName(b.get("dealerName") != null
+                    ? String.valueOf(b.get("dealerName")) : "NorthWest Rentals Ltd.");
+            created.setStatus("PENDING_REVIEW");
+            created.setFailureCode(b.get("failureCode") != null ? String.valueOf(b.get("failureCode")) : "ALT-AVR-04");
+            created.setSummaryZh(b.get("summaryZh") != null
+                    ? String.valueOf(b.get("summaryZh")) : "客户提交的质保理赔（幂等提交）");
+            created.setSummaryEn(b.get("summaryEn") != null
+                    ? String.valueOf(b.get("summaryEn")) : "Customer submitted warranty claim (idempotent submission)");
+            created.setClaimedAmountCad(new BigDecimal("2480.00"));
+            created.setPartsCostCad(new BigDecimal("1820.00"));
+            created.setLaborCostCad(new BigDecimal("660.00"));
+            created.setRiskScore(24);
+            created.setPhotoRedacted(false);
+            return created;
+        });
+        claim.setClientSubmissionId(clientSubmissionId);
+        claim.setUpdatedAt(now);
+        WarrantyClaimEntity saved = claimRepository.save(claim);
+
+        Map<String, Object> res = new LinkedHashMap<>(toClaimDto(saved, ctx.isNoPricingPersona()));
+        res.put("clientSubmissionId", clientSubmissionId);
+        res.put("idempotentReplay", false);
+        return ResponseEntity.status(HttpStatus.CREATED).body(res);
+    }
+
+    @PostMapping("/compliance-hold")
+    @Transactional
+    public Map<String, Object> updateComplianceHold(
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        Map<String, Object> b = body != null ? body : Map.of();
+        String auditCaseNo = b.get("auditCaseNo") != null
+                ? String.valueOf(b.get("auditCaseNo")) : "AUDIT-2026-0419";
+        Object holdRaw = b.get("hold");
+        boolean hold = Boolean.TRUE.equals(holdRaw) || "true".equalsIgnoreCase(String.valueOf(holdRaw));
+
+        WarrantyClaimEntity claim = null;
+        if (b.get("claimNo") != null) {
+            claim = claimRepository.findById(String.valueOf(b.get("claimNo"))).orElse(null);
+        }
+        if (claim == null) {
+            claim = claimRepository.findById("WC-2026-0891").orElse(null);
+        }
+        if (claim == null) {
+            List<WarrantyClaimEntity> rows = claimRepository.findByTenantIdOrderByClaimNoAsc(ctx.tenantId());
+            if (!rows.isEmpty()) claim = rows.get(0);
+        }
+        if (claim == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "CLAIM_NOT_FOUND", "No claim available for compliance hold.");
+        }
+
+        String nextStatus = hold ? "COMPLIANCE_HOLD" : "CLEARED";
+        claim.setStatus(nextStatus);
+        claim.setOverrideReason("COMPLIANCE_AUDIT:" + auditCaseNo);
+        claim.setUpdatedAt(Instant.now());
+        WarrantyClaimEntity saved = claimRepository.save(claim);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("auditCaseNo", auditCaseNo);
+        res.put("hold", hold);
+        res.put("status", nextStatus);
+        res.put("complianceStatus", nextStatus);
+        res.put("claimNo", saved.getClaimNo());
+        res.put("updatedAt", saved.getUpdatedAt().toString());
+        return res;
     }
 
     @PostMapping("/batch-auto-approve")

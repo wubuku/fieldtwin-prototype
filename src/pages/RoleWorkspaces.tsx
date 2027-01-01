@@ -162,7 +162,7 @@ export const ChannelManagerView: React.FC = () => {
             <Button
               size="sm"
               variant={geoConflictBlocked ? 'primary' : 'danger'}
-              onClick={() => setGeoConflictBlocked((v) => !v)}
+              onClick={() => { setGeoConflictBlocked((v) => !v); void fieldtwinApi.checkChannelGeoConflict({ tenantId: tenant.id, personaId: 'p2' }); }}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
               {geoConflictBlocked
@@ -587,7 +587,7 @@ export const ChannelManagerView: React.FC = () => {
           <Button
             size="sm"
             variant={cureStarted ? 'secondary' : 'danger'}
-            onClick={() => setCureStarted((v) => !v)}
+            onClick={() => { setCureStarted((v) => !v); void fieldtwinApi.runChannelAgreementCure('AGR-CA-2026-DLR001', 'START_CURE', { tenantId: tenant.id, personaId: 'p2' }); }}
             data-testid="p2-cure-start-btn"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
@@ -600,7 +600,7 @@ export const ChannelManagerView: React.FC = () => {
         <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
           <button
             type="button"
-            onClick={() => setCureOutcome('BUY_UP')}
+            onClick={() => { setCureOutcome('BUY_UP'); void fieldtwinApi.runChannelAgreementCure('AGR-CA-2026-DLR001', 'BUY_UP', { tenantId: tenant.id, personaId: 'p2' }); }}
             data-testid="p2-cure-buyup-btn"
             className={cn(
               'rounded-[8px] border p-3 text-left transition-colors',
@@ -622,7 +622,7 @@ export const ChannelManagerView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setCureOutcome('REVOKE')}
+            onClick={() => { setCureOutcome('REVOKE'); void fieldtwinApi.runChannelAgreementCure('AGR-CA-2026-DLR001', 'REVOKE', { tenantId: tenant.id, personaId: 'p2' }); }}
             data-testid="p2-cure-revoke-btn"
             className={cn(
               'rounded-[8px] border p-3 text-left transition-colors',
@@ -1062,7 +1062,7 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => setLedgerGuardMode((m) => (m === 'MUTATION_BLOCKED' ? 'NONE' : 'MUTATION_BLOCKED'))}
+              onClick={() => { setLedgerGuardMode((m) => (m === 'MUTATION_BLOCKED' ? 'NONE' : 'MUTATION_BLOCKED')); void fieldtwinApi.attemptSettlementMutation('CM-2026-4418', { tenantId: tenant.id, personaId: 'p3' }); }}
             >
               <Lock className="h-3.5 w-3.5" />
               {isZh ? '测试历史账本防篡改拦截' : 'Test Ledger Mutation Block'}
@@ -1070,7 +1070,7 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setLedgerGuardMode((m) => (m === 'REVERSAL_POSTED' ? 'NONE' : 'REVERSAL_POSTED'))}
+              onClick={() => { setLedgerGuardMode((m) => (m === 'REVERSAL_POSTED' ? 'NONE' : 'REVERSAL_POSTED')); void fieldtwinApi.reverseSettlement('CM-2026-4418', { tenantId: tenant.id, personaId: 'p3' }); }}
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {ledgerGuardMode === 'REVERSAL_POSTED'
@@ -1080,7 +1080,7 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant={batchNettingPosted ? 'secondary' : 'primary'}
-              onClick={() => setBatchNettingPosted((v) => !v)}
+              onClick={() => { setBatchNettingPosted((v) => !v); void fieldtwinApi.postBatchNettingSettlement({ tenantId: tenant.id, personaId: 'p3' }); }}
               data-testid="p3-batch-netting-btn"
             >
               <Layers className="h-3.5 w-3.5" />
@@ -1091,7 +1091,7 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant={fxUsdCadLocked ? 'secondary' : 'primary'}
-              onClick={() => setFxUsdCadLocked((v) => !v)}
+              onClick={() => { setFxUsdCadLocked((v) => !v); void fieldtwinApi.postFxSettlement({ tenantId: tenant.id, personaId: 'p3' }); }}
               data-testid="p3-fx-usd-cad-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -1963,11 +1963,11 @@ export const EngineeringBomView: React.FC = () => {
           <div className="flex shrink-0 items-center gap-2">
             {inboxStatus === 'PENDING' ? (
               <>
-                <Button size="sm" onClick={() => setInboxStatus('APPROVED')}>
+                <Button size="sm" onClick={() => { setInboxStatus('APPROVED'); void fieldtwinApi.decideBomInboxCandidate('BOM-CAND-LH750K-001', 'APPROVED', { tenantId: tenant.id, personaId: 'p4' }); }}>
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {isZh ? '批准并沉淀为 L2 BOM' : 'Approve & Promote to L2'}
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => setInboxStatus('REJECTED')}>
+                <Button variant="secondary" size="sm" onClick={() => { setInboxStatus('REJECTED'); void fieldtwinApi.decideBomInboxCandidate('BOM-CAND-LH750K-001', 'REJECTED', { tenantId: tenant.id, personaId: 'p4' }); }}>
                   {isZh ? '驳回' : 'Dismiss'}
                 </Button>
               </>
@@ -2447,7 +2447,7 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setP5AppealGuard((s) => (s === 'APPEALED' ? 'NONE' : 'APPEALED'))}
+              onClick={() => { setP5AppealGuard((s) => (s === 'APPEALED' ? 'NONE' : 'APPEALED')); void fieldtwinApi.appealWarrantyClaim('WC-2026-0891', 'Dealer 15d appeal submitted via P5 workbench', { tenantId: tenant.id, personaId: 'p5' }); }}
             >
               <UploadCloud className="h-3.5 w-3.5" />
               {p5AppealGuard === 'APPEALED'
@@ -2457,7 +2457,7 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => setP5AppealGuard((s) => (s === 'TAMPER_BLOCKED' ? 'NONE' : 'TAMPER_BLOCKED'))}
+              onClick={() => { setP5AppealGuard((s) => (s === 'TAMPER_BLOCKED' ? 'NONE' : 'TAMPER_BLOCKED')); void fieldtwinApi.probeDealerTamper({ tenantId: tenant.id, personaId: 'p5' }); }}
             >
               <Lock className="h-3.5 w-3.5" />
               {isZh ? '测试越权改价触发器拦截' : 'Test Dealer Tamper Block'}
@@ -2465,7 +2465,7 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant={resaleTransferred ? 'primary' : 'danger'}
-              onClick={() => setResaleTransferred((v) => !v)}
+              onClick={() => { setResaleTransferred((v) => !v); void fieldtwinApi.transferAssetResale('BF-G100-2024-88412', 'Northern Basin Rentals', { tenantId: tenant.id, personaId: 'p5' }); }}
               data-testid="p5-resale-transfer-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -2476,7 +2476,7 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant={blobCapBlocked ? 'primary' : 'secondary'}
-              onClick={() => setBlobCapBlocked((v) => !v)}
+              onClick={() => { setBlobCapBlocked((v) => !v); void fieldtwinApi.uploadMediaResource({ resourceId: 'DR-4K-VIDEO-68MB', mimeType: 'video/mp4', byteSize: 71722598, sha256Hex: 'deadbeef0068mb' }, { tenantId: tenant.id, personaId: 'p5' }); }}
               data-testid="p5-blob-cap-btn"
             >
               <UploadCloud className="h-3.5 w-3.5" />
@@ -2487,7 +2487,7 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant={dupClaimBlocked ? 'primary' : 'danger'}
-              onClick={() => setDupClaimBlocked((v) => !v)}
+              onClick={() => { setDupClaimBlocked((v) => !v); void fieldtwinApi.submitClaimIdempotent('SUB-PH-2026-0891-DUP', 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'p5' }); }}
               data-testid="p5-dup-claim-btn"
             >
               <Lock className="h-3.5 w-3.5" />
@@ -3643,7 +3643,7 @@ export const DealerExecView: React.FC = () => {
             <Button
               size="sm"
               variant={renewalStatus === 'DEALER_COUNTERSIGNED' ? 'secondary' : 'primary'}
-              onClick={() => setRenewalStatus('DEALER_COUNTERSIGNED')}
+              onClick={() => { setRenewalStatus('DEALER_COUNTERSIGNED'); void fieldtwinApi.countersignChannelAgreement('AGR-CA-2027-PH01', 'DEALER_COUNTERSIGNED', { tenantId: tenant.id, personaId: 'p7' }); }}
               data-testid="p7-renewal-countersign-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -3654,7 +3654,10 @@ export const DealerExecView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setRenewalStatus('AMENDMENT_REQUESTED')}
+              onClick={() => {
+                setRenewalStatus('AMENDMENT_REQUESTED');
+                void fieldtwinApi.countersignChannelAgreement('AGR-CA-2027-PH01', 'AMENDMENT_REQUESTED', { tenantId: tenant.id, personaId: 'p7' });
+              }}
               data-testid="p7-renewal-amend-btn"
             >
               {isZh ? '发起条款修订请求' : 'Request Amendment'}
@@ -4971,7 +4974,7 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={complianceHoldStatus === 'COMPLIANCE_HOLD' ? 'secondary' : 'danger'}
               disabled={complianceHoldStatus === 'COMPLIANCE_HOLD'}
-              onClick={() => setComplianceHoldStatus('COMPLIANCE_HOLD')}
+              onClick={() => { setComplianceHoldStatus('COMPLIANCE_HOLD'); void fieldtwinApi.toggleClaimComplianceHold('AUDIT-2026-0419', true, { tenantId: tenant.id, personaId: 'p10' }); }}
               data-testid="p10-compliance-hold-btn"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -4983,7 +4986,7 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={complianceHoldStatus === 'CLEARED' ? 'secondary' : 'primary'}
               disabled={complianceHoldStatus === 'CLEARED' || complianceHoldStatus === 'MONITORING'}
-              onClick={() => setComplianceHoldStatus('CLEARED')}
+              onClick={() => { setComplianceHoldStatus('CLEARED'); void fieldtwinApi.toggleClaimComplianceHold('AUDIT-2026-0419', false, { tenantId: tenant.id, personaId: 'p10' }); }}
               data-testid="p10-compliance-clear-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -5803,11 +5806,11 @@ export const DealerFinancePartsView: React.FC = () => {
         badgeVariant={simulateShortfall ? 'crimson' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setTransferPosted((v) => !v)}>
+            <Button size="sm" variant="secondary" onClick={() => { setTransferPosted((v) => !v); void fieldtwinApi.createInventoryTransfer({ invItemId: 'INV-DLR001-ST44', toFacilityCode: 'TRK-04', quantity: 2 }, { tenantId: tenant.id, personaId: 'p12' }); }}>
               <Package className="h-3.5 w-3.5" />
               {transferPosted ? (isZh ? '已调拨至服务车 (-2)' : 'Transferred to Truck (-2)') : (isZh ? '调拨至服务车 TRK04' : 'Transfer to TRK04')}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => setVariancePosted((v) => !v)}>
+            <Button size="sm" variant="secondary" onClick={() => { setVariancePosted((v) => !v); void fieldtwinApi.recordInventoryVariance({ varianceDocNo: 'PI-2026-Q4-PH01', productCode: 'ST-4420-12V', deltaQty: -1, reason: 'CYCLE_COUNT_SHORTAGE' }, { tenantId: tenant.id, personaId: 'p12' }); }}>
               <Sliders className="h-3.5 w-3.5" />
               {variancePosted ? (isZh ? '已登记盘亏 (-1)' : 'Variance Logged (-1)') : (isZh ? '登记盘点差异 (-1)' : 'Log Cycle Variance (-1)')}
             </Button>
@@ -5818,7 +5821,7 @@ export const DealerFinancePartsView: React.FC = () => {
             <Button
               size="sm"
               variant={replenishmentPoCreated ? 'secondary' : 'primary'}
-              onClick={() => setReplenishmentPoCreated((v) => !v)}
+              onClick={() => { setReplenishmentPoCreated((v) => !v); void fieldtwinApi.createPartsReplenishment({ tenantId: tenant.id, personaId: 'p12' }); }}
               data-testid="p12-minmax-po-btn"
             >
               <Package className="h-3.5 w-3.5" />

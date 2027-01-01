@@ -77,6 +77,12 @@ public class WarrantyClaimEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "row_version", nullable = false)
+    private int rowVersion = 1;
+
+    @Column(name = "client_submission_id", length = 128)
+    private String clientSubmissionId;
+
     public WarrantyClaimEntity() {
     }
 
@@ -139,4 +145,10 @@ public class WarrantyClaimEntity {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public int getRowVersion() { return rowVersion; }
+    public void setRowVersion(int rowVersion) { this.rowVersion = rowVersion; }
+
+    public String getClientSubmissionId() { return clientSubmissionId; }
+    public void setClientSubmissionId(String clientSubmissionId) { this.clientSubmissionId = clientSubmissionId; }
 }

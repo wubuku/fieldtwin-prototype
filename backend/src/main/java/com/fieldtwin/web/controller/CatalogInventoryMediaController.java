@@ -2,19 +2,23 @@ package com.fieldtwin.web.controller;
 
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.BomInboxCandidateEntity;
 import com.fieldtwin.domain.entity.DataResourceBlobEntity;
 import com.fieldtwin.domain.entity.DataResourceEntity;
 import com.fieldtwin.domain.entity.InventoryItemEntity;
 import com.fieldtwin.domain.entity.InventoryTransferEntity;
+import com.fieldtwin.domain.entity.InventoryVarianceEntity;
 import com.fieldtwin.domain.entity.MediaRedactionRecordEntity;
 import com.fieldtwin.domain.entity.ProductAssocEntity;
 import com.fieldtwin.domain.entity.ProductEntity;
 import com.fieldtwin.domain.entity.ProductLotEntity;
 import com.fieldtwin.domain.entity.StandardRepairTimeEntity;
+import com.fieldtwin.repository.BomInboxCandidateRepository;
 import com.fieldtwin.repository.DataResourceBlobRepository;
 import com.fieldtwin.repository.DataResourceRepository;
 import com.fieldtwin.repository.InventoryItemRepository;
 import com.fieldtwin.repository.InventoryTransferRepository;
+import com.fieldtwin.repository.InventoryVarianceRepository;
 import com.fieldtwin.repository.MediaRedactionRecordRepository;
 import com.fieldtwin.repository.ProductAssocRepository;
 import com.fieldtwin.repository.ProductLotRepository;
@@ -64,6 +68,8 @@ public class CatalogInventoryMediaController {
     private final DataResourceRepository resourceRepo;
     private final DataResourceBlobRepository blobRepo;
     private final MediaRedactionRecordRepository redactionRepo;
+    private final BomInboxCandidateRepository bomInboxRepo;
+    private final InventoryVarianceRepository varianceRepo;
 
     public CatalogInventoryMediaController(
             ProductRepository productRepo,
@@ -74,7 +80,9 @@ public class CatalogInventoryMediaController {
             InventoryTransferRepository transferRepo,
             DataResourceRepository resourceRepo,
             DataResourceBlobRepository blobRepo,
-            MediaRedactionRecordRepository redactionRepo
+            MediaRedactionRecordRepository redactionRepo,
+            BomInboxCandidateRepository bomInboxRepo,
+            InventoryVarianceRepository varianceRepo
     ) {
         this.productRepo = productRepo;
         this.assocRepo = assocRepo;
@@ -85,6 +93,8 @@ public class CatalogInventoryMediaController {
         this.resourceRepo = resourceRepo;
         this.blobRepo = blobRepo;
         this.redactionRepo = redactionRepo;
+        this.bomInboxRepo = bomInboxRepo;
+        this.varianceRepo = varianceRepo;
     }
 
     // --- 1. Unified Products & 3D Twin Manifest (with ETag / 304 & NO PRICING) ---
@@ -207,6 +217,107 @@ public class CatalogInventoryMediaController {
         lot.setAcknowledgedBy(RequestContext.current().personaId());
         lot.setUpdatedAt(Instant.now());
         return lotRepo.save(lot);
+    }
+
+    @GetMapping("/products/bom-inbox")
+    public Map<String, Object> listBomInboxCandidates() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        List<BomInboxCandidateEntity> rows = bomInboxRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
+        if (rows.isEmpty()) rows = bomInboxRepo.findByTenantIdOrderByCreatedAtDesc("blueforce");
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("pricingRedacted", true);
+        res.put("candidates", rows);
+        return res;
+    }
+
+    @PostMapping("/products/bom-inbox/{candidateId}/decide")
+    @Transactional
+    public Map<String, Object> decideBomInboxCandidate(
+            @PathVariable String candidateId,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String decision = body != null && body.get("decision") != null
+                ? String.valueOf(body.get("decision")).trim().toUpperCase()
+                : "";
+        if (!"APPROVED".equals(decision) && !"REJECTED".equals(decision)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOM_DECISION",
+                    "Unsupported BOM inbox decision: " + decision);
+        }
+        Instant now = Instant.now();
+        BomInboxCandidateEntity candidate = bomInboxRepo.findById(candidateId).orElseGet(() -> {
+            BomInboxCandidateEntity created = new BomInboxCandidateEntity();
+            created.setCandidateId(candidateId);
+            created.setTenantId(ctx.tenantId());
+            created.setProductCode(body != null && body.get("productCode") != null
+                    ? String.valueOf(body.get("productCode")) : "LH-750K");
+            created.setSourceType("MANUAL_UPLOAD");
+            created.setFileName("manual-bom-" + candidateId + ".xlsx");
+            created.setSubmittedBy(ctx.personaId());
+            created.setConfidencePct(new BigDecimal("95.00"));
+            created.setStatus("PENDING_REVIEW");
+            created.setCreatedAt(now);
+            return created;
+        });
+        candidate.setStatus(decision);
+        if (body != null && body.get("note") != null) {
+            candidate.setDecisionNote(String.valueOf(body.get("note")));
+        }
+        candidate.setDecidedBy(ctx.personaId());
+        candidate.setUpdatedAt(now);
+        bomInboxRepo.save(candidate);
+
+        ProductEntity product = productRepo.findById(candidate.getProductCode()).orElse(null);
+        String maturityLevel = product != null ? product.getMaturityLevel() : null;
+        if ("APPROVED".equals(decision) && product != null) {
+            product.setMaturityLevel("L2");
+            product.setUpdatedAt(now);
+            productRepo.save(product);
+            maturityLevel = product.getMaturityLevel();
+        }
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("candidateId", candidate.getCandidateId());
+        res.put("decision", decision);
+        res.put("status", candidate.getStatus());
+        res.put("productCode", candidate.getProductCode());
+        res.put("maturityLevel", maturityLevel);
+        res.put("decidedBy", candidate.getDecidedBy());
+        res.put("updatedAt", candidate.getUpdatedAt().toString());
+        return res;
+    }
+
+    @PostMapping("/inventory/variances")
+    @Transactional
+    public InventoryVarianceEntity recordInventoryVariance(
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        Map<String, Object> b = body != null ? body : Map.of();
+        String countPlanNo = stringOrDefault(b.get("countPlanNo"),
+                stringOrDefault(b.get("count_plan_no"), "PI-2026-Q4-PH01"));
+        BigDecimal systemQty = decimalOrDefault(b.get("systemQty"), new BigDecimal("6.00"));
+        BigDecimal countedQty = decimalOrDefault(b.get("countedQty"), new BigDecimal("5.00"));
+        BigDecimal varianceQty = b.get("varianceQty") != null
+                ? new BigDecimal(String.valueOf(b.get("varianceQty")))
+                : countedQty.subtract(systemQty);
+
+        InventoryVarianceEntity v = new InventoryVarianceEntity();
+        v.setVarianceId(stringOrDefault(b.get("varianceId"),
+                "VAR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase()));
+        v.setTenantId(ctx.tenantId());
+        v.setCountPlanNo(countPlanNo);
+        v.setInvItemId(stringOrDefault(b.get("invItemId"), "INV-DLR001-CTRL"));
+        v.setProductCode(stringOrDefault(b.get("productCode"), "CMP-CTRL-IG200"));
+        v.setFacilityCode(stringOrDefault(b.get("facilityCode"), "FAC-AB-REDDEER-14"));
+        v.setSystemQty(systemQty);
+        v.setCountedQty(countedQty);
+        v.setVarianceQty(varianceQty);
+        v.setReasonCode(stringOrDefault(b.get("reasonCode"), "SHRINKAGE"));
+        v.setStatus("POSTED_APPEND_ONLY");
+        v.setNotedBy(ctx.personaId());
+        v.setCreatedAt(Instant.now());
+        return varianceRepo.save(v);
     }
 
     // --- 3. Inventory Items & Warehouse -> Mobile Van Transfers ---
@@ -386,6 +497,21 @@ public class CatalogInventoryMediaController {
         rec.setRedactedBy(ctx.personaId());
         rec.setCreatedAt(Instant.now());
         return redactionRepo.save(rec);
+    }
+
+    private String stringOrDefault(Object value, String fallback) {
+        if (value == null) return fallback;
+        String s = String.valueOf(value).trim();
+        return s.isEmpty() ? fallback : s;
+    }
+
+    private BigDecimal decimalOrDefault(Object value, BigDecimal fallback) {
+        if (value == null) return fallback;
+        try {
+            return new BigDecimal(String.valueOf(value));
+        } catch (NumberFormatException ex) {
+            return fallback;
+        }
     }
 
     private String sha256(byte[] bytes) {

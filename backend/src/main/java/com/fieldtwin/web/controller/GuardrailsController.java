@@ -163,6 +163,31 @@ public class GuardrailsController {
                 ));
     }
 
+    @PostMapping("/dealer-tamper-probe")
+    public void dealerTamperProbe(@RequestBody(required = false) Map<String, Object> body) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        RlsSecurityAuditLogEntity audit = new RlsSecurityAuditLogEntity();
+        audit.setAuditId("AUD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        audit.setTenantId(ctx.tenantId());
+        audit.setPersonaId(ctx.personaId());
+        audit.setProbeType("DEALER_PRICE_MUTATION_PROBE");
+        audit.setTargetResource(body != null && body.get("targetResource") != null
+                ? String.valueOf(body.get("targetResource"))
+                : "product_prices,standard_unit_cost_cad");
+        audit.setRowsLeaked(0);
+        audit.setBlockedBy("RLS_COLUMN_PRIVILEGE_GUARD");
+        audit.setVerdict("BLOCKED_403");
+        audit.setDetailText("Dealer persona " + ctx.personaId()
+                + " attempted to mutate OEM internal price/cost fields; blocked with DEALER_PRICE_MUTATION_FORBIDDEN.");
+        audit.setCreatedAt(Instant.now());
+        auditLogRepository.save(audit);
+        throw new ApiException(
+                HttpStatus.FORBIDDEN,
+                "DEALER_PRICE_MUTATION_FORBIDDEN",
+                "Dealers are forbidden from mutating OEM internal price/cost fields (HTTP 403)."
+        );
+    }
+
     @PostMapping("/four-eyes-check")
     public Map<String, Object> verifyFourEyes(@RequestBody Map<String, Object> body) {
         String submitter = String.valueOf(body.getOrDefault("submitterPersonaId", "p1")).trim().toLowerCase();

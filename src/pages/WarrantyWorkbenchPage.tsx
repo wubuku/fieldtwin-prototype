@@ -374,11 +374,36 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
           <AdjudicationVerdictPanel
             scenario={scenario}
             coldWeatherOverride={coldWeatherOverride}
-            onToggleOverride={toggleColdWeatherOverride}
+            onToggleOverride={() => {
+              const nextVal = !coldWeatherOverride;
+              toggleColdWeatherOverride();
+              if (nextVal) {
+                void fieldtwinApi.overrideWarrantyClaim(
+                  scenario.claimNumber.replace('#', ''),
+                  'EX_COLD_WEATHER_EXTRACTION (-28C)',
+                  scenario.standardPayout + scenario.overrideDelta,
+                  { tenantId: tenant.id, personaId: persona.id },
+                );
+              }
+            }}
             isSettled={Boolean(settledScenarios[scenario.id])}
-            onSettle={settleCurrentScenario}
+            onSettle={() => {
+              settleCurrentScenario();
+              void fieldtwinApi.settleWarrantyClaim(
+                scenario.claimNumber.replace('#', ''),
+                coldWeatherOverride ? scenario.standardPayout + scenario.overrideDelta : scenario.standardPayout,
+                { tenantId: tenant.id, personaId: persona.id },
+              );
+            }}
             isAppealed={Boolean(appealedScenarios[scenario.id])}
-            onSubmitAppeal={submitAppealCurrentScenario}
+            onSubmitAppeal={() => {
+              submitAppealCurrentScenario();
+              void fieldtwinApi.appealWarrantyClaim(
+                scenario.claimNumber.replace('#', ''),
+                'Attached MAINT-500H-2026-0612.pdf within 15-day appeal window',
+                { tenantId: tenant.id, personaId: persona.id },
+              );
+            }}
             canApproveOverride={persona.canApproveOverride}
             canSeePricing={persona.canSeePricing}
             onRuleProbe={({ mode, partialApproved }) => {

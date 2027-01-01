@@ -1,24 +1,24 @@
 {
-  "executedAt": "2027-01-01T10:00:13.826Z",
+  "executedAt": "2027-01-01T10:34:40.008Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
     "framework": "Spring Boot 3.3 / JPA / Hibernate / WebMVC",
     "dbEngine": "POSTGRESQL_16",
-    "tenantCount": 0,
+    "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T09:59:54.779116Z"
+    "serverTime": "2027-01-01T10:34:16.025706Z"
   },
   "zeroUrlJumpingGotoCount": 2,
-  "total": 10,
-  "passed": 10,
+  "total": 17,
+  "passed": 17,
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 28,
-  "observedMobileApiCallsCount": 7,
-  "observedApiCallsCount": 35,
+  "observedDesktopApiCallsCount": 48,
+  "observedMobileApiCallsCount": 11,
+  "observedApiCallsCount": 59,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -92,11 +92,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/lots",
       "status": 200
     },
@@ -112,7 +107,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/products",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/products/bom-inbox/BOM-CAND-LH750K-001/decide",
       "status": 200
     },
     {
@@ -159,6 +164,101 @@
       "method": "GET",
       "url": "/api/v1/health",
       "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/channel/agreements/check-geo-conflict",
+      "status": 409
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/channel/agreements/AGR-CA-2026-DLR001/cure",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/channel/agreements/AGR-CA-2026-DLR001/cure",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/settlements",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/settlements",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "url": "/api/v1/settlements/CM-2026-4418",
+      "status": 409
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/settlements/CM-2026-4418/reverse",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/settlements/batch-netting",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/settlements/fx-settlement",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/WC-2026-0891/appeal",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/guardrails/dealer-tamper-probe",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/telemetry/assets/BF-G100-2024-88412/resale-transfer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/media/resources",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/submit-idempotent",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/channel/agreements/AGR-CA-2027-PH01/countersign",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/compliance-hold",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/warranty/claims/compliance-hold",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/inventory/variances",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/parts/replenishment",
+      "status": 200
     }
   ],
   "observedMobileApiCalls": [
@@ -174,6 +274,21 @@
     },
     {
       "method": "POST",
+      "url": "/api/v1/mobile/field-events",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/field-events",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/field-events",
+      "status": 200
+    },
+    {
+      "method": "POST",
       "url": "/api/v1/mobile/queue/OF-2026-021/rebase-412",
       "status": 200
     },
@@ -185,6 +300,11 @@
     {
       "method": "POST",
       "url": "/api/v1/mobile/queue/sync-all",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/mobile/field-events",
       "status": 200
     },
     {
@@ -241,9 +361,9 @@
     },
     {
       "id": "UX-06",
-      "title": "P4 Engineering via Switcher — 3D BOM Twin, FSB Recall & Strict NO PRICING",
+      "title": "P4 Engineering via Switcher — 3D BOM Twin, BOM Inbox L2 Approve, FSB Recall & NO PRICING",
       "status": "PASS",
-      "details": "3D BOM canvas + FSB-2026-014 recall + strict NO PRICING (0 $)",
+      "details": "3D BOM canvas + FSB-2026-014 recall + BOM Inbox L2 approve persisted + strict NO PRICING (0 $)",
       "screenshot": "docs/acceptance-test/screenshots/06-desktop-p4-bom-3d-no-pricing.png",
       "overflowPx": 0
     },
@@ -264,18 +384,74 @@
       "overflowPx": 0
     },
     {
-      "id": "UX-09",
-      "title": "Mobile P6 Real Offline Capture -> Online Sync Zero Pending & Contractor Proxy",
+      "id": "UX-11",
+      "title": "P2 Channel Manager via Switcher — GiST 409 Check, 30d Cure/Buy-Up & WCB Hold",
       "status": "PASS",
-      "details": "Real offline/online switch, ZERO_LOGIN_CONTRACTOR, 412 rebase & 0 pending synced + NO PRICING",
+      "details": "GiST 409 exclusion check + 30d Cure START_CURE & BUY_UP persisted to PG16",
+      "screenshot": "docs/acceptance-test/screenshots/11-desktop-p2-channel-gist-cure-live.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-12",
+      "title": "P3 Finance via Switcher — Append-Only 409 Guard, Reversal, Batch Netting & FX Settlement",
+      "status": "PASS",
+      "details": "Append-Only 409 guard + Reversal + Batch Netting + USD->CAD FX settlement persisted",
+      "screenshot": "docs/acceptance-test/screenshots/12-desktop-p3-finance-netting-fx-live.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-13",
+      "title": "P5 Dealer Service via Switcher — Appeal, Tamper 403, Resale Void, 50 MiB 413 & Dup 409",
+      "status": "PASS",
+      "details": "Appeal + 403 dealer tamper + resale transfer + 50 MiB 413 cap + duplicate 409 verified",
+      "screenshot": "docs/acceptance-test/screenshots/13-desktop-p5-dealer-guardrails-live.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-14",
+      "title": "P7 Dealer Exec & P8 Subrogation via Switcher — FY27 Countersign, Counter-Offer & Arbitration",
+      "status": "PASS",
+      "details": "P7 FY27 agreement countersign + P8 subrogation counter-offer persisted to PG16",
+      "screenshot": "docs/acceptance-test/screenshots/14-desktop-p7-p8-countersign-subrogation.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-15",
+      "title": "P10 Director via Switcher — Four-Eyes 403 Self-Approval Guard & Compliance Hold AUDIT-2026-0419",
+      "status": "PASS",
+      "details": "P10 COMPLIANCE_HOLD -> CLEARED audit workflow persisted to PG16",
+      "screenshot": "docs/acceptance-test/screenshots/15-desktop-p10-director-compliance-hold.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-16",
+      "title": "P11 Desktop RMA & P12 Dealer Finance via Switcher — Inventory Variance (-1) & Min-Max PO",
+      "status": "PASS",
+      "details": "P11 NO PRICING + P12 inventory_variances (-1) & Min-Max Replenishment PO persisted",
+      "screenshot": "docs/acceptance-test/screenshots/16-desktop-p12-parts-variance-replenishment.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-17",
+      "title": "AGT AI Pipeline & Desktop EU via Switcher — Read-Only MCP 403 & Custody Handover (NO PRICING)",
+      "status": "PASS",
+      "details": "AGT MCP read-only sandbox + Desktop EU custody workspace (strict NO PRICING) verified",
+      "screenshot": "docs/acceptance-test/screenshots/17-desktop-agt-and-eu-custody-no-pricing.png",
+      "overflowPx": 0
+    },
+    {
+      "id": "UX-09",
+      "title": "Mobile P6 Field Events (Clock/500h/Meter), Real Offline->Online Sync & Contractor Proxy",
+      "status": "PASS",
+      "details": "P6 CLOCK_IN_OUT/PM_500H/METER_REPLACED persisted + real offline/online 0 pending + NO PRICING",
       "screenshot": "docs/acceptance-test/screenshots/09-mobile-p6-real-offline-sync-and-proxy.png",
       "overflowPx": 0
     },
     {
       "id": "UX-10",
-      "title": "Mobile EU Guest->MERGED & P11 RMA EN Mode (0 CJK, Strict NO PRICING)",
+      "title": "Mobile EU PDI Sign-Off + Guest->MERGED & P11 RMA EN Mode (0 CJK, Strict NO PRICING)",
       "status": "PASS",
-      "details": "EU Guest MERGED + P11 RMA EN (0 CJK, 0 $, 7 live Mobile /api/v1 calls)",
+      "details": "EU PDI Sign-Off + Guest MERGED + P11 RMA EN (0 CJK, 0 $, 11 live Mobile /api/v1 calls)",
       "screenshot": "docs/acceptance-test/screenshots/10-mobile-eu-qr-and-p11-rma-en-no-pricing.png",
       "overflowPx": 0
     }

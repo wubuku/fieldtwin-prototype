@@ -418,6 +418,10 @@ async function main() {
 
     await runCase('UX-07', 'P9 IT Admin via Switcher — RLS 0-Leak Probe, Masking Matrix & 5-State MERGED', async () => {
       await switchDesktopPersona(dPage, 'P9');
+      await dPage.getByTestId('p9-live-rls-audit-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/guardrails/audit-logs' && c.status === 200)) {
+        throw new Error('P9 IT Admin did not hydrate from live GET /api/v1/guardrails/audit-logs');
+      }
       await dPage.locator('button', { hasText: /运行跨租户 RLS 隔离探针|Run RLS Isolation Probe/ }).click();
       await dPage.waitForTimeout(200);
       await dPage.getByTestId('p9-rbac-identity-governance-card').scrollIntoViewIfNeeded();
@@ -451,6 +455,10 @@ async function main() {
     // --- Wave 7 Full 15-Persona Coverage (P2, P3, P5, P7, P8, P10, P11, P12, AGT, EU) ---
     await runCase('UX-11', 'P2 Channel Manager via Switcher — GiST 409 Check, 30d Cure/Buy-Up & WCB Hold', async () => {
       await switchDesktopPersona(dPage, 'P2');
+      await dPage.getByTestId('p2-live-agreements-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/channel/agreements' && c.status === 200)) {
+        throw new Error('P2 Channel Manager did not hydrate from live GET /api/v1/channel/agreements');
+      }
       await dPage.locator('button', { hasText: /测试独家区域 GiST 冲突拦截|Test Territory GiST Block/ }).first().click();
       await dPage.waitForTimeout(250);
       await dPage.getByTestId('p2-cure-start-btn').scrollIntoViewIfNeeded();
@@ -465,6 +473,10 @@ async function main() {
 
     await runCase('UX-12', 'P3 Finance via Switcher — Append-Only 409 Guard, Reversal, Batch Netting & FX Settlement', async () => {
       await switchDesktopPersona(dPage, 'P3');
+      await dPage.getByTestId('p3-live-outbox-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/finance/outbox' && c.status === 200)) {
+        throw new Error('P3 Finance did not hydrate from live GET /api/v1/finance/outbox');
+      }
       await dPage.locator('button', { hasText: /测试历史账本防篡改拦截|Test Ledger Mutation Block/ }).first().click();
       await dPage.waitForTimeout(200);
       await dPage.locator('button', { hasText: /开具红冲调账凭证|Post Reversal Entry/ }).first().click();
@@ -517,6 +529,10 @@ async function main() {
 
     await runCase('UX-15', 'P10 Director via Switcher — Four-Eyes 403 Self-Approval Guard & Compliance Hold AUDIT-2026-0419', async () => {
       await switchDesktopPersona(dPage, 'P10');
+      await dPage.getByTestId('p10-live-rule-logs-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/rule-engine/logs' && c.status === 200)) {
+        throw new Error('P10 Warranty Director did not hydrate from live GET /api/v1/rule-engine/logs');
+      }
       await dPage.getByTestId('p10-compliance-hold-btn').scrollIntoViewIfNeeded();
       await dPage.getByTestId('p10-compliance-hold-btn').click();
       await dPage.waitForTimeout(250);
@@ -532,6 +548,10 @@ async function main() {
       await switchDesktopPersona(dPage, 'P11');
       await checkNoPricing(dPage, 'UX-16 P11 Desktop RMA');
       await switchDesktopPersona(dPage, 'P12');
+      await dPage.getByTestId('p12-live-inventory-badge').waitFor({ state: 'visible', timeout: 5000 });
+      if (!observedApiCalls.some((c) => c.url === '/api/v1/inventory/items' && c.status === 200)) {
+        throw new Error('P12 Dealer Finance did not hydrate from live GET /api/v1/inventory/items');
+      }
       await dPage.locator('button', { hasText: /登记盘点差异|Log Cycle Variance/ }).first().click();
       await dPage.getByTestId('p12-minmax-po-btn').click();
       await dPage.getByTestId('p12-minmax-po-card').waitFor({ state: 'visible', timeout: 5000 });

@@ -85,9 +85,13 @@ export const ChannelManagerView: React.FC = () => {
   const [dealerTerminationOpen, setDealerTerminationOpen] = React.useState(false);
   const [successorCustodian, setSuccessorCustodian] = React.useState<'NORTHERN_RIDGE' | 'OEM_DIRECT' | null>(null);
   const [forceMajeureActive, setForceMajeureActive] = React.useState(false);
+  const [liveAgreementsCount, setLiveAgreementsCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listChannelAgreements({ tenantId: tenant.id, personaId: 'p2' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveAgreementsCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p2' }).then((res) => {
       if (!active || !res.ok || !res.data?.channel) return;
       const ch = res.data.channel;
@@ -183,6 +187,15 @@ export const ChannelManagerView: React.FC = () => {
         badgeVariant={geoConflictBlocked || wcbComplianceHold ? 'crimson' : 'amber'}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveAgreementsCount !== null && (
+              <span
+                data-testid="p2-live-agreements-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveAgreementsCount} 协议` : `PG16 LIVE · ${liveAgreementsCount} Agreements`}
+              </span>
+            )}
             <Button
               size="sm"
               variant={geoConflictBlocked ? 'primary' : 'danger'}
@@ -935,11 +948,15 @@ export const FinanceLedgerView: React.FC = () => {
   const [fxUsdCadLocked, setFxUsdCadLocked] = React.useState(false);
   const [creditHoldOpen, setCreditHoldOpen] = React.useState(false);
   const [rebateOffsetExecuted, setRebateOffsetExecuted] = React.useState(false);
+  const [liveOutboxCount, setLiveOutboxCount] = React.useState<number | null>(null);
   const synced = outboxStage !== 'PENDING';
 
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.listSettlements({ tenantId: tenant.id, personaId: 'p3' });
+    void fieldtwinApi.listFinanceOutbox({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveOutboxCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
       if (!active || !res.ok || !res.data?.finance) return;
       const fin = res.data.finance;
@@ -1093,6 +1110,15 @@ export const FinanceLedgerView: React.FC = () => {
         badgeVariant={ledgerGuardMode === 'MUTATION_BLOCKED' ? 'crimson' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveOutboxCount !== null && (
+              <span
+                data-testid="p3-live-outbox-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveOutboxCount} 出站事件` : `PG16 LIVE · ${liveOutboxCount} Outbox`}
+              </span>
+            )}
             <Button
               size="sm"
               variant="danger"
@@ -4478,10 +4504,14 @@ export const ItAdminConsoleView: React.FC = () => {
   const [contactsRoutingOpen, setContactsRoutingOpen] = React.useState(false);
   const [loginStatusDemo, setLoginStatusDemo] = React.useState<'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REVOKED' | 'MERGED'>('ACTIVE');
   const [partyIdVerified, setPartyIdVerified] = React.useState(true);
+  const [liveRlsAuditCount, setLiveRlsAuditCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.listIdentityLogins({ tenantId: tenant.id, personaId: 'p9' });
+    void fieldtwinApi.listRlsAuditLogs({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveRlsAuditCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
       if (!active || !res.ok || !res.data?.identity) return;
       const st = res.data.identity.guestLoginStatus;
@@ -4506,6 +4536,15 @@ export const ItAdminConsoleView: React.FC = () => {
         badgeVariant="moss"
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveRlsAuditCount !== null && (
+              <span
+                data-testid="p9-live-rls-audit-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveRlsAuditCount} RLS 审计` : `PG16 LIVE · ${liveRlsAuditCount} RLS Audits`}
+              </span>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -4967,9 +5006,13 @@ export const WarrantyDirectorView: React.FC = () => {
   const [recallEscalatedToP4, setRecallEscalatedToP4] = React.useState(false);
   const [goodwillSplitOpen, setGoodwillSplitOpen] = React.useState(false);
   const [complianceHoldStatus, setComplianceHoldStatus] = React.useState<'MONITORING' | 'COMPLIANCE_HOLD' | 'CLEARED'>('MONITORING');
+  const [liveRuleLogsCount, setLiveRuleLogsCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listRuleEvaluationLogs({ tenantId: tenant.id, personaId: 'p10' }).then((res) => {
+      if (active && res.ok && Array.isArray(res.data)) setLiveRuleLogsCount(res.data.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p10' }).then((res) => {
       if (!active || !res.ok || !res.data?.warranty) return;
       const hold = res.data.warranty.complianceHoldStatus;
@@ -4994,6 +5037,15 @@ export const WarrantyDirectorView: React.FC = () => {
         badgeVariant={selfApprovalBlocked ? 'crimson' : 'amber'}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveRuleLogsCount !== null && (
+              <span
+                data-testid="p10-live-rule-logs-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveRuleLogsCount} 规则日志` : `PG16 LIVE · ${liveRuleLogsCount} Rule Logs`}
+              </span>
+            )}
             <Button
               size="sm"
               variant={selfApprovalBlocked ? 'primary' : 'danger'}
@@ -5841,9 +5893,14 @@ export const DealerFinancePartsView: React.FC = () => {
   const [disputeSubmitted, setDisputeSubmitted] = React.useState(false);
   const [aogDispatched, setAogDispatched] = React.useState(false);
   const [coreRefundPending, setCoreRefundPending] = React.useState(false);
+  const [liveInventoryCount, setLiveInventoryCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.listInventoryItems({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
+      const items = res.data?.items;
+      if (active && res.ok && Array.isArray(items)) setLiveInventoryCount(items.length);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
       if (!active || !res.ok || !res.data?.parts) return;
       const p = res.data.parts;
@@ -5956,6 +6013,15 @@ export const DealerFinancePartsView: React.FC = () => {
         badgeVariant={simulateShortfall ? 'crimson' : 'moss'}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {liveInventoryCount !== null && (
+              <span
+                data-testid="p12-live-inventory-badge"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {isZh ? `PG16 LIVE · ${liveInventoryCount} 备件SKU` : `PG16 LIVE · ${liveInventoryCount} SKUs`}
+              </span>
+            )}
             <Button size="sm" variant="secondary" onClick={() => { setTransferPosted((v) => !v); void fieldtwinApi.createInventoryTransfer({ invItemId: 'INV-DLR001-ST44', toFacilityCode: 'TRK-04', quantity: 2 }, { tenantId: tenant.id, personaId: 'p12' }); }}>
               <Package className="h-3.5 w-3.5" />
               {transferPosted ? (isZh ? '已调拨至服务车 (-2)' : 'Transferred to Truck (-2)') : (isZh ? '调拨至服务车 TRK04' : 'Transfer to TRK04')}

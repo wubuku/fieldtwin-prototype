@@ -5,11 +5,13 @@ import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.EndUserTicketEntity;
 import com.fieldtwin.domain.entity.PartsCoreBackorderEntity;
 import com.fieldtwin.domain.entity.PdiInspectionEntity;
+import com.fieldtwin.domain.entity.InventoryItemEntity;
 import com.fieldtwin.domain.entity.RmaInspectionEntity;
 import com.fieldtwin.domain.entity.SubcontractorAssignmentEntity;
 import com.fieldtwin.domain.entity.SubrogationCaseEntity;
 import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.repository.EndUserTicketRepository;
+import com.fieldtwin.repository.InventoryItemRepository;
 import com.fieldtwin.repository.PartsCoreBackorderRepository;
 import com.fieldtwin.repository.PdiInspectionRepository;
 import com.fieldtwin.repository.RmaInspectionRepository;
@@ -27,7 +29,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +50,7 @@ public class ServiceRmaPartsController {
     private final SubrogationCaseRepository subrogationRepo;
     private final RmaInspectionRepository rmaRepo;
     private final PartsCoreBackorderRepository partsRepo;
+    private final InventoryItemRepository inventoryItemRepo;
     private final EndUserTicketRepository euTicketRepo;
     private final TenantRepository tenantRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
@@ -56,6 +61,7 @@ public class ServiceRmaPartsController {
             SubrogationCaseRepository subrogationRepo,
             RmaInspectionRepository rmaRepo,
             PartsCoreBackorderRepository partsRepo,
+            InventoryItemRepository inventoryItemRepo,
             EndUserTicketRepository euTicketRepo,
             TenantRepository tenantRepo,
             CanonicalWorkflowWriteService workflowWriter
@@ -65,6 +71,7 @@ public class ServiceRmaPartsController {
         this.subrogationRepo = subrogationRepo;
         this.rmaRepo = rmaRepo;
         this.partsRepo = partsRepo;
+        this.inventoryItemRepo = inventoryItemRepo;
         this.euTicketRepo = euTicketRepo;
         this.tenantRepo = tenantRepo;
         this.workflowWriter = workflowWriter;
@@ -261,24 +268,64 @@ public class ServiceRmaPartsController {
     @PostMapping("/parts/replenishment")
     public Map<String, Object> generateMinMaxReplenishment(@RequestBody(required = false) Map<String, Object> body) {
         RequestContext.ContextData ctx = RequestContext.current();
-        String replenishmentOrderNo = "blueforce".equalsIgnoreCase(ctx.tenantId())
+        String tenantId = ctx.tenantId();
+        List<InventoryItemEntity> inventory = inventoryItemRepo.findByTenantIdOrderByInvItemIdAsc(tenantId);
+        Map<String, BigDecimal> deficitByProduct = new LinkedHashMap<>();
+        Map<String, BigDecimal> costByProduct = new LinkedHashMap<>();
+        for (InventoryItemEntity item : inventory) {
+            if (item.getProductCode() == null || item.getMinStockThreshold() == null) continue;
+            costByProduct.putIfAbsent(item.getProductCode(), item.getUnitCostCad() == null ? BigDecimal.ZERO : item.getUnitCostCad());
+            BigDecimal qoh = item.getQoh() == null ? BigDecimal.ZERO : item.getQoh();
+            BigDecimal min = item.getMinStockThreshold();
+            if (min.compareTo(BigDecimal.ZERO) > 0 && qoh.compareTo(min) < 0) {
+                deficitByProduct.merge(item.getProductCode(), min.subtract(qoh), BigDecimal::add);
+            }
+        }
+        List<Map<String, Object>> lines = new ArrayList<>();
+        BigDecimal estimated = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> e : deficitByProduct.entrySet()) {
+            BigDecimal cost = costByProduct.getOrDefault(e.getKey(), BigDecimal.ZERO);
+            BigDecimal lineValue = e.getValue().multiply(cost);
+            estimated = estimated.add(lineValue);
+            Map<String, Object> line = new LinkedHashMap<>();
+            line.put("partNo", e.getKey());
+            line.put("qty", e.getValue());
+            line.put("unitCostCad", cost);
+            line.put("lineValueCad", lineValue);
+            lines.add(line);
+        }
+        String replenishmentOrderNo = "blueforce".equalsIgnoreCase(tenantId)
                 ? "PO-REPL-2026-0412"
-                : "PO-REPL-" + ctx.tenantId() + "-0412";
+                : "PO-REPL-" + tenantId + "-0412";
+        StringBuilder note = new StringBuilder("Min-Max auto-replenishment from inventory_items: ");
+        if (lines.isEmpty()) {
+            note.append("no item below min_stock_threshold (+$0.00 CAD)");
+        } else {
+            for (int i = 0; i < lines.size(); i++) {
+                Map<String, Object> l = lines.get(i);
+                if (i > 0) note.append(" + ");
+                note.append(l.get("partNo")).append(" x").append(l.get("qty"));
+            }
+            note.append(" (+$").append(estimated.setScale(2, java.math.RoundingMode.HALF_UP)).append(" CAD)");
+        }
+        String memoText = note.toString();
+        BigDecimal finalEstimated = estimated;
+        String primaryPart = lines.isEmpty() ? "NONE" : String.valueOf(lines.get(0).get("partNo"));
         PartsCoreBackorderEntity po = partsRepo.findById(replenishmentOrderNo)
-                .filter(p -> ctx.tenantId().equals(p.getTenantId()))
+                .filter(p -> tenantId.equals(p.getTenantId()))
                 .orElseGet(() -> {
             PartsCoreBackorderEntity created = new PartsCoreBackorderEntity();
             created.setOrderNo(replenishmentOrderNo);
-            created.setTenantId(ctx.tenantId());
+            created.setTenantId(tenantId);
             created.setPartNo(body != null && body.get("partNo") != null
-                    ? String.valueOf(body.get("partNo")) : "CMP-CTRL-IG200");
+                    ? String.valueOf(body.get("partNo")) : primaryPart);
             created.setDealerCode(body != null && body.get("dealerCode") != null
                     ? String.valueOf(body.get("dealerCode")) : "DLR-001");
             created.setAogStatus("REPLENISHMENT_CREATED");
             created.setCoreRefundStatus("NOT_APPLICABLE");
             created.setDebitMemoNo("N/A");
             created.setDisputeStatus("NONE");
-            created.setDisputeNote("Min-Max auto-replenishment: CMP-CTRL-IG200 x4 + ST-4420-12V x2 (+$11,400.00 CAD)");
+            created.setDisputeNote(memoText);
             created.setUpdatedAt(Instant.now());
             return partsRepo.save(created);
         });
@@ -288,11 +335,9 @@ public class ServiceRmaPartsController {
         res.put("aogStatus", po.getAogStatus());
         res.put("partNo", po.getPartNo());
         res.put("dealerCode", po.getDealerCode());
-        res.put("estimatedValueCad", new BigDecimal("11400.00"));
-        res.put("lines", List.of(
-                Map.of("partNo", "CMP-CTRL-IG200", "qty", 4),
-                Map.of("partNo", "ST-4420-12V", "qty", 2)
-        ));
+        res.put("estimatedValueCad", finalEstimated);
+        res.put("lines", lines);
+        res.put("memoNote", memoText);
         res.put("updatedAt", po.getUpdatedAt().toString());
         return res;
     }

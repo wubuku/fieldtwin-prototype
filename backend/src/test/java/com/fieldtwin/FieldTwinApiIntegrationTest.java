@@ -1252,4 +1252,63 @@ class FieldTwinApiIntegrationTest {
                 "SELECT dispatched_claim_no FROM fixed_assets WHERE tenant_id = 'blueforce' AND serial_no = 'BF-G100-2024-88412'",
                 String.class));
     }
+
+    @Test
+    void wave35ComputedBatchNettingFxReplenishmentAndMintedAssets() throws Exception {
+        // Batch netting derives net amount from live CREDIT_MEMO/DEBIT_MEMO rows
+        mockMvc.perform(post("/api/v1/settlements/batch-netting")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.docNo", is("BAT-2026-12-0041")))
+                .andExpect(jsonPath("$.amountCad", is(-67870.0)));
+        assertEquals(0, new java.math.BigDecimal("-67870.00").compareTo(jdbcTemplate.queryForObject(
+                "SELECT amount_cad FROM settlement_documents WHERE doc_no = 'BAT-2026-12-0041'", java.math.BigDecimal.class)));
+
+        // FX settlement derives USD recovery, spot rate, and booked rate from real tables
+        mockMvc.perform(post("/api/v1/settlements/fx-settlement")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.docNo", is("FX-2026-1201")))
+                .andExpect(jsonPath("$.fxRateApplied", is(1.385)))
+                .andExpect(jsonPath("$.amountCad", is(28.4)));
+
+        // Replenishment lines are computed from inventory_items below min_stock_threshold
+        mockMvc.perform(post("/api/v1/parts/replenishment")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p12")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderNo", is("PO-REPL-2026-0412")))
+                .andExpect(jsonPath("$.estimatedValueCad", is(840.0)))
+                .andExpect(jsonPath("$.lines", hasSize(1)))
+                .andExpect(jsonPath("$.lines[0].partNo", is("ST-4420-12V")))
+                .andExpect(jsonPath("$.lines[0].qty", is(2.0)));
+
+        // Shipment intake mints real fixed_assets rows matching the reported serial range
+        mockMvc.perform(post("/api/v1/trade/shipments/clear-customs")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/trade/shipments/intake")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customsCleared\": true, \"quantity\": 4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mintedSnRange", is("BF-LT20-2026-9001..9004")));
+        assertEquals(4, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM fixed_assets WHERE tenant_id = 'blueforce' AND serial_no LIKE 'BF-LT20-2026-900%'",
+                Integer.class));
+
+        // Home pulse dealer context is sourced from parties/party_roles
+        mockMvc.perform(get("/api/v1/canonical/home-pulse")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dealerContext.dealerCode", is("DLR-001")))
+                .andExpect(jsonPath("$.dealerContext.dealerName", is("NorthWest Rentals Ltd.")));
+    }
 }

@@ -990,6 +990,8 @@ export const FinanceLedgerView: React.FC = () => {
   } | null>(null);
   const [liveOutboxCount, setLiveOutboxCount] = React.useState<number | null>(null);
   const [liveSettlementDocs, setLiveSettlementDocs] = React.useState<Array<Record<string, unknown>> | null>(null);
+  const [batchNettingInfo, setBatchNettingInfo] = React.useState<{ docNo: string; amount: number; memo: string } | null>(null);
+  const [fxSettlementInfo, setFxSettlementInfo] = React.useState<{ docNo: string; amount: number; rate: number; memo: string } | null>(null);
   const synced = outboxStage !== 'PENDING';
 
   const loadSettlements = React.useCallback(() => {
@@ -998,6 +1000,23 @@ export const FinanceLedgerView: React.FC = () => {
       const docs = (res.data as { documents?: unknown }).documents;
       if (Array.isArray(docs)) {
         setLiveSettlementDocs(docs as Array<Record<string, unknown>>);
+        const batch = (docs as Array<Record<string, unknown>>).find((d) => String(d.docType ?? '') === 'BATCH_NETTING');
+        if (batch) {
+          setBatchNettingInfo({
+            docNo: String(batch.docNo ?? ''),
+            amount: Number(batch.amountCad ?? 0),
+            memo: String(batch.memoNote ?? ''),
+          });
+        }
+        const fx = (docs as Array<Record<string, unknown>>).find((d) => String(d.docType ?? '') === 'FX_REALIZED_VARIANCE');
+        if (fx) {
+          setFxSettlementInfo({
+            docNo: String(fx.docNo ?? ''),
+            amount: Number(fx.amountCad ?? 0),
+            rate: Number(fx.fxRateApplied ?? 0),
+            memo: String(fx.memoNote ?? ''),
+          });
+        }
       }
     });
   }, [tenant.id]);
@@ -1257,7 +1276,20 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant={batchNettingPosted ? 'secondary' : 'primary'}
-              onClick={() => { setBatchNettingPosted((v) => !v); void fieldtwinApi.postBatchNettingSettlement({ tenantId: tenant.id, personaId: 'p3' }); }}
+              onClick={() => {
+                if (batchNettingPosted) return;
+                void fieldtwinApi.postBatchNettingSettlement({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+                  if (!res.ok || !res.data) return;
+                  const d = res.data as Record<string, unknown>;
+                  setBatchNettingInfo({
+                    docNo: String(d.docNo ?? ''),
+                    amount: Number(d.amountCad ?? 0),
+                    memo: String(d.memoNote ?? ''),
+                  });
+                  setBatchNettingPosted(true);
+                  loadSettlements();
+                });
+              }}
               data-testid="p3-batch-netting-btn"
             >
               <Layers className="h-3.5 w-3.5" />
@@ -1268,7 +1300,21 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant={fxUsdCadLocked ? 'secondary' : 'primary'}
-              onClick={() => { setFxUsdCadLocked((v) => !v); void fieldtwinApi.postFxSettlement({ tenantId: tenant.id, personaId: 'p3' }); }}
+              onClick={() => {
+                if (fxUsdCadLocked) return;
+                void fieldtwinApi.postFxSettlement({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+                  if (!res.ok || !res.data) return;
+                  const d = res.data as Record<string, unknown>;
+                  setFxSettlementInfo({
+                    docNo: String(d.docNo ?? ''),
+                    amount: Number(d.amountCad ?? 0),
+                    rate: Number(d.fxRateApplied ?? 0),
+                    memo: String(d.memoNote ?? ''),
+                  });
+                  setFxUsdCadLocked(true);
+                  loadSettlements();
+                });
+              }}
               data-testid="p3-fx-usd-cad-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -1364,19 +1410,19 @@ export const FinanceLedgerView: React.FC = () => {
               {isZh ? '月末多单轧差批量结算已锁定' : 'Month-End Batch Netting Settlement Locked'}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="moss">BAT-2026-12-0041</Badge>
+              <Badge tone="moss">{batchNettingInfo?.docNo || 'BATCH_NETTING'}</Badge>
               <Badge tone="moss">GAP_FREE_LOCKED</Badge>
             </div>
           </div>
           <p className="font-medium">
-            {isZh
-              ? '合并 3 笔贷项单 (+$4,820.00 CAD) 与 1 笔 RMA 借项扣回 (-$630.00 CAD) → 净应付汇总 +$4,190.00 CAD；租户连续无跳号序列锁定 BAT-2026-12-0041（document_number_generators · SEQ#0041 · GAP_FREE_LOCKED）。'
-              : 'Netted 3 credit memos (+$4,820.00 CAD) against 1 RMA debit clawback (-$630.00 CAD) → net payable +$4,190.00 CAD; tenant gap-free sequence locked at BAT-2026-12-0041 (document_number_generators · SEQ#0041 · GAP_FREE_LOCKED).'}
+            {batchNettingInfo?.memo || (isZh ? '月末多单轧差已由 settlement_documents 借贷项实时聚合生成并锁定连续凭证。' : 'Month-end netting computed from live settlement_documents CREDIT_MEMO/DEBIT_MEMO rows and locked with a gap-free batch document.')}
           </p>
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-3">
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">3 × CREDIT_MEMO: +$4,820.00 CAD</div>
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">1 × RMA DEBIT_CLAWBACK: -$630.00 CAD</div>
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">NET PAYABLE: +$4,190.00 CAD</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">doc_no = {batchNettingInfo?.docNo || '—'}</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-ink">source = settlement_documents</div>
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">
+              NET AMOUNT: {(batchNettingInfo?.amount ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD
+            </div>
           </div>
         </div>
       )}
@@ -1389,18 +1435,18 @@ export const FinanceLedgerView: React.FC = () => {
             <span className="font-semibold">
               {isZh ? 'uom_conversions_dated · 多币种 USD→CAD 结算' : 'uom_conversions_dated · Multi-Currency USD→CAD Settlement'}
             </span>
-            <Badge tone="amber">BOC 2026-12-30 · 1.3850</Badge>
+            <Badge tone="amber">spot FX {fxSettlementInfo?.rate ?? '—'}</Badge>
           </div>
           <p className="font-medium">
-            {isZh
-              ? '原厂B USD 追偿单 $1,420.00 USD 按 BOC 2026-12-30 即期汇率 1.3850 折算入账 $1,966.70 CAD，并与原预估汇率 1.3950 对比自动生成只追加汇兑差异分录 FX_REALIZED_VARIANCE (-$14.20 CAD)。'
-              : 'OEM B USD recovery $1,420.00 USD converted at BOC 2026-12-30 spot rate 1.3850 to $1,966.70 CAD; vs original estimated rate 1.3950, auto-appends FX_REALIZED_VARIANCE (-$14.20 CAD).'}
+            {fxSettlementInfo?.memo || (isZh ? '按 subrogation_cases USD 追偿额、uom_conversions_dated 即期汇率与 trade_orders 记账汇率实时计算汇兑差异。' : 'FX realized variance computed from live subrogation_cases USD recovery, uom_conversions_dated spot rate, and trade_orders booked rate.')}
           </p>
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-ink">SUB-KB-9921 · $1,420.00 USD</div>
-            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-moss">× 1.3850 → $1,966.70 CAD</div>
-            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-slate-muted">est. 1.3950 → $1,980.90 CAD</div>
-            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 font-semibold text-crimson">FX_REALIZED_VARIANCE (-$14.20 CAD)</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-ink">doc_no = {fxSettlementInfo?.docNo || '—'}</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-moss">spot rate = {fxSettlementInfo?.rate ?? '—'}</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 text-slate-muted">source = subrogation_cases × uom_conversions_dated</div>
+            <div className="rounded-[5px] border border-amber-signal/30 bg-paper px-2.5 py-1.5 font-semibold text-crimson">
+              FX_REALIZED_VARIANCE ({(fxSettlementInfo?.amount ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD)
+            </div>
           </div>
           <p className="font-mono text-[10px] text-slate-muted">
             uom_conversions_dated · from_date/thru_date · APPEND_ONLY
@@ -6424,6 +6470,12 @@ export const DealerFinancePartsView: React.FC = () => {
   const [transferPosted, setTransferPosted] = React.useState(false);
   const [variancePosted, setVariancePosted] = React.useState(false);
   const [replenishmentPoCreated, setReplenishmentPoCreated] = React.useState(false);
+  const [replenishmentInfo, setReplenishmentInfo] = React.useState<{
+    orderNo: string;
+    estimatedValueCad: number;
+    lines: Array<{ partNo: string; qty: number }>;
+    memoNote?: string;
+  } | null>(null);
   const [iidLedgerOpen, setIidLedgerOpen] = React.useState(false);
   const [disputePanelOpen, setDisputePanelOpen] = React.useState(false);
   const [disputeReason, setDisputeReason] = React.useState<'RMA_DELIVERY_PROOF' | 'CORE_RETEST' | null>(null);
@@ -6441,7 +6493,25 @@ export const DealerFinancePartsView: React.FC = () => {
       if (active && res.ok && Array.isArray(items)) setLiveInventoryCount(items.length);
     });
     void fieldtwinApi.listPartsBackorders({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
-      if (active && res.ok && Array.isArray(res.data)) setLiveBackorderCount(res.data.length);
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      setLiveBackorderCount(res.data.length);
+      const po = (res.data as Array<Record<string, unknown>>).find(
+        (row) => String(row.orderNo ?? row.order_no ?? '') === 'PO-REPL-2026-0412',
+      );
+      if (po) {
+        const memo = String(po.disputeNote ?? po.dispute_note ?? '');
+        const valueMatch = memo.match(/\(\+\$([\d,.]+) CAD\)/);
+        const parsedLines = [...memo.matchAll(/([A-Z0-9-]+) x([\d.]+)/g)].map((m) => ({
+          partNo: m[1],
+          qty: Number(m[2]),
+        }));
+        setReplenishmentInfo({
+          orderNo: 'PO-REPL-2026-0412',
+          estimatedValueCad: valueMatch ? Number(valueMatch[1].replace(/,/g, '')) : 0,
+          lines: parsedLines,
+          memoNote: memo,
+        });
+      }
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
       if (!active || !res.ok || !res.data?.parts) return;
@@ -6566,11 +6636,32 @@ export const DealerFinancePartsView: React.FC = () => {
                   : `PG16 LIVE · ${liveInventoryCount ?? 0} SKUs${liveBackorderCount !== null ? ` · ${liveBackorderCount} Backorders` : ''}`}
               </span>
             )}
-            <Button size="sm" variant="secondary" onClick={() => { setTransferPosted((v) => !v); void fieldtwinApi.createInventoryTransfer({ invItemId: 'INV-DLR001-ST44', toFacilityCode: 'TRK-04', quantity: 2 }, { tenantId: tenant.id, personaId: 'p12' }); }}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                if (transferPosted) return;
+                void fieldtwinApi
+                  .createInventoryTransfer({ invItemId: 'INV-DLR001-ST44', toFacilityCode: 'TRK-04', quantity: 2 }, { tenantId: tenant.id, personaId: 'p12' })
+                  .then((res) => {
+                    if (res.ok) setTransferPosted(true);
+                  });
+              }}
+            >
               <Package className="h-3.5 w-3.5" />
               {transferPosted ? (isZh ? '已调拨至服务车 (-2)' : 'Transferred to Truck (-2)') : (isZh ? '调拨至服务车 TRK04' : 'Transfer to TRK04')}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => { setVariancePosted((v) => !v); void fieldtwinApi.recordInventoryVariance({ varianceDocNo: 'PI-2026-Q4-PH01', productCode: 'ST-4420-12V', deltaQty: -1, reason: 'CYCLE_COUNT_SHORTAGE' }, { tenantId: tenant.id, personaId: 'p12' }); }}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void fieldtwinApi
+                  .recordInventoryVariance({ varianceDocNo: 'PI-2026-Q4-PH01', productCode: 'ST-4420-12V', deltaQty: -1, reason: 'CYCLE_COUNT_SHORTAGE' }, { tenantId: tenant.id, personaId: 'p12' })
+                  .then((res) => {
+                    if (res.ok) setVariancePosted(true);
+                  });
+              }}
+            >
               <Sliders className="h-3.5 w-3.5" />
               {variancePosted ? (isZh ? '已登记盘亏 (-1)' : 'Variance Logged (-1)') : (isZh ? '登记盘点差异 (-1)' : 'Log Cycle Variance (-1)')}
             </Button>
@@ -6581,7 +6672,20 @@ export const DealerFinancePartsView: React.FC = () => {
             <Button
               size="sm"
               variant={replenishmentPoCreated ? 'secondary' : 'primary'}
-              onClick={() => { setReplenishmentPoCreated((v) => !v); void fieldtwinApi.createPartsReplenishment({ tenantId: tenant.id, personaId: 'p12' }); }}
+              onClick={() => {
+                void fieldtwinApi.createPartsReplenishment({ tenantId: tenant.id, personaId: 'p12' }).then((res) => {
+                  if (!res.ok || !res.data) return;
+                  const d = res.data as Record<string, unknown>;
+                  const rawLines = Array.isArray(d.lines) ? (d.lines as Array<Record<string, unknown>>) : [];
+                  setReplenishmentInfo({
+                    orderNo: String(d.orderNo ?? ''),
+                    estimatedValueCad: Number(d.estimatedValueCad ?? 0),
+                    lines: rawLines.map((l) => ({ partNo: String(l.partNo ?? ''), qty: Number(l.qty ?? 0) })),
+                    memoNote: d.memoNote ? String(d.memoNote) : undefined,
+                  });
+                  setReplenishmentPoCreated(true);
+                });
+              }}
               data-testid="p12-minmax-po-btn"
             >
               <Package className="h-3.5 w-3.5" />
@@ -6725,18 +6829,25 @@ export const DealerFinancePartsView: React.FC = () => {
           data-testid="p12-minmax-po-card"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold">PO-REPL-2026-0412 · Min-Max {isZh ? '安全库存自动补货单' : 'Auto-Replenishment PO'}</span>
+            <span className="font-semibold">{replenishmentInfo?.orderNo || 'PO-REPL'} · Min-Max {isZh ? '安全库存自动补货单' : 'Auto-Replenishment PO'}</span>
             <Badge tone="moss">REPLENISHMENT PO CREATED</Badge>
           </div>
           <p className="font-medium">
-            {isZh
-              ? '联动 product_facilities 安全库存下限与 work_effort_good_standards：自动补货 CMP-CTRL-IG200 × 4 与 ST-4420-12V × 2，补库估值 +$11,400.00 CAD，使常备备件库存安全回升至 $75,000 CAD 合规红线以上。'
-              : 'Linked to product_facilities min/max thresholds and work_effort_good_standards: auto-replenish CMP-CTRL-IG200 × 4 and ST-4420-12V × 2, valued at +$11,400.00 CAD, restoring parts stock above the $75,000 CAD compliance floor.'}
+            {replenishmentInfo?.memoNote || (isZh ? '已按 inventory_items 中的 qoh 与 min_stock_threshold 差异生成补货单。' : 'Replenishment lines computed from live inventory_items qoh below min_stock_threshold.')}
           </p>
           <div className="grid grid-cols-1 gap-2 font-mono text-[10px] sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">CMP-CTRL-IG200 × 4</div>
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">ST-4420-12V × 2</div>
-            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">+$11,400.00 CAD</div>
+            {replenishmentInfo?.lines?.length ? (
+              replenishmentInfo.lines.map((l) => (
+                <div key={l.partNo} className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">
+                  {l.partNo} × {l.qty}
+                </div>
+              ))
+            ) : (
+              <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">lines = inventory_items min-max</div>
+            )}
+            <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 font-semibold text-moss">
+              +${(replenishmentInfo?.estimatedValueCad ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD
+            </div>
             <div className="rounded-[5px] border border-moss/30 bg-paper px-2.5 py-1.5 text-moss">&gt;= $75,000 CAD COVENANT</div>
           </div>
         </div>

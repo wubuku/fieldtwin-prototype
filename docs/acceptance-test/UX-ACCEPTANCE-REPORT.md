@@ -340,3 +340,21 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（649 calls / 110 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（244 calls / 0 console / 0 page error；UX-12 已改为断言真实 `POST /finance/credit-hold/offset` 200）。
 - 肉眼确认：`docs/user-manual/assets/191-v6-telemetry-stale-and-rollback-anomalies.png` 展示真实探针输出（`IOT_CANBUS authoritative 1842.4 HRS intercepted MANUAL_OCR 1610.0 HRS (delta -232.4 HRS) · alarm_id=ALM-IOT-7DB8143F`）及实时资产台账（4 台设备在线/报警/小时数由 PG16 驱动），严格 NO PRICING、0 溢出。
 - 后续 Wave 35 backlog（继续真实化）：RuleEngine 月末轧差/FX 汇兑差异由真实凭证聚合；P10 总监/申诉按钮、P11 实验室逐行判定、P12 对账/缺口态、EU PDI 签收接入真实写接口；Trade 入库 SN 真实生成 `fixed_assets`；补库采购单按 Min-Max 库存计算；Home Pulse 经销商上下文与四眼检查以真实表驱动。
+
+---
+
+## 十八、Wave 35 实施与验收记录（2027-01-02）
+
+### 18.1 本轮落地
+- **月末轧差与 FX 真实聚合**（`RuleEngineController`）：`runBatchNetting` 从租户 `settlement_documents` 中已过账 `CREDIT_MEMO/DEBIT_MEMO` 实时汇总结算净额，生成连续 `BAT-2026-12-0041+` 凭证（重复调用幂等返回既有批次）；`postFxSettlement` 从 `subrogation_cases.claimed_recovery_cad`（USD 追偿额）、`uom_conversions_dated` 即期汇率与 `trade_orders.fx_cad_per_usd` 记账汇率实时计算 `FX_REALIZED_VARIANCE`（实测 `$1,420 × (1.3850 - 1.3650) = +$28.40 CAD`），凭证号按既有 FX 单据序号递增；`CanonicalWorkflowWriteService.recordSettlementOutbox` 的结算编号生成器改为“UPDATE 优先 + 并发插入冲突后更新”以防并发首建冲突。前端 P3 批量轧差/FX 卡片改为显示后端返回凭证号/金额/说明（F5 由账本水合）。
+- **Min-Max 自动补货真实计算**（`ServiceRmaPartsController`）：按租户 `inventory_items` 中 `qoh < min_stock_threshold` 的缺口计算补货明细与估值（实测 `ST-4420-12V × 2 = $840.00 CAD`），并写入 `parts_core_backorders.dispute_note`；前端 P12 展示后端返回明细与金额，F5 后从 `GET /parts/backorders` 已持久化单据回读水合。
+- **贸易清关入库真实建账**（`TradeController.completeShipmentIntake`）：按入库数量（默认 10）生成 `BF-LT20-2026-9001+` 序列号并真实写入 `fixed_assets`（含全新资产默认遥测字段；重复入库幂等，他租户序列冲突 409），`minted_sn_range` 与实际创建范围一致。
+- **Home Pulse 经销商上下文真实查询**（`CanonicalDomainController`）：`dealerContext.dealerCode/dealerName` 改为从 `parties × party_roles (CHANNEL_PARTNER)` 查询（无经销商时回退租户信息），不再硬编码。
+- **前端写操作响应守卫**：P3 批量轧差/FX、P12 调拨/盘亏/补货按钮均等待成功响应后再更新状态并回读账本/队列；P12 补货卡忽略列表页 F5 后显示真实持久化备注。
+- 新增集成测试 `wave35ComputedBatchNettingFxReplenishmentAndMintedAssets`（轧差净额 `-67870.00`、FX `+28.40`、补货明细 `ST-4420-12V ×2 / 840.00`、入库 4 台生成 `BF-LT20-2026-9001..9004`、Home Pulse 经销商查询）。Maven 测试 41 → **42**。
+
+### 18.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **42/42 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` / `vite build` / `npm test` / `docs:lint` 全部通过。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（651 calls / 110 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（246 calls / 0 console / 0 page error）。
+- 肉眼确认：`docs/acceptance-test/screenshots/16-desktop-p12-parts-variance-replenishment.png` 在 F5 重载后显示 `PO-REPL-2026-0412 · Min-Max`、`ST-4420-12V × 2` 与 `+$840.00 CAD` 真实补货估值（非静态假数据），排版正常、0 溢出、后端持久化备注完整回读。
+- 后续 Wave 36 backlog：P10 总监二线复核/驳回/申诉维持按钮、P11 实验室逐行判定与挂起重置、P12 对账核销、EU PDI 签收与 P6/P11 剩余本地状态继续接入真实写接口；Guardrails 四眼校验与真实 override 记录绑定。

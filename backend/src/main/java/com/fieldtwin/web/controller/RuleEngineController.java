@@ -14,6 +14,7 @@ import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import com.fieldtwin.service.RebateRuleEngineService;
 import com.fieldtwin.service.WarrantyRuleEngineService;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,6 +46,7 @@ public class RuleEngineController {
     private final RuleEvaluationLogRepository evalLogRepo;
     private final SettlementDocumentRepository settlementRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final JdbcTemplate jdbcTemplate;
 
     public RuleEngineController(
             WarrantyRuleEngineService warrantyEngine,
@@ -53,7 +55,8 @@ public class RuleEngineController {
             ClaimLineItemRepository lineItemRepo,
             RuleEvaluationLogRepository evalLogRepo,
             SettlementDocumentRepository settlementRepo,
-            CanonicalWorkflowWriteService workflowWriter
+            CanonicalWorkflowWriteService workflowWriter,
+            JdbcTemplate jdbcTemplate
     ) {
         this.warrantyEngine = warrantyEngine;
         this.rebateEngine = rebateEngine;
@@ -62,6 +65,7 @@ public class RuleEngineController {
         this.evalLogRepo = evalLogRepo;
         this.settlementRepo = settlementRepo;
         this.workflowWriter = workflowWriter;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     private SettlementDocumentEntity saveSettlement(SettlementDocumentEntity doc) {
@@ -165,21 +169,55 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
+        List<SettlementDocumentEntity> tenantDocs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
+        for (SettlementDocumentEntity existing : tenantDocs) {
+            if ("BATCH_NETTING".equalsIgnoreCase(existing.getDocType())) {
+                return existing;
+            }
+        }
+        long existingBatches = tenantDocs.stream()
+                .filter(d -> d.getDocNo() != null && d.getDocNo().startsWith("BAT-2026-12-"))
+                .count();
         String batchDocNo = "blueforce".equalsIgnoreCase(ctx.tenantId())
-                ? "BAT-2026-12-0041"
-                : "BAT-" + ctx.tenantId() + "-2026-12";
+                ? String.format("BAT-2026-12-%04d", 41 + existingBatches)
+                : "BAT-" + ctx.tenantId() + "-2026-12-" + String.format("%02d", existingBatches + 1);
         return settlementRepo.findById(batchDocNo).filter(d -> ctx.tenantId().equals(d.getTenantId())).orElseGet(() -> {
+            List<SettlementDocumentEntity> nettable = tenantDocs.stream()
+                    .filter(d -> d.getDocNo() != null && !d.getDocNo().startsWith("BAT-")
+                            && !d.getDocNo().startsWith("FX-") && !d.getDocNo().startsWith("OFFSET-")
+                            && !d.getDocNo().startsWith("ARH-"))
+                    .filter(d -> "POSTED".equalsIgnoreCase(d.getStatus()))
+                    .filter(d -> "CREDIT_MEMO".equalsIgnoreCase(d.getDocType())
+                            || "DEBIT_MEMO".equalsIgnoreCase(d.getDocType()))
+                    .toList();
+            BigDecimal net = nettable.stream()
+                    .map(d -> d.getAmountCad() == null ? BigDecimal.ZERO : d.getAmountCad())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+            long creditCount = nettable.stream().filter(d -> "CREDIT_MEMO".equalsIgnoreCase(d.getDocType())).count();
+            long debitCount = nettable.stream().filter(d -> "DEBIT_MEMO".equalsIgnoreCase(d.getDocType())).count();
+            BigDecimal debitSum = nettable.stream()
+                    .filter(d -> "DEBIT_MEMO".equalsIgnoreCase(d.getDocType()))
+                    .map(d -> d.getAmountCad() == null ? BigDecimal.ZERO : d.getAmountCad())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal creditSum = nettable.stream()
+                    .filter(d -> "CREDIT_MEMO".equalsIgnoreCase(d.getDocType()))
+                    .map(d -> d.getAmountCad() == null ? BigDecimal.ZERO : d.getAmountCad())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             SettlementDocumentEntity doc = new SettlementDocumentEntity();
             doc.setDocNo(batchDocNo);
             doc.setTenantId(ctx.tenantId());
             doc.setDocType("BATCH_NETTING");
             doc.setReferenceNo("MONTH_END_NETTING_2026-12");
-            doc.setDealerCode("DLR-001");
+            doc.setDealerCode(nettable.isEmpty() || nettable.get(0).getDealerCode() == null
+                    ? "DLR-001" : nettable.get(0).getDealerCode());
             doc.setCurrency("CAD");
-            doc.setAmountCad(new BigDecimal("4190.00"));
+            doc.setAmountCad(net);
             doc.setFxRateApplied(new BigDecimal("1.0000"));
             doc.setStatus("POSTED");
-            doc.setMemoNote("Month-end netting: 3 CREDIT_MEMO (+4820.00) + 1 RMA DEBIT (-630.00) = +4190.00 CAD; gap-free sequence BAT-2026-12-0041 (SEQ#0041 GAP_FREE_LOCKED)");
+            doc.setMemoNote("Month-end netting from settlement_documents: " + creditCount + " CREDIT_MEMO (" + creditSum
+                    + ") + " + debitCount + " DEBIT_MEMO (" + debitSum + ") = " + net
+                    + " CAD; gap-free sequence " + batchDocNo + " (GAP_FREE_LOCKED)");
             doc.setCreatedBy(ctx.personaId());
             doc.setCreatedAt(Instant.now());
             return saveSettlement(doc);
@@ -194,21 +232,53 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
-        String fxDocNo = "blueforce".equalsIgnoreCase(ctx.tenantId())
-                ? "FX-2026-1201"
-                : "FX-" + ctx.tenantId() + "-2026-1201";
-        return settlementRepo.findById(fxDocNo).filter(d -> ctx.tenantId().equals(d.getTenantId())).orElseGet(() -> {
+        String tenantId = ctx.tenantId();
+        List<SettlementDocumentEntity> tenantDocs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        for (SettlementDocumentEntity existing : tenantDocs) {
+            if ("FX_REALIZED_VARIANCE".equalsIgnoreCase(existing.getDocType())) {
+                return existing;
+            }
+        }
+        long existingFx = tenantDocs.stream()
+                .filter(d -> d.getDocNo() != null && (d.getDocNo().startsWith("FX-2026-") || d.getDocNo().startsWith("FX-" + tenantId + "-")))
+                .count();
+        String fxDocNo = "blueforce".equalsIgnoreCase(tenantId)
+                ? (existingFx == 0 ? "FX-2026-1201" : String.format("FX-2026-%04d", 1200 + existingFx))
+                : "FX-" + tenantId + "-2026-" + String.format("%04d", 1201 + existingFx);
+        return settlementRepo.findById(fxDocNo).filter(d -> tenantId.equals(d.getTenantId())).orElseGet(() -> {
+            BigDecimal usdRecovery = jdbcTemplate.query(
+                    "SELECT claimed_recovery_cad FROM subrogation_cases WHERE tenant_id = ? ORDER BY case_no LIMIT 1",
+                    rs -> rs.next() ? rs.getBigDecimal(1) : null, tenantId);
+            if (usdRecovery == null) {
+                throw new ApiException(HttpStatus.CONFLICT, "NO_FX_RECOVERY_BASE",
+                        "No USD subrogation recovery case found for FX settlement.");
+            }
+            BigDecimal spotRate = jdbcTemplate.query(
+                    "SELECT conversion_factor FROM uom_conversions_dated WHERE tenant_id = ? AND UOM_ID = 'USD' AND UOM_ID_TO = 'CAD' ORDER BY FROM_DATE DESC LIMIT 1",
+                    rs -> rs.next() ? rs.getBigDecimal(1) : null, tenantId);
+            BigDecimal bookedRate = jdbcTemplate.query(
+                    "SELECT fx_cad_per_usd FROM trade_orders WHERE tenant_id = ? ORDER BY updated_at LIMIT 1",
+                    rs -> rs.next() ? rs.getBigDecimal(1) : null, tenantId);
+            if (spotRate == null || bookedRate == null) {
+                throw new ApiException(HttpStatus.CONFLICT, "NO_FX_RATE",
+                        "Missing USD/CAD spot or booked FX rate for tenant: " + tenantId);
+            }
+            BigDecimal actualCad = usdRecovery.multiply(spotRate).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal estimatedCad = usdRecovery.multiply(bookedRate).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal variance = actualCad.subtract(estimatedCad);
             SettlementDocumentEntity doc = new SettlementDocumentEntity();
             doc.setDocNo(fxDocNo);
-            doc.setTenantId(ctx.tenantId());
+            doc.setTenantId(tenantId);
             doc.setDocType("FX_REALIZED_VARIANCE");
-            doc.setReferenceNo("SUB-KB-9921");
+            doc.setReferenceNo("ARB-2026-0419");
             doc.setDealerCode("DLR-001");
             doc.setCurrency("CAD");
-            doc.setAmountCad(new BigDecimal("-14.20"));
-            doc.setFxRateApplied(new BigDecimal("1.3850"));
+            doc.setAmountCad(variance);
+            doc.setFxRateApplied(spotRate);
             doc.setStatus("POSTED");
-            doc.setMemoNote("USD->CAD settlement SUB-KB-9921: $1,420.00 USD x 1.3850 = $1,966.70 CAD; estimated 1.3950 = $1,980.90 CAD; FX_REALIZED_VARIANCE = -$14.20 CAD");
+            doc.setMemoNote("USD->CAD settlement: $" + usdRecovery + " USD x spot " + spotRate + " = $" + actualCad
+                    + " CAD; booked rate " + bookedRate + " = $" + estimatedCad + " CAD; FX_REALIZED_VARIANCE = $"
+                    + variance + " CAD");
             doc.setCreatedBy(ctx.personaId());
             doc.setCreatedAt(Instant.now());
             return saveSettlement(doc);

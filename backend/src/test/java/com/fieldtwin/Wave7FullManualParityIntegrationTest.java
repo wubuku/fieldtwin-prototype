@@ -118,7 +118,7 @@ class Wave7FullManualParityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.docNo", is("BAT-2026-12-0041")))
                 .andExpect(jsonPath("$.docType", is("BATCH_NETTING")))
-                .andExpect(jsonPath("$.amountCad", is(4190.0)));
+                .andExpect(jsonPath("$.amountCad", is(-67870.0)));
 
         mockMvc.perform(post("/api/v1/settlements/batch-netting")
                         .header("X-Tenant-Id", "blueforce")
@@ -138,7 +138,7 @@ class Wave7FullManualParityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.docNo", is("FX-2026-1201")))
                 .andExpect(jsonPath("$.docType", is("FX_REALIZED_VARIANCE")))
-                .andExpect(jsonPath("$.amountCad", is(-14.2)));
+                .andExpect(jsonPath("$.amountCad", is(28.4)));
 
         mockMvc.perform(post("/api/v1/settlements/fx-settlement")
                         .header("X-Tenant-Id", "blueforce")

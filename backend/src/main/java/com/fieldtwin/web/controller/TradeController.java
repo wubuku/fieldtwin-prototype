@@ -2,7 +2,9 @@ package com.fieldtwin.web.controller;
 
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.TelematicsAssetEntity;
 import com.fieldtwin.domain.entity.TradeStateEntity;
+import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TradeStateRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
@@ -14,7 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,10 +27,16 @@ public class TradeController {
 
     private final TradeStateRepository tradeRepository;
     private final CanonicalDualWriteService dualWriteService;
+    private final TelematicsAssetRepository assetRepository;
 
-    public TradeController(TradeStateRepository tradeRepository, CanonicalDualWriteService dualWriteService) {
+    public TradeController(
+            TradeStateRepository tradeRepository,
+            CanonicalDualWriteService dualWriteService,
+            TelematicsAssetRepository assetRepository
+    ) {
         this.tradeRepository = tradeRepository;
         this.dualWriteService = dualWriteService;
+        this.assetRepository = assetRepository;
     }
 
     @GetMapping("/overview")
@@ -88,7 +98,7 @@ public class TradeController {
         return toFullDto(saved, RequestContext.current().isNoPricingPersona());
     }
 
-    public record IntakeRequest(Boolean customsCleared) {}
+    public record IntakeRequest(Boolean customsCleared, Integer quantity) {}
 
     @PostMapping("/shipments/intake")
     @Transactional
@@ -106,7 +116,42 @@ public class TradeController {
             );
         }
         state.setIntakeCompleted(true);
-        state.setMintedSnRange("BF-LT20-2026-9001..9010");
+        int quantity = (req != null && req.quantity() != null)
+                ? Math.max(1, Math.min(50, req.quantity())) : 10;
+        String tenantId = state.getTenantId();
+        List<String> serials = new ArrayList<>();
+        for (int i = 1; i <= quantity; i++) {
+            String serial = String.format("BF-LT20-2026-%04d", 9000 + i);
+            serials.add(serial);
+            TelematicsAssetEntity existingAsset = assetRepository.findById(serial).orElse(null);
+            if (existingAsset != null) {
+                if (!tenantId.equals(existingAsset.getTenantId())) {
+                    throw new ApiException(HttpStatus.CONFLICT, "SERIAL_CONFLICT",
+                            "Minted serial already belongs to another tenant: " + serial);
+                }
+                continue;
+            }
+            TelematicsAssetEntity asset = new TelematicsAssetEntity();
+            asset.setSerialNo(serial);
+            asset.setTenantId(tenantId);
+            asset.setModelName("BlueForce LT20 Pro LED Light Tower");
+            asset.setCategory("LIGHT_TOWER");
+            asset.setDealerCode("DLR-001");
+            asset.setSiteCode("SITE-014B");
+            asset.setSiteNameZh("阿尔伯塔北部油砂 14B 区块");
+            asset.setSiteNameEn("Northern Alberta Oil Sands Pad 14B");
+            asset.setRegionProvince("AB");
+            asset.setGpsLat(56.7291);
+            asset.setGpsLng(-111.3742);
+            asset.setEngineHours(0.0);
+            asset.setBatteryVoltage(0.0);
+            asset.setOilPressurePsi(0.0);
+            asset.setCoolantTempC(0.0);
+            asset.setTelemetryStatus("OFFLINE");
+            asset.setGeofenceBreach(false);
+            assetRepository.save(asset);
+        }
+        state.setMintedSnRange(serials.get(0) + ".." + serials.get(serials.size() - 1).substring(serials.get(serials.size() - 1).length() - 4));
         state.setUpdatedAt(Instant.now());
         TradeStateEntity saved = tradeRepository.save(state);
         dualWriteService.syncTradeState(saved.getTenantId(), saved);

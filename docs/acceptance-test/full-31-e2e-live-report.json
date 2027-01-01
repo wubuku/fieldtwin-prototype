@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T19:43:45.455Z",
+  "executedAt": "2027-01-01T19:55:14.234Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -31,6 +31,11 @@
       "method": "POST",
       "url": "/api/v1/agent/sandbox-probe",
       "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/channel/agreements/AGR-CA-2026-DLR001/activate",
+      "status": 409
     },
     {
       "method": "POST",
@@ -115,17 +120,17 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 631,
+    "desktop": 633,
     "mobile": 18,
-    "total": 649,
+    "total": 651,
     "uniqueEndpoints": 110,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 623,
+      "200": 624,
       "201": 5,
       "400": 1,
       "403": 15,
-      "409": 3,
+      "409": 4,
       "413": 1,
       "422": 1
     }

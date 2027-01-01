@@ -172,8 +172,34 @@ public class CanonicalDomainController {
     private Map<String, Object> buildDealerContext(String tenantId, boolean stripPricing) {
         Map<String, Object> dealer = new LinkedHashMap<>();
         dealer.put("tenantId", tenantId);
-        dealer.put("dealerCode", "DLR-001");
-        dealer.put("dealerName", "NorthWest Rentals Ltd.");
+        List<Map<String, Object>> dealerParties = jdbc.query(
+                "SELECT p.party_id, p.party_code, p.display_name FROM parties p "
+                        + "JOIN party_roles r ON r.party_id = p.party_id AND r.tenant_id = p.tenant_id "
+                        + "WHERE p.tenant_id = ? AND UPPER(r.role_type_id) LIKE '%CHANNEL_PARTNER%' "
+                        + "ORDER BY p.party_id LIMIT 1",
+                (rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("partyId", rs.getString("party_id"));
+                    row.put("partyCode", rs.getString("party_code"));
+                    row.put("displayName", rs.getString("display_name"));
+                    return row;
+                }, tenantId);
+        if (!dealerParties.isEmpty()) {
+            dealer.put("dealerPartyId", dealerParties.get(0).get("partyId"));
+            dealer.put("dealerCode", dealerParties.get(0).get("partyCode"));
+            dealer.put("dealerName", dealerParties.get(0).get("displayName"));
+        } else {
+            List<Map<String, Object>> tenantRows = jdbc.query(
+                    "SELECT tenant_id, brand_name_en FROM tenants WHERE tenant_id = ?",
+                    (rs, i) -> {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("tenantId", rs.getString("tenant_id"));
+                        row.put("brandNameEn", rs.getString("brand_name_en"));
+                        return row;
+                    }, tenantId);
+            dealer.put("dealerCode", tenantId);
+            dealer.put("dealerName", tenantRows.isEmpty() ? tenantId : tenantRows.get(0).get("brandNameEn"));
+        }
         dealer.put("currency", "CAD");
 
         List<Map<String, Object>> agreements = jdbc.query(

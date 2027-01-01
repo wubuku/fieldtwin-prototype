@@ -5,6 +5,7 @@ import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.OemFactoryPortalEntity;
 import com.fieldtwin.repository.OemFactoryPortalRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,9 +23,11 @@ import java.util.Map;
 public class OemFactoryPortalController {
 
     private final OemFactoryPortalRepository portalRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public OemFactoryPortalController(OemFactoryPortalRepository portalRepository) {
+    public OemFactoryPortalController(OemFactoryPortalRepository portalRepository, JdbcTemplate jdbcTemplate) {
         this.portalRepository = portalRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/overview")
@@ -42,6 +45,10 @@ public class OemFactoryPortalController {
             @RequestBody ClaimDecisionRequest req
     ) {
         OemFactoryPortalEntity portal = getPortalOrDefault();
+        if (!portal.getProxyClaimNo().equals(claimNo)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "PROXY_CLAIM_NOT_FOUND",
+                    "Proxy claim not found for tenant portal: " + claimNo);
+        }
         String decision = (req.decision() == null || req.decision().isBlank())
                 ? "OEM_ACK_ACCEPTED" : req.decision().trim().toUpperCase();
         portal.setProxyClaimStatus(decision);
@@ -49,7 +56,11 @@ public class OemFactoryPortalController {
             portal.setProxyClaimNote(req.note().trim());
         }
         portal.setUpdatedAt(Instant.now());
-        return toDto(portalRepository.save(portal));
+        OemFactoryPortalEntity saved = portalRepository.save(portal);
+        jdbcTemplate.update(
+                "UPDATE upstream_warranty_submissions SET upstream_status_id = ? WHERE tenant_id = ? AND upstream_claim_id = ?",
+                decision, saved.getTenantId(), claimNo);
+        return toDto(saved);
     }
 
     public record PoStageRequest(String stage, String qcCertificateNo, String shippingMarkCode) {}
@@ -61,6 +72,10 @@ public class OemFactoryPortalController {
             @RequestBody PoStageRequest req
     ) {
         OemFactoryPortalEntity portal = getPortalOrDefault();
+        if (!portal.getPurchaseOrderNo().equals(poNo)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "PURCHASE_ORDER_NOT_FOUND",
+                    "Purchase order not found for tenant portal: " + poNo);
+        }
         String nextStage = (req.stage() == null || req.stage().isBlank())
                 ? "IN_PRODUCTION" : req.stage().trim().toUpperCase();
         portal.setPoStage(nextStage);

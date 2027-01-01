@@ -1135,4 +1135,121 @@ class FieldTwinApiIntegrationTest {
                 Integer.class);
         assertTrue(alarmsAfterNoRollback != null && alarmsAfterNoRollback == alarmsAfter);
     }
+
+    @Test
+    void wave34RealSettlementOffsetOemPortalScopingAndTelemetryDispatchSequences() throws Exception {
+        // --- AR rebate offset derives balance from outbox, persists append-only settlement doc ---
+        mockMvc.perform(post("/api/v1/finance/credit-hold/offset")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"offsetCad\": 18500.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offsetDocNo", is("OFFSET-2026-1201")))
+                .andExpect(jsonPath("$.initialOverdueArCad", is(48200.0)))
+                .andExpect(jsonPath("$.remainingOverdueArCad", is(29700.0)));
+        assertEquals(0, new java.math.BigDecimal("-18500.00").compareTo(jdbcTemplate.queryForObject(
+                "SELECT amount_cad FROM settlement_documents WHERE doc_no = 'OFFSET-2026-1201' AND doc_type = 'REBATE_OFFSET'",
+                java.math.BigDecimal.class)));
+
+        mockMvc.perform(post("/api/v1/finance/credit-hold/offset")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"offsetCad\": 1000.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offsetDocNo", is("OFFSET-2026-1202")))
+                .andExpect(jsonPath("$.initialOverdueArCad", is(29700.0)))
+                .andExpect(jsonPath("$.remainingOverdueArCad", is(28700.0)));
+
+        mockMvc.perform(post("/api/v1/finance/credit-hold/offset")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"offsetCad\": 1000.00}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("NO_PRICING_CREDIT_HOLD_DENIED")));
+
+        // --- OEM factory portal binds path business keys and updates canonical upstream submission ---
+        mockMvc.perform(post("/api/v1/oem-factory/claims/UP-WC-2026-0891/decision")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\": \"REQUEST_MORE_EVIDENCE\", \"note\": \"Need clearer DTC freeze frame\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proxyClaimStatus", is("REQUEST_MORE_EVIDENCE")));
+        assertEquals("REQUEST_MORE_EVIDENCE", jdbcTemplate.queryForObject(
+                "SELECT upstream_status_id FROM upstream_warranty_submissions WHERE tenant_id = 'blueforce' AND upstream_claim_id = 'UP-WC-2026-0891'",
+                String.class));
+        mockMvc.perform(post("/api/v1/oem-factory/claims/UP-WC-OTHER/decision")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\": \"OEM_ACK_ACCEPTED\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode", is("PROXY_CLAIM_NOT_FOUND")));
+
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\": \"READY_TO_SHIP\", \"qcCertificateNo\": \"QC-TEST-0088\", \"shippingMarkCode\": \"BF-CA-YVR-0088\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poStage", is("READY_TO_SHIP")))
+                .andExpect(jsonPath("$.qcCertificateNo", is("QC-TEST-0088")));
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-OTHER/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\": \"IN_PRODUCTION\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode", is("PURCHASE_ORDER_NOT_FOUND")));
+
+        // --- Telemetry dispatch sequences keep unique document numbers and avoid duplicate geofence alarms ---
+        mockMvc.perform(post("/api/v1/telemetry/anomalies/iot-rollback-probe")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"submittedReading\":1610.0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict", is("METER_ROLLBACK_BLOCKED")))
+                .andExpect(jsonPath("$.authoritativeReading", is(1842.4)));
+
+        mockMvc.perform(post("/api/v1/telemetry/alarms/geofence-dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workOrderNo", is("RECOVERY-2026-0418")));
+        mockMvc.perform(post("/api/v1/telemetry/alarms/geofence-dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workOrderNo", is("RECOVERY-2026-0418")))
+                .andExpect(jsonPath("$.alarmId", is("ALM-GEO-2026-0418")));
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM telematics_alarms WHERE tenant_id = 'blueforce' AND serial_no = 'BF-G100-2024-88412' AND alarm_type = 'GEOFENCE_BREACH'",
+                Integer.class));
+
+        mockMvc.perform(post("/api/v1/telemetry/claims/dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"sourceMode\":\"GPS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.claimNo", is("WC-GPS-2026-0942")));
+        mockMvc.perform(post("/api/v1/telemetry/claims/dispatch")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serialNo\":\"BF-G100-2024-88412\",\"sourceMode\":\"GPS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.claimNo", is("WC-GPS-2026-0943")));
+        assertEquals("WC-GPS-2026-0943", jdbcTemplate.queryForObject(
+                "SELECT dispatched_claim_no FROM fixed_assets WHERE tenant_id = 'blueforce' AND serial_no = 'BF-G100-2024-88412'",
+                String.class));
+    }
 }

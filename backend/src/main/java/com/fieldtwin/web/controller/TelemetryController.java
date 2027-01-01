@@ -95,8 +95,12 @@ public class TelemetryController {
                 .filter(a -> tenantId.equals(a.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
 
-        String claimNo = "OCR".equalsIgnoreCase(req.sourceMode())
-                ? "WC-OCR-2026-0942" : "WC-GPS-2026-0942";
+        String claimPrefix = "OCR".equalsIgnoreCase(req.sourceMode())
+                ? "WC-OCR-2026-" : "WC-GPS-2026-";
+        Integer usedClaims = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM fixed_assets WHERE tenant_id = ? AND dispatched_claim_no LIKE ?",
+                Integer.class, asset.getTenantId(), claimPrefix + "%");
+        String claimNo = claimPrefix + String.format("%04d", 942 + (usedClaims == null ? 0 : usedClaims));
         asset.setDispatchedClaimNo(claimNo);
         assetRepository.save(asset);
         dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "CLAIM", "CLAIM_DISPATCHED");
@@ -122,25 +126,52 @@ public class TelemetryController {
                 .filter(a -> tenantId.equals(a.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
 
-        String workOrderNo = "RECOVERY-2026-0418";
-        asset.setGeofenceBreach(true);
-        asset.setRecoveryWorkOrderNo(workOrderNo);
-        assetRepository.save(asset);
-        dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "GEO", "GEOFENCE_BREACH");
+        Integer existingGeofence = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM telematics_alarms WHERE tenant_id = ? AND alarm_type = 'GEOFENCE_BREACH'",
+                Integer.class, asset.getTenantId());
+        int seq = 418 + (existingGeofence == null ? 0 : existingGeofence);
+        TelematicsAlarmEntity alarm;
+        String workOrderNo;
+        if (asset.getRecoveryWorkOrderNo() != null && !asset.getRecoveryWorkOrderNo().isBlank()) {
+            workOrderNo = asset.getRecoveryWorkOrderNo();
+            final String existingWo = workOrderNo;
+            alarm = alarmRepository.findByTenantIdOrderByCreatedAtDesc(asset.getTenantId()).stream()
+                    .filter(a -> asset.getSerialNo().equals(a.getSerialNo()) && existingWo.equals(a.getWorkOrderNo()))
+                    .findFirst()
+                    .orElseGet(() -> {
+                        TelematicsAlarmEntity created = new TelematicsAlarmEntity();
+                        created.setAlarmId("ALM-GEO-2026-" + String.format("%04d", seq));
+                        created.setTenantId(asset.getTenantId());
+                        created.setSerialNo(asset.getSerialNo());
+                        created.setAlarmType("GEOFENCE_BREACH");
+                        created.setSeverity("CRITICAL");
+                        created.setMessage("Geofence perimeter breach detected; recovery dispatch " + existingWo + " issued.");
+                        created.setWorkOrderNo(existingWo);
+                        created.setStatus("DISPATCHED");
+                        created.setCreatedAt(Instant.now());
+                        return alarmRepository.save(created);
+                    });
+        } else {
+            workOrderNo = String.format("RECOVERY-2026-%04d", seq);
+            asset.setGeofenceBreach(true);
+            asset.setRecoveryWorkOrderNo(workOrderNo);
+            assetRepository.save(asset);
+            dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "GEO", "GEOFENCE_BREACH");
 
-        TelematicsAlarmEntity alarm = new TelematicsAlarmEntity();
-        alarm.setAlarmId("ALM-GEO-2026-0418");
-        alarm.setTenantId(asset.getTenantId());
-        alarm.setSerialNo(asset.getSerialNo());
-        alarm.setAlarmType("GEOFENCE_BREACH");
-        alarm.setSeverity("CRITICAL");
-        alarm.setMessage((req.reason() == null || req.reason().isBlank())
-                ? "Geofence perimeter breach detected; recovery dispatch " + workOrderNo + " issued."
-                : req.reason().trim());
-        alarm.setWorkOrderNo(workOrderNo);
-        alarm.setStatus("DISPATCHED");
-        alarm.setCreatedAt(Instant.now());
-        alarmRepository.save(alarm);
+            alarm = new TelematicsAlarmEntity();
+            alarm.setAlarmId("ALM-GEO-2026-" + String.format("%04d", seq));
+            alarm.setTenantId(asset.getTenantId());
+            alarm.setSerialNo(asset.getSerialNo());
+            alarm.setAlarmType("GEOFENCE_BREACH");
+            alarm.setSeverity("CRITICAL");
+            alarm.setMessage((req.reason() == null || req.reason().isBlank())
+                    ? "Geofence perimeter breach detected; recovery dispatch " + workOrderNo + " issued."
+                    : req.reason().trim());
+            alarm.setWorkOrderNo(workOrderNo);
+            alarm.setStatus("DISPATCHED");
+            alarm.setCreatedAt(Instant.now());
+            alarmRepository.save(alarm);
+        }
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("serialNo", asset.getSerialNo());
@@ -153,7 +184,7 @@ public class TelemetryController {
     @PostMapping("/anomalies/iot-rollback-probe")
     @Transactional
     public Map<String, Object> iotRollbackProbe(@RequestBody(required = false) Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.requirePersona("p9", "ops");
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p9", "ops");
         String serialNo = body != null && body.get("serialNo") != null && !String.valueOf(body.get("serialNo")).isBlank()
                 ? String.valueOf(body.get("serialNo")).trim() : "BF-G100-2024-88412";
         TelematicsAssetEntity asset = assetRepository.findById(serialNo)

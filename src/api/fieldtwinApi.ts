@@ -520,6 +520,14 @@ export const fieldtwinApi = {
     );
   },
 
+  saveMobileDraft(payload: { queueId?: string; serialNo?: string; partNo?: string }, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      '/mobile/queue/drafts',
+      { method: 'POST', body: JSON.stringify(payload) },
+      ctx,
+    );
+  },
+
   resolveMobileConflict409(queueId: string, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/mobile/queue/${encodeURIComponent(queueId)}/resolve-409`,

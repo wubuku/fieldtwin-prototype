@@ -216,8 +216,12 @@ export const ChannelManagerView: React.FC = () => {
               size="sm"
               variant={wcbComplianceHold ? 'primary' : 'danger'}
               onClick={() => {
-                void fieldtwinApi.toggleWcbHold('AGR-CA-2026-DLR001', !wcbComplianceHold, { tenantId: tenant.id, personaId: 'p2' });
-                setWcbComplianceHold((v) => !v);
+                const next = !wcbComplianceHold;
+                void fieldtwinApi
+                  .toggleWcbHold('AGR-CA-2026-DLR001', next, { tenantId: tenant.id, personaId: 'p2' })
+                  .then((res) => {
+                    if (res.ok) setWcbComplianceHold(next);
+                  });
               }}
               data-testid="p2-wcb-hold-btn"
             >
@@ -630,7 +634,13 @@ export const ChannelManagerView: React.FC = () => {
           <Button
             size="sm"
             variant={cureStarted ? 'secondary' : 'danger'}
-            onClick={() => { setCureStarted((v) => !v); void fieldtwinApi.runChannelAgreementCure('AGR-CA-2026-DLR001', 'START_CURE', { tenantId: tenant.id, personaId: 'p2' }); }}
+            onClick={() => {
+              void fieldtwinApi
+                .runChannelAgreementCure('AGR-CA-2026-DLR001', 'START_CURE', { tenantId: tenant.id, personaId: 'p2' })
+                .then((res) => {
+                  if (res.ok) setCureStarted(true);
+                });
+            }}
             data-testid="p2-cure-start-btn"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
@@ -643,7 +653,13 @@ export const ChannelManagerView: React.FC = () => {
         <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
           <button
             type="button"
-            onClick={() => { setCureOutcome('BUY_UP'); void fieldtwinApi.runChannelAgreementCure('AGR-CA-2026-DLR001', 'BUY_UP', { tenantId: tenant.id, personaId: 'p2' }); }}
+            onClick={() => {
+              void fieldtwinApi
+                .runChannelAgreementCure('AGR-CA-2026-DLR001', 'BUY_UP', { tenantId: tenant.id, personaId: 'p2' })
+                .then((res) => {
+                  if (res.ok) setCureOutcome('BUY_UP');
+                });
+            }}
             data-testid="p2-cure-buyup-btn"
             className={cn(
               'rounded-[8px] border p-3 text-left transition-colors',
@@ -665,7 +681,13 @@ export const ChannelManagerView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => { setCureOutcome('REVOKE'); void fieldtwinApi.runChannelAgreementCure('AGR-CA-2026-DLR001', 'REVOKE', { tenantId: tenant.id, personaId: 'p2' }); }}
+            onClick={() => {
+              void fieldtwinApi
+                .runChannelAgreementCure('AGR-CA-2026-DLR001', 'REVOKE', { tenantId: tenant.id, personaId: 'p2' })
+                .then((res) => {
+                  if (res.ok) setCureOutcome('REVOKE');
+                });
+            }}
             data-testid="p2-cure-revoke-btn"
             className={cn(
               'rounded-[8px] border p-3 text-left transition-colors',
@@ -919,7 +941,14 @@ export const ChannelManagerView: React.FC = () => {
                       {d.variant === 'crimson' && (
                         <button
                           type="button"
-                          onClick={() => setCureStarted((v) => !v)}
+                          onClick={() => {
+                            if (cureStarted) return;
+                            void fieldtwinApi
+                              .runChannelAgreementCure('AGR-CA-2026-DLR001', 'START_CURE', { tenantId: tenant.id, personaId: 'p2' })
+                              .then((res) => {
+                                if (res.ok) setCureStarted(true);
+                              });
+                          }}
                           className="rounded-[4px] border border-crimson/40 bg-crimson-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-crimson hover:bg-crimson hover:text-white"
                         >
                           {cureStarted
@@ -954,6 +983,11 @@ export const FinanceLedgerView: React.FC = () => {
   const [fxUsdCadLocked, setFxUsdCadLocked] = React.useState(false);
   const [creditHoldOpen, setCreditHoldOpen] = React.useState(false);
   const [rebateOffsetExecuted, setRebateOffsetExecuted] = React.useState(false);
+  const [rebateOffsetResult, setRebateOffsetResult] = React.useState<{
+    docNo: string;
+    remaining: number;
+    offset: number;
+  } | null>(null);
   const [liveOutboxCount, setLiveOutboxCount] = React.useState<number | null>(null);
   const [liveSettlementDocs, setLiveSettlementDocs] = React.useState<Array<Record<string, unknown>> | null>(null);
   const synced = outboxStage !== 'PENDING';
@@ -1396,23 +1430,19 @@ export const FinanceLedgerView: React.FC = () => {
               variant={rebateOffsetExecuted ? 'secondary' : 'primary'}
               disabled={rebateOffsetExecuted}
               onClick={() => {
-                void fieldtwinApi.offsetArWithRebate(18500, { tenantId: tenant.id, personaId: 'p3' });
                 void fieldtwinApi
-                  .appendSettlement(
-                    {
-                      docNo: 'OFFSET-2026-1201',
-                      docType: 'REBATE_OFFSET',
-                      referenceNo: 'REBATE_OFFSET_AGAINST_AR',
-                      dealerCode: 'DLR-001',
-                      currency: 'CAD',
-                      amountCad: -18500,
-                      fxRateApplied: 1,
-                      memoNote: 'FY26 rebate accrual offset against overdue AR; posted rows immutable',
-                    },
-                    { tenantId: tenant.id, personaId: 'p3' },
-                  )
-                  .then(() => loadSettlements());
-                setRebateOffsetExecuted(true);
+                  .offsetArWithRebate(18500, { tenantId: tenant.id, personaId: 'p3' })
+                  .then((res) => {
+                    if (!res.ok || !res.data) return;
+                    const d = res.data as Record<string, unknown>;
+                    setRebateOffsetResult({
+                      docNo: String(d.offsetDocNo ?? 'OFFSET-2026-1201'),
+                      remaining: Number(d.remainingOverdueArCad ?? 0),
+                      offset: Number(d.rebateOffsetCad ?? 18500),
+                    });
+                    setRebateOffsetExecuted(true);
+                    loadSettlements();
+                  });
               }}
               data-testid="p3-rebate-offset-btn"
             >
@@ -1431,7 +1461,9 @@ export const FinanceLedgerView: React.FC = () => {
             </div>
             <div className="rounded-[5px] border border-hairline bg-paper px-2.5 py-1.5 font-semibold text-crimson">
               {isZh ? '剩余逾期 AR：' : 'Remaining Overdue AR: '}
-              {rebateOffsetExecuted ? '$29,700.00 CAD' : '$48,200.00 CAD'}
+              {rebateOffsetExecuted
+                ? `$${(rebateOffsetResult?.remaining ?? 29700).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD`
+                : '$48,200.00 CAD'}
             </div>
           </div>
           {rebateOffsetExecuted && (
@@ -1446,7 +1478,7 @@ export const FinanceLedgerView: React.FC = () => {
                 <Badge tone="moss">REBATE_OFFSET_AGAINST_AR</Badge>
               </div>
               <p className="font-mono text-[10px]">
-                OFFSET-2026-1201 · -$18,500.00 CAD · Remaining Overdue AR: $29,700.00 CAD · posted rows untouched (prevent_ledger_mutation)
+                {rebateOffsetResult?.docNo ?? 'OFFSET-2026-1201'} · -${(rebateOffsetResult?.offset ?? 18500).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD · Remaining Overdue AR: ${(rebateOffsetResult?.remaining ?? 29700).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD · posted rows untouched (prevent_ledger_mutation)
               </p>
             </div>
           )}
@@ -2194,18 +2226,51 @@ export const EngineeringBomView: React.FC = () => {
           <div className="flex shrink-0 items-center gap-2">
             {inboxStatus === 'PENDING' ? (
               <>
-                <Button size="sm" onClick={() => { setInboxStatus('APPROVED'); void fieldtwinApi.decideBomInboxCandidate('BOM-CAND-LH750K-001', 'APPROVED', { tenantId: tenant.id, personaId: 'p4' }); }}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    void fieldtwinApi
+                      .decideBomInboxCandidate('BOM-CAND-LH750K-001', 'APPROVED', { tenantId: tenant.id, personaId: 'p4' })
+                      .then((res) => {
+                        if (res.ok) setInboxStatus('APPROVED');
+                      });
+                  }}
+                >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {isZh ? '批准并沉淀为 L2 BOM' : 'Approve & Promote to L2'}
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => { setInboxStatus('REJECTED'); void fieldtwinApi.decideBomInboxCandidate('BOM-CAND-LH750K-001', 'REJECTED', { tenantId: tenant.id, personaId: 'p4' }); }}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    void fieldtwinApi
+                      .decideBomInboxCandidate('BOM-CAND-LH750K-001', 'REJECTED', { tenantId: tenant.id, personaId: 'p4' })
+                      .then((res) => {
+                        if (res.ok) setInboxStatus('REJECTED');
+                      });
+                  }}
+                >
                   {isZh ? '驳回' : 'Dismiss'}
                 </Button>
               </>
             ) : (
-              <Button variant="secondary" size="sm" onClick={() => setInboxStatus('PENDING')}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void fieldtwinApi.listBomInbox({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+                    if (!res.ok || !res.data) return;
+                    const cands = (res.data as { candidates?: Array<Record<string, unknown>> }).candidates;
+                    const hit = Array.isArray(cands)
+                      ? cands.find((c) => String(c.candidateId ?? c.id ?? '') === 'BOM-CAND-LH750K-001')
+                      : undefined;
+                    const st = String(hit?.status ?? 'PENDING').toUpperCase();
+                    setInboxStatus(st === 'APPROVED' ? 'APPROVED' : st === 'REJECTED' ? 'REJECTED' : 'PENDING');
+                  });
+                }}
+              >
                 <RefreshCw className="h-3.5 w-3.5" />
-                {isZh ? '重置演示' : 'Reset Demo'}
+                {isZh ? '刷新审核状态' : 'Refresh Status'}
               </Button>
             )}
           </div>
@@ -3516,7 +3581,12 @@ export const FieldTechMobileView: React.FC = () => {
     let active = true;
     void fieldtwinApi.listMobileQueue({ tenantId: tenant.id, personaId: 'p6' }).then((res) => {
       const items = res.data?.items;
-      if (active && res.ok && Array.isArray(items)) setLiveMobileQueueCount(items.length);
+      if (active && res.ok && Array.isArray(items)) {
+        setLiveMobileQueueCount(items.length);
+        if (items.some((item) => String((item as Record<string, unknown>).queueId ?? '') === 'OF-2026-020')) {
+          setSaved(true);
+        }
+      }
     });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p6' }).then((res) => {
       if (!active || !res.ok || !res.data?.mobile) return;
@@ -3700,13 +3770,29 @@ export const FieldTechMobileView: React.FC = () => {
             {/* Save CTA */}
             <button
               type="button"
-              onClick={() => setSaved((v) => !v)}
+              data-testid="p6-save-offline-draft-btn"
+              onClick={() => {
+                if (saved) return;
+                void fieldtwinApi
+                  .saveMobileDraft(
+                    { queueId: 'OF-2026-020', serialNo: 'BF-G100-2024-88412', partNo: 'ST-4420-12V' },
+                    { tenantId: tenant.id, personaId: 'p6' },
+                  )
+                  .then((res) => {
+                    if (!res.ok) return;
+                    setSaved(true);
+                    void fieldtwinApi.listMobileQueue({ tenantId: tenant.id, personaId: 'p6' }).then((q) => {
+                      const items = q.data?.items;
+                      if (q.ok && Array.isArray(items)) setLiveMobileQueueCount(items.length);
+                    });
+                  });
+              }}
               className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-rail py-3 text-xs font-semibold text-white transition-colors hover:bg-zinc-800"
             >
               {saved ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-moss" />
-                  {isZh ? '已暂存本地队列 #OF-2026-020（点击重置）' : 'Saved Locally #OF-2026-020 (Click to Reset)'}
+                  {isZh ? '已保存至离线队列 #OF-2026-020' : 'Saved to Offline Queue #OF-2026-020'}
                 </>
               ) : (
                 <>
@@ -3778,8 +3864,11 @@ export const FieldTechMobileView: React.FC = () => {
                 variant="secondary"
                 disabled={p6ConflictResolved || p6SyncAllDone}
                 onClick={() => {
-                  void fieldtwinApi.resolveMobileConflict409('OF-2026-018', { tenantId: tenant.id, personaId: 'p6' });
-                  setP6ConflictResolved(true);
+                  void fieldtwinApi
+                    .resolveMobileConflict409('OF-2026-018', { tenantId: tenant.id, personaId: 'p6' })
+                    .then((res) => {
+                      if (res.ok) setP6ConflictResolved(true);
+                    });
                 }}
                 data-testid="p6-desktop-resolve-conflict-btn"
               >
@@ -3793,9 +3882,17 @@ export const FieldTechMobileView: React.FC = () => {
                 variant={p6SyncAllDone ? 'secondary' : 'primary'}
                 disabled={p6SyncAllDone}
                 onClick={() => {
-                  void fieldtwinApi.syncAllMobileQueue({ tenantId: tenant.id, personaId: 'p6' });
-                  setP6ConflictResolved(true);
-                  setP6SyncAllDone(true);
+                  void fieldtwinApi
+                    .syncAllMobileQueue({ tenantId: tenant.id, personaId: 'p6' })
+                    .then((res) => {
+                      if (!res.ok) return;
+                      setP6ConflictResolved(true);
+                      setP6SyncAllDone(true);
+                      void fieldtwinApi.listMobileQueue({ tenantId: tenant.id, personaId: 'p6' }).then((q) => {
+                        const items = q.data?.items;
+                        if (q.ok && Array.isArray(items)) setLiveMobileQueueCount(items.length);
+                      });
+                    });
                 }}
                 data-testid="p6-desktop-sync-all-btn"
               >

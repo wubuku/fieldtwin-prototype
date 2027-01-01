@@ -316,3 +316,27 @@
 - 后端：`mvn -f backend/pom.xml test` **40/40 PASS**（0 failures/0 errors）；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit`、`vite build`、移动端 `tsc -b && vite build`、`npm test`、`docs:lint` 全部通过。
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（648 calls / 110 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（245 calls / 0 console / 0 page error）。非 2xx 调用均为预期守卫（含 OPS `request` 400、`write-probe` 403、`revoke` 409、`reactivate` 409 与 IoT 探针成功 200）。
 - 肉眼确认：`docs/user-manual/assets/226-p9-iot-rollback-live-probe.png` 显示真实告警号 `ALM-IOT-...`、工单号 `WO-IOT-...`、`1,842.4 HRS` 权威读数与 `1,210.0 HRS`（`-632.4 HRS`）倒拨拦截，严格 NO PRICING；`docs/user-manual/assets/227-ops-elevation-revocation-irreversible.png` 显示 `REVOKED` 状态、重复撤销 409 与撤销后重置被拒的不可逆提示，排版正常、0 溢出。
+
+---
+
+## 十七、Wave 34 实施与验收记录（2027-01-02）
+
+### 17.1 本轮落地（对应 R34-HERDR-REVIEW P0/P1 真实化整改）
+- 归档 `docs/acceptance-test/R34-HERDR-REVIEW.md`（`w45:p2` 对 HEAD `799701f` 的真实业务差距审计）。
+- **前端真实写入与失败保护**：
+  1. P6“保存至离线队列”改为 `POST /api/v1/mobile/queue/drafts`（队列 `OF-2026-020`），仅成功响应后进入已保存态并在挂载时从 `GET /mobile/queue` 水合；409 冲突裁决 / Wi-Fi 全量同步改为检查响应后再更新状态并回读队列。
+  2. P2 行内“发起 30 天宽限期”与顶部宽限期/Buy-up/Revoke 按钮统一等待 `runChannelAgreementCure` 成功后再展示状态；WCB 冻结同样按响应更新。
+  3. P4 BOM Inbox 批准/驳回按后端响应更新状态；本地“重置演示”改为 `GET /products/bom-inbox` 真实回读审核状态。
+  4. P3 返利抵应收改为等待 `POST /finance/credit-hold/offset` 成功、按响应中的 `offsetDocNo / remainingOverdueArCad` 动态展示结果并刷新账本（移除前端重复 `appendSettlement`）。
+  5. `/telemetry` 倒拨按钮接入真实 `POST /telemetry/anomalies/iot-rollback-probe`（`p1/p9/ops` 可调用），仅成功响应后展示告警并显示后端返回的 `alarm_id` 与真实读数/差值；围栏派发与一键理赔均等待响应并在失败时显示错误，页面挂载时以 `GET /telemetry/assets` 实时资产（型号类别/引擎小时/电瓶/在线状态/DTC/GPS/geofence/recovery/claimNo）与告警数量驱动 KPI 与台账。
+- **后端真实聚合与序列**：
+  6. `ChannelFinanceController.offsetArWithRebate` 去除硬编码 `48200.00` 与固定凭证：按租户 `erp_outbox_events`（`AR_CREDIT_HOLD` 与历史 `REBATE_OFFSET_AGAINST_AR`）实时计算未结逾期 AR、校验余额、生成连续 `OFFSET-2026-12NN` 凭证并真实落库 `settlement_documents`（`REBATE_OFFSET`）与规范 `erp_sync_outbox`（`workflowWriter.recordSettlementOutbox`），无定价角色 403。
+  7. `OemFactoryPortalController` 不再忽略路径单号：`decideProxyClaim` 必须匹配租户门户 `proxyClaimNo`（否则 404 `PROXY_CLAIM_NOT_FOUND`）并同步规范 `upstream_warranty_submissions.upstream_status_id`；`advancePoStage` 必须匹配 `purchaseOrderNo`（否则 404 `PURCHASE_ORDER_NOT_FOUND`）。
+  8. `TelemetryController` 围栏核查单号/告警号按既有记录序号生成（首次保持 `RECOVERY-2026-0418` / `ALM-GEO-2026-0418`，重复派单幂等返回同单不重复写入告警）；一键理赔号按租户已派单数量生成连续 `WC-GPS/OCR-2026-09NN`，重复派单产生新单号并更新资产 `dispatched_claim_no`。
+- 新增集成测试 `wave34RealSettlementOffsetOemPortalScopingAndTelemetryDispatchSequences`（返利抵应收两笔连续凭证/余额/无定价 403、OEM 门户单号归属 404 与规范表更新、Telemetry 围栏幂等与理赔序列、p1 探针权限）。Maven 测试 40 → **41**。
+
+### 17.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **41/41 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` / `vite build` / `npm test` / 移动端 `tsc -b && vite build` / `docs:lint` 全部通过。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（649 calls / 110 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（244 calls / 0 console / 0 page error；UX-12 已改为断言真实 `POST /finance/credit-hold/offset` 200）。
+- 肉眼确认：`docs/user-manual/assets/191-v6-telemetry-stale-and-rollback-anomalies.png` 展示真实探针输出（`IOT_CANBUS authoritative 1842.4 HRS intercepted MANUAL_OCR 1610.0 HRS (delta -232.4 HRS) · alarm_id=ALM-IOT-7DB8143F`）及实时资产台账（4 台设备在线/报警/小时数由 PG16 驱动），严格 NO PRICING、0 溢出。
+- 后续 Wave 35 backlog（继续真实化）：RuleEngine 月末轧差/FX 汇兑差异由真实凭证聚合；P10 总监/申诉按钮、P11 实验室逐行判定、P12 对账/缺口态、EU PDI 签收接入真实写接口；Trade 入库 SN 真实生成 `fixed_assets`；补库采购单按 Min-Max 库存计算；Home Pulse 经销商上下文与四眼检查以真实表驱动。

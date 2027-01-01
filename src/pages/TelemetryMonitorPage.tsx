@@ -151,8 +151,13 @@ export const TelemetryMonitorPage: React.FC = () => {
 
   const [selectedSn, setSelectedSn] = React.useState<string>(TELEMATICS_ASSETS[0].sn);
   const [dispatchedClaimSn, setDispatchedClaimSn] = React.useState<string | null>(null);
+  const [liveAssets, setLiveAssets] = React.useState<TelematicsAsset[] | null>(null);
   const [liveAssetsBySn, setLiveAssetsBySn] = React.useState<Record<string, { engineHours?: number | null; geofenceBreach?: boolean; dispatchedClaimNo?: string | null; recoveryWorkOrderNo?: string | null }>>({});
   const [liveAlarmCount, setLiveAlarmCount] = React.useState<number | null>(null);
+  const [rollbackInfo, setRollbackInfo] = React.useState<{ message?: string; alarmId?: string } | null>(null);
+  const [claimInfo, setClaimInfo] = React.useState<{ claimNo: string; serialNo: string } | null>(null);
+  const [geofenceWorkOrder, setGeofenceWorkOrder] = React.useState<string | null>(null);
+  const [liveActionError, setLiveActionError] = React.useState<string | null>(null);
   const [anomalyMode, setAnomalyMode] = React.useState<
     'NORMAL' | 'STALE_OFFLINE' | 'ROLLBACK_TAMPER' | 'GEOFENCE_BREACH'
   >('NORMAL');
@@ -169,28 +174,64 @@ export const TelemetryMonitorPage: React.FC = () => {
           geofenceBreach?: boolean;
           dispatchedClaimNo?: string | null;
           recoveryWorkOrderNo?: string | null;
+          batteryVoltage?: number | null;
+          telemetryStatus?: string | null;
+          activeDtcCode?: string | null;
+          activeDtcDesc?: string | null;
+          gpsLat?: number | null;
+          gpsLng?: number | null;
         }>;
         alarms?: Array<unknown>;
       };
       if (Array.isArray(d.assets)) {
         const map: Record<string, { engineHours?: number | null; geofenceBreach?: boolean; dispatchedClaimNo?: string | null; recoveryWorkOrderNo?: string | null }> = {};
+        const metaBySn = new Map(TELEMATICS_ASSETS.map((a) => [a.sn, a]));
+        const mapped: TelematicsAsset[] = [];
         for (const a of d.assets) {
-          if (a.serialNo) {
-            map[a.serialNo] = {
-              engineHours: a.engineHours,
-              geofenceBreach: a.geofenceBreach,
-              dispatchedClaimNo: a.dispatchedClaimNo,
-              recoveryWorkOrderNo: a.recoveryWorkOrderNo,
-            };
-            if (a.geofenceBreach) {
-              setGeofenceDispatched(true);
-            }
-            if (a.dispatchedClaimNo) {
-              setDispatchedClaimSn(a.serialNo);
-            }
+          const sn = a.serialNo ?? '';
+          if (!sn) continue;
+          map[sn] = {
+            engineHours: a.engineHours,
+            geofenceBreach: a.geofenceBreach,
+            dispatchedClaimNo: a.dispatchedClaimNo,
+            recoveryWorkOrderNo: a.recoveryWorkOrderNo,
+          };
+          if (a.geofenceBreach || a.recoveryWorkOrderNo) {
+            setGeofenceDispatched(true);
+          }
+          if (a.recoveryWorkOrderNo) {
+            setGeofenceWorkOrder(a.recoveryWorkOrderNo);
+          }
+          if (a.dispatchedClaimNo) {
+            setDispatchedClaimSn(sn);
+            setClaimInfo({ claimNo: a.dispatchedClaimNo, serialNo: sn });
+          }
+          const base = metaBySn.get(sn);
+          if (base) {
+            const statusRaw = String(a.telemetryStatus ?? '').toUpperCase();
+            const onlineStatus: 'ONLINE' | 'ALARM' | 'OFFLINE' =
+              statusRaw === 'ALARM' ? 'ALARM' : statusRaw === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
+            const lat = typeof a.gpsLat === 'number' ? a.gpsLat : null;
+            const lng = typeof a.gpsLng === 'number' ? a.gpsLng : null;
+            mapped.push({
+              ...base,
+              engineHours: base.engineHours === null ? null : (typeof a.engineHours === 'number' ? a.engineHours : base.engineHours),
+              batteryV: typeof a.batteryVoltage === 'number' ? `${a.batteryVoltage.toFixed(1)}V` : base.batteryV,
+              onlineStatus,
+              dtcCode: a.activeDtcCode ?? null,
+              dtcLabelZh: a.activeDtcCode
+                ? (base.dtcCode === a.activeDtcCode ? base.dtcLabelZh : (a.activeDtcDesc ?? base.dtcLabelZh))
+                : null,
+              dtcLabelEn: a.activeDtcCode
+                ? (base.dtcCode === a.activeDtcCode ? base.dtcLabelEn : (a.activeDtcDesc ?? base.dtcLabelEn))
+                : null,
+              lat: lat === null ? '—' : `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? 'N' : 'S'}`,
+              lng: lng === null ? '—' : `${Math.abs(lng).toFixed(4)}°${lng >= 0 ? 'E' : 'W'}`,
+            });
           }
         }
         setLiveAssetsBySn(map);
+        if (mapped.length > 0) setLiveAssets(mapped);
       }
       if (Array.isArray(d.alarms)) {
         setLiveAlarmCount(d.alarms.length);
@@ -215,7 +256,8 @@ export const TelemetryMonitorPage: React.FC = () => {
   const locationMasked = isUpstreamOemViewer && maskingPolicy.maskGpsLocationToUpstream;
 
   const visibleAssets = React.useMemo(() => {
-    const merged = TELEMATICS_ASSETS.map((a) => {
+    const source = liveAssets ?? TELEMATICS_ASSETS;
+    const merged = source.map((a) => {
       const live = liveAssetsBySn[a.sn];
       if (!live || typeof live.engineHours !== 'number') return a;
       return { ...a, engineHours: live.engineHours };
@@ -227,13 +269,13 @@ export const TelemetryMonitorPage: React.FC = () => {
       return dealerScoped.filter((a) => a.category === 'TIRE' || a.category === 'LIGHT_TOWER');
     }
     return dealerScoped;
-  }, [isDealerViewer, modules.gpsTelemetry, liveAssetsBySn]);
+  }, [isDealerViewer, modules.gpsTelemetry, liveAssetsBySn, liveAssets]);
 
   const selected =
     visibleAssets.find((a) => a.sn === selectedSn) ?? visibleAssets[0];
 
   const alarmCount = liveAlarmCount !== null && modules.gpsTelemetry
-    ? Math.max(visibleAssets.filter((a) => a.onlineStatus === 'ALARM').length, liveAlarmCount)
+    ? liveAlarmCount
     : visibleAssets.filter((a) => a.onlineStatus === 'ALARM').length;
 
   return (
@@ -366,9 +408,23 @@ export const TelemetryMonitorPage: React.FC = () => {
                 variant={anomalyMode === 'ROLLBACK_TAMPER' ? 'primary' : 'secondary'}
                 data-testid="telemetry-sim-rollback"
                 onClick={() => {
-                  setAnomalyMode('ROLLBACK_TAMPER');
-                  setDispatchedClaimSn(null);
-                  setGeofenceDispatched(false);
+                  setLiveActionError(null);
+                  void fieldtwinApi
+                    .runIotRollbackProbe(selected.sn, 1610.0, { tenantId: tenant.id, personaId: persona.id })
+                    .then((res) => {
+                      if (!res.ok || !res.data) {
+                        setLiveActionError(res.error?.message ?? 'METER_ROLLBACK_PROBE_FAILED');
+                        return;
+                      }
+                      const d = res.data as Record<string, unknown>;
+                      setRollbackInfo({
+                        message: d.message ? String(d.message) : undefined,
+                        alarmId: d.alarmId ? String(d.alarmId) : undefined,
+                      });
+                      setAnomalyMode('ROLLBACK_TAMPER');
+                      setDispatchedClaimSn(null);
+                      setGeofenceDispatched(false);
+                    });
                 }}
               >
                 {isZh ? '模拟小时表倒拨篡改（冻结理赔）' : 'Simulate Meter Rollback (Freeze Claim)'}
@@ -410,9 +466,11 @@ export const TelemetryMonitorPage: React.FC = () => {
               <Lock className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <span className="font-mono font-semibold">METER_ROLLBACK_SUSPECTED · CLAIM FROZEN</span> ·{' '}
-                {isZh
-                  ? '检测到最新上报读数 1,610.0 HRS 低于历史已核验峰值 1,842.4 HRS，已写入 telematics_alarms（alarm_category = METER_ROLLBACK_SUSPECTED, severity = CRITICAL）并硬锁一键质保发起，转入工程/质保复核。'
-                  : 'Reported 1,610.0 HRS is below verified peak 1,842.4 HRS. Logged CRITICAL telematics_alarms (METER_ROLLBACK_SUSPECTED) and hard-froze 1-click claim dispatch pending audit.'}
+                {rollbackInfo?.message
+                  ? `${rollbackInfo.message}${rollbackInfo.alarmId ? ` · alarm_id=${rollbackInfo.alarmId}` : ''} · ${isZh ? '已写入 telematics_alarms 并硬锁一键质保发起。' : 'Persisted to telematics_alarms and froze 1-click claim dispatch.'}`
+                  : isZh
+                    ? '等待真实 IoT 倒拨探针返回权威读数与告警号；探针成功后写入 telematics_alarms 并硬锁一键质保发起。'
+                    : 'Awaiting live IoT rollback probe response (authoritative reading + alarm ID); successful probe persists telematics_alarms and freezes 1-click claim dispatch.'}
               </div>
             </div>
           )}
@@ -445,12 +503,21 @@ export const TelemetryMonitorPage: React.FC = () => {
                     variant="primary"
                     data-testid="telemetry-geofence-dispatch-btn"
                     onClick={() => {
-                      setGeofenceDispatched(true);
-                      void fieldtwinApi.dispatchGeofenceRecovery(
-                        selected.sn,
-                        'GEOFENCE_BREACH_18_4KM',
-                        { tenantId: tenant.id, personaId: persona.id },
-                      );
+                      void fieldtwinApi
+                        .dispatchGeofenceRecovery(
+                          selected.sn,
+                          'GEOFENCE_BREACH_18_4KM',
+                          { tenantId: tenant.id, personaId: persona.id },
+                        )
+                        .then((res) => {
+                          if (!res.ok || !res.data) {
+                            setLiveActionError(res.error?.message ?? 'GEOFENCE_DISPATCH_FAILED');
+                            return;
+                          }
+                          const d = res.data as Record<string, unknown>;
+                          if (d.workOrderNo) setGeofenceWorkOrder(String(d.workOrderNo));
+                          setGeofenceDispatched(true);
+                        });
                     }}
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -465,8 +532,8 @@ export const TelemetryMonitorPage: React.FC = () => {
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   {isZh
-                    ? '已生成资产风控核查单 #RECOVERY-2026-0418：已通知归属经销商（DLR-001）与租户风控员，并在核验工地迁移授权前暂停该机跨区免费质保结算。'
-                    : 'Created Asset Recovery Audit #RECOVERY-2026-0418: notified DLR-001 & tenant risk officer, and placed cross-territory warranty hold until relocation authorization is verified.'}
+                    ? `已生成资产风控核查单 #${geofenceWorkOrder ?? 'RECOVERY'}: 已通知归属经销商与租户风控员，并在核验工地迁移授权前暂停该机跨区免费质保结算。`
+                    : `Created Asset Recovery Audit #${geofenceWorkOrder ?? 'RECOVERY'}: notified dealer & tenant risk officer, and placed cross-territory warranty hold until relocation authorization is verified.`}
                 </div>
               )}
             </div>
@@ -474,6 +541,14 @@ export const TelemetryMonitorPage: React.FC = () => {
         </Card>
       )}
 
+      {liveActionError && (
+        <div
+          className="mb-4 rounded-[6px] border border-crimson/40 bg-crimson-bg px-3 py-2 font-mono text-[11px] text-crimson"
+          data-testid="telemetry-live-action-error"
+        >
+          {liveActionError}
+        </div>
+      )}
       {/* Top KPI Row */}
       <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
@@ -733,12 +808,22 @@ export const TelemetryMonitorPage: React.FC = () => {
                         data-testid="telemetry-create-claim-btn"
                         disabled={anomalyMode === 'ROLLBACK_TAMPER'}
                         onClick={() => {
-                          setDispatchedClaimSn(selected.sn);
-                          void fieldtwinApi.dispatchTelemetryClaim(
-                            selected.sn,
-                            anomalyMode === 'STALE_OFFLINE' ? 'OCR' : 'GPS',
-                            { tenantId: tenant.id, personaId: persona.id },
-                          );
+                          setLiveActionError(null);
+                          void fieldtwinApi
+                            .dispatchTelemetryClaim(
+                              selected.sn,
+                              anomalyMode === 'STALE_OFFLINE' ? 'OCR' : 'GPS',
+                              { tenantId: tenant.id, personaId: persona.id },
+                            )
+                            .then((res) => {
+                              if (!res.ok || !res.data) {
+                                setLiveActionError(res.error?.message ?? 'CLAIM_DISPATCH_FAILED');
+                                return;
+                              }
+                              const d = res.data as Record<string, unknown>;
+                              setClaimInfo({ claimNo: String(d.claimNo ?? ''), serialNo: selected.sn });
+                              setDispatchedClaimSn(selected.sn);
+                            });
                         }}
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
@@ -773,11 +858,11 @@ export const TelemetryMonitorPage: React.FC = () => {
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   {anomalyMode === 'STALE_OFFLINE'
                     ? isZh
-                      ? `已生成降级质保草稿 #WC-OCR-2026-0942：因 GPS 心跳超时（>72h），已切换 meter_source = OCR_PHOTO 并附带故障码 ${selected.dtcCode}。`
-                      : `Created Fallback Warranty Draft #WC-OCR-2026-0942 with meter_source = OCR_PHOTO (GPS >72h stale) + ${selected.dtcCode}.`
+                      ? `已生成降级质保草稿 #${claimInfo?.claimNo || 'WC-OCR'}：因 GPS 心跳超时（>72h），已切换 meter_source = OCR_PHOTO 并附带故障码 ${selected.dtcCode}。`
+                      : `Created Fallback Warranty Draft #${claimInfo?.claimNo || 'WC-OCR'} with meter_source = OCR_PHOTO (GPS >72h stale) + ${selected.dtcCode}.`
                     : isZh
-                      ? `已生成质保预审草稿 #WC-GPS-2026-0942：直连遥测读数 ${selected.engineHours} HRS（meter_source = GPS_TELEMETRY，免 OCR 低置信度阻断）+ 故障码 ${selected.dtcCode}。`
-                      : `Created Warranty Draft #WC-GPS-2026-0942 with live ${selected.engineHours} HRS (meter_source = GPS_TELEMETRY) + ${selected.dtcCode}.`}
+                      ? `已生成质保预审草稿 #${claimInfo?.claimNo || 'WC-GPS'}：直连遥测读数 ${selected.engineHours} HRS（meter_source = GPS_TELEMETRY，免 OCR 低置信度阻断）+ 故障码 ${selected.dtcCode}。`
+                      : `Created Warranty Draft #${claimInfo?.claimNo || 'WC-GPS'} with live ${selected.engineHours} HRS (meter_source = GPS_TELEMETRY) + ${selected.dtcCode}.`}
                 </div>
               )}
             </div>

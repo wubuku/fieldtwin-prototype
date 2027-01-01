@@ -579,10 +579,11 @@ async function main() {
       if (creditHoldRes.status() !== 200) throw new Error(`P3 credit hold POST failed: ${creditHoldRes.status()}`);
       await dPage.getByTestId('p3-credit-hold-offset-card').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('p3-rebate-offset-btn').scrollIntoViewIfNeeded();
-      await Promise.all([
-        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/settlements') && r.request().method() === 'POST' && (r.status() === 200 || r.status() === 201), { timeout: 5000 }),
+      const [offsetRes] = await Promise.all([
+        dPage.waitForResponse((r) => r.url().endsWith('/api/v1/finance/credit-hold/offset') && r.request().method() === 'POST', { timeout: 5000 }),
         dPage.getByTestId('p3-rebate-offset-btn').click(),
       ]);
+      if (offsetRes.status() !== 200) throw new Error(`P3 rebate offset POST failed: ${offsetRes.status()}`);
       await dPage.getByText('OFFSET-2026-1201').first().waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('fix-staging-rows-btn').scrollIntoViewIfNeeded();
       await Promise.all([

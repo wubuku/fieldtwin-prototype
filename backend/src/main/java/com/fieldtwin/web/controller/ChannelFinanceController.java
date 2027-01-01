@@ -224,27 +224,84 @@ public class ChannelFinanceController {
 
     @PostMapping("/finance/credit-hold/offset")
     public Map<String, Object> offsetArWithRebate(@RequestBody(required = false) Map<String, Object> body) {
-        BigDecimal initialAr = new BigDecimal("48200.00");
-        BigDecimal offset = body != null && body.get("offsetCad") != null
-                ? new BigDecimal(String.valueOf(body.get("offsetCad")))
-                : new BigDecimal("18500.00");
-        BigDecimal remaining = initialAr.subtract(offset).max(BigDecimal.ZERO);
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_CREDIT_HOLD_DENIED",
+                    "Credit hold mutations are blocked for persona: " + ctx.personaId());
+        }
+        String tenantId = ctx.tenantId();
+        List<ErpOutboxEventEntity> outboxEvents = outboxRepo.findByTenantIdOrderByEventIdAsc(tenantId);
+        BigDecimal creditHoldAr = outboxEvents.stream()
+                .filter(e -> "AR_CREDIT_HOLD".equalsIgnoreCase(e.getEventType()))
+                .map(e -> e.getAmountCad() == null ? BigDecimal.ZERO : e.getAmountCad())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal appliedOffsets = outboxEvents.stream()
+                .filter(e -> "REBATE_OFFSET_AGAINST_AR".equalsIgnoreCase(e.getEventType()))
+                .map(e -> e.getAmountCad() == null ? BigDecimal.ZERO : e.getAmountCad())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal currentOverdue = creditHoldAr.add(appliedOffsets).max(BigDecimal.ZERO);
+        if (currentOverdue.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "NO_OPEN_AR_CREDIT_HOLD",
+                    "No open overdue AR credit hold balance to offset for tenant " + tenantId);
+        }
+        BigDecimal offset;
+        try {
+            offset = body != null && body.get("offsetCad") != null
+                    ? new BigDecimal(String.valueOf(body.get("offsetCad")))
+                    : new BigDecimal("18500.00");
+        } catch (NumberFormatException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_OFFSET_AMOUNT", "offsetCad must be numeric.");
+        }
+        if (offset.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_OFFSET_AMOUNT", "offsetCad must be positive.");
+        }
+        if (offset.compareTo(currentOverdue) > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "OFFSET_EXCEEDS_OVERDUE_AR",
+                    "Rebate offset exceeds open overdue AR balance.");
+        }
+        BigDecimal remaining = currentOverdue.subtract(offset);
+
+        long existingOffsets = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+                .filter(d -> d.getDocNo() != null && d.getDocNo().startsWith("OFFSET-2026-12"))
+                .count();
+        String docNo = existingOffsets == 0
+                ? "OFFSET-2026-1201"
+                : "OFFSET-2026-" + String.format("%04d", 1201 + existingOffsets);
+        Instant now = Instant.now();
+
+        SettlementDocumentEntity doc = new SettlementDocumentEntity();
+        doc.setDocNo(docNo);
+        doc.setTenantId(tenantId);
+        doc.setDocType("REBATE_OFFSET");
+        doc.setReferenceNo("REBATE_OFFSET_AGAINST_AR");
+        doc.setDealerCode(body != null && body.get("dealerCode") != null
+                ? String.valueOf(body.get("dealerCode")) : "DLR-001");
+        doc.setCurrency("CAD");
+        doc.setAmountCad(offset.negate());
+        doc.setFxRateApplied(new BigDecimal("1.0000"));
+        doc.setStatus("POSTED");
+        doc.setMemoNote("FY26 rebate accrual offset against overdue AR; overdue " + currentOverdue
+                + " -> " + remaining + " CAD; posted rows immutable");
+        doc.setCreatedBy(ctx.personaId());
+        doc.setCreatedAt(now);
+        SettlementDocumentEntity savedDoc = settlementRepo.save(doc);
+        workflowWriter.recordSettlementOutbox(savedDoc);
 
         ErpOutboxEventEntity ledger = new ErpOutboxEventEntity();
-        ledger.setEventId("OFFSET-" + System.currentTimeMillis());
-        ledger.setTenantId(RequestContext.current().tenantId());
+        ledger.setEventId("OFFSET-" + docNo + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        ledger.setTenantId(tenantId);
         ledger.setEventType("REBATE_OFFSET_AGAINST_AR");
-        ledger.setAggregateRef("OFFSET-2026-1201");
+        ledger.setAggregateRef(docNo);
         ledger.setStatus("POSTED_APPEND_ONLY");
         ledger.setRetryCount(0);
         ledger.setAmountCad(offset.negate());
         ledger.setFxRateUsdCad(BigDecimal.ONE);
-        ledger.setUpdatedAt(Instant.now());
+        ledger.setUpdatedAt(now);
         outboxRepo.save(ledger);
 
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("offsetDocNo", "OFFSET-2026-1201");
-        res.put("initialOverdueArCad", initialAr);
+        res.put("offsetDocNo", docNo);
+        res.put("initialOverdueArCad", currentOverdue);
         res.put("rebateOffsetCad", offset);
         res.put("remainingOverdueArCad", remaining);
         res.put("appendOnly", true);

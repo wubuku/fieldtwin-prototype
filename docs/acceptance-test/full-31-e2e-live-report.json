@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T19:29:42.546Z",
+  "executedAt": "2027-01-01T19:43:45.455Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -115,13 +115,13 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 630,
+    "desktop": 631,
     "mobile": 18,
-    "total": 648,
+    "total": 649,
     "uniqueEndpoints": 110,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 622,
+      "200": 623,
       "201": 5,
       "400": 1,
       "403": 15,

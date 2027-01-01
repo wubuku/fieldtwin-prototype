@@ -531,7 +531,11 @@ async function main() {
       await dPage.getByTestId('p6-desktop-resolve-conflict-btn').click();
       await dPage.getByTestId('p6-desktop-conflict-preview').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('p6-desktop-sync-all-btn').click();
-      await dPage.waitForTimeout(250);
+      await dPage.waitForFunction(() =>
+        /0\s*(待同步|pending)/.test(
+          document.querySelector('[data-testid="p6-desktop-sync-monitor"]')?.textContent || '',
+        ),
+      );
       const monitorText = await dPage.getByTestId('p6-desktop-sync-monitor').innerText();
       if (!/0\s*(待同步|pending)/.test(monitorText)) {
         throw new Error('P6 desktop sync monitor did not reach 0 pending');

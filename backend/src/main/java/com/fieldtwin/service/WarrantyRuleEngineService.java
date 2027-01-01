@@ -370,7 +370,12 @@ public class WarrantyRuleEngineService {
                 || "true".equalsIgnoreCase(String.valueOf(input.get("persistToClaim")));
         boolean persistedToClaim = false;
         String persistedClaimStatus = null;
+        Integer previousVersion = null;
         if (persistToClaim) {
+            if (ctx.isNoPricingPersona()) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
+                        "Rule writeback to warranty_claims is not permitted for persona: " + ctx.personaId());
+            }
             persistedClaimStatus = switch (verdict) {
                 case "AUTO_APPROVED" -> "APPROVED";
                 case "AUTO_REJECTED" -> "REJECTED";
@@ -378,12 +383,42 @@ public class WarrantyRuleEngineService {
                 case "PENDING_SECOND_APPROVAL" -> "PENDING_SECOND_APPROVAL";
                 default -> "PENDING_REVIEW";
             };
-            Instant now = Instant.now();
-            int updated = jdbcTemplate.update(
-                    "UPDATE warranty_claims SET status = ?, approved_amount_cad = ?, row_version = row_version + 1, updated_at = ? WHERE tenant_id = ? AND claim_no = ?",
-                    persistedClaimStatus, BigDecimal.valueOf(totalApprovedAmount), java.sql.Timestamp.from(now),
+            Object expectedRaw = input.get("expectedVersion");
+            if (expectedRaw == null) {
+                throw new ApiException(HttpStatus.PRECONDITION_REQUIRED, "EXPECTED_VERSION_REQUIRED",
+                        "expectedVersion is required when persistToClaim=true (optimistic concurrency).");
+            }
+            int expectedVersion;
+            try {
+                expectedVersion = Integer.parseInt(String.valueOf(expectedRaw));
+            } catch (Exception ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_EXPECTED_VERSION",
+                        "expectedVersion must be an integer: " + expectedRaw);
+            }
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT status, row_version FROM warranty_claims WHERE tenant_id = ? AND claim_no = ?",
                     ctx.tenantId(), claimNo);
-            if (updated > 0) {
+            if (!rows.isEmpty()) {
+                String currentStatus = String.valueOf(rows.get(0).get("status"));
+                int currentVersion = ((Number) rows.get(0).get("row_version")).intValue();
+                previousVersion = currentVersion;
+                if ("COMPLIANCE_HOLD".equalsIgnoreCase(currentStatus) && !"p10".equalsIgnoreCase(ctx.personaId())) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "COMPLIANCE_HOLD_LOCKED",
+                            "Claim " + claimNo + " is under COMPLIANCE_HOLD; only P10 Director can apply rule writeback.");
+                }
+                if (currentVersion != expectedVersion) {
+                    throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
+                            "Stale row_version: expected " + currentVersion + ", got " + expectedVersion + " (HTTP 412).");
+                }
+                Instant now = Instant.now();
+                int updated = jdbcTemplate.update(
+                        "UPDATE warranty_claims SET status = ?, approved_amount_cad = ?, row_version = row_version + 1, updated_at = ? WHERE tenant_id = ? AND claim_no = ? AND row_version = ?",
+                        persistedClaimStatus, BigDecimal.valueOf(totalApprovedAmount), java.sql.Timestamp.from(now),
+                        ctx.tenantId(), claimNo, expectedVersion);
+                if (updated == 0) {
+                    throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
+                            "Concurrent modification detected on claim " + claimNo + " (HTTP 412).");
+                }
                 persistedToClaim = true;
                 jdbcTemplate.update(
                         "INSERT INTO cust_request_statuses (cust_request_status_id, tenant_id, claim_id, claim_line_id, status_id, status_date, change_by_user_login_id, reason_code, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -398,6 +433,8 @@ public class WarrantyRuleEngineService {
         result.put("evalId", log.getEvalId());
         result.put("persistRequested", persistToClaim);
         result.put("persistedToClaim", persistedToClaim);
+        if (previousVersion != null) result.put("previousVersion", previousVersion);
+        if (persistedToClaim && previousVersion != null) result.put("newVersion", previousVersion + 1);
         if (persistedClaimStatus != null) result.put("persistedClaimStatus", persistedClaimStatus);
         result.put("claimNumber", claimNo);
         result.put("agreementNo", agreementNo);

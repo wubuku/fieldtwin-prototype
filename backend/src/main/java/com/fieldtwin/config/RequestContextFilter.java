@@ -98,7 +98,6 @@ public class RequestContextFilter extends OncePerRequestFilter {
         } else {
             boolean isPublicAuthOrHealth = path.equals("/api/v1/health")
                     || path.equals("/api/v1/auth/login")
-                    || path.equals("/api/v1/auth/demo-accounts")
                     || "OPTIONS".equals(method);
 
             if (path.startsWith("/api/v1/") && !allowDemoHeaders && !isPublicAuthOrHealth) {

@@ -180,19 +180,46 @@ public class RebateRuleEngineService {
         boolean persistToQuota = Boolean.TRUE.equals(input.get("persistToQuota"))
                 || "true".equalsIgnoreCase(String.valueOf(input.get("persistToQuota")));
         boolean persistedToQuota = false;
+        boolean duplicateRequest = false;
         if (persistToQuota) {
-            double totalQualifying = 0.0;
-            int totalUnits = 0;
-            for (Map<String, Object> rp : reqPrograms) {
-                totalQualifying += Math.max(0.0, toDouble(rp.get("qualifyingAmount"), 0.0));
-                if (rp.get("qualifyingUnits") != null) {
-                    totalUnits += Math.max(0, toInt(rp.get("qualifyingUnits"), 0));
+            if (ctx.isNoPricingPersona()) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
+                        "Rule writeback to annual_quotas is not permitted for persona: " + ctx.personaId());
+            }
+            String rawIdemKey = input.get("idempotencyKey") == null ? null : String.valueOf(input.get("idempotencyKey")).trim();
+            String fullIdemKey = rawIdemKey == null || rawIdemKey.isBlank()
+                    ? null : ctx.tenantId() + ":" + rawIdemKey;
+            if (fullIdemKey != null) {
+                Integer seen = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM idempotency_keys WHERE idempotency_key = ?", Integer.class, fullIdemKey);
+                duplicateRequest = seen != null && seen > 0;
+            }
+            if (!duplicateRequest) {
+                double totalQualifying = 0.0;
+                int totalUnits = 0;
+                for (Map<String, Object> rp : reqPrograms) {
+                    totalQualifying += Math.max(0.0, toDouble(rp.get("qualifyingAmount"), 0.0));
+                    if (rp.get("qualifyingUnits") != null) {
+                        totalUnits += Math.max(0, toInt(rp.get("qualifyingUnits"), 0));
+                    }
+                }
+                List<Map<String, Object>> activeQuotas = jdbcTemplate.queryForList(
+                        "SELECT quota_id FROM annual_quotas WHERE tenant_id = ? AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                        ctx.tenantId());
+                if (!activeQuotas.isEmpty()) {
+                    String quotaId = String.valueOf(activeQuotas.get(0).get("quota_id"));
+                    int updated = jdbcTemplate.update(
+                            "UPDATE annual_quotas SET ytd_qualifying_amount = ytd_qualifying_amount + ?, ytd_qualifying_units = ytd_qualifying_units + ? WHERE tenant_id = ? AND quota_id = ? AND status_id = 'ACTIVE'",
+                            BigDecimal.valueOf(round2(totalQualifying)), totalUnits, ctx.tenantId(), quotaId);
+                    persistedToQuota = updated > 0;
+                    if (persistedToQuota && fullIdemKey != null) {
+                        jdbcTemplate.update(
+                                "INSERT INTO idempotency_keys (idempotency_key, tenant_id, http_method, request_path, response_status, response_body, created_at) VALUES (?,?,?,?,?,?,?)",
+                                fullIdemKey, ctx.tenantId(), "POST", "/api/v1/rule-engine/rebates/evaluate", 200,
+                                "{\"persistedToQuota\":true}", java.sql.Timestamp.from(Instant.now()));
+                    }
                 }
             }
-            int updated = jdbcTemplate.update(
-                    "UPDATE annual_quotas SET ytd_qualifying_amount = ytd_qualifying_amount + ?, ytd_qualifying_units = ytd_qualifying_units + ? WHERE tenant_id = ? AND status_id = 'ACTIVE'",
-                    BigDecimal.valueOf(round2(totalQualifying)), totalUnits, ctx.tenantId());
-            persistedToQuota = updated > 0;
         }
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -202,6 +229,7 @@ public class RebateRuleEngineService {
         result.put("verdict", "EVALUATED");
         result.put("persistRequested", persistToQuota);
         result.put("persistedToQuota", persistedToQuota);
+        result.put("duplicateIdempotencyKey", duplicateRequest);
         result.put("pricingRedacted", ctx.isNoPricingPersona());
         result.put("programs", evaluatedPrograms);
         if (!ctx.isNoPricingPersona()) {

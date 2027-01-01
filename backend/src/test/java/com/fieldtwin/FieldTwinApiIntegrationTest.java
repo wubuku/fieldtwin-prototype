@@ -855,4 +855,135 @@ class FieldTwinApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workerStatus", is("ALL_RECONCILED")));
     }
+
+    @Test
+    void wave31RuleEnginePersistToClaimAndQuota() throws Exception {
+        mockMvc.perform(post("/api/v1/rule-engine/warranty/adjudicate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "claimNumber": "WC-2026-0891",
+                                  "monthsElapsed": 14,
+                                  "hoursLogged": 1120,
+                                  "stockWaitMonths": 1,
+                                  "meterSource": "GPS_TELEMETRY",
+                                  "hasMaintenanceLog": true,
+                                  "attachedEvidenceTypes": ["MAINTENANCE_LOG", "WORK_ORDER_PDF"],
+                                  "lines": [{"lineCode": "ST-4420-12V", "lineType": "PART", "claimedQty": 1, "claimedUnitRate": 420, "partCategory": "ELECTRICAL", "catalogMatchStatus": "CATALOG_MATCHED"}],
+                                  "persistToClaim": true,
+                                  "expectedVersion": 1
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict", is("AUTO_APPROVED")))
+                .andExpect(jsonPath("$.persistRequested", is(true)))
+                .andExpect(jsonPath("$.persistedToClaim", is(true)))
+                .andExpect(jsonPath("$.persistedClaimStatus", is("APPROVED")));
+
+        assertEquals("APPROVED", jdbcTemplate.queryForObject(
+                "SELECT status FROM warranty_claims WHERE tenant_id = 'blueforce' AND claim_no = 'WC-2026-0891'", String.class));
+        assertEquals(0, new java.math.BigDecimal("420.00").compareTo(jdbcTemplate.queryForObject(
+                "SELECT approved_amount_cad FROM warranty_claims WHERE tenant_id = 'blueforce' AND claim_no = 'WC-2026-0891'",
+                java.math.BigDecimal.class)));
+        Integer claimStatusRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM cust_request_statuses WHERE tenant_id = 'blueforce' AND claim_id = 'WC-2026-0891' AND status_id = 'APPROVED'",
+                Integer.class);
+        assertTrue(claimStatusRows != null && claimStatusRows >= 1);
+
+        java.math.BigDecimal beforeQuota = jdbcTemplate.queryForObject(
+                "SELECT ytd_qualifying_amount FROM annual_quotas WHERE tenant_id = 'blueforce' AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                java.math.BigDecimal.class);
+        Integer beforeUnits = jdbcTemplate.queryForObject(
+                "SELECT ytd_qualifying_units FROM annual_quotas WHERE tenant_id = 'blueforce' AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                Integer.class);
+        mockMvc.perform(post("/api/v1/rule-engine/rebates/evaluate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "programs": [{"programCode": "WHOLEGOODS_FY26", "qualifyingAmount": 1000, "qualifyingUnits": 1}],
+                                  "persistToQuota": true,
+                                  "idempotencyKey": "W32-REBATE-KEY-1"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.persistRequested", is(true)))
+                .andExpect(jsonPath("$.persistedToQuota", is(true)))
+                .andExpect(jsonPath("$.duplicateIdempotencyKey", is(false)));
+        java.math.BigDecimal afterQuota = jdbcTemplate.queryForObject(
+                "SELECT ytd_qualifying_amount FROM annual_quotas WHERE tenant_id = 'blueforce' AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                java.math.BigDecimal.class);
+        Integer afterUnits = jdbcTemplate.queryForObject(
+                "SELECT ytd_qualifying_units FROM annual_quotas WHERE tenant_id = 'blueforce' AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                Integer.class);
+        assertEquals(0, beforeQuota.add(new java.math.BigDecimal("1000.00")).compareTo(afterQuota));
+        assertEquals(beforeUnits + 1, afterUnits);
+
+        mockMvc.perform(post("/api/v1/rule-engine/rebates/evaluate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "programs": [{"programCode": "WHOLEGOODS_FY26", "qualifyingAmount": 1000, "qualifyingUnits": 1}],
+                                  "persistToQuota": true,
+                                  "idempotencyKey": "W32-REBATE-KEY-1"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.persistedToQuota", is(false)))
+                .andExpect(jsonPath("$.duplicateIdempotencyKey", is(true)));
+        java.math.BigDecimal afterDuplicateQuota = jdbcTemplate.queryForObject(
+                "SELECT ytd_qualifying_amount FROM annual_quotas WHERE tenant_id = 'blueforce' AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                java.math.BigDecimal.class);
+        assertEquals(0, afterQuota.compareTo(afterDuplicateQuota));
+
+        mockMvc.perform(post("/api/v1/rule-engine/warranty/adjudicate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "claimNumber": "WC-2026-0891",
+                                  "monthsElapsed": 14,
+                                  "hoursLogged": 1120,
+                                  "meterSource": "GPS_TELEMETRY",
+                                  "hasMaintenanceLog": true,
+                                  "attachedEvidenceTypes": ["MAINTENANCE_LOG", "WORK_ORDER_PDF"],
+                                  "lines": [{"lineCode": "ST-4420-12V", "lineType": "PART", "claimedQty": 1, "claimedUnitRate": 420, "partCategory": "ELECTRICAL", "catalogMatchStatus": "CATALOG_MATCHED"}],
+                                  "persistToClaim": true,
+                                  "expectedVersion": 1
+                                }
+                                """))
+                .andExpect(status().isPreconditionFailed())
+                .andExpect(jsonPath("$.errorCode", is("STALE_ROW_VERSION_CONFLICT")));
+
+        mockMvc.perform(post("/api/v1/rule-engine/warranty/adjudicate")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "agreementNo": "AGR-CA-2026-DLR001",
+                                  "claimNumber": "WC-2026-0891",
+                                  "monthsElapsed": 14,
+                                  "hoursLogged": 1120,
+                                  "meterSource": "GPS_TELEMETRY",
+                                  "hasMaintenanceLog": true,
+                                  "attachedEvidenceTypes": ["MAINTENANCE_LOG", "WORK_ORDER_PDF"],
+                                  "lines": [{"lineCode": "ST-4420-12V", "lineType": "PART", "claimedQty": 1, "claimedUnitRate": 420, "partCategory": "ELECTRICAL", "catalogMatchStatus": "CATALOG_MATCHED"}],
+                                  "persistToClaim": true,
+                                  "expectedVersion": 2
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
+    }
 }

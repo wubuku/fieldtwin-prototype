@@ -138,7 +138,16 @@ public class WorkspaceStateController {
     }
 
     private List<Map<String, Object>> buildTenants() {
-        List<TenantEntity> tenants = new ArrayList<>(tenantRepo.findAll());
+        RequestContext.ContextData ctx = RequestContext.current();
+        List<TenantEntity> tenants;
+        if (ctx.isPlatformOps()) {
+            tenants = new ArrayList<>(tenantRepo.findAll());
+        } else {
+            tenants = tenantRepo.findById(ctx.tenantId())
+                    .or(() -> tenantRepo.findByTenantCodeIgnoreCase(ctx.tenantId()))
+                    .map(t -> new ArrayList<>(List.of(t)))
+                    .orElseGet(ArrayList::new);
+        }
         tenants.sort(Comparator.comparing(TenantEntity::getTenantId));
         List<Map<String, Object>> result = new ArrayList<>();
         for (TenantEntity t : tenants) {

@@ -2,7 +2,7 @@
 # Activate with SPRING_PROFILES_ACTIVE=prod and provide FIELDTWIN_JWT_SECRET / DB env vars.
 fieldtwin:
   auth:
-    allow-demo-headers: ${FIELDTWIN_ALLOW_DEMO_HEADERS:false}
+    allow-demo-headers: false
     jwt-secret: ${FIELDTWIN_JWT_SECRET}
     jwt-ttl-seconds: ${FIELDTWIN_JWT_TTL_SECONDS:28800}
   db-engine: POSTGRESQL_16

@@ -171,6 +171,10 @@ public class AuthController {
 
     @GetMapping("/demo-accounts")
     public Map<String, Object> listDemoAccounts() {
+        if (!allowDemoHeaders) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "DEMO_ACCOUNTS_DISABLED",
+                    "Demo accounts listing is disabled in strict JWT production mode.");
+        }
         List<Map<String, Object>> accounts = userLoginRepository.findAll().stream()
                 .sorted((a, b) -> a.getUserLoginId().compareTo(b.getUserLoginId()))
                 .map(u -> {

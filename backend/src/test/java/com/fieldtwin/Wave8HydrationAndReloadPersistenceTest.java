@@ -35,12 +35,12 @@ class Wave8HydrationAndReloadPersistenceTest {
 
     @Test
     void workspaceStateHydratesLatestPersistedWritesForReload() throws Exception {
-        // Baseline snapshot before any business mutations
+        // Baseline snapshot before any business mutations (tenant user sees only its own tenant)
         mockMvc.perform(get("/api/v1/workspace/state")
                         .header("X-Tenant-Id", TENANT)
                         .header("X-Persona-Id", "p1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tenants", hasSize(4)))
+                .andExpect(jsonPath("$.tenants", hasSize(1)))
                 .andExpect(jsonPath("$.tenants[0].tenantCode", is("blueforce")))
                 .andExpect(jsonPath("$.tenants[0].status", is("ACTIVE")))
                 .andExpect(jsonPath("$.tenants[0].businessMode", is("MASTER_DISTRIBUTOR")))

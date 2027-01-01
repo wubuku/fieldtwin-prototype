@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–31 · 全量业务操作持久化 + PG16 运行时 RLS 角色 + 规则引擎结果写回业务表 + 100/100 规范表运行时引用 + 50/50 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–32 · 全量业务操作持久化 + PG16 运行时 RLS 角色 + 规则引擎写回与并发保护 + 100/100 规范表运行时引用 + 50/50 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-02
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -40,7 +40,8 @@
 | **Wave 28** | **剩余只读接口真实水合**：P4 消费 `GET /products` / `GET /lots` 展示实时产品/批次计数；P8 追偿导出刷新 `GET /subrogation/cases` 计数；P11 消费 `GET /canonical/tables/shipment_route_segments` 的 `rowCount` 实时显示；OPS 挂载并消费 `GET /auth/bindings`（`live_bindings`）；AGT 越权探针后消费 `GET /agent/runs` 判断 BLOCKED 决策 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `ed95e9c` |
 | **Wave 29** | **P4 批次召回发布真实持久化**：新增 `POST /api/v1/lots/{lotCode}/recall`（租户校验、更新 `product_lots.recall_status` / `fsb_campaign_code` / `ack_status`，同步 upsert 规范 `lots` 表）；种子批次基线改为 `CLEAR` 以支持真实发布；P4 前端从 `GET /lots` 水合 `recallPublished` 并调用召回发布接口；Suite B `UX-06` 增加真实响应 200 断言 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `014bcf8` |
 | **Wave 30** | **真实图片脱敏 + `w45:p2` 独立复核缺陷修复**：`CatalogInventoryMediaController` 的脱敏改为 ImageIO 解码真实图片、按 `blurRegionsJson.regions` 解析区域执行像素马赛克并重新编码（EXIF 丢弃、限制 20 MiB/40MP 防解压炸弹、非法字节回退占位）；按 `w45:p2` 复核修复 `countersignAgreement` 跨租户 IDOR、协议规范版本键/地理 `geo_id` 对齐真实 `geos`、召回状态/确认状态一致性、规范 `lots` 种子基线、前端召回失败回滚，并为多表写入控制器增加类级 `@Transactional` | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `1c800ad` |
-| **Wave 31** | **PG16 运行时 RLS 角色 + 规则引擎写回业务表 + P7 召回重置持久化**：新增 `V14__pg_runtime_fieldtwin_app_grants.sql`（累计 17 迁移）并改造 `RequestContextFilter`——对非 auth/health 的 `/api/v1/*` 请求开启事务、`SET LOCAL ROLE fieldtwin_app`、逐请求设置 `app.current_tenant/current_tenant_id/tenant_id/current_role/scoped_party_id`；规则引擎新增可选 `persistToClaim`（更新 `warranty_claims` + 写 `cust_request_statuses`）与 `persistToQuota`（更新 `annual_quotas`）；新增 `POST /lots/{lotCode}/ack-reset` 并接线 P7 重置按钮 | **17/17** | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
+| **Wave 31** | **PG16 运行时 RLS 角色 + 规则引擎写回业务表 + P7 召回重置持久化**：新增 `V14__pg_runtime_fieldtwin_app_grants.sql`（累计 17 迁移）并改造 `RequestContextFilter`——对非 auth/health 的 `/api/v1/*` 请求开启事务、`SET LOCAL ROLE fieldtwin_app`、逐请求设置 `app.current_tenant/current_tenant_id/tenant_id/current_role/scoped_party_id`；规则引擎新增可选 `persistToClaim`（更新 `warranty_claims` + 写 `cust_request_statuses`）与 `persistToQuota`（更新 `annual_quotas`）；新增 `POST /lots/{lotCode}/ack-reset` 并接线 P7 重置按钮 | **17/17** | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `2de24e1` |
+| **Wave 32** | **`w45:p2` 复核修复 + 生产严格配置 + 规则写回并发/幂等保护**：`application-prod.yml` 强制 `allow-demo-headers=false` 且 `jwt-secret` 必须由环境变量注入；严格模式下 `/auth/demo-accounts` 不再列公开豁免并返回 401/403；`WorkspaceStateController.buildTenants` 增加 `findByTenantCodeIgnoreCase` 回退；规则写回增加 `expectedVersion` 乐观锁（缺失 400/过期 412/COMPLIANCE_HOLD 非 P10 403）、受限 NO-PRICING 角色禁止写回（返回 403）、返利写回只更新周期最新 ACTIVE 配额并支持 `idempotencyKey` 幂等去重；新增集成测试覆盖写回成功/412/403/幂等重复，Maven 测试 **39/39** | **17/17** | **100 规范表 + 1 视图** | **39/39 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -280,3 +281,21 @@
 - 规则引擎写回实测（真 PG16）：`persistToClaim=true` 将 `WC-2026-0891` 从 `CLEARED/v1/$225.00` 更新为 `APPROVED/v2/$420.00` 并新增 `cust_request_statuses` 行；`persistToQuota=true` 将 `annual_quotas.ytd_qualifying_amount` 从 `1505000.00` 增至 `1506000.00`、units `17 → 18`。
 - 验收截图与 UI 状态保持正常（P4 召回发布 / P7 重置 / P9 水合 / 规则引擎页面），全部 0 溢出、0 真实品牌词、严格 NO PRICING。
 - 生产化配置补齐：新增 `backend/src/main/resources/application-prod.yml`（`SPRING_PROFILES_ACTIVE=prod` 时强制 `fieldtwin.auth.allow-demo-headers=false`，`jwt-secret` 必须由 `FIELDTWIN_JWT_SECRET` 注入，数据库连接由环境变量提供）。本地原型默认 profile 保留演示切换器与演示账号以便用户手册走查；UI 中剩余的 Reset/模拟开关均为明确标注的场景模拟器（what-if 异常态演示），其触发的业务动作本身已由真实后端接口持久化。
+
+---
+
+## 十五、Wave 32 实施、独立复核修复与验收记录（2027-01-02）
+
+### 15.1 本轮落地
+- `docs/acceptance-test/R32-HERDR-REVIEW.md` 归档 `w45:p2` 对 Wave32 的只读复核；采纳并修复其指出的全部缺陷：
+  1. `WorkspaceStateController.buildTenants` 增加 `findByTenantCodeIgnoreCase` 回退，避免租户代码大小写/编码路径下返回空租户元数据。
+  2. `application-prod.yml` 将 `allow-demo-headers` 固定为 `false`（不再可由环境变量开启），`jwt-secret` 必须由环境注入；`RequestContextFilter` 移除 `/api/v1/auth/demo-accounts` 的严格模式公开豁免（严格模式无 Bearer 返回 401），`AuthController` 在禁用演示模式时返回 403 `DEMO_ACCOUNTS_DISABLED`。
+  3. `WarrantyRuleEngineService` 写回增加 `expectedVersion` 必填与条件更新（缺失 400 `EXPECTED_VERSION_REQUIRED`、版本过期 412 `STALE_ROW_VERSION_CONFLICT`、`COMPLIANCE_HOLD` 仅 P10 可写回否则 403），非价格角色禁止写回（403）。
+  4. `RebateRuleEngineService` 写回仅更新该租户最新 `ACTIVE` 配额行，并支持 `idempotencyKey`（写入 `idempotency_keys` 去重，重复调用返回 `persistedToQuota=false` 且 `duplicateIdempotencyKey=true`），非价格角色禁止写回。
+  5. 新增/扩展集成测试覆盖写回成功、乐观锁 412、角色 403、幂等重复不重复累加，Maven 测试从 38 增至 **39**。
+
+### 15.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **39/39 PASS**；`mvn package -DskipTests` 0 error；前端 `tsc --noEmit` / `vite build` 0 error。
+- 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（636 calls / 107 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（243 calls / 0 console / 0 page error）。
+- 关键截图肉眼确认无回归（首页 100/100 DDL、P2/P3/P4/P5/P7/P9/OPS、移动端 4 角色），全部 0 溢出、0 真实品牌词、严格 NO PRICING。
+- 记录归档：`docs/acceptance-test/R32-HERDR-REVIEW.md` 与本报告第十五节。

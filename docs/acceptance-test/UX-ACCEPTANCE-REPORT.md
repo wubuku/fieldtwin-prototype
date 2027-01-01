@@ -1,4 +1,4 @@
-# FieldTwin 全栈真实后端（Wave 1–27 · 全量业务操作持久化 + 100/100 规范表均具运行时业务引用 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
+# FieldTwin 全栈真实后端（Wave 1–28 · 全量业务操作持久化 + 100/100 规范表运行时引用与真实水合 + 服务端 RBAC / 租户隔离加固 + 50/50 真 PG16 用户体验级验收）报告
 
 - **验收日期**：2027-01-02
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
@@ -36,7 +36,8 @@
 | **Wave 24** | **规范表真实业务写入（减少“仅种子表”）**：新增 `CanonicalWorkflowWriteService`，将 P5 PDI 提交、外协派工/撤销、P11 RMA 码头/实验室、移动端现场事件（Clock/PM500h/METER/外协/Geofence）、P12 盘点差异与库存调拨、结算凭证统一写入规范表 `work_efforts` / `work_effort_statuses` / `work_effort_party_assignments` / `party_fixed_asset_assignments` / `time_entries` / `fixed_asset_maints` / `asset_warranty_coverages` / `fixed_asset_meters` / `geo_points` / `fixed_asset_geo_points` / `return_headers` / `return_items` / `shipments` / `shipment_route_segments` / `shipment_receipts` / `inventory_item_variances` / `inventory_item_details` / `erp_sync_outbox`；仅种子规范表从 61 降至 42 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（运行时真实写入覆盖 37 张规范表） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `ce3525d` |
 | **Wave 25** | **规范表业务覆盖扩展**：保单生命周期（settle/override/appeal/proxy-submit/compliance-hold）写 `cust_request_statuses` / `cust_request_parties`；代报写 `claim_contents` / `claim_assocs`；PDI 写 `good_identifications` / `work_effort_good_standards`；RMA 码头/实验室写 `shipment_items` / `shipment_statuses` / `return_statuses`；盘点写 `physical_inventories`；Outbox 对账写 `integration_import_batches` / `integration_staging_rows`；新租户开通写 `parties` / `party_roles` / `facilities` / `facility_locations`；仅种子规范表从 42 降至 **26** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 26 张，74/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `168824c` |
 | **Wave 26** | **规范表业务覆盖再扩展**：租户开通写 `geos` / `geo_assocs` / `contact_mechs` / `party_contact_mechs` / `party_external_aliases` / `facility_parties` / `facility_contact_mechs` / `facility_assocs`；外协写 `party_relationships`；PDI 写 `product_categories` / `product_category_members` / `product_maints` / `warranty_policy_templates` / `product_facilities`；调拨写 `item_issuances`；结算写 `document_number_generators`；媒体上传写 `product_contents`；返利汇总/台账读写 `annual_quotas`；仅种子规范表从 26 降至 **8** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表降至 8 张，92/100 具运行时业务引用） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `d840bcf` |
-| **Wave 27** | **仅种子规范表归零**：协议核验/激活/宽限期/会签等操作写 `agreement_terms` / `agreement_product_appls` / `agreement_geographical_appls`；PDI 写 `product_features` / `product_feature_appls` / `supplier_products`；租户开通写 `uom_conversions_dated` / `product_line_module_profiles`；**100/100 规范表均具运行时业务引用（仅种子表 0 张）** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表 0 张） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
+| **Wave 27** | **仅种子规范表归零**：协议核验/激活/宽限期/会签等操作写 `agreement_terms` / `agreement_product_appls` / `agreement_geographical_appls`；PDI 写 `product_features` / `product_feature_appls` / `supplier_products`；租户开通写 `uom_conversions_dated` / `product_line_module_profiles`；**100/100 规范表均具运行时业务引用（仅种子表 0 张）** | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图**（仅种子表 0 张） | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | `248000d` |
+| **Wave 28** | **剩余只读接口真实水合**：P4 消费 `GET /products` / `GET /lots` 展示实时产品/批次计数；P8 追偿导出刷新 `GET /subrogation/cases` 计数；P11 消费 `GET /canonical/tables/shipment_route_segments` 的 `rowCount` 实时显示；OPS 挂载并消费 `GET /auth/bindings`（`live_bindings`）；AGT 越权探针后消费 `GET /agent/runs` 判断 BLOCKED 决策 | 仍为 **16/16**（未新增迁移） | **100 规范表 + 1 视图** | **38/38 Maven + 34/34 单测 + 31/31 Suite A + 19/19 Suite B** | 本轮交付 |
 
 ### PostgreSQL 16.13 实库结构与 `FORCE RLS` 核验结论
 - `flyway_schema_history`：`V1`–`V12` + PG16 专属 `V6_1`、`V11_1`、`V11_2` **15/15 全部 `success=t`**。
@@ -100,8 +101,8 @@
 - **PostgreSQL 16.13 + Flyway**：`V1`–`V13` + PG 专属 `V6_1` / `V11_1` / `V11_2` **16/16 成功**（含 `V13` `revoked_jwt_tokens` 持久化吊销表）；**100/100 规划 V6.0 规范业务表 + 1 脱敏视图 `v_oem_telemetry_sanitized`**，**100/100 开启 `FORCE ROW LEVEL SECURITY`**，`fieldtwin_app` 跨租户泄漏为 0。
 - **前端构建、单测与文档门禁**：`npm run typecheck` PASS、`cd mobile-app && npx tsc --noEmit` PASS、`npm test` **34/34 PASS**、双端 `vite build` PASS、`npm run docs:lint` **0 告警**（21 active docs / 359 links / 0 broken）；`fieldtwinApi` **114/114 方法达到 100% 真实接线覆盖**；`w45:p2` 三轮对抗式终审签核 **`VERDICT: ZERO_SUBSTANTIVE_ISSUES`**。
 - **全量真 PG16 用户体验级验收（50/50 PASS）**：
-  - `scripts/ux-e2e-acceptance.mjs`：**31/31 PASS**，**625 次**真实 `/api/v1/*` 调用（**105 唯一 URL 路径**，Desktop 607 + Mobile 18，0 5xx），`statusDistribution: {"200": 600, "201": 5, "400": 1, "403": 15, "409": 2, "413": 1, "422": 1}`，`gotoCount === 2`，`canonicalSchemaAudit` **100/100/100/100/100**。
-  - `scripts/ux-live-backend-acceptance.mjs`：**19/19 PASS**，**238 次**真实 `/api/v1/*` 调用（Desktop 218 + Mobile 20，包含 Wave 22 信用冻结、5 态登录状态、证照 expire/verify、连接器探活与实库台账水合断言），`gotoCount === 2`，0 console/page error，0 5xx。
+  - `scripts/ux-e2e-acceptance.mjs`：**31/31 PASS**，**634 次**真实 `/api/v1/*` 调用（**105 唯一 URL 路径**，Desktop 616 + Mobile 18，0 5xx），`gotoCount === 2`，`canonicalSchemaAudit` **100/100/100/100/100**。
+  - `scripts/ux-live-backend-acceptance.mjs`：**19/19 PASS**，**242 次**真实 `/api/v1/*` 调用（Desktop 222 + Mobile 20，含 Wave 22 信用冻结/登录状态/证照/探活与 Wave 28 实时水合），`gotoCount === 2`，0 console/page error，0 5xx。
 - **结论（Wave 22 阶段）**：用户手册描述的核心业务操作、后端 124 个 REST 端点、前端 119 个 API 方法、规划的 100 张 V6.0 规范表与生产级真实账密 HS256 JWT 认证已由真实 Spring Boot + Flyway + PostgreSQL 16.13 后端服务闭环支持，并通过双套件 50/50 零后门用户体验级验收与视觉肉眼确认。**独立审计剩余的跨租户 IDOR / 服务端 RBAC / 61 张规范表仅种子等 P0/P1 缺口已登记为后续波次，继续迭代补齐。**
 
 ---
@@ -208,3 +209,22 @@
 - 实库核验（E2E）：`agreement_terms=4`、`agreement_product_appls=3`、`agreement_geographical_appls=4`、`product_features=2`、`product_feature_appls=2`、`supplier_products=2`、`uom_conversions_dated=2`、`product_line_module_profiles=2`（含种子 + 真实业务写入）。
 - 肉眼确认：`docs/acceptance-test/screenshots/11-desktop-p2-channel-gist-cure-live.png`（P2 Buy-Up 承诺与 30 天宽限期视图）与 `08-desktop-ops-tenant-onboarding-suspended.png`（OPS 5 租户矩阵、SUSPENDED 冻结、新租户原子开通）排版正常、0 溢出、严格 NO PRICING。
 - 后续 backlog（下一阶段）：规则引擎裁决结果回写业务表（`warranty_claims` / `claim_line_items` / `rebates`）；PG16 业务流量改走非超级用户角色并逐事务设置 `app.tenant_id`；真实图片 EXIF/像素级脱敏；剩余读路径的展示水合（P4 products/lots、OPS bindings 等）。
+
+---
+
+## 十一、Wave 28 实施与验收记录（2027-01-02）
+
+### 11.1 本轮落地
+- `src/pages/RoleWorkspaces.tsx`：
+  - P4 `EngineeringBomView` 消费 `GET /products` 与 `GET /lots`，将实时产品数/批次数纳入 `PG16 LIVE · 3D 清单` 徽章（E2E 实测显示 `· 7 产品 · 1 批次`），发布/撤销召回时刷新 `GET /lots`。
+  - P8 `EngineOemSubrogationView` 导出证据时刷新 `GET /subrogation/cases` 计数。
+  - P11 展开多段物流追踪时消费 `GET /canonical/tables/shipment_route_segments` 的 `rowCount` 并在徽章展示 `PG16 N segments`。
+  - OPS `PlatformOpsView` 挂载与模式切换时调用 `GET /auth/bindings?platformRole=PLATFORM_OPS` 并展示 `live_bindings=N`。
+  - AGT 越权探针后消费 `GET /agent/runs`，按 `decision` 是否包含 BLOCKED 同步护栏状态。
+- 无后端业务逻辑改动（沿用 Wave 27 打包的规范表写入与 RBAC）。
+
+### 11.2 验收结果
+- 前端 `npx tsc --noEmit` 0 error；`npx vite build` 0 error；`npm test` **34/34 PASS**；`npm run docs:lint` 0 告警。
+- 真 PG16 双套件（重置数据库分别运行）：`ux-e2e-acceptance.mjs` **31/31 PASS**（634 calls / 105 unique / 0 5xx / 0 console / 0 page error）；`ux-live-backend-acceptance.mjs` **19/19 PASS**（242 calls / 0 console / 0 page error）。
+- 肉眼确认：`docs/acceptance-test/screenshots/06-desktop-p4-bom-3d-no-pricing.png` 显示 P4 徽章 `PG16 LIVE · 3D 清单 · 1 候选BOM · 7 产品 · 1 批次` 且全程 NO PRICING；`docs/user-manual/assets/219-ops-cross-tenant-sso-bindings.png` 显示 `tenant_db_rows=0 · live_bindings=1`，排版正常、0 溢出。
+- 后续 backlog：规则引擎裁决回写、PG 非超级用户 RLS 运行态、真实图片 EXIF/像素脱敏、剩余模拟型演示按钮（Reset/Demo 类）与部署凭据策略。

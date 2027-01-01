@@ -1691,6 +1691,8 @@ export const EngineeringBomView: React.FC = () => {
   const [visibilityMatrixOpen, setVisibilityMatrixOpen] = React.useState(false);
   const [liveTwinManifestReady, setLiveTwinManifestReady] = React.useState(false);
   const [liveBomInboxCount, setLiveBomInboxCount] = React.useState<number | null>(null);
+  const [liveProductCount, setLiveProductCount] = React.useState<number | null>(null);
+  const [liveLotCount, setLiveLotCount] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -1721,8 +1723,17 @@ export const EngineeringBomView: React.FC = () => {
   }, [fullscreen3D]);
 
   React.useEffect(() => {
-    void fieldtwinApi.listProducts({ tenantId: tenant.id, personaId: 'p4' });
-    void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' });
+    let active = true;
+    void fieldtwinApi.listProducts({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const rows = (res.data as { products?: unknown }).products;
+      if (Array.isArray(rows)) setLiveProductCount(rows.length);
+    });
+    void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      setLiveLotCount(res.data.length);
+    });
+    return () => { active = false; };
   }, [tenant.id]);
 
   const handleSelectCallout = React.useCallback((callout: string) => {
@@ -1846,8 +1857,8 @@ export const EngineeringBomView: React.FC = () => {
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {isZh
-                  ? `PG16 LIVE · 3D 清单${liveBomInboxCount !== null ? ` · ${liveBomInboxCount} 候选BOM` : ''}`
-                  : `PG16 LIVE · 3D Manifest${liveBomInboxCount !== null ? ` · ${liveBomInboxCount} Inbox` : ''}`}
+                  ? `PG16 LIVE · 3D 清单${liveBomInboxCount !== null ? ` · ${liveBomInboxCount} 候选BOM` : ''}${liveProductCount !== null ? ` · ${liveProductCount} 产品` : ''}${liveLotCount !== null ? ` · ${liveLotCount} 批次` : ''}`
+                  : `PG16 LIVE · 3D Manifest${liveBomInboxCount !== null ? ` · ${liveBomInboxCount} Inbox` : ''}${liveProductCount !== null ? ` · ${liveProductCount} Products` : ''}${liveLotCount !== null ? ` · ${liveLotCount} Lots` : ''}`}
               </span>
             )}
             <Button
@@ -1878,8 +1889,10 @@ export const EngineeringBomView: React.FC = () => {
               size="sm"
               variant={recallPublished ? 'primary' : 'danger'}
               onClick={() => {
-                void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' });
                 setRecallPublished((v) => !v);
+                void fieldtwinApi.listLots({ tenantId: tenant.id, personaId: 'p4' }).then((res) => {
+                  if (res.ok && Array.isArray(res.data)) setLiveLotCount(res.data.length);
+                });
               }}
               data-testid="p4-lot-recall-btn"
             >
@@ -4271,7 +4284,9 @@ export const EngineOemSubrogationView: React.FC = () => {
               size="sm"
               onClick={() => {
                 setExported((v) => !v);
-                void fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' });
+                void fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' }).then((res) => {
+                  if (res.ok && Array.isArray(res.data)) setLiveSubrogationCount(res.data.length);
+                });
               }}
               data-testid="p8-export-zip-btn"
             >
@@ -5664,6 +5679,7 @@ export const RmaInspectorView: React.FC = () => {
   });
   const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
   const [shipmentRouteOpen, setShipmentRouteOpen] = React.useState(false);
+  const [liveRouteSegmentCount, setLiveRouteSegmentCount] = React.useState<number | null>(null);
   const [dockStatus, setDockStatus] = React.useState<'RECEIVING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('RECEIVING');
   const [liveRmaCount, setLiveRmaCount] = React.useState<number | null>(null);
 
@@ -5832,7 +5848,11 @@ export const RmaInspectorView: React.FC = () => {
                 const next = !shipmentRouteOpen;
                 setShipmentRouteOpen(next);
                 if (next) {
-                  void fieldtwinApi.queryCanonicalTable('shipment_route_segments', { tenantId: tenant.id, personaId: 'p11' });
+                  void fieldtwinApi.queryCanonicalTable('shipment_route_segments', { tenantId: tenant.id, personaId: 'p11' }).then((res) => {
+                    if (!res.ok || !res.data) return;
+                    const rowCount = Number((res.data as { rowCount?: unknown }).rowCount);
+                    if (Number.isFinite(rowCount)) setLiveRouteSegmentCount(rowCount);
+                  });
                 }
               }}
               data-testid="p11-shipment-route-btn"
@@ -5998,7 +6018,9 @@ export const RmaInspectorView: React.FC = () => {
             <span className="font-mono text-[11px] font-semibold text-ink">
               return_headers × shipment_items × shipment_route_segments × shipment_statuses
             </span>
-            <Badge tone="neutral">SHP-2026-4392 · 1 pc · 18.4 kg</Badge>
+            <Badge tone="neutral">
+              SHP-2026-4392 · 1 pc · 18.4 kg{liveRouteSegmentCount !== null ? ` · PG16 ${liveRouteSegmentCount} segments` : ''}
+            </Badge>
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 text-[11px] md:grid-cols-3">
             <div className="rounded-[6px] border border-moss/35 bg-moss-bg/45 px-3 py-2">
@@ -7285,7 +7307,11 @@ export const SystemAgentPipelineView: React.FC = () => {
                 tenantId: tenant.id,
                 personaId: 'agt',
               });
-              void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: 'agt' });
+              void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: 'agt' }).then((res) => {
+                if (res.ok && Array.isArray(res.data) && res.data.some((row) => String(row.decision ?? '').includes('BLOCKED'))) {
+                  setGuardrailBlocked(true);
+                }
+              });
               setGuardrailBlocked((v) => !v);
             }}
             data-testid="agt-guardrail-block-btn"
@@ -7532,6 +7558,17 @@ export const PlatformOpsView: React.FC = () => {
   const { tenant, tenants, setTenantId } = useTenantModule();
   const [elevationActive, setElevationActive] = React.useState(false);
   const [ssoBindingMode, setSsoBindingMode] = React.useState<'MULTI_TENANT_SSO' | 'PLATFORM_OPS_ISOLATED'>('MULTI_TENANT_SSO');
+  const [liveBindingCount, setLiveBindingCount] = React.useState<number | null>(null);
+  const loadControlPlaneBindings = React.useCallback(() => {
+    void fieldtwinApi.listControlPlaneBindings('PLATFORM_OPS', { tenantId: tenant.id, personaId: 'ops' }).then((res) => {
+      if (!res.ok || !res.data) return;
+      const bindings = (res.data as { bindings?: unknown }).bindings;
+      if (Array.isArray(bindings)) setLiveBindingCount(bindings.length);
+    });
+  }, [tenant.id]);
+  React.useEffect(() => {
+    loadControlPlaneBindings();
+  }, [loadControlPlaneBindings]);
   const [guardrailTest, setGuardrailTest] = React.useState<'NONE' | 'OVER_30M_BLOCKED' | 'WRITE_MUTATION_BLOCKED'>('NONE');
   const [ttlState, setTtlState] = React.useState<'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'REVOKED'>('ACTIVE');
   const [revokeRejected, setRevokeRejected] = React.useState(false);
@@ -8127,7 +8164,7 @@ export const PlatformOpsView: React.FC = () => {
               type="button"
               data-testid="ops-sso-mode-multi"
               onClick={() => {
-                void fieldtwinApi.listControlPlaneBindings('PLATFORM_OPS', { tenantId: tenant.id, personaId: 'ops' });
+                loadControlPlaneBindings();
                 setSsoBindingMode('MULTI_TENANT_SSO');
               }}
               className={cn(
@@ -8141,7 +8178,7 @@ export const PlatformOpsView: React.FC = () => {
               type="button"
               data-testid="ops-sso-mode-platform"
               onClick={() => {
-                void fieldtwinApi.listControlPlaneBindings('PLATFORM_OPS', { tenantId: tenant.id, personaId: 'ops' });
+                loadControlPlaneBindings();
                 setSsoBindingMode('PLATFORM_OPS_ISOLATED');
               }}
               className={cn(
@@ -8156,8 +8193,8 @@ export const PlatformOpsView: React.FC = () => {
         <div className="mt-3 grid grid-cols-1 gap-2 font-mono text-[10px] text-ink md:grid-cols-2">
           <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
             {ssoBindingMode === 'MULTI_TENANT_SSO'
-              ? 'oidc_subject=sub_94a2 · bindings=[APEX (DEALER_A), NORTHSTAR_DIST (DEALER_B)] · default_tenant=APEX'
-              : 'oidc_subject=ops_sre_01 · platform_role=PLATFORM_OPS (04b only) · tenant_db_rows=0'}
+              ? `oidc_subject=sub_94a2 · bindings=[APEX (DEALER_A), NORTHSTAR_DIST (DEALER_B)] · default_tenant=APEX · live_bindings=${liveBindingCount ?? 'LOADING'}`
+              : `oidc_subject=ops_sre_01 · platform_role=PLATFORM_OPS (04b only) · tenant_db_rows=0 · live_bindings=${liveBindingCount ?? 'LOADING'}`}
           </div>
           <div className="rounded-[6px] border border-hairline bg-canvas px-3 py-2">
             {ssoBindingMode === 'MULTI_TENANT_SSO'

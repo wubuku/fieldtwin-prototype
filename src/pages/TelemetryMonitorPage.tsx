@@ -156,6 +156,22 @@ export const TelemetryMonitorPage: React.FC = () => {
   >('NORMAL');
   const [geofenceDispatched, setGeofenceDispatched] = React.useState(false);
 
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data?.telemetry) return;
+      if (res.data.telemetry.geofenceDispatched) {
+        setGeofenceDispatched(true);
+      }
+      if (res.data.telemetry.latestClaimDispatchedSn) {
+        setDispatchedClaimSn(res.data.telemetry.latestClaimDispatchedSn);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenant.id, persona.id]);
+
   const isUpstreamOemViewer = persona.id === 'p8' || persona.id === 'oem_a';
   const isDealerViewer = persona.id === 'p5' || persona.id === 'p7' || persona.id === 'p12';
   const locationMasked = isUpstreamOemViewer && maskingPolicy.maskGpsLocationToUpstream;
@@ -319,7 +335,6 @@ export const TelemetryMonitorPage: React.FC = () => {
                 onClick={() => {
                   setAnomalyMode('GEOFENCE_BREACH');
                   setDispatchedClaimSn(null);
-                  setGeofenceDispatched(false);
                 }}
               >
                 {isZh ? '模拟电子围栏越界（防私自拖离）' : 'Simulate Geofence Breach (Unauthorized Tow)'}

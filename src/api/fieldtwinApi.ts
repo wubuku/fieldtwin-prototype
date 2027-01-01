@@ -803,6 +803,8 @@ export interface WorkspaceStateSnapshot {
   };
   telemetry?: {
     bfG100Status?: string;
+    geofenceDispatched?: boolean;
+    latestClaimDispatchedSn?: string | null;
   };
   subrogation?: {
     arbStatus?: string;

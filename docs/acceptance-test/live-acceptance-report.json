@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T11:07:12.975Z",
+  "executedAt": "2027-01-01T13:00:29.852Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-01T11:06:46.129128Z"
+    "serverTime": "2027-01-01T13:00:03.506902Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 17,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 76,
+  "observedDesktopApiCallsCount": 100,
   "observedMobileApiCallsCount": 17,
-  "observedApiCallsCount": 93,
+  "observedApiCallsCount": 117,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -27,7 +27,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -36,8 +46,48 @@
       "status": 403
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/telemetry/alarms/geofence-dispatch",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -137,12 +187,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/lots",
+      "url": "/api/v1/products",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
+      "url": "/api/v1/lots",
       "status": 200
     },
     {
@@ -168,6 +218,16 @@
     {
       "method": "GET",
       "url": "/api/v1/identity/logins",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -212,7 +272,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
       "status": 200
     },
     {
@@ -351,6 +421,16 @@
       "status": 200
     },
     {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
       "method": "POST",
       "url": "/api/v1/warranty/claims/compliance-hold",
       "status": 200
@@ -358,6 +438,16 @@
     {
       "method": "POST",
       "url": "/api/v1/warranty/claims/compliance-hold",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -382,12 +472,42 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/workspace/state",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/agent/runs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/agent/runs",
       "status": 200
     },
     {
@@ -501,7 +621,7 @@
       "id": "UX-02",
       "title": "P1 Telemetry via Sidebar — GPS Map & GEOFENCE_BREACH Recovery Dispatch",
       "status": "PASS",
-      "details": "Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 dispatched",
+      "details": "Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 persisted across F5 reload + TenantModuleContext hydrated from PG16",
       "screenshot": "docs/acceptance-test/screenshots/02-desktop-telemetry-geofence-live.png",
       "overflowPx": 0
     },

@@ -1,15 +1,15 @@
-# FieldTwin 全栈真实后端（Wave 1–8 全手册 100% 闭环与 F5 刷新实库水合）与「用户体验级」验收测试报告
+# FieldTwin 全栈真实后端（Wave 1–9 全手册 100% 读写闭环与全量 F5 刷新水合）与「用户体验级」验收测试报告
 
 - **验收日期**：2027-01-01
 - **仓库路径**：`/Users/yangjiefeng/Documents/wubuku/fieldtwin-prototype`
-- **后端技术栈**：Spring Boot 3.3.5 / Maven / Spring Data JPA / Hibernate (`ddl-auto: validate`) / Spring WebMVC / Flyway / PostgreSQL 16.8（**16 个控制器、111 个真实 REST 端点**，含统一只读状态水合接口 `GET /api/v1/workspace/state`）
-- **前端技术栈**：React + Vite + TypeScript（Desktop 桌面端 + Mobile PWA 移动端，全部 15 个业务角色 + Agent 抽屉均直连 `localhost:18080` 实时 PostgreSQL 16 后端，且全量接入 `GET /api/v1/workspace/state` 挂载水合，**F5 刷新后业务写操作状态全部从 PostgreSQL 16 真实恢复**）
+- **后端技术栈**：Spring Boot 3.3.5 / Maven / Spring Data JPA / Hibernate (`ddl-auto: validate`) / Spring WebMVC / Flyway / PostgreSQL 16.8（**16 个控制器、112 个真实 REST 端点**，含统一只读状态水合接口 `GET /api/v1/workspace/state` 与移动端草稿持久化 `POST /api/v1/mobile/queue/drafts`）
+- **前端技术栈**：React + Vite + TypeScript（Desktop 桌面端 + Mobile PWA 移动端，全部 15 个业务角色 + `TenantModuleContext` + 遥测/贸易/原厂/理赔核心页 + Agent 抽屉 **100% 接入实时 PostgreSQL 16 挂载水合**，**`RoleWorkspaces` 14/14 组件全量水合**）
 - **一键启停命令**：`npm run start:fullstack` / `npm run stop:fullstack` / `npm run test:ux-live`（无需最终用户在终端粘贴多行命令）
-- **验收标准**：零旁门左道（禁止地址栏直接输 URL 跳转、`zeroUrlJumpingGotoCount === 2` 仅打开 Desktop `/` 与 Mobile `/` 各一次）、真实 Chromium 浏览器模拟最终用户点击/触摸操作、实时连接 PostgreSQL 16 后端、F5 `page.reload()` 实库水合持久化验证、逐张截图并完成「识图 + 肉眼确认」、实库 `psql` 落库取证、全过程记录在案。
+- **验收标准**：零旁门左道（禁止地址栏直接输 URL 跳转、`zeroUrlJumpingGotoCount === 2` 仅打开 Desktop `/` 与 Mobile `/` 各一次）、真实 Chromium 浏览器模拟最终用户点击/触摸操作、实时连接 PostgreSQL 16 后端、4 处真实 F5 `page.reload()` 实库水合持久化验证、逐张截图并完成「识图 + 肉眼确认」、实库 `psql` 落库取证、全过程记录在案。
 
 ---
 
-## 一、后端真实服务补全总览（Wave 1 – Wave 8，核心 → 边缘 → 全量刷新水合 100% 闭环）
+## 一、后端真实服务补全总览（Wave 1 – Wave 9，核心 → 边缘 → 全量读写水合 100% 闭环）
 
 | 波次 | 覆盖业务域与核心能力 | Flyway 迁移 | 累计业务表 / 视图 | Maven 集成测试 | Git Commit |
 |---|---|---|---|---|---|
@@ -20,7 +20,8 @@
 | **Wave 5** | 生产级数据库防护栏：PostgreSQL 16 原生 `FORCE ROW LEVEL SECURITY`（`fieldtwin_app` + `app.tenant_id` / `app.scoped_party_id`）、PL/pgSQL 防篡改触发器（`prevent_ledger_mutation` / `guard_ops_elevation_max_30m`）、`If-Match` 乐观锁（HTTP 412）、`Idempotency-Key`（HTTP 409）、四眼自批拦截（HTTP 403 / SQLSTATE 23514） | `V6`, `V6.1` (PG 专属) | 32 表 + 1 视图 | 19/19 PASS | `af9e1f4` |
 | **Wave 6** | 解耦 RBAC 五态登录（`user_logins` 含 `MERGED` 合并升级）、`user_login_security_groups`、时态证照 `party_identifications`、04b 控制面 `platform_user_tenant_bindings`（`PLATFORM_OPS` `tenant_db_rows=0`）、只读 MCP Agent 沙箱审计 `agent_runs`、ERP Outbox 全量补偿 Worker | `V7` | 37 表 + 1 视图 | 22/22 PASS | `8c17737` / `79576e0` |
 | **Wave 7** | 用户手册边缘能力补齐：P2 GiST 独家区域 409 冲突检测、30 天宽限期、P7 续约会签、P3 月末批量轧差与 USD→CAD 汇兑结算、P4 AI BOM 收件箱审批落库、P5 越权改价 403 / 二手转售终止质保 / 重复索赔幂等 / 50 MiB 上限、P10 合规冻结、P12 只追加盘点差异与 Min-Max 补货单、Mobile P6/外协/EU 全 6 类现场事件落库 | `V8` | 40 表 + 1 视图 | 27/27 PASS | `fbe5c41` |
-| **Wave 8** | **消除「只写不回填」与 68 MiB 字段对齐缺口**：新增 `WorkspaceStateController`（`GET /api/v1/workspace/state`，严守 NO PRICING、覆盖全部 13 个业务域快照）；修复 `CatalogInventoryMediaController` 兼容 `declaredByteSize`/`byteSize`/`sizeBytes` 并对 68 MiB 严格返回 **HTTP 413 PAYLOAD_TOO_LARGE**；桌面端 11 个工作区与移动端 PWA 全部接入挂载水合，浏览器 F5 刷新后持久状态 100% 从 PostgreSQL 16 还原 | `V1`–`V8` + `V6.1` | **40 表 + 1 视图** | **30/30 PASS** | 本次交付 |
+| **Wave 8** | 消除「只写不回填」与 68 MiB 字段对齐缺口：新增 `WorkspaceStateController`（`GET /api/v1/workspace/state`）；修复 68 MiB 上传严格返回 **HTTP 413**；核心桌面页与移动端 PWA 接入挂载水合 | `V1`–`V8` + `V6.1` | 40 表 + 1 视图 | 30/30 PASS | `4a2c822` |
+| **Wave 9** | **全量终极收口（100% 零遗漏水合）**：`TenantModuleContext` 挂载水合持久化模块/脱敏开关（`GET /api/v1/tenants`）；`TelemetryMonitorPage` 围栏派单实库水合（`geofenceDispatched` / `latestClaimDispatchedSn`）；补齐剩余 6 个桌面角色视图（P6/P8/P9/P11/EU/AGT）实现 **`RoleWorkspaces` 14/14 100% 水合**；新增 `POST /api/v1/mobile/queue/drafts` 支持移动端新建草稿实库落库 | `V1`–`V8` + `V6.1` | **40 表 + 1 视图** | **32/32 PASS** | 本次交付 |
 
 ### PostgreSQL 16 实库结构核验结论
 - `flyway_schema_history`：`V1`, `V2`, `V3`, `V4`, `V5`, `V6`, `V6.1`, `V7`, `V8` **9/9 全部 `success=t`**。
@@ -89,8 +90,8 @@
 
 ## 四、最终验收结论
 
-- **后端自动化测试**：`mvn -f backend/pom.xml test` **30/30 PASS**（`FieldTwinApiIntegrationTest` 22/22 + `Wave7FullManualParityIntegrationTest` 5/5 + `Wave8HydrationAndReloadPersistenceTest` 3/3，0 Failures, 0 Errors），**16 个控制器 / 111 个 REST 端点**。
+- **后端自动化测试**：`mvn -f backend/pom.xml test` **32/32 PASS**（`FieldTwinApiIntegrationTest` 22/22 + `Wave7FullManualParityIntegrationTest` 5/5 + `Wave8HydrationAndReloadPersistenceTest` 3/3 + `Wave9FinalHydrationParityTest` 2/2，0 Failures, 0 Errors），**16 个控制器 / 112 个 REST 端点**。
 - **PostgreSQL 16 + Flyway**：`V1`–`V8` + `V6.1`（PG16 `FORCE RLS` & 触发器）**9/9 成功**，**40 张业务表 + 1 个视图**。
-- **前端构建与单元测试**：`npm run typecheck` PASS、`cd mobile-app && npx tsc --noEmit` PASS、`npm test` **34/34 PASS**、`npm run build` PASS、`npm --prefix mobile-app run build` PASS。
-- **实时 PG16 全 15 角色用户体验级验收（`npm run test:ux-live`）**：**17/17 PASS**，**93 次真实 `/api/v1/*` 浏览器调用（Desktop 76 + Mobile 17）**，**`zeroUrlJumpingGotoCount = 2`**，**P5 68 MiB 真实 HTTP 413 命中**，**Desktop（OPS / P12）+ Mobile PWA F5 `page.reload()` 实库水合全部通过**，**PostgreSQL 16 实库 11 张核心表落库核验通过**，**17/17 截图肉眼确认通过**，**0 console errors**，**0 page errors**，**0px 溢出**。
-- **结论**：**用户手册全部业务操作（Desktop + Mobile PWA，全 15 个角色）已 100% 由真实 Spring Boot + Flyway + PostgreSQL 16 后端服务读写闭环支持（含 F5 刷新持久化水合），并通过零后门用户体验级验收测试，准予交付。**
+- **前端构建与单元测试**：`npm run typecheck` PASS、`cd mobile-app && npx tsc --noEmit` PASS、`npm test` **34/34 PASS**、`npm run build` PASS、`npm --prefix mobile-app run build` PASS；`RoleWorkspaces` **14/14 组件 100% 水合** + `TenantModuleContext` / `TelemetryMonitorPage` / `TradeUpstreamPage` / `OemFactoryPortalPage` / `WarrantyWorkbenchPage` / Mobile PWA 全部水合。
+- **实时 PG16 全 15 角色用户体验级验收（`npm run test:ux-live`，2027-01-01T13:00:29Z）**：**17/17 PASS**，**117 次真实 `/api/v1/*` 浏览器调用（Desktop 100 + Mobile 17，含 `GET /api/v1/tenants` ×8、`GET /api/v1/workspace/state` ×42、P5 68 MiB 真实 HTTP `413` ×1）**，**`zeroUrlJumpingGotoCount = 2`**，**4 处真实 F5 `page.reload()` 实库水合验证通过（UX-02 遥测围栏派单 / UX-08 OPS 租户冻结 / UX-16 P12 补货单 / UX-10 Mobile 队列+EU+P11）**，**17/17 截图肉眼确认通过**，**0 console errors**，**0 page errors**，**0px 溢出**。
+- **结论**：**用户手册全部业务操作（Desktop + Mobile PWA，全 15 个角色）已 100% 由真实 Spring Boot + Flyway + PostgreSQL 16 后端服务读写闭环支持，并通过零后门用户体验级验收测试，准予交付。**

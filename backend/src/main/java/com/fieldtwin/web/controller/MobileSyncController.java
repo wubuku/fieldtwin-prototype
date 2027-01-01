@@ -8,6 +8,7 @@ import com.fieldtwin.domain.entity.MobileOfflineQueueEntity;
 import com.fieldtwin.repository.MobileFieldEventRepository;
 import com.fieldtwin.repository.MobileOfflineQueueRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,6 +93,30 @@ public class MobileSyncController {
         res.put("syncedCount", items.size());
         res.put("items", items);
         return res;
+    }
+
+    @PostMapping("/queue/drafts")
+    public ResponseEntity<MobileOfflineQueueEntity> createOfflineDraft(
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        Map<String, Object> b = body != null ? body : Map.of();
+        String queueId = b.get("queueId") != null ? String.valueOf(b.get("queueId")).trim() : "";
+        if (queueId.isBlank()) {
+            queueId = "OF-DRAFT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        }
+        MobileOfflineQueueEntity draft = new MobileOfflineQueueEntity();
+        draft.setQueueId(queueId);
+        draft.setTenantId(ctx.tenantId());
+        draft.setSerialNo(b.get("serialNo") != null
+                ? String.valueOf(b.get("serialNo")) : "BF-G100-2024-88412");
+        draft.setPartNo(b.get("partNo") != null
+                ? String.valueOf(b.get("partNo")) : "ST-4420-12V");
+        draft.setSyncStatus("DRAFT");
+        draft.setClientVersion(1);
+        draft.setServerVersion(1);
+        draft.setUpdatedAt(Instant.now());
+        return ResponseEntity.status(HttpStatus.CREATED).body(mobileRepo.save(draft));
     }
 
     @GetMapping("/field-events")

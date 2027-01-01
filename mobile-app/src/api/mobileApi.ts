@@ -27,6 +27,17 @@ export const mobileApi = {
   getHealth: () =>
     mobileFetch<{ status: string; service: string; dbEngine: string }>('/health'),
 
+  saveOfflineDraft: (payload: {
+    queueId: string;
+    serialNo: string;
+    partNo: string;
+    coldOverride: boolean;
+  }) =>
+    mobileFetch<Record<string, unknown>>('/mobile/queue/drafts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   syncAllQueue: (_payload?: { networkMode: string; wifiOnly: boolean; itemCount: number }) =>
     mobileFetch<Record<string, unknown>>('/mobile/queue/sync-all', {
       method: 'POST',

@@ -296,6 +296,14 @@ const App: React.FC = () => {
       }),
     };
     setQueue((prev) => [newItem, ...prev]);
+    if (isOnline) {
+      void mobileApi.saveOfflineDraft({
+        queueId: newId,
+        serialNo: asset.serial,
+        partNo: asset.hasBom ? part.code : (freeformPart.trim() || asset.model),
+        coldOverride: coldFlag,
+      });
+    }
     showToast(
       isZh
         ? `已存入离线队列 · ${newId} (DRAFT)`

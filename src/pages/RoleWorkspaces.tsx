@@ -3280,6 +3280,18 @@ export const FieldTechMobileView: React.FC = () => {
   const [saved, setSaved] = React.useState(false);
   const [p6ConflictResolved, setP6ConflictResolved] = React.useState(false);
   const [p6SyncAllDone, setP6SyncAllDone] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p6' }).then((res) => {
+      if (!active || !res.ok || !res.data?.mobile) return;
+      if (res.data.mobile.pendingQueueCount === 0) {
+        setP6ConflictResolved(true);
+        setP6SyncAllDone(true);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
   const p6PendingCount = p6SyncAllDone ? 0 : p6ConflictResolved ? 2 : 3;
 
   return (
@@ -3954,6 +3966,18 @@ export const EngineOemSubrogationView: React.FC = () => {
   const [counterOfferStatus, setCounterOfferStatus] = React.useState<'NONE' | 'COUNTER_OFFER_50_50_PROPOSED' | 'INDEPENDENT_LAB_RETEST_REQUESTED'>('NONE');
   const [arbStatus, setArbStatus] = React.useState<'DEADLOCK_PENDING' | 'IN_ARBITRATION' | 'ARBITRATION_FINAL_LOCKED'>('DEADLOCK_PENDING');
 
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p8' }).then((res) => {
+      if (!active || !res.ok || !res.data?.subrogation) return;
+      const st = res.data.subrogation.arbStatus;
+      if (st === 'IN_ARBITRATION' || st === 'ARBITRATION_FINAL_LOCKED') {
+        setArbStatus(st);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
+
   if (!modules.oemSubrogation) {
     return (
       <div data-testid="subrogation-module-disabled-guard" className="mx-auto max-w-2xl py-10">
@@ -4456,7 +4480,16 @@ export const ItAdminConsoleView: React.FC = () => {
   const [partyIdVerified, setPartyIdVerified] = React.useState(true);
 
   React.useEffect(() => {
+    let active = true;
     void fieldtwinApi.listIdentityLogins({ tenantId: tenant.id, personaId: 'p9' });
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p9' }).then((res) => {
+      if (!active || !res.ok || !res.data?.identity) return;
+      const st = res.data.identity.guestLoginStatus;
+      if (st === 'ACTIVE' || st === 'INVITED' || st === 'SUSPENDED' || st === 'REVOKED' || st === 'MERGED') {
+        setLoginStatusDemo(st);
+      }
+    });
+    return () => { active = false; };
   }, [tenant.id]);
 
   return (
@@ -5258,7 +5291,7 @@ export const WarrantyDirectorView: React.FC = () => {
 /* -------------------------------------------------------------------------- */
 /* P11: OEM Warehouse / RMA Inspector                                         */
 /* -------------------------------------------------------------------------- */
-type RmaVerdict = 'VERIFIED_DEFECTIVE' | 'INSPECTION_ON_HOLD' | 'NO_FAULT_FOUND' | 'NON_OEM_PART';
+type RmaVerdict = 'VERIFIED_DEFECTIVE' | 'INSPECTION_ON_HOLD' | 'NO_FAULT_FOUND' | 'NON_OEM_PART' | 'SN_MISMATCH';
 
 export const RmaInspectorView: React.FC = () => {
   const { locale } = useLocale();
@@ -5272,6 +5305,28 @@ export const RmaInspectorView: React.FC = () => {
   const [overdueReceiptFlagged, setOverdueReceiptFlagged] = React.useState(false);
   const [shipmentRouteOpen, setShipmentRouteOpen] = React.useState(false);
   const [dockStatus, setDockStatus] = React.useState<'RECEIVING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('RECEIVING');
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p11' }).then((res) => {
+      if (!active || !res.ok || !res.data?.rma) return;
+      const dock = res.data.rma.dockStatus;
+      if (dock === 'SN_MISMATCH_BLOCKED' || dock === 'HAZMAT_QUARANTINE') {
+        setDockStatus(dock);
+      }
+      const lv = res.data.rma.labVerdict;
+      if (
+        lv === 'VERIFIED_DEFECTIVE' ||
+        lv === 'INSPECTION_ON_HOLD' ||
+        lv === 'NO_FAULT_FOUND' ||
+        lv === 'NON_OEM_PART' ||
+        lv === 'SN_MISMATCH'
+      ) {
+        setVerdicts((prev) => ({ ...prev, 'RMA-2026-4418': lv }));
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
 
   if (!modules.rmaInspection) {
     return (
@@ -6397,6 +6452,17 @@ export const EndUserQrView: React.FC = () => {
   const [pdiSigned, setPdiSigned] = React.useState(true);
   const [downtimeReported, setDowntimeReported] = React.useState(false);
   const [custodyStatus, setCustodyStatus] = React.useState<'PENDING_HANDOVER' | 'CUSTODY_TRANSFERRED' | 'DOSSIER_ARCHIVED'>('PENDING_HANDOVER');
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'eu' }).then((res) => {
+      if (!active || !res.ok || !res.data?.mobile) return;
+      if (res.data.mobile.euPdiSigned) {
+        setPdiSigned(true);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
   const monthsRemaining = Math.max(0, DEALER_CONTEXT.monthsLimit - DEALER_CONTEXT.monthsElapsed);
   const hoursRemaining = Math.max(0, DEALER_CONTEXT.hoursLimit - DEALER_CONTEXT.hoursLogged);
 
@@ -6711,6 +6777,17 @@ export const SystemAgentPipelineView: React.FC = () => {
   const { tenant, maskingPolicy } = useTenantModule();
   const [clauseStatus, setClauseStatus] = React.useState<'PENDING_REVIEW' | 'VERIFIED' | 'HUMAN_OVERRIDDEN'>('PENDING_REVIEW');
   const [guardrailBlocked, setGuardrailBlocked] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: 'agt' }).then((res) => {
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      if (res.data.some((r) => String(r.status || '').includes('BLOCKED'))) {
+        setGuardrailBlocked(true);
+      }
+    });
+    return () => { active = false; };
+  }, [tenant.id]);
 
   const events = [
     { step: '01 · OCR', detail: isZh ? '铭牌/小时表提取完成：PH-G100-2024-88412 / 1,842.4 HRS（置信度 99.4%）' : 'Nameplate & hour-meter extracted: PH-G100-2024-88412 / 1,842.4 HRS (99.4%)' },

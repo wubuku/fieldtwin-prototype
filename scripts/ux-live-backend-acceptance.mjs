@@ -311,11 +311,17 @@ async function main() {
       await dPage.getByTestId('telemetry-geofence-breach-alert').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('telemetry-geofence-dispatch-btn').click();
       await dPage.getByTestId('telemetry-geofence-dispatched-toast').waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.waitForTimeout(300);
+      await dPage.reload({ waitUntil: 'networkidle' });
+      await dPage.getByTestId('telemetry-sim-geofence').click();
+      await dPage.getByTestId('telemetry-geofence-dispatched-toast').waitFor({ state: 'visible', timeout: 5000 });
+      const tenantsHydrated = observedApiCalls.some((c) => c.url === '/api/v1/tenants' && c.status === 200);
+      if (!tenantsHydrated) throw new Error('TenantModuleContext did not hydrate from live GET /api/v1/tenants');
       await assertNoRealBrandLeaks(dPage, 'UX-02 Telemetry');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '02-desktop-telemetry-geofence-live.png');
       await dPage.getByTestId('telemetry-sim-normal').click();
-      return { details: 'Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 dispatched', shot, overflowPx };
+      return { details: 'Navigated via sidebar; GEOFENCE_BREACH + RECOVERY-2026-0418 persisted across F5 reload + TenantModuleContext hydrated from PG16', shot, overflowPx };
     });
 
     await runCase('UX-03', 'P1 Warranty via Sidebar — Rule Branches & EXIF_STRIPPED Upstream Proxy', async () => {

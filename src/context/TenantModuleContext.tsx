@@ -214,7 +214,7 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
   );
   const [backendHealth, setBackendHealth] = React.useState<BackendHealth | null>(null);
 
-  // Probe live Spring Boot backend on mount & tenant switch
+  // Probe live Spring Boot backend & hydrate persisted modules/masking on mount & tenant switch
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.getHealth({ tenantId }).then((res) => {
@@ -223,6 +223,34 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
         setBackendHealth(res.data);
       } else {
         setBackendHealth(null);
+      }
+    });
+    void fieldtwinApi.listTenants({ tenantId }).then((res) => {
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      const tenantLower = tenantId.toLowerCase();
+      const match = res.data.find((t) => {
+        const idVal = typeof t.id === 'string' ? t.id.toLowerCase() : '';
+        const codeVal = typeof t.code === 'string' ? t.code.toLowerCase() : '';
+        return (idVal !== '' && idVal === tenantLower) || (codeVal !== '' && codeVal === tenantLower);
+      }) as (typeof res.data)[number] & {
+        preset?: string;
+        modules?: Partial<ModuleFlags>;
+        masking?: Partial<IdentityMaskingPolicy>;
+      } | undefined;
+      if (!match) return;
+      if (match.modules && typeof match.modules === 'object') {
+        setModules((prev) => ({ ...prev, ...match.modules }));
+      }
+      if (match.masking && typeof match.masking === 'object') {
+        setMaskingPolicy((prev) => ({ ...prev, ...match.masking }));
+      }
+      if (
+        match.preset === 'light_tower_mvp' ||
+        match.preset === 'tire_minimal' ||
+        match.preset === 'utv_dealer' ||
+        match.preset === 'full_enterprise'
+      ) {
+        setPresetId(match.preset);
       }
     });
     return () => {

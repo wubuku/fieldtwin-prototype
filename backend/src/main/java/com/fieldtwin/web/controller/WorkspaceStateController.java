@@ -11,6 +11,7 @@ import com.fieldtwin.domain.entity.PartsCoreBackorderEntity;
 import com.fieldtwin.domain.entity.RmaInspectionEntity;
 import com.fieldtwin.domain.entity.SettlementDocumentEntity;
 import com.fieldtwin.domain.entity.SubrogationCaseEntity;
+import com.fieldtwin.domain.entity.TelematicsAlarmEntity;
 import com.fieldtwin.domain.entity.TelematicsAssetEntity;
 import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.domain.entity.TradeStateEntity;
@@ -28,6 +29,7 @@ import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import com.fieldtwin.repository.RmaInspectionRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
 import com.fieldtwin.repository.SubrogationCaseRepository;
+import com.fieldtwin.repository.TelematicsAlarmRepository;
 import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.TradeStateRepository;
@@ -63,6 +65,7 @@ public class WorkspaceStateController {
     private final BomInboxCandidateRepository bomInboxRepo;
     private final WarrantyClaimRepository warrantyRepo;
     private final TelematicsAssetRepository assetRepo;
+    private final TelematicsAlarmRepository alarmRepo;
     private final SubrogationCaseRepository subrogationRepo;
     private final UserLoginRepository userLoginRepo;
     private final RmaInspectionRepository rmaRepo;
@@ -82,6 +85,7 @@ public class WorkspaceStateController {
             BomInboxCandidateRepository bomInboxRepo,
             WarrantyClaimRepository warrantyRepo,
             TelematicsAssetRepository assetRepo,
+            TelematicsAlarmRepository alarmRepo,
             SubrogationCaseRepository subrogationRepo,
             UserLoginRepository userLoginRepo,
             RmaInspectionRepository rmaRepo,
@@ -100,6 +104,7 @@ public class WorkspaceStateController {
         this.bomInboxRepo = bomInboxRepo;
         this.warrantyRepo = warrantyRepo;
         this.assetRepo = assetRepo;
+        this.alarmRepo = alarmRepo;
         this.subrogationRepo = subrogationRepo;
         this.userLoginRepo = userLoginRepo;
         this.rmaRepo = rmaRepo;
@@ -248,9 +253,24 @@ public class WorkspaceStateController {
 
     private Map<String, Object> buildTelemetry(String tenantId) {
         TelematicsAssetEntity asset = assetRepo.findById("BF-G100-2024-88412").orElse(null);
+        List<TelematicsAlarmEntity> alarms = alarmRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        boolean geofenceDispatched = alarms.stream().anyMatch(a -> {
+            String type = a.getAlarmType() == null ? "" : a.getAlarmType().toUpperCase();
+            String status = a.getStatus() == null ? "" : a.getStatus().toUpperCase();
+            return type.contains("RECOVERY") || type.contains("DISPATCHED")
+                    || status.contains("RECOVERY") || status.contains("DISPATCHED");
+        });
+        String latestClaimDispatchedSn = assetRepo.findByTenantIdOrderBySerialNoAsc(tenantId).stream()
+                .filter(a -> a.getDispatchedClaimNo() != null && !a.getDispatchedClaimNo().isBlank())
+                .map(TelematicsAssetEntity::getSerialNo)
+                .findFirst()
+                .orElse(null);
+
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bfG100Status", asset != null && tenantId.equals(asset.getTenantId())
                 ? asset.getTelemetryStatus() : null);
+        m.put("geofenceDispatched", geofenceDispatched);
+        m.put("latestClaimDispatchedSn", latestClaimDispatchedSn);
         return m;
     }
 

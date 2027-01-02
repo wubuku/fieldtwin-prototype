@@ -775,3 +775,33 @@
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**263** 次真实 API 调用（Desktop 240 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的 6 张核心截图（`01-desktop-home-p1-live-pg16.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`07-desktop-p9-rls-probe-rbac-5state.png`、`08-desktop-ops-tenant-onboarding-suspended.png`、`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、OEM-A 双盲与 EXIF 擦除、P9/OPS/P6/P11 严格 `NO PRICING`（0 `$`）、移动端 EN 0 CJK 泄漏及 0px 横向溢出全部确认通过。
 
+---
+
+## 三十七、Wave 54 实施与验收记录（2027-01-02）
+
+### 37.1 本轮落地（9 项 P1 后端业务真实性与状态机完整性加固）
+- **FY27 续约协议真实种子与会签防伪造（`Wave2WorkflowDataSeeder.java`、`ChannelFinanceController.java`）**：
+  - 幂等植入 `AGR-CA-2027-PH01`（`blueforce` / `DLR-001` / `FY27` / `PENDING_DEALER_REVIEW` / `provenanceVerified=true`）；`countersignAgreement` 强制要求当前租户存在真实协议（否则返回 `404 AGREEMENT_NOT_FOUND`）且已完成溯源核验（否则返回 `409 PROVENANCE_REQUIRED`），消除任意协议号自动伪造。
+- **解约级联按经销商精准作用域（`ChannelFinanceController.java`）**：
+  - `terminateDealer` 按被解约协议对应的 `dealerCode` 精准查询 `user_logins.party_id` 与 `fixed_assets.dealer_code` 关联分包商，仅挂起/回收目标经销商名下账号与分包商，不再误伤多经销商租户内其他正常经销商。
+- **贸易总览 GET 零写库副作用与多租户入库站点解析（`TradeController.java`）**：
+  - `GET /api/v1/trade/overview` 改为纯只读查询（无订单行时返回 `initialized=false` / `customsStatus="UNINITIALIZED"`，不再在 GET 中插入默认记录）；`completeShipmentIntake` 对非 `blueforce` 租户动态查询 `facilities` 与 `geo_points` 解析站点名称与经纬度。
+- **追偿证据包下载 RBAC 与实库脱敏校验（`ServiceRmaPartsController.java`）**：
+  - `downloadEvidenceZip` 补齐 `RequestContext.requirePersona("p1", "p8", "p10", "ops")`，并真实查询 `media_redaction_records`（`exif_stripped = true AND status = 'EXIF_STRIPPED'`）输出 `exifStripped` 与 `verifiedRedactionCount`。
+- **Min-Max 无缺口不写空单（`ServiceRmaPartsController.java`）**：
+  - `generateMinMaxReplenishment` 当所有库存均高于安全下限时返回 `status="NO_DEFICIT"`、`orderNo=null`、`persistedLineCount=0`，不再向 `parts_core_backorders` 写入 `partNo="NONE"` 占位空单。
+- **质保规则引擎写回同步落库明细行与批量审批审计补全（`WarrantyRuleEngineService.java`、`WarrantyController.java`）**：
+  - `adjudicate`（`persistToClaim=true`）将逐行核定结果同步写回 `claim_line_items` 并返回 `persistedLineCount`；`batchAutoApprove` 为每条自动结算理赔补写 `cust_request_statuses`（`SETTLED` / `BATCH_AUTO_APPROVE`）；`submitClaimIdempotent` 省略 `serialNo` 时从租户首台 `fixed_assets` 动态解析。
+- **OEM PO 阶段白名单防回退与 Agent 沙箱探针 RBAC（`OemFactoryPortalController.java`、`IdentityAuthAgentController.java`）**：
+  - `advancePoStage` 强制校验合法阶段枚举（未知阶段返回 `400 INVALID_PO_STAGE`）并阻断状态回退（`409 INVALID_PO_STAGE_TRANSITION`），动态由 `poNo` 与租户前缀生成 `qcCertificateNo` / `shippingMarkCode`；`evaluateAgentSandboxAction`（`POST /api/v1/agent/sandbox-probe`）补齐 `RequestContext.requirePersona("p1", "p2", "p3", "p9", "p10", "agt", "ops")`。
+- **自动化测试覆盖**：新增 `Wave54P1BackendRealnessTest.java`（5 项 MockMvc 集成测试，覆盖上述 9 项 P1 业务真实性与状态机加固），后端测试 110 → **115**。
+
+### 37.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **115/115 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**700** 次真实 API 调用（Desktop 679 / Mobile 21），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的 5 张核心截图（`01-desktop-home-p1-live-pg16.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`11-desktop-p2-channel-gist-cure-live.png`、`16-desktop-p12-parts-variance-replenishment.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、OEM-A 双盲与 PO 状态、P2 协议续约/宽限期、P12 Min-Max 补货单及移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部确认通过。
+
+

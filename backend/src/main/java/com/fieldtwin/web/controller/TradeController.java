@@ -123,11 +123,23 @@ public class TradeController {
     @GetMapping("/overview")
     public Map<String, Object> overview() {
         RequestContext.ContextData ctx = RequestContext.current();
-        TradeStateEntity state = getTradeStateOrDefault();
+        TradeStateEntity state = tradeRepository.findFirstByTenantId(ctx.tenantId()).orElse(null);
+        if (state == null) {
+            Map<String, Object> uninitialized = new LinkedHashMap<>();
+            uninitialized.put("initialized", false);
+            uninitialized.put("tenantId", ctx.tenantId());
+            uninitialized.put("doubleBlindIsolated", ctx.isDealerScoped() || ctx.isOemFactory());
+            uninitialized.put("rfqConverted", false);
+            uninitialized.put("customsStatus", "UNINITIALIZED");
+            uninitialized.put("intakeCompleted", false);
+            uninitialized.put("complianceHolds", complianceGuard.getComplianceHoldStatus(ctx.tenantId(), null));
+            return uninitialized;
+        }
 
         // Double-blind isolation for downstream dealers (p3/p4/p5/p7/p12): hide upstream factory PO, FOB cost & FX margin
         if (ctx.isDealerScoped()) {
             Map<String, Object> isolated = new LinkedHashMap<>();
+            isolated.put("initialized", true);
             isolated.put("doubleBlindIsolated", true);
             isolated.put("downstreamRfqNo", state.getDownstreamRfqNo());
             isolated.put("downstreamSoNo", state.getDownstreamSoNo());
@@ -141,6 +153,7 @@ public class TradeController {
         // Double-blind isolation for upstream OEMs (p8/p11/oem_a): hide downstream dealer RFQ/SO & FX margin
         if (ctx.isOemFactory()) {
             Map<String, Object> isolated = new LinkedHashMap<>();
+            isolated.put("initialized", true);
             isolated.put("doubleBlindIsolated", true);
             isolated.put("upstreamPoNo", state.getUpstreamPoNo());
             isolated.put("paymentMilestoneStep", state.getPaymentMilestoneStep());
@@ -371,12 +384,41 @@ public class TradeController {
                 log.warn("Failed to resolve channel_party_id from annual_quotas for tenant {}: {}", tenantId, ex.getMessage());
             }
             asset.setDealerCode(resolvedDealerCode);
-            asset.setSiteCode("SITE-014B");
-            asset.setSiteNameZh("阿尔伯塔北部油砂 14B 区块");
-            asset.setSiteNameEn("Northern Alberta Oil Sands Pad 14B");
-            asset.setRegionProvince("AB");
-            asset.setGpsLat(56.7291);
-            asset.setGpsLng(-111.3742);
+            String resolvedSiteCode = "blueforce".equalsIgnoreCase(tenantId) ? "SITE-014B" : "SITE-" + snPrefix + "-01";
+            String resolvedSiteEn = "blueforce".equalsIgnoreCase(tenantId) ? "Northern Alberta Oil Sands Pad 14B" : tenantId.toUpperCase() + " Primary Yard";
+            String resolvedSiteZh = "blueforce".equalsIgnoreCase(tenantId) ? "阿尔伯塔北部油砂 14B 区块" : tenantId.toUpperCase() + " 主设备场站";
+            String resolvedProvince = "AB";
+            double resolvedLat = 56.7291;
+            double resolvedLng = -111.3742;
+            if (!"blueforce".equalsIgnoreCase(tenantId)) {
+                try {
+                    var facRows = jdbcTemplate.queryForList(
+                            "SELECT facility_id, facility_name FROM facilities WHERE tenant_id = ? ORDER BY facility_id ASC LIMIT 1",
+                            tenantId);
+                    if (!facRows.isEmpty()) {
+                        if (facRows.get(0).get("facility_id") != null) resolvedSiteCode = String.valueOf(facRows.get(0).get("facility_id"));
+                        if (facRows.get(0).get("facility_name") != null) {
+                            resolvedSiteEn = String.valueOf(facRows.get(0).get("facility_name"));
+                            resolvedSiteZh = resolvedSiteEn;
+                        }
+                    }
+                    var geoRows = jdbcTemplate.queryForList(
+                            "SELECT latitude, longitude FROM geo_points WHERE tenant_id = ? ORDER BY geo_point_id ASC LIMIT 1",
+                            tenantId);
+                    if (!geoRows.isEmpty() && geoRows.get(0).get("latitude") instanceof Number lat && geoRows.get(0).get("longitude") instanceof Number lng) {
+                        resolvedLat = lat.doubleValue();
+                        resolvedLng = lng.doubleValue();
+                    }
+                } catch (Exception ex) {
+                    log.warn("Failed to resolve tenant facility/geo for {}: {}", tenantId, ex.getMessage());
+                }
+            }
+            asset.setSiteCode(resolvedSiteCode);
+            asset.setSiteNameZh(resolvedSiteZh);
+            asset.setSiteNameEn(resolvedSiteEn);
+            asset.setRegionProvince(resolvedProvince);
+            asset.setGpsLat(resolvedLat);
+            asset.setGpsLng(resolvedLng);
             asset.setEngineHours(0.0);
             asset.setBatteryVoltage(0.0);
             asset.setOilPressurePsi(0.0);

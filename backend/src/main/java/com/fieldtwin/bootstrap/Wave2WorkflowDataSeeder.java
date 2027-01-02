@@ -89,6 +89,20 @@ public class Wave2WorkflowDataSeeder implements ApplicationRunner {
             agr.setUpdatedAt(now);
             agreementRepo.save(agr);
         }
+        if (!agreementRepo.existsById("AGR-CA-2027-PH01")) {
+            ChannelAgreementEntity fy27 = new ChannelAgreementEntity();
+            fy27.setAgreementNo("AGR-CA-2027-PH01");
+            fy27.setTenantId("blueforce");
+            fy27.setDealerCode("DLR-001");
+            fy27.setVersionTag("FY27");
+            fy27.setStatus("PENDING_DEALER_REVIEW");
+            fy27.setProvenanceVerified(true);
+            fy27.setWcbHold(false);
+            fy27.setForceMajeureCode("FM-2026-AB-COLD");
+            fy27.setForceMajeureActive(false);
+            fy27.setUpdatedAt(now);
+            agreementRepo.save(fy27);
+        }
 
         if (outboxRepo.count() == 0) {
             ErpOutboxEventEntity e1 = new ErpOutboxEventEntity();

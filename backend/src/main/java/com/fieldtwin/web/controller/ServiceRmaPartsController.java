@@ -249,11 +249,16 @@ public class ServiceRmaPartsController {
 
     @GetMapping(value = "/subrogation/cases/{caseNo}/export-evidence/download", produces = "application/zip")
     public org.springframework.http.ResponseEntity<byte[]> downloadEvidenceZip(@PathVariable String caseNo) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p8", "p10", "ops");
+        String tenantId = ctx.tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
                 .filter(c -> tenantId.equals(c.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
-        boolean stripPricing = RequestContext.current().isNoPricingPersona() || sc.isPricingRedactedForOem();
+        boolean stripPricing = ctx.isNoPricingPersona() || sc.isPricingRedactedForOem();
+        List<String> verifiedRedactions = jdbcTemplate.queryForList(
+                "SELECT redaction_id FROM media_redaction_records WHERE tenant_id = ? AND exif_stripped = true AND status = 'EXIF_STRIPPED' ORDER BY created_at DESC LIMIT 5",
+                String.class, tenantId);
+        boolean exifVerified = !verifiedRedactions.isEmpty();
         try (java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
              java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
             String manifest = "{\n"
@@ -262,7 +267,8 @@ public class ServiceRmaPartsController {
                     + "  \"claimNo\": \"" + (sc.getClaimNo() == null ? "" : sc.getClaimNo()) + "\",\n"
                     + "  \"status\": \"" + (sc.getStatus() == null ? "" : sc.getStatus()) + "\",\n"
                     + "  \"pricingRedactedForOem\": " + stripPricing + ",\n"
-                    + "  \"exifStripped\": true,\n"
+                    + "  \"exifStripped\": " + exifVerified + ",\n"
+                    + "  \"verifiedRedactionCount\": " + verifiedRedactions.size() + ",\n"
                     + "  \"exportedAt\": \"" + Instant.now() + "\"\n"
                     + "}\n";
             zos.putNextEntry(new java.util.zip.ZipEntry("manifest.json"));
@@ -285,7 +291,7 @@ public class ServiceRmaPartsController {
             String redactionLog = "FieldTwin Subrogation Evidence Redaction Audit\n"
                     + "Case: " + sc.getCaseNo() + "\n"
                     + "Tenant: " + tenantId + "\n"
-                    + "EXIF GPS Coordinates: STRIPPED\n"
+                    + "EXIF GPS Coordinates: " + (exifVerified ? "VERIFIED_STRIPPED (" + String.join(", ", verifiedRedactions) + ")" : "PENDING_REDACTION_RECORD") + "\n"
                     + "Dealer & Site Identity: MASKED (Double-Blind Isolation)\n"
                     + "Generated At: " + Instant.now() + "\n";
             zos.putNextEntry(new java.util.zip.ZipEntry("evidence-redaction-log.txt"));
@@ -519,34 +525,42 @@ public class ServiceRmaPartsController {
         BigDecimal finalEstimated = estimated;
         String dealerCode = body != null && body.get("dealerCode") != null
                 ? String.valueOf(body.get("dealerCode")) : "DLR-001";
+        if (lines.isEmpty()) {
+            Map<String, Object> noDeficit = new LinkedHashMap<>();
+            noDeficit.put("orderNo", null);
+            noDeficit.put("status", "NO_DEFICIT");
+            noDeficit.put("aogStatus", "NO_DEFICIT");
+            noDeficit.put("partNo", null);
+            noDeficit.put("dealerCode", dealerCode);
+            noDeficit.put("estimatedValueCad", BigDecimal.ZERO.setScale(2, java.math.RoundingMode.HALF_UP));
+            noDeficit.put("lines", lines);
+            noDeficit.put("persistedOrderNos", List.of());
+            noDeficit.put("persistedLineCount", 0);
+            noDeficit.put("memoNote", memoText);
+            noDeficit.put("updatedAt", Instant.now().toString());
+            return noDeficit;
+        }
         List<String> persistedOrderNos = new ArrayList<>();
         PartsCoreBackorderEntity primaryPo = null;
-        if (lines.isEmpty()) {
-            String primaryPart = body != null && body.get("partNo") != null
-                    ? String.valueOf(body.get("partNo")) : "NONE";
-            primaryPo = upsertReplenishmentOrder(replenishmentOrderNo, tenantId, primaryPart, dealerCode, memoText);
-            persistedOrderNos.add(primaryPo.getOrderNo());
-        } else {
-            for (int i = 0; i < lines.size(); i++) {
-                Map<String, Object> line = lines.get(i);
-                String lineOrderNo = (i == 0) ? replenishmentOrderNo : replenishmentOrderNo + "-L" + (i + 1);
-                if (lineOrderNo.length() > 64) {
-                    lineOrderNo = lineOrderNo.substring(0, 64);
-                }
-                String linePartNo = (i == 0 && body != null && body.get("partNo") != null)
-                        ? String.valueOf(body.get("partNo"))
-                        : String.valueOf(line.get("partNo"));
-                String lineMemo = (i == 0)
-                        ? memoText
-                        : "Min-Max auto-replenishment line " + (i + 1) + ": "
-                                + line.get("partNo") + " x" + line.get("qty")
-                                + " (+$" + ((BigDecimal) line.get("lineValueCad")).setScale(2, java.math.RoundingMode.HALF_UP) + " CAD)";
-                PartsCoreBackorderEntity savedPo = upsertReplenishmentOrder(lineOrderNo, tenantId, linePartNo, dealerCode, lineMemo);
-                if (i == 0) {
-                    primaryPo = savedPo;
-                }
-                persistedOrderNos.add(savedPo.getOrderNo());
+        for (int i = 0; i < lines.size(); i++) {
+            Map<String, Object> line = lines.get(i);
+            String lineOrderNo = (i == 0) ? replenishmentOrderNo : replenishmentOrderNo + "-L" + (i + 1);
+            if (lineOrderNo.length() > 64) {
+                lineOrderNo = lineOrderNo.substring(0, 64);
             }
+            String linePartNo = (i == 0 && body != null && body.get("partNo") != null)
+                    ? String.valueOf(body.get("partNo"))
+                    : String.valueOf(line.get("partNo"));
+            String lineMemo = (i == 0)
+                    ? memoText
+                    : "Min-Max auto-replenishment line " + (i + 1) + ": "
+                            + line.get("partNo") + " x" + line.get("qty")
+                            + " (+$" + ((BigDecimal) line.get("lineValueCad")).setScale(2, java.math.RoundingMode.HALF_UP) + " CAD)";
+            PartsCoreBackorderEntity savedPo = upsertReplenishmentOrder(lineOrderNo, tenantId, linePartNo, dealerCode, lineMemo);
+            if (i == 0) {
+                primaryPo = savedPo;
+            }
+            persistedOrderNos.add(savedPo.getOrderNo());
         }
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("orderNo", primaryPo.getOrderNo());

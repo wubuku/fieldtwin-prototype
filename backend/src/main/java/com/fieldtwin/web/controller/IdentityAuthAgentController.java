@@ -237,8 +237,9 @@ public class IdentityAuthAgentController {
     @PostMapping("/agent/sandbox-probe")
     @Transactional(noRollbackFor = ApiException.class)
     public ResponseEntity<Map<String, Object>> evaluateAgentSandboxAction(@RequestBody Map<String, Object> body) {
-        String tenantId = RequestContext.current().tenantId();
-        String personaId = RequestContext.current().personaId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p9", "p10", "agt", "ops");
+        String tenantId = ctx.tenantId();
+        String personaId = ctx.personaId();
         String actionCode = String.valueOf(body.getOrDefault("actionCode", "DRAFT_CREATE")).trim().toUpperCase();
         String target = String.valueOf(body.getOrDefault("targetResource", "WC-2026-0891")).trim();
 

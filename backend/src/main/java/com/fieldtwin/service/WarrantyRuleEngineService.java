@@ -435,6 +435,7 @@ public class WarrantyRuleEngineService {
         evalLogRepo.save(log);
 
         boolean persistedToClaim = false;
+        int persistedLineCount = 0;
         String persistedClaimStatus = null;
         Integer previousVersion = null;
         if (persistToClaim) {
@@ -477,6 +478,19 @@ public class WarrantyRuleEngineService {
                 throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
                         "Concurrent modification detected on claim " + claimNo + " (HTTP 412).");
             }
+            for (Map<String, Object> lr : lineResults) {
+                String lc = String.valueOf(lr.get("lineCode"));
+                int lineUpdated = jdbcTemplate.update(
+                        "UPDATE claim_line_items SET status = ?, approved_qty = ?, approved_amount_cad = ?, reason_code = ?, pass_through_oem = ?, rma_required = ? WHERE tenant_id = ? AND claim_no = ? AND line_code = ?",
+                        String.valueOf(lr.get("status")),
+                        BigDecimal.valueOf(toDouble(lr.get("approvedQty"), 0.0)),
+                        BigDecimal.valueOf(toDouble(lr.get("approvedAmount"), 0.0)),
+                        String.valueOf(lr.get("reasonCode")),
+                        lr.get("passThroughOem") == null ? null : String.valueOf(lr.get("passThroughOem")),
+                        Boolean.TRUE.equals(lr.get("rmaRequired")),
+                        ctx.tenantId(), claimNo, lc);
+                persistedLineCount += lineUpdated;
+            }
             persistedToClaim = true;
             jdbcTemplate.update(
                     "INSERT INTO cust_request_statuses (cust_request_status_id, tenant_id, claim_id, claim_line_id, status_id, status_date, change_by_user_login_id, reason_code, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -490,6 +504,7 @@ public class WarrantyRuleEngineService {
         result.put("evalId", log.getEvalId());
         result.put("persistRequested", persistToClaim);
         result.put("persistedToClaim", persistedToClaim);
+        if (persistedToClaim) result.put("persistedLineCount", persistedLineCount);
         if (previousVersion != null) result.put("previousVersion", previousVersion);
         if (persistedToClaim && previousVersion != null) result.put("newVersion", previousVersion + 1);
         if (persistedClaimStatus != null) result.put("persistedClaimStatus", persistedClaimStatus);

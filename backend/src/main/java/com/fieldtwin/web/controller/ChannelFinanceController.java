@@ -162,9 +162,23 @@ public class ChannelFinanceController {
         agr.setUpdatedAt(now);
         ChannelAgreementEntity saved = saveAgreement(agr);
 
+        String targetDealer = saved.getDealerCode() == null ? "" : saved.getDealerCode().trim().toUpperCase();
         int revokedSubcontractors = 0;
         for (SubcontractorAssignmentEntity sub : subcontractorRepo.findByTenantIdOrderByAssignmentIdAsc(ctx.tenantId())) {
-            if (!"REVOKED".equalsIgnoreCase(sub.getStatus())) {
+            if ("REVOKED".equalsIgnoreCase(sub.getStatus())) {
+                continue;
+            }
+            boolean matchesDealer = targetDealer.isBlank();
+            if (!matchesDealer && sub.getSerialNo() != null && !sub.getSerialNo().isBlank()) {
+                List<String> assetDealers = jdbcTemplate.queryForList(
+                        "SELECT dealer_code FROM fixed_assets WHERE tenant_id = ? AND serial_no = ?",
+                        String.class, ctx.tenantId(), sub.getSerialNo());
+                matchesDealer = assetDealers.isEmpty() || assetDealers.stream()
+                        .anyMatch(d -> d == null || d.isBlank() || targetDealer.equalsIgnoreCase(d.trim()));
+            } else {
+                matchesDealer = true;
+            }
+            if (matchesDealer) {
                 sub.setStatus("REVOKED");
                 sub.setUpdatedAt(now);
                 subcontractorRepo.save(sub);
@@ -176,9 +190,18 @@ public class ChannelFinanceController {
         java.util.Set<String> dealerPersonas = java.util.Set.of("p5", "p6", "p7", "p12");
         int suspendedDealerLogins = 0;
         for (UserLoginEntity login : userLoginRepo.findByTenantIdOrderByUserLoginIdAsc(ctx.tenantId())) {
-            if ("ACTIVE".equalsIgnoreCase(login.getStatus())
-                    && login.getPersonaCode() != null
-                    && dealerPersonas.contains(login.getPersonaCode().toLowerCase())) {
+            if (!"ACTIVE".equalsIgnoreCase(login.getStatus())
+                    || login.getPersonaCode() == null
+                    || !dealerPersonas.contains(login.getPersonaCode().toLowerCase())) {
+                continue;
+            }
+            String party = login.getPartyId() == null ? "" : login.getPartyId().trim().toUpperCase();
+            boolean belongsToTerminatedDealer = targetDealer.isBlank()
+                    || party.isBlank()
+                    || party.equals(targetDealer)
+                    || party.endsWith("-" + targetDealer)
+                    || party.contains(targetDealer);
+            if (belongsToTerminatedDealer) {
                 login.setStatus("SUSPENDED");
                 login.setUpdatedAt(now);
                 userLoginRepo.save(login);
@@ -296,25 +319,10 @@ public class ChannelFinanceController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COUNTERSIGN_DECISION",
                     "Unsupported countersign decision: " + decision);
         }
-        String activeTenant = RequestContext.current().tenantId();
-        ChannelAgreementEntity existingAgr = agreementRepo.findById(agreementNo).orElse(null);
-        if (existingAgr != null && !activeTenant.equals(existingAgr.getTenantId())) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "AGREEMENT_NOT_FOUND", "Agreement not found: " + agreementNo);
-        }
-        ChannelAgreementEntity agr;
-        if (existingAgr != null) {
-            agr = existingAgr;
-        } else {
-            agr = new ChannelAgreementEntity();
-            agr.setAgreementNo(agreementNo);
-            agr.setTenantId(activeTenant);
-            agr.setDealerCode(body != null && body.get("dealerCode") != null
-                    ? String.valueOf(body.get("dealerCode")) : "DLR-001");
-            agr.setVersionTag(body != null && body.get("versionTag") != null
-                    ? String.valueOf(body.get("versionTag")) : "FY27");
-            agr.setProvenanceVerified(true);
-            agr.setWcbHold(false);
-            agr.setForceMajeureActive(false);
+        ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
+        if (!agr.isProvenanceVerified()) {
+            throw new ApiException(HttpStatus.CONFLICT, "PROVENANCE_REQUIRED",
+                    "Agreement clause provenance must be verified before dealer countersign: " + agreementNo);
         }
         agr.setStatus(decision);
         agr.setUpdatedAt(Instant.now());

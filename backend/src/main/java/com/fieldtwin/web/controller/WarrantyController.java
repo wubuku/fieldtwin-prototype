@@ -293,15 +293,22 @@ public class WarrantyController {
         BigDecimal parsedClaimed = parseOptionalNonNegativeAmount(b.get("claimedAmountCad"), "claimedAmountCad");
 
         WarrantyClaimEntity claim = existingClaim.orElseGet(() -> {
-            String serialNo = b.get("serialNo") != null && !String.valueOf(b.get("serialNo")).isBlank()
-                    ? String.valueOf(b.get("serialNo")).trim() : "BF-G100-2024-88412";
+            String serialNo;
+            if (b.get("serialNo") != null && !String.valueOf(b.get("serialNo")).isBlank()) {
+                serialNo = String.valueOf(b.get("serialNo")).trim();
+            } else {
+                serialNo = assetRepository.findByTenantIdOrderBySerialNoAsc(ctx.tenantId()).stream()
+                        .map(TelematicsAssetEntity::getSerialNo)
+                        .findFirst()
+                        .orElse("BF-G100-2024-88412");
+            }
             TelematicsAssetEntity asset = assetRepository.findById(serialNo)
                     .filter(a -> ctx.tenantId().equals(a.getTenantId()))
                     .orElse(null);
             String resolvedModel = b.get("modelName") != null && !String.valueOf(b.get("modelName")).isBlank()
                     ? String.valueOf(b.get("modelName")).trim()
                     : (asset != null && asset.getModelName() != null && !asset.getModelName().isBlank()
-                            ? asset.getModelName() : "BlueForce G100 Tier-4F Generator");
+                            ? asset.getModelName() : "Industrial Equipment Asset");
             String resolvedDealerCode = b.get("dealerCode") != null && !String.valueOf(b.get("dealerCode")).isBlank()
                     ? String.valueOf(b.get("dealerCode")).trim()
                     : (asset != null && asset.getDealerCode() != null && !asset.getDealerCode().isBlank()
@@ -449,7 +456,9 @@ public class WarrantyController {
                 claim.setStatus("SETTLED");
                 claim.setApprovedAmountCad(claim.getClaimedAmountCad());
                 claim.setUpdatedAt(Instant.now());
-                claimRepository.save(claim);
+                WarrantyClaimEntity saved = claimRepository.save(claim);
+                workflowWriter.recordClaimStatus(saved.getTenantId(), saved.getClaimNo(), "SETTLED",
+                        ctx.personaId(), "BATCH_AUTO_APPROVE", "Batch auto-approved AUTO_ELIGIBLE claim");
                 approvedCount++;
             }
         }

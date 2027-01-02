@@ -5,9 +5,13 @@ import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.ChannelAgreementEntity;
 import com.fieldtwin.domain.entity.ErpOutboxEventEntity;
 import com.fieldtwin.domain.entity.SettlementDocumentEntity;
+import com.fieldtwin.domain.entity.SubcontractorAssignmentEntity;
+import com.fieldtwin.domain.entity.UserLoginEntity;
 import com.fieldtwin.repository.ChannelAgreementRepository;
 import com.fieldtwin.repository.ErpOutboxEventRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
+import com.fieldtwin.repository.SubcontractorAssignmentRepository;
+import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,6 +44,8 @@ public class ChannelFinanceController {
     private final ChannelAgreementRepository agreementRepo;
     private final ErpOutboxEventRepository outboxRepo;
     private final SettlementDocumentRepository settlementRepo;
+    private final SubcontractorAssignmentRepository subcontractorRepo;
+    private final UserLoginRepository userLoginRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
     private final JdbcTemplate jdbcTemplate;
 
@@ -47,12 +53,16 @@ public class ChannelFinanceController {
             ChannelAgreementRepository agreementRepo,
             ErpOutboxEventRepository outboxRepo,
             SettlementDocumentRepository settlementRepo,
+            SubcontractorAssignmentRepository subcontractorRepo,
+            UserLoginRepository userLoginRepo,
             CanonicalWorkflowWriteService workflowWriter,
             JdbcTemplate jdbcTemplate
     ) {
         this.agreementRepo = agreementRepo;
         this.outboxRepo = outboxRepo;
         this.settlementRepo = settlementRepo;
+        this.subcontractorRepo = subcontractorRepo;
+        this.userLoginRepo = userLoginRepo;
         this.workflowWriter = workflowWriter;
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -126,20 +136,70 @@ public class ChannelFinanceController {
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/terminate-dealer")
-    public ChannelAgreementEntity terminateDealer(
+    public Map<String, Object> terminateDealer(
             @PathVariable String agreementNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.requirePersona("p1", "p2", "p10", "ops");
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         String successor = body != null && body.get("successorDealerCode") != null
                 ? String.valueOf(body.get("successorDealerCode"))
                 : "DLR-NORTHERN-RIDGE";
+        Instant now = Instant.now();
         agr.setStatus("TERMINATED");
         agr.setTerminatedDealerCode(agr.getDealerCode());
         agr.setSuccessorDealerCode(successor);
-        agr.setUpdatedAt(Instant.now());
-        return saveAgreement(agr);
+        agr.setUpdatedAt(now);
+        ChannelAgreementEntity saved = saveAgreement(agr);
+
+        int revokedSubcontractors = 0;
+        for (SubcontractorAssignmentEntity sub : subcontractorRepo.findByTenantIdOrderByAssignmentIdAsc(ctx.tenantId())) {
+            if (!"REVOKED".equalsIgnoreCase(sub.getStatus())) {
+                sub.setStatus("REVOKED");
+                sub.setUpdatedAt(now);
+                subcontractorRepo.save(sub);
+                workflowWriter.recordSubcontractorStatus(sub, ctx.personaId());
+                revokedSubcontractors++;
+            }
+        }
+
+        java.util.Set<String> dealerPersonas = java.util.Set.of("p5", "p6", "p7", "p12");
+        int suspendedDealerLogins = 0;
+        for (UserLoginEntity login : userLoginRepo.findByTenantIdOrderByUserLoginIdAsc(ctx.tenantId())) {
+            if ("ACTIVE".equalsIgnoreCase(login.getStatus())
+                    && login.getPersonaCode() != null
+                    && dealerPersonas.contains(login.getPersonaCode().toLowerCase())) {
+                login.setStatus("SUSPENDED");
+                login.setUpdatedAt(now);
+                userLoginRepo.save(login);
+                suspendedDealerLogins++;
+            }
+        }
+
+        String commId = "COMM-TERM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        java.sql.Timestamp tsNow = java.sql.Timestamp.from(now);
+        String content = "Terminated dealer " + saved.getTerminatedDealerCode() + " under " + saved.getAgreementNo()
+                + "; successor=" + successor + "; revokedSubcontractors=" + revokedSubcontractors
+                + "; suspendedDealerLogins=" + suspendedDealerLogins;
+        jdbcTemplate.update(
+                "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                commId, ctx.tenantId(), "DEALER_TERMINATION_HANDOVER", "HANDOVER_ACTIVE", ctx.personaId(), successor,
+                "DEALER_TERMINATION_HANDOVER:" + saved.getTerminatedDealerCode(), content,
+                "channel_agreements", saved.getAgreementNo(), tsNow, tsNow);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("agreementNo", saved.getAgreementNo());
+        res.put("tenantId", saved.getTenantId());
+        res.put("dealerCode", saved.getDealerCode());
+        res.put("versionTag", saved.getVersionTag());
+        res.put("status", saved.getStatus());
+        res.put("terminatedDealerCode", saved.getTerminatedDealerCode());
+        res.put("successorDealerCode", saved.getSuccessorDealerCode());
+        res.put("revokedSubcontractors", revokedSubcontractors);
+        res.put("suspendedDealerLogins", suspendedDealerLogins);
+        res.put("handoverEventId", commId);
+        res.put("updatedAt", saved.getUpdatedAt().toString());
+        return res;
     }
 
     @PostMapping("/channel/agreements/check-geo-conflict")

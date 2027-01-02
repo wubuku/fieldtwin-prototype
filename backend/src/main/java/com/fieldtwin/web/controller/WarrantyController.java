@@ -2,9 +2,11 @@ package com.fieldtwin.web.controller;
 
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.MediaRedactionRecordEntity;
 import com.fieldtwin.domain.entity.RlsSecurityAuditLogEntity;
 import com.fieldtwin.domain.entity.TenantEntity;
 import com.fieldtwin.domain.entity.WarrantyClaimEntity;
+import com.fieldtwin.repository.MediaRedactionRecordRepository;
 import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
@@ -31,9 +33,12 @@ import java.util.UUID;
 @RequestMapping("/api/v1/warranty/claims")
 public class WarrantyController {
 
+    private static final BigDecimal FOUR_EYES_THRESHOLD_CAD = new BigDecimal("250.00");
+
     private final WarrantyClaimRepository claimRepository;
     private final TenantRepository tenantRepository;
     private final RlsSecurityAuditLogRepository auditLogRepository;
+    private final MediaRedactionRecordRepository redactionRecordRepository;
     private final CanonicalDualWriteService dualWriteService;
     private final CanonicalWorkflowWriteService workflowWriter;
 
@@ -41,12 +46,14 @@ public class WarrantyController {
             WarrantyClaimRepository claimRepository,
             TenantRepository tenantRepository,
             RlsSecurityAuditLogRepository auditLogRepository,
+            MediaRedactionRecordRepository redactionRecordRepository,
             CanonicalDualWriteService dualWriteService,
             CanonicalWorkflowWriteService workflowWriter
     ) {
         this.claimRepository = claimRepository;
         this.tenantRepository = tenantRepository;
         this.auditLogRepository = auditLogRepository;
+        this.redactionRecordRepository = redactionRecordRepository;
         this.dualWriteService = dualWriteService;
         this.workflowWriter = workflowWriter;
     }
@@ -90,7 +97,7 @@ public class WarrantyController {
         return toClaimDto(savedClaim, RequestContext.current().isNoPricingPersona());
     }
 
-    public record OverrideRequest(String reason, BigDecimal approvedAmountCad) {}
+    public record OverrideRequest(String reason, BigDecimal approvedAmountCad, BigDecimal overrideDeltaCad) {}
 
     @PostMapping("/{claimNo}/override")
     @Transactional
@@ -98,22 +105,50 @@ public class WarrantyController {
             @PathVariable String claimNo,
             @RequestBody OverrideRequest req
     ) {
-        RequestContext.requirePersona("p1", "p10", "ops");
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p10", "ops");
         WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
+        String reason = req.reason() == null ? "Supervisor manual override" : req.reason().trim();
+        BigDecimal base = claim.getClaimedAmountCad() != null ? claim.getClaimedAmountCad() : BigDecimal.ZERO;
+        BigDecimal approved = req.approvedAmountCad() != null ? req.approvedAmountCad() : base;
+        BigDecimal effectiveDelta;
+        if (req.overrideDeltaCad() != null) {
+            effectiveDelta = req.overrideDeltaCad().abs();
+        } else if (approved.compareTo(base) > 0) {
+            effectiveDelta = approved.subtract(base);
+        } else {
+            effectiveDelta = BigDecimal.ZERO;
+        }
+        boolean emergencyFourEyes = reason.toUpperCase().contains("EX_EMERGENCY_NO_PREAUTH");
+        boolean requiresFourEyes = effectiveDelta.compareTo(FOUR_EYES_THRESHOLD_CAD) > 0 || emergencyFourEyes;
+        boolean isDirectorOrOps = "p10".equalsIgnoreCase(ctx.personaId()) || "ops".equalsIgnoreCase(ctx.personaId());
+        if (requiresFourEyes && !isDirectorOrOps) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "FOUR_EYES_REQUIRED",
+                    "Override exceeding $250 CAD threshold or emergency no-preauth exception requires P10 Director four-eyes co-sign."
+            );
+        }
         claim.setStatus("OVERRIDDEN_APPROVED");
-        claim.setOverrideReason(req.reason() == null ? "Supervisor manual override" : req.reason().trim());
-        claim.setApprovedAmountCad(req.approvedAmountCad() != null ? req.approvedAmountCad() : claim.getClaimedAmountCad());
+        claim.setOverrideReason(reason);
+        claim.setApprovedAmountCad(approved);
         claim.setUpdatedAt(Instant.now());
         WarrantyClaimEntity saved = claimRepository.save(claim);
+        String primaryApprover = "UL-P1-ADMIN";
+        String secondApprover = isDirectorOrOps ? "UL-" + ctx.personaId().toUpperCase() : null;
         dualWriteService.syncClaimOverride(
                 saved,
                 saved.getOverrideReason(),
                 saved.getApprovedAmountCad(),
-                "UL-" + RequestContext.current().personaId().toUpperCase(),
-                "UL-P10-DIRECTOR"
+                primaryApprover,
+                secondApprover,
+                requiresFourEyes || isDirectorOrOps
         );
-        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "OVERRIDDEN_APPROVED", RequestContext.current().personaId(), "MANUAL_OVERRIDE", saved.getOverrideReason());
-        return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
+        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "OVERRIDDEN_APPROVED", ctx.personaId(), "MANUAL_OVERRIDE", saved.getOverrideReason());
+        Map<String, Object> dto = new LinkedHashMap<>(toClaimDto(saved, ctx.isNoPricingPersona()));
+        dto.put("requiresFourEyes", requiresFourEyes || isDirectorOrOps);
+        dto.put("approvedByUserLoginId", primaryApprover);
+        dto.put("secondApprovedByUserLoginId", secondApprover);
+        return dto;
     }
 
     public record ReviewDecisionRequest(String decision, String reason) {}
@@ -313,7 +348,7 @@ public class WarrantyController {
         );
     }
 
-    public record ProxySubmitRequest(Boolean photoRedacted) {}
+    public record ProxySubmitRequest(Boolean photoRedacted, String sourceResourceId) {}
 
     @PostMapping("/{claimNo}/proxy-submit")
     @Transactional
@@ -338,6 +373,25 @@ public class WarrantyController {
             );
         }
 
+        String requestedResourceId = (req != null && req.sourceResourceId() != null && !req.sourceResourceId().isBlank())
+                ? req.sourceResourceId().trim() : null;
+        MediaRedactionRecordEntity verifiedRedaction = null;
+        if (requireRedaction) {
+            verifiedRedaction = redactionRecordRepository.findByTenantIdOrderByCreatedAtDesc(claim.getTenantId()).stream()
+                    .filter(r -> r.isExifStripped() && "EXIF_STRIPPED".equalsIgnoreCase(r.getStatus()))
+                    .filter(r -> requestedResourceId == null || requestedResourceId.equalsIgnoreCase(r.getSourceResourceId()))
+                    .findFirst()
+                    .orElse(null);
+            if (verifiedRedaction == null) {
+                throw new ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "REDACTION_RECORD_REQUIRED",
+                        "Upstream OEM proxy submission blocked (HTTP 422): no persisted EXIF_STRIPPED record found in media_redaction_records"
+                                + (requestedResourceId != null ? " for resource " + requestedResourceId : "") + "."
+                );
+            }
+        }
+
         claim.setPhotoRedacted(true);
         claim.setUpstreamProxyClaimNo("UP-" + claim.getClaimNo());
         claim.setStatus("UPSTREAM_SUBMITTED");
@@ -353,9 +407,14 @@ public class WarrantyController {
         );
         String persona = RequestContext.current().personaId();
         workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "UPSTREAM_SUBMITTED", persona, "PROXY_SUBMIT", "Upstream proxy claim " + saved.getUpstreamProxyClaimNo());
-        workflowWriter.recordClaimContent(saved.getTenantId(), claimNo, "DR-PHOTO-0891", "PHOTO_EVIDENCE", persona, null);
+        workflowWriter.recordClaimContent(saved.getTenantId(), claimNo, verifiedRedaction != null ? verifiedRedaction.getRedactedResourceId() : "DR-PHOTO-0891", "PHOTO_EVIDENCE", persona, null);
         workflowWriter.recordClaimAssoc(saved.getTenantId(), claimNo, saved.getUpstreamProxyClaimNo(), "UPSTREAM_PROXY", persona);
-        return toClaimDto(saved, RequestContext.current().isNoPricingPersona());
+        Map<String, Object> dto = new LinkedHashMap<>(toClaimDto(saved, RequestContext.current().isNoPricingPersona()));
+        if (verifiedRedaction != null) {
+            dto.put("verifiedRedactionId", verifiedRedaction.getRedactionId());
+            dto.put("redactedResourceId", verifiedRedaction.getRedactedResourceId());
+        }
+        return dto;
     }
 
     private WarrantyClaimEntity findClaimOrThrow(String claimNo) {

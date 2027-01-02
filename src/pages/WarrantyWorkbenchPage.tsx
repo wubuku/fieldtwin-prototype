@@ -372,37 +372,31 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 variant="primary"
                 data-testid="warranty-proxy-submit-btn"
                 disabled={maskingPolicy.requirePhotoRedactionForUpstream && !photoRedacted}
-                onClick={() => {
+                onClick={async () => {
                   const claimNo = scenario.claimNumber.replace('#', '');
                   if (photoRedacted) {
-                    void fieldtwinApi.redactMediaResource(
+                    await fieldtwinApi.redactMediaResource(
                       'DR-PHOTO-0891',
                       '{"regions":[{"type":"LOGO","x":12,"y":18},{"type":"EXIF","strip":true}]}',
                       { tenantId: tenant.id, personaId: persona.id },
                     );
                   }
-                  void fieldtwinApi
-                    .submitUpstreamProxyClaim(
-                      claimNo,
-                      photoRedacted,
-                      { tenantId: tenant.id, personaId: persona.id },
-                    )
-                    .then((res) => {
-                      if (res.ok) setProxySubmitted(true);
-                    });
+                  const proxyRes = await fieldtwinApi.submitUpstreamProxyClaim(
+                    claimNo,
+                    photoRedacted,
+                    { tenantId: tenant.id, personaId: persona.id },
+                  );
+                  if (proxyRes.ok) setProxySubmitted(true);
                   if (claimNo === 'WC-2026-0891' && liveClaimVersion !== null) {
-                    void fieldtwinApi
-                      .updateClaimNoteOptimistic(
-                        claimNo,
-                        'Upstream proxy submitted with EXIF_STRIPPED + LOGO_BLURRED redaction',
-                        `"${liveClaimVersion}"`,
-                        undefined,
-                        { tenantId: tenant.id, personaId: persona.id },
-                      )
-                      .then((res) => {
-                        const nextV = res.data?.rowVersion;
-                        if (res.ok && typeof nextV === 'number') setLiveClaimVersion(nextV);
-                      });
+                    const noteRes = await fieldtwinApi.updateClaimNoteOptimistic(
+                      claimNo,
+                      'Upstream proxy submitted with EXIF_STRIPPED + LOGO_BLURRED redaction',
+                      `"${liveClaimVersion}"`,
+                      undefined,
+                      { tenantId: tenant.id, personaId: persona.id },
+                    );
+                    const nextV = noteRes.data?.rowVersion;
+                    if (noteRes.ok && typeof nextV === 'number') setLiveClaimVersion(nextV);
                   }
                 }}
               >

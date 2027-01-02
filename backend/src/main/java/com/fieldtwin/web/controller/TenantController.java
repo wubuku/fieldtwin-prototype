@@ -3,7 +3,9 @@ package com.fieldtwin.web.controller;
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.TenantEntity;
+import com.fieldtwin.domain.entity.UserLoginEntity;
 import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import jakarta.validation.Valid;
@@ -29,17 +31,20 @@ import java.util.Map;
 public class TenantController {
 
     private final TenantRepository tenantRepository;
+    private final UserLoginRepository userLoginRepository;
     private final CanonicalDualWriteService dualWriteService;
     private final CanonicalWorkflowWriteService workflowWriter;
     private final boolean allowDemoHeaders;
 
     public TenantController(
             TenantRepository tenantRepository,
+            UserLoginRepository userLoginRepository,
             CanonicalDualWriteService dualWriteService,
             CanonicalWorkflowWriteService workflowWriter,
             @org.springframework.beans.factory.annotation.Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders
     ) {
         this.tenantRepository = tenantRepository;
+        this.userLoginRepository = userLoginRepository;
         this.dualWriteService = dualWriteService;
         this.workflowWriter = workflowWriter;
         this.allowDemoHeaders = allowDemoHeaders;
@@ -151,7 +156,33 @@ public class TenantController {
         dualWriteService.syncIdentityMaskingPolicy(saved);
         workflowWriter.recordTenantOnboarded(saved, actor);
         workflowWriter.ensureUomAndModuleProfile(saved.getTenantId(), saved.getTenantCode(), actor);
-        return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved));
+
+        String adminLoginId = "UL-" + code.toUpperCase() + "-P9-ADMIN";
+        if (adminLoginId.length() > 64) {
+            adminLoginId = adminLoginId.substring(0, 64);
+        }
+        String adminPartyId = "ORG-" + code.toUpperCase();
+        if (adminPartyId.length() > 64) {
+            adminPartyId = adminPartyId.substring(0, 64);
+        }
+        String adminUsername = "admin@" + code + ".example";
+        if (userLoginRepository.findById(adminLoginId).isEmpty()) {
+            UserLoginEntity adminLogin = new UserLoginEntity();
+            adminLogin.setUserLoginId(adminLoginId);
+            adminLogin.setTenantId(saved.getTenantId());
+            adminLogin.setPartyId(adminPartyId);
+            adminLogin.setUsername(adminUsername);
+            adminLogin.setStatus("ACTIVE");
+            adminLogin.setPersonaCode("p9");
+            adminLogin.setCreatedAt(Instant.now());
+            adminLogin.setUpdatedAt(Instant.now());
+            userLoginRepository.save(adminLogin);
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>(toDto(saved));
+        body.put("initialAdminLoginId", adminLoginId);
+        body.put("initialAdminUsername", adminUsername);
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
     @PatchMapping("/{tenantId}/modules")

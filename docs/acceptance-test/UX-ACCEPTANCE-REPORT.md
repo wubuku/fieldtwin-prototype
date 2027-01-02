@@ -505,3 +505,29 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**686** 次真实 API 调用（Desktop 667 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，含 UX-15 `POST /api/v1/lots/LOT-2026-ST44-B09/escalate-recall` 200 验证），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`15-desktop-p10-director-compliance-hold.png`（`P10 → P4 · FSB-2026-014 RECALL ESCALATED TO P4`、`AUDIT-2026-0419 CLEARED`、`POLICY_GOODWILL_50_50 HUMAN DIRECTOR OVERRIDE`）、`16-desktop-p12-parts-variance-replenishment.png`（`PG16 LIVE · 3 备件SKU · 2 欠货单`、`PO-REPL-2026-0412`）、`09-mobile-p6-real-offline-sync-and-proxy.png`（`无价格权限`、`0 待同步 · 全部已同步`、4 条离线草稿全部 `SUBMITTED`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`，0 CJK、0 `$`、0px 溢出）。
+
+---
+
+## 二十六、Wave 43 实施与验收记录（2027-01-02）
+
+### 26.1 本轮落地（$250 CAD 四眼复核阈值硬约束 + 数据库实证脱敏核验 + 经销商终止全链路级联回收 + 新租户初始管理员自动置备）
+- **P0.5 四眼复核阈值服务端强制拦截与真实审批人持久化**：
+  - `CanonicalDualWriteService.java` 新增 6 参数重载 `syncClaimOverride(..., boolean requiresSecondSignoff)`，将真实的 `policy_ref`（`P10_FOUR_EYES_OVERRIDE` vs `P1_STANDARD_OVERRIDE`）、`requires_second_signoff`、`approved_by_user_login_id` 与 `second_approved_by_user_login_id`（P1 权限内可为空）落库至 `claim_adjudication_overrides`。
+  - `WarrantyController.java` 引入 `FOUR_EYES_THRESHOLD_CAD = 250.00`：当 `overrideDeltaCad > 250`、向上改判差额 `approved - base > 250` 或理由为 `EX_EMERGENCY_NO_PREAUTH` 时，若由 `p1` 单独提交直接返回 `403 FOUR_EYES_REQUIRED`；由 `p10`/`ops` 复核时写入独立双签（`UL-P1-ADMIN` + `UL-P10`/`UL-OPS`），`p1` 权限内审批仅记录第一审批人（`secondApprover = null`）。
+- **P0.7 上游代理转报数据库级脱敏实证校验与前端串行化**：
+  - `WarrantyController.java` 注入 `MediaRedactionRecordRepository`，`POST /api/v1/warranty/claims/{claimNo}/proxy-submit` 不再盲信客户端 `photoRedacted=true` 布尔值，强制核验 `media_redaction_records` 中存在当前租户且状态为 `EXIF_STRIPPED` 的持久化脱敏记录（支持按 `sourceResourceId` 精确核验），未脱敏或伪造布尔值直接返回 `422 REDACTION_RECORD_REQUIRED`；通过后返回 `verifiedRedactionId` 与 `redactedResourceId`。
+  - `src/pages/WarrantyWorkbenchPage.tsx` 将 `warranty-proxy-submit-btn` 点击回调改为 `async`，严格 `await fieldtwinApi.redactMediaResource(...)` 落库后再调用 `fieldtwinApi.submitUpstreamProxyClaim(...)`，彻底消除脱敏与转报之间的数据库竞态。
+- **P1.5 经销商终止级联回收分包商、挂起账号与交接审计**：
+  - `ChannelFinanceController.java` 注入 `SubcontractorAssignmentRepository` 与 `UserLoginRepository`，`terminateDealer` 在终止协议时原子级联：将活跃分包商派工单置为 `REVOKED`、将经销商关联活跃账号（`p5/p6/p7/p12`）置为 `SUSPENDED`（配合 Wave 42 实时会话吊销即时生效），并向 `communication_events` 写入不可篡改的 `DEALER_TERMINATION_HANDOVER` 交接审计事件。
+  - `scripts/ux-e2e-acceptance.mjs` D11 适配状态感知：由于 D05 终止级联真实将 `UL-P6-SUB-01` 挂起，D11 若检测到已挂起状态先经真实 UI/API 恢复再重新熔断并断言 `RLS REVOKED`，安全断言强度不减反增。
+- **P1.10 租户开通自动置备初始 `p9` 管理员账号**：
+  - `TenantController.java` 注入 `UserLoginRepository`，`createTenant` 在新租户开通时幂等置备 `ACTIVE` 状态的 `p9` 管理员（`UL-<CODE>-P9-ADMIN` / `admin@<code>.example`）并返回 `initialAdminLoginId` 与 `initialAdminUsername`。
+- 新增 `Wave43FourEyesRedactionCascadeAndTenantProvisioningTest.java`（4 项 MockMvc 集成测试），后端测试 65 → **69**。
+
+### 26.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **69/69 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`，17/17 Flyway 迁移）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`03-desktop-warranty-rules-redaction-live.png`（`PG16 LIVE · 2 行 · v2 · 证据已验`、`media_redaction_records · EXIF_STRIPPED`、`#UP-WC-2026-0891` 闭环）、`08-desktop-ops-tenant-onboarding-suspended.png`（`5 TENANTS`、`northstar-rental SUSPENDED`、`NO PRICING · ZERO BUSINESS ROWS`）、`11-desktop-p2-channel-gist-cure-live.png`（`CURE_NOTICE_SENT · 30D`、`BUY-UP COMMITTED`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`、`CORE_SWAP_DETECTED`，0 CJK、0 `$`、0px 溢出）。

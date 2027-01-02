@@ -97,6 +97,10 @@ public class CanonicalDualWriteService {
     }
 
     public void syncClaimOverride(WarrantyClaimEntity claim, String reason, BigDecimal approvedAmount, String actor, String secondApprover) {
+        syncClaimOverride(claim, reason, approvedAmount, actor, secondApprover, secondApprover != null && !secondApprover.isBlank());
+    }
+
+    public void syncClaimOverride(WarrantyClaimEntity claim, String reason, BigDecimal approvedAmount, String actor, String secondApprover, boolean requiresSecondSignoff) {
         Timestamp now = Timestamp.from(Instant.now());
         String overrideId = "OVR-" + claim.getClaimNo();
         if (overrideId.length() > 64) {
@@ -105,13 +109,14 @@ public class CanonicalDualWriteService {
         BigDecimal base = claim.getClaimedAmountCad() == null ? BigDecimal.ZERO : claim.getClaimedAmountCad();
         BigDecimal approved = approvedAmount == null ? base : approvedAmount;
         BigDecimal delta = approved.subtract(base);
+        String policyRef = requiresSecondSignoff ? "P10_FOUR_EYES_OVERRIDE" : "P1_STANDARD_OVERRIDE";
         if (exists("claim_adjudication_overrides", "override_id", overrideId)) {
-            jdbc.update("UPDATE claim_adjudication_overrides SET base_amount = ?, override_delta = ?, reason_code = ?, justification_note = ?, approved_by_user_login_id = ?, second_approved_by_user_login_id = ? WHERE override_id = ?",
-                    base, delta, reason == null ? "MANUAL_OVERRIDE" : reason, reason, actor, secondApprover, overrideId);
+            jdbc.update("UPDATE claim_adjudication_overrides SET base_amount = ?, override_delta = ?, reason_code = ?, policy_ref = ?, justification_note = ?, requires_second_signoff = ?, approved_by_user_login_id = ?, second_approved_by_user_login_id = ? WHERE override_id = ?",
+                    base, delta, reason == null ? "MANUAL_OVERRIDE" : reason, policyRef, reason, requiresSecondSignoff, actor, secondApprover, overrideId);
         } else {
             jdbc.update("INSERT INTO claim_adjudication_overrides (override_id, tenant_id, claim_id, base_amount, override_delta, reason_code, policy_ref, justification_note, requires_second_signoff, approved_by_user_login_id, second_approved_by_user_login_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     overrideId, claim.getTenantId(), claim.getClaimNo(), base, delta,
-                    reason == null ? "MANUAL_OVERRIDE" : reason, "P10_FOUR_EYES_OVERRIDE", reason, true, actor, secondApprover, now);
+                    reason == null ? "MANUAL_OVERRIDE" : reason, policyRef, reason, requiresSecondSignoff, actor, secondApprover, now);
         }
     }
 

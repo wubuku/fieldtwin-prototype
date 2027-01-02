@@ -655,8 +655,40 @@ async function main() {
           await dPage.getByTestId('p9-topology-card').waitFor({ state: 'visible', timeout: 3000 });
           await dPage.getByTestId('p9-contacts-routing-btn').click();
           await dPage.getByTestId('p9-contacts-routing-card').waitFor({ state: 'visible', timeout: 3000 });
-          await dPage.locator('button', { hasText: /模拟熔断外协账号|Suspend Subcontractor/ }).click();
-          await dPage.waitForTimeout(100);
+          const subcontractorToggle = dPage
+            .locator('button', {
+              hasText: /模拟熔断外协账号|Suspend Subcontractor|恢复外协账号访问|Restore Subcontractor/,
+            })
+            .first();
+          await subcontractorToggle.waitFor({ state: 'visible', timeout: 5000 });
+          if (/恢复外协账号访问|Restore Subcontractor/.test(await subcontractorToggle.innerText())) {
+            await Promise.all([
+              dPage.waitForResponse(
+                (r) =>
+                  r.url().endsWith('/api/v1/identity/logins/UL-P6-SUB-01/status') &&
+                  r.request().method() === 'POST' &&
+                  r.status() === 200,
+                { timeout: 5000 },
+              ),
+              subcontractorToggle.click(),
+            ]);
+            await dPage.waitForFunction(() => !document.body.innerText.includes('RLS REVOKED'), null, {
+              timeout: 5000,
+            });
+          }
+          await Promise.all([
+            dPage.waitForResponse(
+              (r) =>
+                r.url().endsWith('/api/v1/identity/logins/UL-P6-SUB-01/status') &&
+                r.request().method() === 'POST' &&
+                r.status() === 200,
+              { timeout: 5000 },
+            ),
+            subcontractorToggle.click(),
+          ]);
+          await dPage.waitForFunction(() => document.body.innerText.includes('RLS REVOKED'), null, {
+            timeout: 5000,
+          });
           if (!(await dPage.evaluate(() => document.body.innerText)).includes('RLS REVOKED')) {
             throw new Error('P9 subcontractor suspend missing RLS REVOKED');
           }

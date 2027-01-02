@@ -5710,11 +5710,19 @@ export const WarrantyDirectorView: React.FC = () => {
               size="sm"
               variant={recallEscalatedToP4 ? 'secondary' : 'amber'}
               onClick={() => {
-                const next = !recallEscalatedToP4;
-                setRecallEscalatedToP4(next);
-                if (next) {
-                  void fieldtwinApi.acknowledgeFsbLot('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p10' });
+                if (recallEscalatedToP4) {
+                  setRecallEscalatedToP4(false);
+                  return;
                 }
+                void fieldtwinApi
+                  .escalateFsbRecall(
+                    'LOT-2026-ST44-B09',
+                    'P10 quality spike escalation to P4 mandatory FSB recall',
+                    { tenantId: tenant.id, personaId: 'p10' },
+                  )
+                  .then((res) => {
+                    if (res.ok) setRecallEscalatedToP4(true);
+                  });
               }}
               data-testid="p10-recall-escalate-btn"
             >
@@ -6499,7 +6507,7 @@ export const RmaInspectorView: React.FC = () => {
                 data-testid="p11-lab-nff-btn"
                 onClick={() => {
                   void fieldtwinApi
-                    .updateRmaLab('RMA-2026-0318', 'NO_FAULT_FOUND', { tenantId: tenant.id, personaId: 'p11' })
+                    .updateRmaLab('RMA-2026-4392', 'NO_FAULT_FOUND', { tenantId: tenant.id, personaId: 'p11' })
                     .then((res) => {
                       if (res.ok) setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'NO_FAULT_FOUND' }));
                     });
@@ -6516,7 +6524,7 @@ export const RmaInspectorView: React.FC = () => {
                 data-testid="p11-lab-defective-btn"
                 onClick={() => {
                   void fieldtwinApi
-                    .updateRmaLab('RMA-2026-0318', 'VERIFIED_DEFECTIVE', { tenantId: tenant.id, personaId: 'p11' })
+                    .updateRmaLab('RMA-2026-4392', 'VERIFIED_DEFECTIVE', { tenantId: tenant.id, personaId: 'p11' })
                     .then((res) => {
                       if (res.ok) setVerdicts((prev) => ({ ...prev, 'RMA-2026-4392': 'VERIFIED_DEFECTIVE' }));
                     });
@@ -7170,7 +7178,7 @@ export const DealerFinancePartsView: React.FC = () => {
                         ? 'Core inspection re-test requested'
                         : 'RMA return delivery proof attached');
                     void fieldtwinApi
-                      .submitDebitMemoDispute('TRF-2026-0814', note, { tenantId: tenant.id, personaId: 'p12' })
+                      .submitDebitMemoDispute('DM-2026-0087', note, { tenantId: tenant.id, personaId: 'p12' })
                       .then((res) => {
                         if (res.ok) setDisputeSubmitted(true);
                       });

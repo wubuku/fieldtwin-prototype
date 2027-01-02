@@ -404,13 +404,68 @@ public class ServiceRmaPartsController {
             @RequestBody(required = false) Map<String, Object> body
     ) {
         RequestContext.requirePersona("p1", "p5", "p7", "p12", "ops");
-        PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
+        String tenantId = RequestContext.current().tenantId();
+        PartsCoreBackorderEntity p = partsRepo.findById(orderNo)
+                .filter(b -> tenantId.equals(b.getTenantId()))
+                .orElseGet(() -> partsRepo.findByTenantIdOrderByOrderNoAsc(tenantId).stream()
+                        .filter(b -> orderNo.equalsIgnoreCase(b.getDebitMemoNo()))
+                        .findFirst()
+                        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BACKORDER_NOT_FOUND", "Backorder or debit memo not found: " + orderNo)));
         p.setDisputeStatus("DISPUTED");
         p.setDisputeNote(body != null && body.get("note") != null
                 ? String.valueOf(body.get("note"))
                 : "RMA Return Delivery Proof verified");
         p.setUpdatedAt(Instant.now());
-        return partsRepo.save(p);
+        PartsCoreBackorderEntity saved = partsRepo.save(p);
+        if (saved.getDebitMemoNo() != null && !saved.getDebitMemoNo().isBlank() && !"N/A".equalsIgnoreCase(saved.getDebitMemoNo())) {
+            String debitMemoNo = saved.getDebitMemoNo();
+            String disputeDocNo = debitMemoNo.startsWith("DM-")
+                    ? "DISP-" + debitMemoNo.substring(3)
+                    : "DISP-" + debitMemoNo;
+            if (disputeDocNo.length() > 64) {
+                disputeDocNo = disputeDocNo.substring(0, 64);
+            }
+            Integer existingDispute = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM settlement_documents WHERE tenant_id = ? AND doc_no = ?",
+                    Integer.class, tenantId, disputeDocNo);
+            if (existingDispute == null || existingDispute == 0) {
+                String dealerCode = "DLR-001";
+                String currency = "CAD";
+                List<Map<String, Object>> sourceDocs = jdbcTemplate.queryForList(
+                        "SELECT dealer_code, currency FROM settlement_documents WHERE tenant_id = ? AND doc_no = ?",
+                        tenantId, debitMemoNo);
+                if (!sourceDocs.isEmpty()) {
+                    if (sourceDocs.get(0).get("dealer_code") != null) {
+                        dealerCode = String.valueOf(sourceDocs.get(0).get("dealer_code"));
+                    }
+                    if (sourceDocs.get(0).get("currency") != null) {
+                        currency = String.valueOf(sourceDocs.get(0).get("currency"));
+                    }
+                }
+                java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now());
+                String memo = "Append-only debit-memo dispute marker for " + debitMemoNo + ": " + saved.getDisputeNote();
+                if (memo.length() > 300) {
+                    memo = memo.substring(0, 300);
+                }
+                jdbcTemplate.update(
+                        "INSERT INTO settlement_documents (doc_no, tenant_id, doc_type, reference_no, dealer_code, currency, amount_cad, fx_rate_applied, status, reversed_doc_no, memo_note, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        disputeDocNo, tenantId, "DEBIT_MEMO_DISPUTE", debitMemoNo, dealerCode, currency,
+                        new BigDecimal("0.00"), new BigDecimal("1.0000"), "DISPUTED", null, memo,
+                        RequestContext.current().personaId(), now);
+                String subject = "DEBIT_MEMO_DISPUTE " + debitMemoNo;
+                String content = "Append-only dispute marker " + disputeDocNo + " routed to P3/P10: " + saved.getDisputeNote();
+                if (content.length() > 1000) {
+                    content = content.substring(0, 1000);
+                }
+                jdbcTemplate.update(
+                        "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "COMM-DISP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                        tenantId, "DEBIT_MEMO_DISPUTE", "DISPUTED", RequestContext.current().personaId(),
+                        "P3_FINANCE,P10_WARRANTY_DIRECTOR", subject, content,
+                        "settlement_documents", disputeDocNo, now, now);
+            }
+        }
+        return saved;
     }
 
     @PostMapping("/parts/replenishment")

@@ -2,7 +2,9 @@ package com.fieldtwin.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fieldtwin.domain.entity.TenantEntity;
+import com.fieldtwin.domain.entity.UserLoginEntity;
 import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.service.JwtTokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -37,6 +39,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     private final TenantRepository tenantRepository;
+    private final UserLoginRepository userLoginRepository;
     private final JwtTokenService jwtTokenService;
     private final ObjectMapper objectMapper;
     private final boolean allowDemoHeaders;
@@ -47,6 +50,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
 
     public RequestContextFilter(
             TenantRepository tenantRepository,
+            UserLoginRepository userLoginRepository,
             JwtTokenService jwtTokenService,
             ObjectMapper objectMapper,
             @Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders,
@@ -56,6 +60,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
             @Value("${fieldtwin.rls.runtime-role-enabled:true}") boolean rlsRuntimeRoleEnabled
     ) {
         this.tenantRepository = tenantRepository;
+        this.userLoginRepository = userLoginRepository;
         this.jwtTokenService = jwtTokenService;
         this.objectMapper = objectMapper;
         this.allowDemoHeaders = allowDemoHeaders;
@@ -89,6 +94,15 @@ public class RequestContextFilter extends OncePerRequestFilter {
                 return;
             }
             JwtTokenService.VerifiedClaims claims = verified.get();
+            if (claims.userLoginId() != null && !claims.userLoginId().isBlank()) {
+                Optional<UserLoginEntity> loginOpt = userLoginRepository.findById(claims.userLoginId());
+                if (loginOpt.isPresent() && !"ACTIVE".equalsIgnoreCase(loginOpt.get().getStatus())) {
+                    writeJsonError(response, HttpStatus.UNAUTHORIZED, "ACCOUNT_REVOKED_OR_SUSPENDED",
+                            "User login " + claims.userLoginId() + " is " + loginOpt.get().getStatus()
+                                    + "; active session token has been rejected.");
+                    return;
+                }
+            }
             RequestContext.setAuthenticated(
                     claims.tenantId(),
                     claims.personaId(),
@@ -141,7 +155,23 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant', ?, true)", String.class, tenant);
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant_id', ?, true)", String.class, tenant);
                             jdbcTemplate.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenant);
-                            String role = RequestContext.current().isPlatformOps()
+                            boolean isOpsControlPlane = path.startsWith("/api/v1/tenants")
+                                    || path.startsWith("/api/v1/canonical/audit")
+                                    || path.startsWith("/api/v1/identity/")
+                                    || path.startsWith("/api/v1/ops/")
+                                    || path.startsWith("/api/v1/workspace-state");
+                            boolean hasActiveElevation = false;
+                            if (RequestContext.current().isPlatformOps() && !isOpsControlPlane) {
+                                try {
+                                    Integer activeElev = jdbcTemplate.queryForObject(
+                                            "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
+                                            Integer.class, tenant);
+                                    hasActiveElevation = activeElev != null && activeElev > 0;
+                                } catch (Exception ignored) {
+                                    hasActiveElevation = false;
+                                }
+                            }
+                            String role = (RequestContext.current().isPlatformOps() && (isOpsControlPlane || hasActiveElevation))
                                     ? "platform_ops" : "tenant_user";
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_role', ?, true)", String.class, role);
                             String scoped = RequestContext.current().isDealerScoped() ? "DLR-001" : "";

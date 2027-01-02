@@ -18,7 +18,7 @@ public final class RequestContext {
     );
 
     private static final Set<String> DEALER_SCOPED_PERSONAS = Set.of(
-            "p3", "p4", "p5", "p7", "p12"
+            "p3", "p4", "p5", "p6", "p7", "p12"
     );
 
     private static final ThreadLocal<ContextData> HOLDER = new ThreadLocal<>();

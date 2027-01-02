@@ -5,8 +5,10 @@ import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.MobileFieldEventEntity;
 import com.fieldtwin.domain.entity.MobileOfflineQueueEntity;
+import com.fieldtwin.domain.entity.WarrantyClaimEntity;
 import com.fieldtwin.repository.MobileFieldEventRepository;
 import com.fieldtwin.repository.MobileOfflineQueueRepository;
+import com.fieldtwin.repository.WarrantyClaimRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,17 +36,20 @@ public class MobileSyncController {
 
     private final MobileOfflineQueueRepository mobileRepo;
     private final MobileFieldEventRepository fieldEventRepo;
+    private final WarrantyClaimRepository warrantyClaimRepo;
     private final ObjectMapper objectMapper;
     private final CanonicalWorkflowWriteService workflowWriter;
 
     public MobileSyncController(
             MobileOfflineQueueRepository mobileRepo,
             MobileFieldEventRepository fieldEventRepo,
+            WarrantyClaimRepository warrantyClaimRepo,
             ObjectMapper objectMapper,
             CanonicalWorkflowWriteService workflowWriter
     ) {
         this.mobileRepo = mobileRepo;
         this.fieldEventRepo = fieldEventRepo;
+        this.warrantyClaimRepo = warrantyClaimRepo;
         this.objectMapper = objectMapper;
         this.workflowWriter = workflowWriter;
     }
@@ -63,12 +68,18 @@ public class MobileSyncController {
     }
 
     @PostMapping("/queue/{queueId}/resolve-409")
-    public MobileOfflineQueueEntity resolveConflict409(@PathVariable String queueId) {
+    public MobileOfflineQueueEntity resolveConflict409(
+            @PathVariable String queueId,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
         String tenantId = RequestContext.current().tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .filter(i -> tenantId.equals(i.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
-        item.setSyncStatus("DRAFT_RESOLVED");
+        String resolution = body != null && body.get("resolution") != null
+                ? String.valueOf(body.get("resolution")).trim().toUpperCase()
+                : "KEEP_LOCAL";
+        item.setSyncStatus("ACCEPT_SERVER".equals(resolution) ? "RESOLVED_SERVER" : "DRAFT_RESOLVED");
         item.setUpdatedAt(Instant.now());
         return mobileRepo.save(item);
     }
@@ -89,10 +100,13 @@ public class MobileSyncController {
 
     @PostMapping("/queue/sync-all")
     public Map<String, Object> syncAll() {
-        List<MobileOfflineQueueEntity> items = mobileRepo.findByTenantIdOrderByQueueIdAsc(RequestContext.current().tenantId());
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
+        List<MobileOfflineQueueEntity> items = mobileRepo.findByTenantIdOrderByQueueIdAsc(tenantId);
         Instant now = Instant.now();
         int synced = 0;
         int skipped = 0;
+        java.util.List<String> createdClaimNos = new java.util.ArrayList<>();
         for (MobileOfflineQueueEntity item : items) {
             String st = item.getSyncStatus() == null ? "" : item.getSyncStatus().toUpperCase();
             if (st.contains("CONFLICT_409") || st.contains("STALE_CONFLICT_412")) {
@@ -104,6 +118,37 @@ public class MobileSyncController {
                 item.setClientVersion(Math.max(item.getClientVersion(), item.getServerVersion()));
                 item.setUpdatedAt(now);
                 synced++;
+                String claimNo = "WC-MOB-" + item.getQueueId().replaceAll("[^A-Za-z0-9_-]", "_");
+                if (claimNo.length() > 48) claimNo = claimNo.substring(0, 48);
+                if (!warrantyClaimRepo.existsById(claimNo)) {
+                    WarrantyClaimEntity claim = new WarrantyClaimEntity();
+                    claim.setClaimNo(claimNo);
+                    claim.setTenantId(tenantId);
+                    claim.setSerialNo(item.getSerialNo() != null ? item.getSerialNo() : "BF-G100-2024-88412");
+                    claim.setModelName("Mobile Offline Asset");
+                    claim.setDealerCode("DLR-001");
+                    claim.setDealerName("Dealer A");
+                    claim.setStatus("SUBMITTED");
+                    claim.setFailureCode("MOBILE_OFFLINE_SYNC");
+                    String partNo = item.getPartNo() != null ? item.getPartNo() : "ST-4420-12V";
+                    claim.setSummaryZh("移动离线队列同步 · " + partNo + " · " + item.getQueueId());
+                    claim.setSummaryEn("Synced from mobile offline queue " + item.getQueueId() + " · " + partNo);
+                    claim.setClaimedAmountCad(java.math.BigDecimal.ZERO.setScale(2));
+                    claim.setApprovedAmountCad(java.math.BigDecimal.ZERO);
+                    claim.setPartsCostCad(java.math.BigDecimal.ZERO.setScale(2));
+                    claim.setLaborCostCad(java.math.BigDecimal.ZERO.setScale(2));
+                    claim.setRiskScore(25);
+                    claim.setPhotoRedacted(false);
+                    claim.setUpdatedAt(now);
+                    claim.setRowVersion(1);
+                    String clientSubmissionId = "MOBILE-QUEUE:" + item.getQueueId();
+                    claim.setClientSubmissionId(clientSubmissionId.length() > 128
+                            ? clientSubmissionId.substring(0, 128) : clientSubmissionId);
+                    warrantyClaimRepo.save(claim);
+                    workflowWriter.recordClaimStatus(tenantId, claimNo, "SUBMITTED", ctx.personaId(),
+                            "MOBILE_OFFLINE_SYNC", "Submitted via mobile offline queue " + item.getQueueId());
+                    createdClaimNos.add(claimNo);
+                }
             }
         }
         mobileRepo.saveAll(items);
@@ -116,6 +161,7 @@ public class MobileSyncController {
         res.put("pendingCount", pending);
         res.put("syncedCount", synced);
         res.put("skippedUnresolvedCount", skipped);
+        res.put("createdClaimNos", createdClaimNos);
         res.put("items", items);
         return res;
     }

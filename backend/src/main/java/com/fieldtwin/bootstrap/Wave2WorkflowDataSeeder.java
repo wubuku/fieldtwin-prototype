@@ -153,7 +153,7 @@ public class Wave2WorkflowDataSeeder implements ApplicationRunner {
             subrogationRepo.save(sc);
         }
 
-        if (rmaRepo.count() == 0) {
+        if (!rmaRepo.existsById("RMA-2026-0318")) {
             RmaInspectionEntity rma = new RmaInspectionEntity();
             rma.setRmaNo("RMA-2026-0318");
             rma.setTenantId("blueforce");
@@ -163,6 +163,17 @@ public class Wave2WorkflowDataSeeder implements ApplicationRunner {
             rma.setLabVerdict("PENDING");
             rma.setUpdatedAt(now);
             rmaRepo.save(rma);
+        }
+        if (!rmaRepo.existsById("RMA-2026-4392")) {
+            RmaInspectionEntity rma2 = new RmaInspectionEntity();
+            rma2.setRmaNo("RMA-2026-4392");
+            rma2.setTenantId("blueforce");
+            rma2.setClaimNo("WC-2026-0891");
+            rma2.setSerialNo("ST-4420-SN-8842");
+            rma2.setDockStatus("RECEIVED_AT_DOCK");
+            rma2.setLabVerdict("INSPECTION_ON_HOLD");
+            rma2.setUpdatedAt(now);
+            rmaRepo.save(rma2);
         }
 
         if (partsRepo.count() == 0) {

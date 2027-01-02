@@ -29,6 +29,7 @@ import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -84,6 +85,7 @@ public class CatalogInventoryMediaController {
     private final InventoryVarianceRepository varianceRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbcTemplate;
 
     public CatalogInventoryMediaController(
             ProductRepository productRepo,
@@ -98,7 +100,8 @@ public class CatalogInventoryMediaController {
             BomInboxCandidateRepository bomInboxRepo,
             InventoryVarianceRepository varianceRepo,
             CanonicalWorkflowWriteService workflowWriter,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            JdbcTemplate jdbcTemplate
     ) {
         this.productRepo = productRepo;
         this.assocRepo = assocRepo;
@@ -113,6 +116,7 @@ public class CatalogInventoryMediaController {
         this.varianceRepo = varianceRepo;
         this.workflowWriter = workflowWriter;
         this.objectMapper = objectMapper;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     // --- 1. Unified Products & 3D Twin Manifest (with ETag / 304 & NO PRICING) ---
@@ -236,6 +240,34 @@ public class CatalogInventoryMediaController {
         lot.setAcknowledgedBy(RequestContext.current().personaId());
         lot.setUpdatedAt(Instant.now());
         return lotRepo.save(lot);
+    }
+
+    @PostMapping("/lots/{lotCode}/escalate-recall")
+    @Transactional
+    public ProductLotEntity escalateFsbRecall(
+            @PathVariable String lotCode,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p10", "ops");
+        String tenantId = ctx.tenantId();
+        ProductLotEntity lot = lotRepo.findById(lotCode)
+                .filter(l -> tenantId.equals(l.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
+        lot.setAckStatus("ESCALATED_TO_P4_RECALL");
+        lot.setAcknowledgedBy(ctx.personaId());
+        lot.setUpdatedAt(Instant.now());
+        ProductLotEntity saved = lotRepo.save(lot);
+        workflowWriter.recordLotRecall(tenantId, lotCode, true);
+        String reason = body != null && body.get("reason") != null
+                ? String.valueOf(body.get("reason"))
+                : "Quality failure rate spike escalated from P10 to P4 for mandatory FSB recall";
+        java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now());
+        jdbcTemplate.update(
+                "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "COMM-FSB-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                tenantId, "FSB_RECALL_ESCALATION", "ESCALATED", ctx.personaId(), "p4",
+                "FSB Recall Escalation · " + lotCode, reason, "lots", lotCode, now, now);
+        return saved;
     }
 
     @PostMapping("/lots/{lotCode}/ack-reset")

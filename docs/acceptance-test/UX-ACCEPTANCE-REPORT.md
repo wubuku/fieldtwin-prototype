@@ -479,3 +479,29 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用（**115** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，含 UX-17 `AGT` 越权写协议条款 403 实库拦截验证），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`01-desktop-home-p1-live-pg16.png`（`PG16 100/100 tables · 99 populated`、`fixed_assets: 4 sampled`）、`03-desktop-warranty-rules-redaction-live.png`（`PG16 · 3` 实库队列水合、`#WC-2026-0920 BATCH_SETTLED`、`EXIF_STRIPPED`）、`04-desktop-trade-principal-and-mn-links.png`（`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`）、`05-desktop-oem-a-double-blind-po-qc.png`（`PG16 LIVE`、`双盲隔离 ON`、`EXIF GPS: STRIPPED`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`，0 CJK、0 `$`、0px 溢出）。
+
+---
+
+## 二十五、Wave 42 实施与验收记录（2027-01-02）
+
+### 25.1 本轮落地（会话即时吊销 + OPS 30 分钟提权 RLS 门禁 + 移动端理赔实库落表 + 业务契约与 Append-Only 对齐）
+- **实时会话吊销、P6 经销商作用域与 OPS 提权 RLS 门禁**：
+  - `RequestContext.java` 将 `p6` 纳入 `DEALER_SCOPED_PERSONAS`，确保移动端技师在服务端与数据库 RLS 均受经销商范围约束。
+  - `RequestContextFilter.java` 注入 `UserLoginRepository`，JWT Bearer 请求逐次实时复核 `user_logins.status`，对 `SUSPENDED` / `REVOKED` / `MERGED` 账号即时拒绝（HTTP `401 ACCOUNT_REVOKED_OR_SUSPENDED`）；在 PG16 运行时 RLS 中，对非控制面业务路径要求 `ops` 持有有效（未撤销、未过期）`platform_support_elevations` 会话记录方可激活 `platform_ops` 提权角色。
+- **移动端离线队列真实生成质保理赔与现场事件字段对齐**：
+  - `MobileSyncController.java` 注入 `WarrantyClaimRepository`，`POST /api/v1/mobile/queue/sync-all` 真实向 `warranty_claims` 持久化 `WC-MOB-<queueId>`（`SUBMITTED`）并写入 `cust_request_statuses` 审计行，返回 `createdClaimNos`；`resolve-409` 支持显式 `resolution`（`KEEP_LOCAL` / `ACCEPT_SERVER` / `MERGE`）。
+  - `CanonicalWorkflowWriteService.java` 对齐 `recordFieldEvent()` 字段提取逻辑（`laborHours`/`travelHours`、`intervalHours`/`newMeterHours`、`oldMeterHours`）。
+- **P10→P4 召回升级专口、RMA/借项单争议 Append-Only 落库与返利防重复计入**：
+  - `CatalogInventoryMediaController.java` 新增 `POST /api/v1/lots/{lotCode}/escalate-recall`（RBAC `p1/p4/p10/ops`），更新 `ackStatus=ESCALATED_TO_P4_RECALL`、同步规范 `lots` 并写入 `communication_events`（`FSB_RECALL_ESCALATION` → `p4`）。
+  - `Wave2WorkflowDataSeeder.java` 幂等植入 `RMA-2026-4392`；`ServiceRmaPartsController.java` 的借项单争议同时支持按 `orderNo` 或 `debitMemoNo`（`DM-2026-0087`）定位，严格遵守 PG16 `prevent_ledger_mutation()` 只追加触发器——保持原 `DM-2026-0087`（`POSTED`）不可变，幂等追加 `DISP-2026-0087`（`DEBIT_MEMO_DISPUTE` / `DISPUTED`）及 `communication_events` 审计行。
+  - `RebatesController.java` 修复 `houseAccountCarveout` 重复计入 `wholegoodsTotal`/`qualifiedVolume` 缺陷，并限制仅整机非直采分录累加 `ytd_qualifying_units`。
+  - `src/api/fieldtwinApi.ts` 与 `src/pages/RoleWorkspaces.tsx` 接线 `escalateFsbRecall`、`RMA-2026-4392` 实验室判定与 `DM-2026-0087` 争议提交。
+- 新增 `Wave42SessionMobileAndBusinessParityTest.java`（4 项 MockMvc 集成测试），更新 `Wave8HydrationAndReloadPersistenceTest.java` 结算计数断言（`6 → 7`）及 `scripts/ux-live-backend-acceptance.mjs` UX-15 断言至 `/escalate-recall`，后端测试 61 → **65**。
+
+### 25.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **65/65 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**686** 次真实 API 调用（Desktop 667 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，含 UX-15 `POST /api/v1/lots/LOT-2026-ST44-B09/escalate-recall` 200 验证），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`15-desktop-p10-director-compliance-hold.png`（`P10 → P4 · FSB-2026-014 RECALL ESCALATED TO P4`、`AUDIT-2026-0419 CLEARED`、`POLICY_GOODWILL_50_50 HUMAN DIRECTOR OVERRIDE`）、`16-desktop-p12-parts-variance-replenishment.png`（`PG16 LIVE · 3 备件SKU · 2 欠货单`、`PO-REPL-2026-0412`）、`09-mobile-p6-real-offline-sync-and-proxy.png`（`无价格权限`、`0 待同步 · 全部已同步`、4 条离线草稿全部 `SUBMITTED`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`，0 CJK、0 `$`、0px 溢出）。

@@ -276,7 +276,13 @@ public class CanonicalWorkflowWriteService {
 
         if (type.contains("CLOCK") || type.contains("TIME")) {
             String weId = ensureWorkEffort(tenantId, serial, "FIELD_SERVICE", "OPEN", ev.getActorRole(), now);
-            BigDecimal hours = decimalOf(payload.get("hours"), new BigDecimal("1.00"));
+            BigDecimal hours = decimalOf(payload.get("hours"), null);
+            if (hours == null) {
+                BigDecimal labor = decimalOf(payload.get("laborHours"), BigDecimal.ZERO);
+                BigDecimal travel = decimalOf(payload.get("travelHours"), BigDecimal.ZERO);
+                BigDecimal sum = labor.add(travel);
+                hours = sum.compareTo(BigDecimal.ZERO) > 0 ? sum : new BigDecimal("1.00");
+            }
             jdbc.update("INSERT INTO time_entries (time_entry_id, tenant_id, work_effort_id, party_id, rate_type_id, from_date, thru_date, hours, comments, client_submission_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     mk("TE-" + ev.getEventId(), 64), tenantId, weId, ev.getActorRole(), "STANDARD", now, now, hours,
                     type, ev.getEventId(), now);
@@ -288,10 +294,11 @@ public class CanonicalWorkflowWriteService {
                     : type.contains("1000") ? "PREVENTIVE_1000H"
                     : type.contains("PDI") ? "PDI_INSPECTION" : "PREVENTIVE_250H";
             int seq = nextSeq("fixed_asset_maints", "maint_id", "fixed_asset_id", serial);
-            BigDecimal meter = decimalOf(payload.get("meterReading"), decimalOf(payload.get("hours"), BigDecimal.ZERO));
+            BigDecimal intervalQty = decimalOf(payload.get("intervalHours"), new BigDecimal("500.00"));
+            BigDecimal meter = firstDecimal(payload, BigDecimal.ZERO, "meterReading", "newMeterHours", "meterValue", "intervalHours", "hours");
             jdbc.update("INSERT INTO fixed_asset_maints (maint_id, tenant_id, fixed_asset_id, maint_hist_seq_id, servicing_party_id, product_maint_type_id, product_maint_seq_id, schedule_work_effort_id, status_id, interval_meter_type_id, interval_quantity, interval_uom_id, actual_meter_reading, performed_at, performed_by_party_id, recorded_by_user_login_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     mk("MNT-" + ev.getEventId(), 64), tenantId, serial, seq, ev.getActorRole(), maintType, seq, weId,
-                    "FAM_COMPLETED", "ENGINE_HOURS", new BigDecimal("500.00"), "HRS", meter, now,
+                    "FAM_COMPLETED", "ENGINE_HOURS", intervalQty, "HRS", meter, now,
                     ev.getActorRole(), ev.getActorRole(), now);
             if (type.contains("PDI")) {
                 String covId = mk("AWC-" + serial, 64);
@@ -304,7 +311,7 @@ public class CanonicalWorkflowWriteService {
             }
         }
         if (type.contains("METER")) {
-            BigDecimal meter = decimalOf(payload.get("meterValue"), decimalOf(payload.get("hours"), BigDecimal.ZERO));
+            BigDecimal meter = firstDecimal(payload, BigDecimal.ZERO, "meterValue", "newMeterHours", "meterReading", "oldMeterHours", "hours");
             jdbc.update("INSERT INTO fixed_asset_meters (meter_reading_id, tenant_id, fixed_asset_id, product_meter_type_id, client_submission_id, meter_value, reading_source, ocr_confidence, maint_hist_seq_id, evidence_data_resource_id, recorded_by_user_login_id, reading_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     mk("MTR-" + ev.getEventId(), 64), tenantId, serial, "ENGINE_HOURS", ev.getEventId(), meter,
                     "MANUAL_OCR", new BigDecimal("0.9940"), null, null, ev.getActorRole(), now);
@@ -691,6 +698,16 @@ public class CanonicalWorkflowWriteService {
                     published ? "FSB-2026-014 recall published via P4" : "Recall cleared via P4",
                     Timestamp.from(Instant.now()));
         }
+    }
+
+    private BigDecimal firstDecimal(Map<String, Object> payload, BigDecimal fallback, String... keys) {
+        for (String key : keys) {
+            if (payload.containsKey(key) && payload.get(key) != null) {
+                BigDecimal val = decimalOf(payload.get(key), null);
+                if (val != null) return val;
+            }
+        }
+        return fallback;
     }
 
     private BigDecimal decimalOf(Object raw, BigDecimal fallback) {

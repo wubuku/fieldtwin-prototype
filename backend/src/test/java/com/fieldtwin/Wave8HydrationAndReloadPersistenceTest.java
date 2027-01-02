@@ -274,7 +274,7 @@ class Wave8HydrationAndReloadPersistenceTest {
                 .andExpect(jsonPath("$.channel.wcbHold", is(true)))
                 .andExpect(jsonPath("$.channel.forceMajeureActive", is(true)))
                 .andExpect(jsonPath("$.channel.fy27Status", is("DEALER_COUNTERSIGNED")))
-                .andExpect(jsonPath("$.finance.settlementCount", is(6)))
+                .andExpect(jsonPath("$.finance.settlementCount", is(7)))
                 .andExpect(jsonPath("$.finance.hasBatchNetting", is(true)))
                 .andExpect(jsonPath("$.finance.hasFxSettlement", is(true)))
                 .andExpect(jsonPath("$.finance.hasReversal", is(true)))

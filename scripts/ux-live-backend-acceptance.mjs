@@ -687,7 +687,7 @@ async function main() {
         throw new Error('P10 Warranty Director did not hydrate from live GET /api/v1/rule-engine/logs');
       }
       await Promise.all([
-        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/acknowledge') && r.status() === 200, { timeout: 5000 }),
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/escalate-recall') && r.status() === 200, { timeout: 5000 }),
         dPage.getByTestId('p10-recall-escalate-btn').click(),
       ]);
       await Promise.all([

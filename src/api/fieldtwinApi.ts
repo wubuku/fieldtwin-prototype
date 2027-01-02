@@ -782,6 +782,14 @@ export const fieldtwinApi = {
     );
   },
 
+  escalateFsbRecall(lotCode: string, reason?: string, ctx?: ApiContextHeaders) {
+    return requestJson<Record<string, unknown>>(
+      `/lots/${encodeURIComponent(lotCode)}/escalate-recall`,
+      { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) },
+      ctx,
+    );
+  },
+
   resetFsbAck(lotCode: string, ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>(
       `/lots/${encodeURIComponent(lotCode)}/ack-reset`,

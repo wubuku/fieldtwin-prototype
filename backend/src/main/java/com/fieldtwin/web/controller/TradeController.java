@@ -352,7 +352,7 @@ public class TradeController {
         state.setMintedSnRange(serials.get(0) + ".." + serials.get(serials.size() - 1).substring(serials.get(serials.size() - 1).length() - 4));
         state.setUpdatedAt(Instant.now());
         TradeStateEntity saved = tradeRepository.save(state);
-        dualWriteService.syncTradeState(saved.getTenantId(), saved);
+        dualWriteService.syncTradeState(saved.getTenantId(), saved, serials.size());
         return toFullDto(saved, RequestContext.current().isNoPricingPersona());
     }
 

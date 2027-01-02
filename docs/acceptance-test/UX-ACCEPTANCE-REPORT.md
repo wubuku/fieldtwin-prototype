@@ -531,3 +531,26 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`03-desktop-warranty-rules-redaction-live.png`（`PG16 LIVE · 2 行 · v2 · 证据已验`、`media_redaction_records · EXIF_STRIPPED`、`#UP-WC-2026-0891` 闭环）、`08-desktop-ops-tenant-onboarding-suspended.png`（`5 TENANTS`、`northstar-rental SUSPENDED`、`NO PRICING · ZERO BUSINESS ROWS`）、`11-desktop-p2-channel-gist-cure-live.png`（`CURE_NOTICE_SENT · 30D`、`BUY-UP COMMITTED`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`、`CORE_SWAP_DETECTED`，0 CJK、0 `$`、0px 溢出）。
+
+---
+
+## 二十七、Wave 44 实施与验收记录（2027-01-02）
+
+### 27.1 本轮落地（多租户贸易双写主键隔离 + 质保规则引擎 GPS 防篡改下限与实库水合 + 遥测写接口 RBAC + 追偿全链路 NO PRICING 统一）
+- **多租户贸易规范表双写主键隔离与真实铸造计数**：
+  - `CanonicalDualWriteService.java` 新增 `existsForTenant(...)` 与租户作用域主键生成器 `scopedTradeId(...)`（`blueforce` 保持 `TOL-2026-001` / `OSHP-2026-001` / `OPM-2026-001`，其他租户隔离为 `<PREFIX>-<tenantId>-001`），全部 `UPDATE` 语句显式追加 `WHERE tenant_id = ?`，彻底杜绝跨租户主键碰撞；新增 3 参数 `syncTradeState(tenantId, state, mintedCount)` 将真实入库铸造台数写入 `ocean_shipments.minted_asset_count`。
+  - `TradeController.java` 的 `completeShipmentIntake` 传入 `serials.size()` 同步真实铸造台数。
+- **质保规则引擎 `persistToClaim` 实库校验、GPS 工时防篡改下限与明细行自动水合**：
+  - `WarrantyRuleEngineService.java` 在 `persistToClaim=true` 时提前校验角色权限并核验 `warranty_claims` 是否存在（不存在返回 `404 CLAIM_NOT_FOUND`，不再静默返回 `200 persistedToClaim=false`）；当 `meterSource=GPS_TELEMETRY` 时读取 `fixed_assets.engine_hours` 强制施加权威小时数防篡改下限（触发 `WARRANTY_GPS_HOURS_FLOOR`）；当请求省略 `lines` 时自动从 `claim_line_items` 实库水合明细行参与裁决。
+- **遥测写接口 RBAC 与追偿反报价/仲裁 `NO PRICING` 脱敏统一**：
+  - `TelemetryController.java` 为 `dispatchClaim`（`p1/p5/p6/p7/p9/p10/ops`）、`dispatchGeofenceRecovery`（`p1/p5/p6/p7/p9/p10/ops`）与 `recordResaleTransfer`（`p1/p5/p7/p9/p10/ops`）补齐 `RequestContext.requirePersona(...)` 服务端守卫。
+  - `ServiceRmaPartsController.java` 抽取 `toSubrogationDto(sc, stripPricing)`，使 `counterOffer` 与 `arbitrate` 对 `NO PRICING` 角色（如 `p8`）一致剥离 `claimedRecoveryCad` / `counterOfferCad`，并清理重复 `import`。
+- 新增 `Wave44MultiTenantTradeRuleIntegrityAndTelemetryRbacTest.java`（4 项 MockMvc 集成测试），后端测试 69 → **73**。
+
+### 27.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **73/73 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`，17/17 Flyway 迁移，`dbEngine=POSTGRESQL_16`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`02-desktop-telemetry-geofence-live.png`（`API: LIVE · POSTGRESQL 16`、`GEOFENCE_BREACH · CRITICAL`、`#RECOVERY-2026-0418`、`4 台/件`、`1,842.4h / 2000h`）、`03-desktop-warranty-rules-redaction-live.png`（`PG16 LIVE · 2 行 · v2 · 证据已验`、`media_redaction_records · EXIF_STRIPPED`、`#UP-WC-2026-0891`）、`04-desktop-trade-principal-and-mn-links.png`（`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`、`BF-LT20-2026-9001..9010`）、`14-desktop-p7-p8-countersign-subrogation.png`（`PG16 LIVE · 1 追偿案`、`RECOVERY_APPROVED`、`PRICING REDACTED`，P8 全屏 0 `$`、0px 溢出）。

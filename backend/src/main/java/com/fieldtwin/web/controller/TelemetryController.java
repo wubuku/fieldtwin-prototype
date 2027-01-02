@@ -94,6 +94,7 @@ public class TelemetryController {
     @PostMapping("/claims/dispatch")
     @Transactional
     public Map<String, Object> dispatchClaim(@RequestBody DispatchClaimRequest req) {
+        RequestContext.requirePersona("p1", "p5", "p6", "p7", "p9", "p10", "ops");
         String serialNo = (req.serialNo() == null || req.serialNo().isBlank())
                 ? "BF-G100-2024-88412" : req.serialNo().trim();
         String tenantId = RequestContext.current().tenantId();
@@ -152,6 +153,7 @@ public class TelemetryController {
     @PostMapping("/alarms/geofence-dispatch")
     @Transactional
     public Map<String, Object> dispatchGeofenceRecovery(@RequestBody GeofenceDispatchRequest req) {
+        RequestContext.requirePersona("p1", "p5", "p6", "p7", "p9", "p10", "ops");
         String serialNo = (req.serialNo() == null || req.serialNo().isBlank())
                 ? "BF-G100-2024-88412" : req.serialNo().trim();
         String tenantId = RequestContext.current().tenantId();
@@ -300,6 +302,7 @@ public class TelemetryController {
             @PathVariable String serialNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p9", "p10", "ops");
         String tenantId = RequestContext.current().tenantId();
         TelematicsAssetEntity asset = assetRepository.findById(serialNo)
                 .filter(a -> tenantId.equals(a.getTenantId()))

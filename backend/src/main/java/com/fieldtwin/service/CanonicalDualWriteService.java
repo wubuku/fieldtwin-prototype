@@ -34,42 +34,61 @@ public class CanonicalDualWriteService {
         return c != null && c > 0;
     }
 
+    private boolean existsForTenant(String table, String tenantId, String idColumn, Object id) {
+        Integer c = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM " + table + " WHERE tenant_id = ? AND " + idColumn + " = ?",
+                Integer.class, tenantId, id);
+        return c != null && c > 0;
+    }
+
+    private String scopedTradeId(String prefix, String tenantId, String blueforceDefault) {
+        if ("blueforce".equalsIgnoreCase(tenantId)) {
+            return blueforceDefault;
+        }
+        String raw = prefix + "-" + tenantId + "-001";
+        return raw.length() > 64 ? raw.substring(0, 64) : raw;
+    }
+
     public void syncTradeState(String tenantId, TradeStateEntity state) {
+        syncTradeState(tenantId, state, state.isIntakeCompleted() ? 10 : 0);
+    }
+
+    public void syncTradeState(String tenantId, TradeStateEntity state, int mintedCount) {
         Timestamp now = Timestamp.from(Instant.now());
 
         String rfqId = state.getDownstreamRfqNo();
         String rfqStatus = state.isRfqConverted() ? "CONVERTED" : "OPEN";
-        if (exists("trade_rfqs", "rfq_id", rfqId)) {
-            jdbc.update("UPDATE trade_rfqs SET status_id = ?, quantity = ?, quoted_unit_amount = ? WHERE rfq_id = ?",
-                    rfqStatus, new BigDecimal("12.00"), new BigDecimal("42500.00"), rfqId);
+        if (existsForTenant("trade_rfqs", tenantId, "rfq_id", rfqId)) {
+            jdbc.update("UPDATE trade_rfqs SET status_id = ?, quantity = ?, quoted_unit_amount = ? WHERE tenant_id = ? AND rfq_id = ?",
+                    rfqStatus, new BigDecimal("12.00"), new BigDecimal("42500.00"), tenantId, rfqId);
         } else {
             jdbc.update("INSERT INTO trade_rfqs (rfq_id, tenant_id, from_party_id, to_party_id, product_id, quantity, currency_uom_id, quoted_unit_amount, status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     rfqId, tenantId, "PARTY-DLR-001", "PARTY-OEM-A", "G100-T4F", new BigDecimal("12.00"), "CAD", new BigDecimal("42500.00"), rfqStatus, now);
         }
 
-        String linkId = "TOL-2026-001";
-        if (exists("trade_order_links", "link_id", linkId)) {
-            jdbc.update("UPDATE trade_order_links SET source_order_id = ?, target_order_id = ?, allocated_qty = ? WHERE link_id = ?",
-                    state.getUpstreamPoNo(), state.getDownstreamSoNo(), new BigDecimal("12.00"), linkId);
+        String linkId = scopedTradeId("TOL", tenantId, "TOL-2026-001");
+        if (existsForTenant("trade_order_links", tenantId, "link_id", linkId)) {
+            jdbc.update("UPDATE trade_order_links SET source_order_id = ?, target_order_id = ?, allocated_qty = ? WHERE tenant_id = ? AND link_id = ?",
+                    state.getUpstreamPoNo(), state.getDownstreamSoNo(), new BigDecimal("12.00"), tenantId, linkId);
         } else {
             jdbc.update("INSERT INTO trade_order_links (link_id, tenant_id, source_order_id, target_order_id, link_type_id, allocated_qty, min_gross_margin_pct, created_at) VALUES (?,?,?,?,?,?,?,?)",
                     linkId, tenantId, state.getUpstreamPoNo(), state.getDownstreamSoNo(), "SPLIT_ALLOCATION", new BigDecimal("12.00"), new BigDecimal("18.50"), now);
         }
 
-        String shipmentId = "OSHP-2026-001";
-        int minted = state.isIntakeCompleted() ? 10 : 0;
-        if (exists("ocean_shipments", "ocean_shipment_id", shipmentId)) {
-            jdbc.update("UPDATE ocean_shipments SET order_id = ?, bill_of_lading_no = ?, container_no = ?, customs_status_id = ?, minted_asset_count = ?, updated_at = ? WHERE ocean_shipment_id = ?",
-                    state.getUpstreamPoNo(), state.getOceanBlNo(), state.getContainerNo(), state.getCustomsStatus(), minted, now, shipmentId);
+        String shipmentId = scopedTradeId("OSHP", tenantId, "OSHP-2026-001");
+        int minted = state.isIntakeCompleted() ? Math.max(0, mintedCount) : 0;
+        if (existsForTenant("ocean_shipments", tenantId, "ocean_shipment_id", shipmentId)) {
+            jdbc.update("UPDATE ocean_shipments SET order_id = ?, bill_of_lading_no = ?, container_no = ?, customs_status_id = ?, minted_asset_count = ?, updated_at = ? WHERE tenant_id = ? AND ocean_shipment_id = ?",
+                    state.getUpstreamPoNo(), state.getOceanBlNo(), state.getContainerNo(), state.getCustomsStatus(), minted, now, tenantId, shipmentId);
         } else {
             jdbc.update("INSERT INTO ocean_shipments (ocean_shipment_id, tenant_id, order_id, bill_of_lading_no, container_no, port_of_loading, port_of_discharge, customs_status_id, minted_asset_count, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     shipmentId, tenantId, state.getUpstreamPoNo(), state.getOceanBlNo(), state.getContainerNo(), "Shanghai", "Vancouver", state.getCustomsStatus(), minted, now);
         }
 
-        String milestoneId = "OPM-2026-001";
-        if (exists("order_payment_milestones", "milestone_id", milestoneId)) {
-            jdbc.update("UPDATE order_payment_milestones SET step_seq = ?, milestone_code = ? WHERE milestone_id = ?",
-                    state.getPaymentMilestoneStep(), "MILESTONE_STEP_" + state.getPaymentMilestoneStep(), milestoneId);
+        String milestoneId = scopedTradeId("OPM", tenantId, "OPM-2026-001");
+        if (existsForTenant("order_payment_milestones", tenantId, "milestone_id", milestoneId)) {
+            jdbc.update("UPDATE order_payment_milestones SET step_seq = ?, milestone_code = ? WHERE tenant_id = ? AND milestone_id = ?",
+                    state.getPaymentMilestoneStep(), "MILESTONE_STEP_" + state.getPaymentMilestoneStep(), tenantId, milestoneId);
         } else {
             jdbc.update("INSERT INTO order_payment_milestones (milestone_id, tenant_id, order_id, step_seq, milestone_code, amount, currency_uom_id, status_id, settled_at) VALUES (?,?,?,?,?,?,?,?,?)",
                     milestoneId, tenantId, state.getUpstreamPoNo(), state.getPaymentMilestoneStep(),

@@ -67,6 +67,29 @@ public class WarrantyRuleEngineService {
         JsonNode fallback = wp.path("fallback_policy");
 
         String claimNo = String.valueOf(input.getOrDefault("claimNumber", "WC-2026-EVAL"));
+        boolean persistToClaim = Boolean.TRUE.equals(input.get("persistToClaim"))
+                || "true".equalsIgnoreCase(String.valueOf(input.get("persistToClaim")));
+        String persistedCurrentStatus = null;
+        Integer persistedCurrentVersion = null;
+        String persistedClaimSerialNo = null;
+        if (persistToClaim) {
+            if (ctx.isNoPricingPersona()) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
+                        "Rule writeback to warranty_claims is not permitted for persona: " + ctx.personaId());
+            }
+            List<Map<String, Object>> claimRows = jdbcTemplate.queryForList(
+                    "SELECT status, row_version, serial_no FROM warranty_claims WHERE tenant_id = ? AND claim_no = ?",
+                    ctx.tenantId(), claimNo);
+            if (claimRows.isEmpty()) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "CLAIM_NOT_FOUND",
+                        "Warranty claim not found for tenant: " + claimNo);
+            }
+            persistedCurrentStatus = String.valueOf(claimRows.get(0).get("status"));
+            persistedCurrentVersion = ((Number) claimRows.get(0).get("row_version")).intValue();
+            persistedClaimSerialNo = claimRows.get(0).get("serial_no") == null
+                    ? null : String.valueOf(claimRows.get(0).get("serial_no"));
+        }
+
         double monthsElapsed = toDouble(input.get("monthsElapsed"), 12.0);
         double hoursLogged = toDouble(input.get("hoursLogged"), 1200.0);
         double stockWaitMonths = Math.max(0.0, toDouble(input.get("stockWaitMonths"), 0.0));
@@ -81,6 +104,22 @@ public class WarrantyRuleEngineService {
 
         List<Map<String, Object>> trace = new ArrayList<>();
         List<String> reasons = new ArrayList<>();
+
+        // Wave 44: Anti-tamper authoritative GPS engine-hours floor when persisting a GPS_TELEMETRY evaluation
+        if (persistToClaim && "GPS_TELEMETRY".equalsIgnoreCase(meterSource) && persistedClaimSerialNo != null && !persistedClaimSerialNo.isBlank()) {
+            List<Map<String, Object>> assetRows = jdbcTemplate.queryForList(
+                    "SELECT engine_hours FROM fixed_assets WHERE tenant_id = ? AND serial_no = ?",
+                    ctx.tenantId(), persistedClaimSerialNo);
+            if (!assetRows.isEmpty() && assetRows.get(0).get("engine_hours") instanceof Number n) {
+                double authoritativeHours = n.doubleValue();
+                if (authoritativeHours > hoursLogged) {
+                    trace.add(traceItem("WARRANTY_GPS_HOURS_FLOOR", "fixed_assets.engine_hours",
+                            true, "FLOOR_ENFORCED",
+                            "Requested " + hoursLogged + "h raised to authoritative GPS " + authoritativeHours + "h for " + persistedClaimSerialNo));
+                    hoursLogged = authoritativeHours;
+                }
+            }
+        }
 
         // 1. Dual-dimension warranty clock + stock grace penalty
         double stockGrace = clock.path("stock_grace_limit_months").asDouble(6.0);
@@ -143,6 +182,28 @@ public class WarrantyRuleEngineService {
 
         List<Map<String, Object>> inputLines = input.get("lines") instanceof List<?> list
                 ? (List<Map<String, Object>>) list : List.of();
+        // Wave 44: When persistToClaim=true and lines are omitted, hydrate authoritative claim_line_items from DB
+        if (persistToClaim && inputLines.isEmpty()) {
+            List<Map<String, Object>> dbLines = jdbcTemplate.queryForList(
+                    "SELECT line_code, line_type, catalog_match_status, part_category, component_group, claimed_qty, claimed_unit_rate, srt_standard_hours FROM claim_line_items WHERE tenant_id = ? AND claim_no = ? ORDER BY line_item_id ASC",
+                    ctx.tenantId(), claimNo);
+            if (!dbLines.isEmpty()) {
+                List<Map<String, Object>> hydrated = new ArrayList<>();
+                for (Map<String, Object> r : dbLines) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("lineCode", r.get("line_code"));
+                    m.put("lineType", r.get("line_type"));
+                    m.put("catalogMatchStatus", r.get("catalog_match_status"));
+                    if (r.get("part_category") != null) m.put("partCategory", r.get("part_category"));
+                    if (r.get("component_group") != null) m.put("componentGroup", r.get("component_group"));
+                    m.put("claimedQty", r.get("claimed_qty"));
+                    m.put("claimedUnitRate", r.get("claimed_unit_rate"));
+                    if (r.get("srt_standard_hours") != null) m.put("srtStandardHours", r.get("srt_standard_hours"));
+                    hydrated.add(m);
+                }
+                inputLines = hydrated;
+            }
+        }
         List<Map<String, Object>> lineResults = new ArrayList<>();
         boolean requiresHumanReview = false;
         boolean allPassThrough = !inputLines.isEmpty();
@@ -366,16 +427,10 @@ public class WarrantyRuleEngineService {
         log.setCreatedAt(Instant.now());
         evalLogRepo.save(log);
 
-        boolean persistToClaim = Boolean.TRUE.equals(input.get("persistToClaim"))
-                || "true".equalsIgnoreCase(String.valueOf(input.get("persistToClaim")));
         boolean persistedToClaim = false;
         String persistedClaimStatus = null;
         Integer previousVersion = null;
         if (persistToClaim) {
-            if (ctx.isNoPricingPersona()) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
-                        "Rule writeback to warranty_claims is not permitted for persona: " + ctx.personaId());
-            }
             persistedClaimStatus = switch (verdict) {
                 case "AUTO_APPROVED" -> "APPROVED";
                 case "AUTO_REJECTED" -> "REJECTED";
@@ -395,37 +450,32 @@ public class WarrantyRuleEngineService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_EXPECTED_VERSION",
                         "expectedVersion must be an integer: " + expectedRaw);
             }
-            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT status, row_version FROM warranty_claims WHERE tenant_id = ? AND claim_no = ?",
-                    ctx.tenantId(), claimNo);
-            if (!rows.isEmpty()) {
-                String currentStatus = String.valueOf(rows.get(0).get("status"));
-                int currentVersion = ((Number) rows.get(0).get("row_version")).intValue();
-                previousVersion = currentVersion;
-                if ("COMPLIANCE_HOLD".equalsIgnoreCase(currentStatus) && !"p10".equalsIgnoreCase(ctx.personaId())) {
-                    throw new ApiException(HttpStatus.FORBIDDEN, "COMPLIANCE_HOLD_LOCKED",
-                            "Claim " + claimNo + " is under COMPLIANCE_HOLD; only P10 Director can apply rule writeback.");
-                }
-                if (currentVersion != expectedVersion) {
-                    throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
-                            "Stale row_version: expected " + currentVersion + ", got " + expectedVersion + " (HTTP 412).");
-                }
-                Instant now = Instant.now();
-                int updated = jdbcTemplate.update(
-                        "UPDATE warranty_claims SET status = ?, approved_amount_cad = ?, row_version = row_version + 1, updated_at = ? WHERE tenant_id = ? AND claim_no = ? AND row_version = ?",
-                        persistedClaimStatus, BigDecimal.valueOf(totalApprovedAmount), java.sql.Timestamp.from(now),
-                        ctx.tenantId(), claimNo, expectedVersion);
-                if (updated == 0) {
-                    throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
-                            "Concurrent modification detected on claim " + claimNo + " (HTTP 412).");
-                }
-                persistedToClaim = true;
-                jdbcTemplate.update(
-                        "INSERT INTO cust_request_statuses (cust_request_status_id, tenant_id, claim_id, claim_line_id, status_id, status_date, change_by_user_login_id, reason_code, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                        "CRS-EVAL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
-                        ctx.tenantId(), claimNo, null, persistedClaimStatus, java.sql.Timestamp.from(now),
-                        ctx.personaId(), "RULE_ENGINE_" + verdict, "Deterministic warranty rule engine evaluation " + log.getEvalId(), java.sql.Timestamp.from(now));
+            String currentStatus = persistedCurrentStatus;
+            int currentVersion = persistedCurrentVersion;
+            previousVersion = currentVersion;
+            if ("COMPLIANCE_HOLD".equalsIgnoreCase(currentStatus) && !"p10".equalsIgnoreCase(ctx.personaId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "COMPLIANCE_HOLD_LOCKED",
+                        "Claim " + claimNo + " is under COMPLIANCE_HOLD; only P10 Director can apply rule writeback.");
             }
+            if (currentVersion != expectedVersion) {
+                throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
+                        "Stale row_version: expected " + currentVersion + ", got " + expectedVersion + " (HTTP 412).");
+            }
+            Instant now = Instant.now();
+            int updated = jdbcTemplate.update(
+                    "UPDATE warranty_claims SET status = ?, approved_amount_cad = ?, row_version = row_version + 1, updated_at = ? WHERE tenant_id = ? AND claim_no = ? AND row_version = ?",
+                    persistedClaimStatus, BigDecimal.valueOf(totalApprovedAmount), java.sql.Timestamp.from(now),
+                    ctx.tenantId(), claimNo, expectedVersion);
+            if (updated == 0) {
+                throw new ApiException(HttpStatus.PRECONDITION_FAILED, "STALE_ROW_VERSION_CONFLICT",
+                        "Concurrent modification detected on claim " + claimNo + " (HTTP 412).");
+            }
+            persistedToClaim = true;
+            jdbcTemplate.update(
+                    "INSERT INTO cust_request_statuses (cust_request_status_id, tenant_id, claim_id, claim_line_id, status_id, status_date, change_by_user_login_id, reason_code, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    "CRS-EVAL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                    ctx.tenantId(), claimNo, null, persistedClaimStatus, java.sql.Timestamp.from(now),
+                    ctx.personaId(), "RULE_ENGINE_" + verdict, "Deterministic warranty rule engine evaluation " + log.getEvalId(), java.sql.Timestamp.from(now));
         }
 
         boolean stripPricing = ctx.isNoPricingPersona();

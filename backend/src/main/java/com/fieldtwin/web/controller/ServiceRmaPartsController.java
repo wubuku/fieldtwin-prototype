@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -151,34 +150,38 @@ public class ServiceRmaPartsController {
     }
 
     // --- P8 Upstream Subrogation & Binding Arbitration ---
+    private Map<String, Object> toSubrogationDto(SubrogationCaseEntity sc, boolean stripPricing) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("caseNo", sc.getCaseNo());
+        m.put("tenantId", sc.getTenantId());
+        m.put("claimNo", sc.getClaimNo());
+        m.put("upstreamOemCode", sc.getUpstreamOemCode());
+        m.put("status", sc.getStatus());
+        m.put("pricingRedactedForOem", stripPricing || sc.isPricingRedactedForOem());
+        if (!stripPricing) {
+            m.put("claimedRecoveryCad", sc.getClaimedRecoveryCad());
+            m.put("counterOfferCad", sc.getCounterOfferCad());
+        }
+        m.put("updatedAt", sc.getUpdatedAt() == null ? null : sc.getUpdatedAt().toString());
+        return m;
+    }
+
     @GetMapping("/subrogation/cases")
     public List<Map<String, Object>> listSubrogationCases() {
         RequestContext.ContextData ctx = RequestContext.current();
         boolean stripPricing = ctx.isNoPricingPersona();
-        return subrogationRepo.findByTenantIdOrderByCaseNoAsc(ctx.tenantId()).stream().map(sc -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("caseNo", sc.getCaseNo());
-            m.put("tenantId", sc.getTenantId());
-            m.put("claimNo", sc.getClaimNo());
-            m.put("upstreamOemCode", sc.getUpstreamOemCode());
-            m.put("status", sc.getStatus());
-            m.put("pricingRedactedForOem", stripPricing || sc.isPricingRedactedForOem());
-            if (!stripPricing) {
-                m.put("claimedRecoveryCad", sc.getClaimedRecoveryCad());
-                m.put("counterOfferCad", sc.getCounterOfferCad());
-            }
-            m.put("updatedAt", sc.getUpdatedAt() == null ? null : sc.getUpdatedAt().toString());
-            return m;
-        }).toList();
+        return subrogationRepo.findByTenantIdOrderByCaseNoAsc(ctx.tenantId()).stream()
+                .map(sc -> toSubrogationDto(sc, stripPricing))
+                .toList();
     }
 
     @PostMapping("/subrogation/cases/{caseNo}/counter-offer")
-    public SubrogationCaseEntity counterOffer(
+    public Map<String, Object> counterOffer(
             @PathVariable String caseNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.requirePersona("p1", "p8", "p10", "ops");
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p8", "p10", "ops");
+        String tenantId = ctx.tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
                 .filter(c -> tenantId.equals(c.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
@@ -189,16 +192,16 @@ public class ServiceRmaPartsController {
         sc.setCounterOfferCad(counter);
         sc.setPricingRedactedForOem(true);
         sc.setUpdatedAt(Instant.now());
-        return subrogationRepo.save(sc);
+        return toSubrogationDto(subrogationRepo.save(sc), ctx.isNoPricingPersona());
     }
 
     @PostMapping("/subrogation/cases/{caseNo}/arbitrate")
-    public SubrogationCaseEntity arbitrate(
+    public Map<String, Object> arbitrate(
             @PathVariable String caseNo,
             @RequestBody Map<String, Object> body
     ) {
-        RequestContext.requirePersona("p1", "p8", "p10", "ops");
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p8", "p10", "ops");
+        String tenantId = ctx.tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
                 .filter(c -> tenantId.equals(c.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
@@ -210,7 +213,7 @@ public class ServiceRmaPartsController {
             default -> throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARBITRATION_ACTION", "Unsupported action: " + action);
         }
         sc.setUpdatedAt(Instant.now());
-        return subrogationRepo.save(sc);
+        return toSubrogationDto(subrogationRepo.save(sc), ctx.isNoPricingPersona());
     }
 
     @PostMapping("/subrogation/cases/{caseNo}/export-evidence")

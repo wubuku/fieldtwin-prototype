@@ -287,7 +287,8 @@ public class IdentityAuthAgentController {
 
     @GetMapping("/agent/runs")
     public List<AgentRunEntity> listAgentRuns() {
-        return agentRunRepository.findByTenantIdOrderByCreatedAtDesc(RequestContext.current().tenantId());
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p9", "p10", "agt", "ops");
+        return agentRunRepository.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
     }
 
     @PostMapping("/finance/outbox/reconcile-all")

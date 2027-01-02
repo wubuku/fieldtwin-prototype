@@ -8,6 +8,7 @@ import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
+import com.fieldtwin.service.JwtTokenService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -21,7 +22,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,19 +37,23 @@ public class TenantController {
     private final UserLoginRepository userLoginRepository;
     private final CanonicalDualWriteService dualWriteService;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final JwtTokenService jwtTokenService;
     private final boolean allowDemoHeaders;
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public TenantController(
             TenantRepository tenantRepository,
             UserLoginRepository userLoginRepository,
             CanonicalDualWriteService dualWriteService,
             CanonicalWorkflowWriteService workflowWriter,
+            JwtTokenService jwtTokenService,
             @org.springframework.beans.factory.annotation.Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders
     ) {
         this.tenantRepository = tenantRepository;
         this.userLoginRepository = userLoginRepository;
         this.dualWriteService = dualWriteService;
         this.workflowWriter = workflowWriter;
+        this.jwtTokenService = jwtTokenService;
         this.allowDemoHeaders = allowDemoHeaders;
     }
 
@@ -99,7 +106,8 @@ public class TenantController {
             @NotBlank String brandNameZh,
             String brandNameEn,
             String businessMode,
-            String preset
+            String preset,
+            String initialAdminPassword
     ) {}
 
     @PostMapping
@@ -165,6 +173,21 @@ public class TenantController {
         if (adminPartyId.length() > 64) {
             adminPartyId = adminPartyId.substring(0, 64);
         }
+        String rawInitialPassword;
+        if (req.initialAdminPassword() != null && !req.initialAdminPassword().isBlank()) {
+            rawInitialPassword = req.initialAdminPassword().trim();
+            if (rawInitialPassword.length() < 8) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INITIAL_PASSWORD",
+                        "Initial admin password must be at least 8 characters.");
+            }
+        } else if (allowDemoHeaders) {
+            rawInitialPassword = "FieldTwin#2026";
+        } else {
+            byte[] rnd = new byte[12];
+            secureRandom.nextBytes(rnd);
+            rawInitialPassword = Base64.getUrlEncoder().withoutPadding().encodeToString(rnd);
+        }
+
         String adminUsername = "admin@" + code + ".example";
         if (userLoginRepository.findById(adminLoginId).isEmpty()) {
             UserLoginEntity adminLogin = new UserLoginEntity();
@@ -172,6 +195,7 @@ public class TenantController {
             adminLogin.setTenantId(saved.getTenantId());
             adminLogin.setPartyId(adminPartyId);
             adminLogin.setUsername(adminUsername);
+            adminLogin.setPasswordHash(jwtTokenService.hashPassword(rawInitialPassword));
             adminLogin.setStatus("ACTIVE");
             adminLogin.setPersonaCode("p9");
             adminLogin.setCreatedAt(Instant.now());
@@ -182,6 +206,7 @@ public class TenantController {
         Map<String, Object> body = new LinkedHashMap<>(toDto(saved));
         body.put("initialAdminLoginId", adminLoginId);
         body.put("initialAdminUsername", adminUsername);
+        body.put("initialAdminPasswordProvisioned", true);
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 

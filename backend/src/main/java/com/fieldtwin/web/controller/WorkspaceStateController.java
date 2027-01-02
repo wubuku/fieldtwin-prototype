@@ -262,9 +262,13 @@ public class WorkspaceStateController {
     }
 
     private Map<String, Object> buildEngineering(String tenantId) {
-        BomInboxCandidateEntity c = bomInboxRepo.findById("BOM-CAND-LH750K-001").orElse(null);
+        List<BomInboxCandidateEntity> candidates = bomInboxRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        BomInboxCandidateEntity c = candidates.stream()
+                .filter(item -> "BOM-CAND-LH750K-001".equals(item.getCandidateId()))
+                .findFirst()
+                .orElse(candidates.isEmpty() ? null : candidates.get(0));
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("bomInboxStatus", c != null && tenantId.equals(c.getTenantId()) ? c.getStatus() : "PENDING_REVIEW");
+        m.put("bomInboxStatus", c != null ? c.getStatus() : "PENDING_REVIEW");
         return m;
     }
 
@@ -298,7 +302,11 @@ public class WorkspaceStateController {
     }
 
     private Map<String, Object> buildTelemetry(String tenantId) {
-        TelematicsAssetEntity asset = assetRepo.findById("BF-G100-2024-88412").orElse(null);
+        List<TelematicsAssetEntity> assets = assetRepo.findByTenantIdOrderBySerialNoAsc(tenantId);
+        TelematicsAssetEntity asset = assets.stream()
+                .filter(a -> "BF-G100-2024-88412".equals(a.getSerialNo()))
+                .findFirst()
+                .orElse(assets.isEmpty() ? null : assets.get(0));
         List<TelematicsAlarmEntity> alarms = alarmRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
         boolean geofenceDispatched = alarms.stream().anyMatch(a -> {
             String type = a.getAlarmType() == null ? "" : a.getAlarmType().toUpperCase();
@@ -306,15 +314,14 @@ public class WorkspaceStateController {
             return type.contains("RECOVERY") || type.contains("DISPATCHED")
                     || status.contains("RECOVERY") || status.contains("DISPATCHED");
         });
-        String latestClaimDispatchedSn = assetRepo.findByTenantIdOrderBySerialNoAsc(tenantId).stream()
+        String latestClaimDispatchedSn = assets.stream()
                 .filter(a -> a.getDispatchedClaimNo() != null && !a.getDispatchedClaimNo().isBlank())
                 .map(TelematicsAssetEntity::getSerialNo)
                 .findFirst()
                 .orElse(null);
 
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("bfG100Status", asset != null && tenantId.equals(asset.getTenantId())
-                ? asset.getTelemetryStatus() : null);
+        m.put("bfG100Status", asset != null ? asset.getTelemetryStatus() : null);
         m.put("geofenceDispatched", geofenceDispatched);
         m.put("latestClaimDispatchedSn", latestClaimDispatchedSn);
         return m;
@@ -336,12 +343,23 @@ public class WorkspaceStateController {
     }
 
     private Map<String, Object> buildIdentity(String tenantId) {
-        UserLoginEntity login = userLoginRepo.findById("UL-EU-GUEST-01").orElse(null);
-        String status = login != null && tenantId.equals(login.getTenantId())
-                ? login.getStatus() : "ACTIVE";
-        UserLoginEntity subLogin = userLoginRepo.findById("UL-P6-SUB-01").orElse(null);
-        String subStatus = subLogin != null && tenantId.equals(subLogin.getTenantId())
-                ? subLogin.getStatus() : "ACTIVE";
+        List<UserLoginEntity> logins = userLoginRepo.findByTenantIdOrderByUserLoginIdAsc(tenantId);
+        UserLoginEntity login = logins.stream()
+                .filter(u -> "UL-EU-GUEST-01".equals(u.getUserLoginId()))
+                .findFirst()
+                .orElseGet(() -> logins.stream()
+                        .filter(u -> "eu".equalsIgnoreCase(u.getPersonaCode())
+                                && u.getUserLoginId() != null
+                                && u.getUserLoginId().toUpperCase().contains("GUEST"))
+                        .findFirst().orElse(null));
+        String status = login != null ? login.getStatus() : "ACTIVE";
+        UserLoginEntity subLogin = logins.stream()
+                .filter(u -> "UL-P6-SUB-01".equals(u.getUserLoginId()))
+                .findFirst()
+                .orElseGet(() -> logins.stream()
+                        .filter(u -> "p6".equalsIgnoreCase(u.getPersonaCode()))
+                        .findFirst().orElse(null));
+        String subStatus = subLogin != null ? subLogin.getStatus() : "ACTIVE";
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("guestLoginStatus", status);
         m.put("subcontractorLoginStatus", subStatus);
@@ -446,7 +464,7 @@ public class WorkspaceStateController {
                         || "SN_MISMATCH_BLOCKED".equalsIgnoreCase(s));
 
         Integer rentalTransferCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM fixed_asset_idents WHERE tenant_id = ? AND fixed_asset_id = 'BF-G100-2024-88412' AND fixed_asset_ident_type_id = 'RESALE_BUYER' AND id_value LIKE '%Rental Fleet%'",
+                "SELECT COUNT(*) FROM fixed_asset_idents WHERE tenant_id = ? AND fixed_asset_ident_type_id = 'RESALE_BUYER' AND id_value LIKE '%Rental Fleet%'",
                 Integer.class, tenantId);
 
         Map<String, Object> m = new LinkedHashMap<>();

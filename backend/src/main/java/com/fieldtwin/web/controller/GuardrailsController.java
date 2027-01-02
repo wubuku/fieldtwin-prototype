@@ -258,8 +258,9 @@ public class GuardrailsController {
     @PostMapping("/rls-probe")
     @Transactional
     public Map<String, Object> runRlsIsolationProbe(@RequestBody(required = false) Map<String, Object> body) {
-        String activeTenant = RequestContext.current().tenantId();
-        String personaId = RequestContext.current().personaId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p9", "p10", "ops");
+        String activeTenant = ctx.tenantId();
+        String personaId = ctx.personaId();
         String scopedDealer = body != null && body.get("scopedDealer") != null
                 ? String.valueOf(body.get("scopedDealer"))
                 : "DLR-001";
@@ -365,7 +366,8 @@ public class GuardrailsController {
 
     @GetMapping("/audit-logs")
     public List<RlsSecurityAuditLogEntity> listAuditLogs() {
-        return auditLogRepository.findByTenantIdOrderByCreatedAtDesc(RequestContext.current().tenantId());
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p9", "p10", "ops");
+        return auditLogRepository.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
     }
 
     private int parseVersionHeader(String raw) {

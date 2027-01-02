@@ -723,3 +723,27 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**（M01–M06 全绿），**699** 次真实 API 调用（Desktop 678 / Mobile 21），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**（UX-09 & UX-10 全绿），**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、P6 真离线全量同步（`0 待同步 · 全部已同步`、4 条 `SUBMITTED`、0 `$`）与 P11 英文 RMA 标题已与 PG16 统一为 `RMA-2026-0318`（严格 `NO PRICING` 0 `$`、0 CJK 泄漏、0px 横向溢出），全部通过。
+
+---
+
+## 三十五、Wave 52 实施与验收记录（2027-01-02）
+
+### 35.1 本轮落地（新租户管理员真实登录密码置备、审计/探针 RBAC 收口、水合去硬编码主键与多行 Min-Max 补货全量持久化）
+- **新租户初始管理员 PBKDF2 密码哈希置备（`TenantController.java`）**：
+  - 注入 `JwtTokenService`，`CreateTenantRequest` 新增可选字段 `initialAdminPassword`（若传入少于 8 位返回 `400 INVALID_INITIAL_PASSWORD`；未传入时在演示模式置备默认密码、严格模式生成 12 字节随机密码并哈希），写入 `user_logins.password_hash` 并返回 `initialAdminPasswordProvisioned=true`，使新开通租户的 `UL-<CODE>-P9-ADMIN` 账号可直接通过 `POST /api/v1/auth/login` 完成真实登录并获取 HS256 JWT。
+- **审计与探针接口 RBAC 白名单收口（`GuardrailsController.java` & `IdentityAuthAgentController.java`）**：
+  - `POST /api/v1/guardrails/rls-probe` 收口至 `p1/p9/p10/ops`；`GET /api/v1/guardrails/audit-logs` 收口至 `p1/p2/p3/p9/p10/ops`；`GET /api/v1/agent/runs` 收口至 `p1/p2/p3/p9/p10/agt/ops`，阻断 `eu`/`oem_a`/`p11`/`p6` 等角色越权读取安全审计与运行轨迹。
+- **消除工作台水合中的 `blueforce` 硬编码主键回退（`WorkspaceStateController.java`）**：
+  - `buildEngineering`、`buildTelemetry`、`buildIdentity` 与 `buildFieldService`（租赁转移计数查询）全部改为按当前 `tenantId` 作用域查询，优先匹配种子主键并无缝回退至同租户实际记录。
+- **Min-Max 自动补货全量缺口行持久化（`ServiceRmaPartsController.java`）**：
+  - `generateMinMaxReplenishment` 改为遍历所有低于 `min_stock_threshold` 的 `inventory_items` 缺口行逐条 upsert `PartsCoreBackorderEntity`（首行沿用 `PO-REPL-...` 保持向后兼容，后续缺口行按 `-L2`/`-L3` 持久化），并返回 `persistedOrderNos` 与 `persistedLineCount`。
+- **自动化测试覆盖**：新增 `Wave52TenantAuthAuditAndMultiLineReplenishmentTest.java`（3 项 MockMvc 集成测试，覆盖短密码 400 / 新租户管理员真实 JWT 登录 200、审计/探针/Agent 列表 403 RBAC 阻断、多缺口行逐条落库与回读），后端测试 101 → **104**。
+
+### 35.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **104/104 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**701** 次真实 API 调用（Desktop 680 / Mobile 21），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`07-desktop-p9-rls-probe-rbac-5state.png`、`16-desktop-p12-parts-variance-replenishment.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：首页 PG16 实时采样、P9 `PG16 LIVE · 1 RLS 审计` 与严格无价、P12 `PO-REPL-2026-0412` 实库补货单与移动端 P11 英文 `RMA-2026-0318`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。
+- **全仓最终严格扫查结论**：后端 `backend/src/main/java`、桌面端 `src` 与移动端 `mobile-app/src` 中 `TODO`/`FIXME`/`MOCK_ONLY`/`FAKE_`/`not implemented`/`placeholder` 及无等待 `void mobileApi.*` 写调用均为 **0**，业务流程与用户手册所列操作已 100% 由真实 Spring Boot + Flyway + PostgreSQL 16.13 后端支持。

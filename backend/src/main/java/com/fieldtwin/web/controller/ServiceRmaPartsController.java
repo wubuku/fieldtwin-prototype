@@ -517,36 +517,77 @@ public class ServiceRmaPartsController {
         }
         String memoText = note.toString();
         BigDecimal finalEstimated = estimated;
-        String primaryPart = lines.isEmpty() ? "NONE" : String.valueOf(lines.get(0).get("partNo"));
-        PartsCoreBackorderEntity po = partsRepo.findById(replenishmentOrderNo)
-                .filter(p -> tenantId.equals(p.getTenantId()))
-                .orElseGet(() -> {
-            PartsCoreBackorderEntity created = new PartsCoreBackorderEntity();
-            created.setOrderNo(replenishmentOrderNo);
-            created.setTenantId(tenantId);
-            created.setPartNo(body != null && body.get("partNo") != null
-                    ? String.valueOf(body.get("partNo")) : primaryPart);
-            created.setDealerCode(body != null && body.get("dealerCode") != null
-                    ? String.valueOf(body.get("dealerCode")) : "DLR-001");
-            created.setAogStatus("REPLENISHMENT_CREATED");
-            created.setCoreRefundStatus("NOT_APPLICABLE");
-            created.setDebitMemoNo("N/A");
-            created.setDisputeStatus("NONE");
-            created.setDisputeNote(memoText);
-            created.setUpdatedAt(Instant.now());
-            return partsRepo.save(created);
-        });
+        String dealerCode = body != null && body.get("dealerCode") != null
+                ? String.valueOf(body.get("dealerCode")) : "DLR-001";
+        List<String> persistedOrderNos = new ArrayList<>();
+        PartsCoreBackorderEntity primaryPo = null;
+        if (lines.isEmpty()) {
+            String primaryPart = body != null && body.get("partNo") != null
+                    ? String.valueOf(body.get("partNo")) : "NONE";
+            primaryPo = upsertReplenishmentOrder(replenishmentOrderNo, tenantId, primaryPart, dealerCode, memoText);
+            persistedOrderNos.add(primaryPo.getOrderNo());
+        } else {
+            for (int i = 0; i < lines.size(); i++) {
+                Map<String, Object> line = lines.get(i);
+                String lineOrderNo = (i == 0) ? replenishmentOrderNo : replenishmentOrderNo + "-L" + (i + 1);
+                if (lineOrderNo.length() > 64) {
+                    lineOrderNo = lineOrderNo.substring(0, 64);
+                }
+                String linePartNo = (i == 0 && body != null && body.get("partNo") != null)
+                        ? String.valueOf(body.get("partNo"))
+                        : String.valueOf(line.get("partNo"));
+                String lineMemo = (i == 0)
+                        ? memoText
+                        : "Min-Max auto-replenishment line " + (i + 1) + ": "
+                                + line.get("partNo") + " x" + line.get("qty")
+                                + " (+$" + ((BigDecimal) line.get("lineValueCad")).setScale(2, java.math.RoundingMode.HALF_UP) + " CAD)";
+                PartsCoreBackorderEntity savedPo = upsertReplenishmentOrder(lineOrderNo, tenantId, linePartNo, dealerCode, lineMemo);
+                if (i == 0) {
+                    primaryPo = savedPo;
+                }
+                persistedOrderNos.add(savedPo.getOrderNo());
+            }
+        }
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("orderNo", po.getOrderNo());
-        res.put("status", po.getAogStatus());
-        res.put("aogStatus", po.getAogStatus());
-        res.put("partNo", po.getPartNo());
-        res.put("dealerCode", po.getDealerCode());
+        res.put("orderNo", primaryPo.getOrderNo());
+        res.put("status", primaryPo.getAogStatus());
+        res.put("aogStatus", primaryPo.getAogStatus());
+        res.put("partNo", primaryPo.getPartNo());
+        res.put("dealerCode", primaryPo.getDealerCode());
         res.put("estimatedValueCad", finalEstimated);
         res.put("lines", lines);
+        res.put("persistedOrderNos", persistedOrderNos);
+        res.put("persistedLineCount", persistedOrderNos.size());
         res.put("memoNote", memoText);
-        res.put("updatedAt", po.getUpdatedAt().toString());
+        res.put("updatedAt", primaryPo.getUpdatedAt().toString());
         return res;
+    }
+
+    private PartsCoreBackorderEntity upsertReplenishmentOrder(
+            String orderNo, String tenantId, String partNo, String dealerCode, String memoText
+    ) {
+        return partsRepo.findById(orderNo)
+                .filter(p -> tenantId.equals(p.getTenantId()))
+                .map(existing -> {
+                    existing.setPartNo(partNo);
+                    existing.setDisputeNote(memoText);
+                    existing.setUpdatedAt(Instant.now());
+                    return partsRepo.save(existing);
+                })
+                .orElseGet(() -> {
+                    PartsCoreBackorderEntity created = new PartsCoreBackorderEntity();
+                    created.setOrderNo(orderNo);
+                    created.setTenantId(tenantId);
+                    created.setPartNo(partNo);
+                    created.setDealerCode(dealerCode);
+                    created.setAogStatus("REPLENISHMENT_CREATED");
+                    created.setCoreRefundStatus("NOT_APPLICABLE");
+                    created.setDebitMemoNo("N/A");
+                    created.setDisputeStatus("NONE");
+                    created.setDisputeNote(memoText);
+                    created.setUpdatedAt(Instant.now());
+                    return partsRepo.save(created);
+                });
     }
 
     // --- EU End-User QR Portal (STRICT NO PRICING + Agency Isolation Guard) ---

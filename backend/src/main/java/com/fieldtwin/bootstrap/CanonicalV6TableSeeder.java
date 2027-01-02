@@ -209,7 +209,7 @@ public class CanonicalV6TableSeeder implements CommandLineRunner {
         seed("trade_rfqs", "INSERT INTO trade_rfqs (rfq_id, tenant_id, from_party_id, to_party_id, product_id, quantity, currency_uom_id, quoted_unit_amount, status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 "RFQ-CA-2026-019", "blueforce", "PARTY-DLR-001", "PARTY-OEM-A", "G100-T4F", new BigDecimal("12.00"), "CAD", new BigDecimal("42500.00"), "OPEN", ts);
         seed("upstream_warranty_submissions", "INSERT INTO upstream_warranty_submissions (submission_id, tenant_id, downstream_claim_id, upstream_claim_id, principal_party_id, target_oem_party_id, masked_dealer_code, masked_site_code, meter_source, submitted_hours, upstream_status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                "UP-WC-2026-0891", "blueforce", "WC-2026-0891", "UP-WC-2026-0891", "ORG-BLUEFORCE", "PARTY-OEM-A", "DLR-001", "SITE-014B", "GPS_TELEMETRY", new BigDecimal("1842.40"), "PENDING_OEM_REVIEW", ts);
+                "UP-WC-2026-0891", "blueforce", "WC-2026-0891", "UP-WC-2026-0891", "ORG-BLUEFORCE", "PARTY-OEM-A", "DLR-MASKED-001", "SITE-MASKED-014B", "GPS_TELEMETRY", new BigDecimal("1842.40"), "PENDING_OEM_REVIEW", ts);
         seed("platform_support_elevations", "INSERT INTO platform_support_elevations (elevation_id, tenant_id, ops_user_login_id, target_tenant_id, support_ticket_code, approved_by_tenant_admin_id, access_mode, reason_summary, granted_at, expires_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 "ELEV-TICKET-2026-0412", "blueforce", "UL-OPS-01", "blueforce", "TICKET-2026-0412", "UL-P9-ADMIN", "READ_ONLY_AUDIT", "Tenant troubleshooting", ts, ts30, ts);
 

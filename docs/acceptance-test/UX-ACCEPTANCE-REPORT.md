@@ -747,3 +747,31 @@
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`07-desktop-p9-rls-probe-rbac-5state.png`、`16-desktop-p12-parts-variance-replenishment.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：首页 PG16 实时采样、P9 `PG16 LIVE · 1 RLS 审计` 与严格无价、P12 `PO-REPL-2026-0412` 实库补货单与移动端 P11 英文 `RMA-2026-0318`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。
 - **全仓最终严格扫查结论**：后端 `backend/src/main/java`、桌面端 `src` 与移动端 `mobile-app/src` 中 `TODO`/`FIXME`/`MOCK_ONLY`/`FAKE_`/`not implemented`/`placeholder` 及无等待 `void mobileApi.*` 写调用均为 **0**，业务流程与用户手册所列操作已 100% 由真实 Spring Boot + Flyway + PostgreSQL 16.13 后端支持。
+
+---
+
+## 三十六、Wave 53 实施与验收记录（2027-01-02）
+
+### 36.1 本轮落地（6 项 P0 安全与治理加固：Fail-Closed 认证、OPS 零默认写权限、跨租户双写/会话防覆盖、双盲红线不可关闭、四眼无硬编码回退与 JWT 实库身份校验）
+- **P0-1 生产/PG16 默认 Fail-Closed 认证（`RequestContextFilter.java`、`TenantController.java`、`application.yml`、`application-postgres.yml`、`src/test/resources/application.yml`）**：
+  - 将 `fieldtwin.auth.allow-demo-headers` 的代码默认值与 `application-postgres.yml` 默认值全部收紧为 `false`（Fail-Closed），无有效 Bearer JWT 时强制拒绝 `X-Tenant-Id`/`X-Persona-Id` 头伪造；仅在 H2 本地开发及测试 profile 显式开启。
+- **P0-2 OPS 零默认写权限与写提权模式校验（`RequestContextFilter.java`、`OpsGovernanceController.java`）**：
+  - 集中拦截 `ops` 角色对非控制面 `/api/v1/**` 的全部写请求（`POST`/`PUT`/`PATCH`/`DELETE`），除非存在当前租户有效（未撤销、未过期）且 `UPPER(access_mode) LIKE '%WRITE%'` 的 `platform_support_elevations` 记录，否则返回 `403 OPS_WRITE_ELEVATION_REQUIRED`；PG16 运行时 RLS `hasActiveOpsElevation` 同步校验 `access_mode`；`probeWrite` 注解 `@Transactional(noRollbackFor = ApiException.class)` 确保 403 越权审计落库。
+- **P0-3 跨租户会话/规范双写防覆盖（`OpsGovernanceController.java`、`CanonicalDualWriteService.java`）**：
+  - `requestElevation` 拦截跨租户复用已有 `sessionId`（`409 SESSION_ID_TENANT_CONFLICT`）；`CanonicalDualWriteService` 全部 5 处 upsert/update（`syncTelemetrySnapshot`、`syncClaimOverride`、`syncUpstreamWarrantySubmission`、`syncSupportElevation`、`revokeSupportElevation`）补齐 `AND tenant_id = ?` 租户谓词，彻底杜绝跨租户主键碰撞写穿。
+- **P0-4 总代双盲红线不可关闭与上游脱敏令牌化（`TenantController.java`、`WarrantyController.java`、`CanonicalDualWriteService.java`、`CanonicalV6TableSeeder.java`、`CanonicalDomainController.java`）**：
+  - `MASTER_DISTRIBUTOR` 租户禁止关闭 `maskDownstreamToUpstream`、`maskGpsLocationToUpstream` 或 `requirePhotoRedactionForUpstream`（返回 `422 DOUBLE_BLIND_REDLINE_IMMUTABLE`）；`submitUpstreamProxy` 对总代模式无条件强制校验实库 `EXIF_STRIPPED` 脱敏记录；`syncUpstreamWarrantySubmission` 改用确定性 SHA-256 双盲令牌（`DLR-MASKED-*` / `SITE-MASKED-*`），`CanonicalV6TableSeeder` 种子行同步令牌化，`CanonicalDomainController.OEM_MASKED_COLUMNS` 新增 `masked_dealer_code`、`masked_site_code`、`downstream_claim_id`。
+- **P0-5 四眼复核移除硬编码主审回退（`WarrantyController.java`）**：
+  - `overrideClaim` 移除 `.orElse("UL-P1-ADMIN")` 硬编码主审回退；需四眼复核时若 `cust_request_statuses` 中无独立前序复核人记录，强制返回 `409 FOUR_EYES_PRIOR_APPROVAL_REQUIRED`。
+- **P0-6 JWT 实库身份一致性实时校验（`RequestContextFilter.java`）**：
+  - Bearer JWT 验签后逐次实时查询 `user_logins`：账号已删除返回 `401 ACCOUNT_NOT_FOUND`，非 `ACTIVE` 返回 `401 ACCOUNT_REVOKED_OR_SUSPENDED`，`tenantId`/`personaCode` 与当前库记录漂移返回 `401 TOKEN_IDENTITY_STALE`。
+- **自动化测试覆盖**：新增 `Wave53P0SecurityGovernanceHardeningTest.java`（6 项 MockMvc 集成测试，全覆盖 P0-1 至 P0-6）并同步校准 `Wave10Canonical100TableParityTest.java` 双盲红线 422 断言，后端测试 104 → **110**。
+
+### 36.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **110/110 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**701** 次真实 API 调用，**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**263** 次真实 API 调用（Desktop 240 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的 6 张核心截图（`01-desktop-home-p1-live-pg16.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`07-desktop-p9-rls-probe-rbac-5state.png`、`08-desktop-ops-tenant-onboarding-suspended.png`、`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、OEM-A 双盲与 EXIF 擦除、P9/OPS/P6/P11 严格 `NO PRICING`（0 `$`）、移动端 EN 0 CJK 泄漏及 0px 横向溢出全部确认通过。
+

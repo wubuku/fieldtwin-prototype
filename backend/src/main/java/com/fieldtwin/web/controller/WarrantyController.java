@@ -164,7 +164,11 @@ public class WarrantyController {
             primaryApprover = priorReviewers.stream()
                     .filter(u -> u != null && !u.isBlank() && !u.equalsIgnoreCase(actorLoginId) && !u.equalsIgnoreCase(ctx.personaId()))
                     .findFirst()
-                    .orElse("UL-P1-ADMIN");
+                    .orElseThrow(() -> new ApiException(
+                            HttpStatus.CONFLICT,
+                            "FOUR_EYES_PRIOR_APPROVAL_REQUIRED",
+                            "Four-eyes override requires a prior distinct reviewer recorded in cust_request_statuses for claim " + claimNo + "."
+                    ));
             secondApprover = actorLoginId;
             if (primaryApprover.equalsIgnoreCase(secondApprover)) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "FOUR_EYES_SELF_APPROVAL_DENIED",
@@ -467,7 +471,7 @@ public class WarrantyController {
         RequestContext.requirePersona("p1", "p7", "p10", "ops");
         WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
         boolean requireRedaction = tenantRepository.findById(claim.getTenantId())
-                .map(TenantEntity::isRequirePhotoRedactionForUpstream)
+                .map(t -> "MASTER_DISTRIBUTOR".equalsIgnoreCase(t.getBusinessMode()) || t.isRequirePhotoRedactionForUpstream())
                 .orElse(true);
 
         boolean isRedacted = (req != null && req.photoRedacted() != null)

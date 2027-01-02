@@ -176,7 +176,8 @@ public class CanonicalDomainController {
 
     private static final Set<String> OEM_MASKED_COLUMNS = Set.of(
             "latitude", "longitude", "gps_lat", "gps_lng",
-            "dealer_code", "dealer_name", "site_name_zh", "site_name_en"
+            "dealer_code", "dealer_name", "site_name_zh", "site_name_en",
+            "masked_dealer_code", "masked_site_code", "downstream_claim_id"
     );
 
     @GetMapping("/tables/{tableName}")

@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T12:08:56.624Z",
+  "executedAt": "2027-01-02T12:40:42.699Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -98,6 +98,16 @@
       "status": 403
     },
     {
+      "method": "PATCH",
+      "url": "/api/v1/tenants/blueforce/masking",
+      "status": 422
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/v1/tenants/blueforce/masking",
+      "status": 422
+    },
+    {
       "method": "POST",
       "url": "/api/v1/end-user/tickets/dispatch",
       "status": 403
@@ -126,14 +136,14 @@
     "uniqueEndpoints": 118,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 674,
+      "200": 672,
       "201": 5,
       "400": 1,
       "403": 15,
       "409": 3,
       "412": 1,
       "413": 1,
-      "422": 1
+      "422": 3
     }
   },
   "canonicalSchemaAudit": {

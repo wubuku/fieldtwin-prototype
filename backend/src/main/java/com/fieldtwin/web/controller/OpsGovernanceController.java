@@ -55,9 +55,16 @@ public class OpsGovernanceController {
             );
         }
         String sessionId = String.valueOf(body.getOrDefault("sessionId", "TICKET-2026-0412"));
-        OpsElevationSessionEntity existing = opsRepo.findById(sessionId)
-                .filter(s -> RequestContext.current().tenantId().equals(s.getTenantId()))
-                .orElse(null);
+        String activeTenantId = RequestContext.current().tenantId();
+        OpsElevationSessionEntity rawExisting = opsRepo.findById(sessionId).orElse(null);
+        if (rawExisting != null && !activeTenantId.equals(rawExisting.getTenantId())) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "SESSION_ID_TENANT_CONFLICT",
+                    "Support elevation session ID already belongs to another tenant: " + sessionId
+            );
+        }
+        OpsElevationSessionEntity existing = rawExisting;
         if (existing != null && ("REVOKED".equalsIgnoreCase(existing.getStatus()) || existing.isRevokedOnce())) {
             throw new ApiException(
                     HttpStatus.CONFLICT,
@@ -67,7 +74,7 @@ public class OpsGovernanceController {
         }
         OpsElevationSessionEntity session = existing != null ? existing : new OpsElevationSessionEntity();
         session.setSessionId(sessionId);
-        session.setTenantId(RequestContext.current().tenantId());
+        session.setTenantId(activeTenantId);
         session.setOperatorCode(String.valueOf(body.getOrDefault("operatorCode", "ops_sre_01")));
         session.setMode(String.valueOf(body.getOrDefault("mode", "READ_ONLY")));
         session.setTtlMinutes(ttlMinutes);
@@ -80,6 +87,7 @@ public class OpsGovernanceController {
     }
 
     @PostMapping("/{sessionId}/write-probe")
+    @Transactional(noRollbackFor = ApiException.class)
     public Map<String, Object> probeWrite(@PathVariable String sessionId) {
         RequestContext.requirePlatformOps();
         String tenantId = RequestContext.current().tenantId();

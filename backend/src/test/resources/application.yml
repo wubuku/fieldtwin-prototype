@@ -10,3 +10,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+
+fieldtwin:
+  auth:
+    allow-demo-headers: true

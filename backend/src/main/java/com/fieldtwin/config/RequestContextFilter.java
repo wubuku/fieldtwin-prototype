@@ -53,7 +53,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
             UserLoginRepository userLoginRepository,
             JwtTokenService jwtTokenService,
             ObjectMapper objectMapper,
-            @Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders,
+            @Value("${fieldtwin.auth.allow-demo-headers:false}") boolean allowDemoHeaders,
             JdbcTemplate jdbcTemplate,
             PlatformTransactionManager transactionManager,
             @Value("${fieldtwin.db-engine:H2_POSTGRES_MODE}") String dbEngine,
@@ -96,10 +96,28 @@ public class RequestContextFilter extends OncePerRequestFilter {
             JwtTokenService.VerifiedClaims claims = verified.get();
             if (claims.userLoginId() != null && !claims.userLoginId().isBlank()) {
                 Optional<UserLoginEntity> loginOpt = userLoginRepository.findById(claims.userLoginId());
-                if (loginOpt.isPresent() && !"ACTIVE".equalsIgnoreCase(loginOpt.get().getStatus())) {
+                if (loginOpt.isEmpty()) {
+                    writeJsonError(response, HttpStatus.UNAUTHORIZED, "ACCOUNT_NOT_FOUND",
+                            "User login " + claims.userLoginId()
+                                    + " no longer exists; active session token has been rejected.");
+                    return;
+                }
+                UserLoginEntity login = loginOpt.get();
+                if (!"ACTIVE".equalsIgnoreCase(login.getStatus())) {
                     writeJsonError(response, HttpStatus.UNAUTHORIZED, "ACCOUNT_REVOKED_OR_SUSPENDED",
-                            "User login " + claims.userLoginId() + " is " + loginOpt.get().getStatus()
+                            "User login " + claims.userLoginId() + " is " + login.getStatus()
                                     + "; active session token has been rejected.");
+                    return;
+                }
+                boolean tenantMismatch = login.getTenantId() == null
+                        || !claims.tenantId().equalsIgnoreCase(login.getTenantId());
+                boolean personaMismatch = login.getPersonaCode() != null
+                        && !login.getPersonaCode().isBlank()
+                        && !claims.personaId().equalsIgnoreCase(login.getPersonaCode());
+                if (tenantMismatch || personaMismatch) {
+                    writeJsonError(response, HttpStatus.UNAUTHORIZED, "TOKEN_IDENTITY_STALE",
+                            "User login " + claims.userLoginId()
+                                    + " tenant or persona changed since token issuance; re-authentication required.");
                     return;
                 }
             }
@@ -127,6 +145,13 @@ public class RequestContextFilter extends OncePerRequestFilter {
         try {
             boolean isTenantControlPlane = path.startsWith("/api/v1/tenants");
             boolean isAuthPath = path.startsWith("/api/v1/auth/");
+            boolean isOpsControlPlane = isTenantControlPlane
+                    || isAuthPath
+                    || path.startsWith("/api/v1/canonical/audit")
+                    || path.startsWith("/api/v1/identity/")
+                    || path.startsWith("/api/v1/ops/")
+                    || path.startsWith("/api/v1/workspace-state");
+
             if (path.startsWith("/api/v1/") && WRITE_METHODS.contains(method) && !isTenantControlPlane && !isAuthPath) {
                 String activeTenantId = RequestContext.current().tenantId();
                 Optional<TenantEntity> tenantOpt = tenantRepository.findById(activeTenantId)
@@ -136,6 +161,14 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             "Tenant " + tenantOpt.get().getTenantCode()
                                     + " is SUSPENDED; all write mutations are blocked (HTTP 423 LOCKED).");
                     return;
+                }
+                if (RequestContext.current().isPlatformOps() && !isOpsControlPlane) {
+                    boolean hasWriteElevation = hasActiveOpsElevation(activeTenantId, true);
+                    if (!hasWriteElevation) {
+                        writeJsonError(response, HttpStatus.FORBIDDEN, "OPS_WRITE_ELEVATION_REQUIRED",
+                                "Platform OPS zero-default-access policy: mutating tenant business data requires an active, non-revoked WRITE support elevation.");
+                        return;
+                    }
                 }
             }
             boolean applyRuntimeRls = rlsRuntimeRoleEnabled
@@ -147,6 +180,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
             if (applyRuntimeRls) {
                 final IOException[] ioErr = new IOException[1];
                 final ServletException[] servletErr = new ServletException[1];
+                final boolean writeMethod = WRITE_METHODS.contains(method);
                 try {
                     transactionTemplate.executeWithoutResult(status -> {
                         try {
@@ -155,21 +189,9 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant', ?, true)", String.class, tenant);
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_tenant_id', ?, true)", String.class, tenant);
                             jdbcTemplate.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenant);
-                            boolean isOpsControlPlane = path.startsWith("/api/v1/tenants")
-                                    || path.startsWith("/api/v1/canonical/audit")
-                                    || path.startsWith("/api/v1/identity/")
-                                    || path.startsWith("/api/v1/ops/")
-                                    || path.startsWith("/api/v1/workspace-state");
                             boolean hasActiveElevation = false;
                             if (RequestContext.current().isPlatformOps() && !isOpsControlPlane) {
-                                try {
-                                    Integer activeElev = jdbcTemplate.queryForObject(
-                                            "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
-                                            Integer.class, tenant);
-                                    hasActiveElevation = activeElev != null && activeElev > 0;
-                                } catch (Exception ignored) {
-                                    hasActiveElevation = false;
-                                }
+                                hasActiveElevation = hasActiveOpsElevation(tenant, writeMethod);
                             }
                             String role = (RequestContext.current().isPlatformOps() && (isOpsControlPlane || hasActiveElevation))
                                     ? "platform_ops" : "tenant_user";
@@ -195,6 +217,18 @@ public class RequestContextFilter extends OncePerRequestFilter {
             }
         } finally {
             RequestContext.clear();
+        }
+    }
+
+    private boolean hasActiveOpsElevation(String tenantId, boolean requireWriteMode) {
+        try {
+            String sql = requireWriteMode
+                    ? "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP AND UPPER(access_mode) LIKE '%WRITE%'"
+                    : "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP";
+            Integer activeElev = jdbcTemplate.queryForObject(sql, Integer.class, tenantId);
+            return activeElev != null && activeElev > 0;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 

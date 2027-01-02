@@ -156,8 +156,9 @@ class Wave10Canonical100TableParityTest {
         mockMvc.perform(patch("/api/v1/tenants/blueforce/masking")
                         .header("X-Tenant-Id", "blueforce").header("X-Persona-Id", "ops")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"maskGpsLocationToUpstream\":false}"))
-                .andExpect(status().isOk());
-        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("DOUBLE_BLIND_REDLINE_IMMUTABLE"));
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
                 "SELECT mask_gps_location FROM identity_masking_policies WHERE tenant_id = 'blueforce'", Boolean.class));
 
         // OPS -> platform_support_elevations

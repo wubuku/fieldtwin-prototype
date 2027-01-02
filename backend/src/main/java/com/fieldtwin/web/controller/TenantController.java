@@ -47,7 +47,7 @@ public class TenantController {
             CanonicalDualWriteService dualWriteService,
             CanonicalWorkflowWriteService workflowWriter,
             JwtTokenService jwtTokenService,
-            @org.springframework.beans.factory.annotation.Value("${fieldtwin.auth.allow-demo-headers:true}") boolean allowDemoHeaders
+            @org.springframework.beans.factory.annotation.Value("${fieldtwin.auth.allow-demo-headers:false}") boolean allowDemoHeaders
     ) {
         this.tenantRepository = tenantRepository;
         this.userLoginRepository = userLoginRepository;
@@ -243,6 +243,21 @@ public class TenantController {
         RequestContext.requirePersona("p9", "ops");
         requireTenantScope(tenantId, "p9");
         TenantEntity entity = findTenantOrThrow(tenantId);
+        if ("MASTER_DISTRIBUTOR".equalsIgnoreCase(entity.getBusinessMode())) {
+            boolean disablingDownstreamMask = masking.containsKey("maskDownstreamToUpstream")
+                    && !Boolean.TRUE.equals(masking.get("maskDownstreamToUpstream"));
+            boolean disablingGpsMask = masking.containsKey("maskGpsLocationToUpstream")
+                    && !Boolean.TRUE.equals(masking.get("maskGpsLocationToUpstream"));
+            boolean disablingPhotoRedaction = masking.containsKey("requirePhotoRedactionForUpstream")
+                    && !Boolean.TRUE.equals(masking.get("requirePhotoRedactionForUpstream"));
+            if (disablingDownstreamMask || disablingGpsMask || disablingPhotoRedaction) {
+                throw new ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "DOUBLE_BLIND_REDLINE_IMMUTABLE",
+                        "MASTER_DISTRIBUTOR tenants cannot disable OEM double-blind redlines (maskDownstreamToUpstream, maskGpsLocationToUpstream, requirePhotoRedactionForUpstream)."
+                );
+            }
+        }
         if (masking.containsKey("maskDownstreamToUpstream")) {
             entity.setMaskDownstreamToUpstream(Boolean.TRUE.equals(masking.get("maskDownstreamToUpstream")));
         }

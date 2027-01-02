@@ -17,3 +17,5 @@ spring:
 
 fieldtwin:
   db-engine: POSTGRESQL_16
+  auth:
+    allow-demo-headers: ${FIELDTWIN_ALLOW_DEMO_HEADERS:false}

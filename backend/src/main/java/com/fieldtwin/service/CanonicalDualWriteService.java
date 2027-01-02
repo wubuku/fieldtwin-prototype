@@ -102,10 +102,10 @@ public class CanonicalDualWriteService {
         if (snapshotId.length() > 64) {
             snapshotId = snapshotId.substring(0, 64);
         }
-        if (exists("telematics_snapshots", "snapshot_id", snapshotId)) {
-            jdbc.update("UPDATE telematics_snapshots SET recorded_at = ?, latitude = ?, longitude = ?, engine_hours = ?, battery_voltage = ?, online_status = ? WHERE snapshot_id = ?",
+        if (existsForTenant("telematics_snapshots", tenantId, "snapshot_id", snapshotId)) {
+            jdbc.update("UPDATE telematics_snapshots SET recorded_at = ?, latitude = ?, longitude = ?, engine_hours = ?, battery_voltage = ?, online_status = ? WHERE tenant_id = ? AND snapshot_id = ?",
                     now, BigDecimal.valueOf(asset.getGpsLat()), BigDecimal.valueOf(asset.getGpsLng()),
-                    BigDecimal.valueOf(asset.getEngineHours()), BigDecimal.valueOf(asset.getBatteryVoltage()), onlineStatus, snapshotId);
+                    BigDecimal.valueOf(asset.getEngineHours()), BigDecimal.valueOf(asset.getBatteryVoltage()), onlineStatus, tenantId, snapshotId);
         } else {
             jdbc.update("INSERT INTO telematics_snapshots (snapshot_id, tenant_id, fixed_asset_id, recorded_at, latitude, longitude, engine_hours, battery_voltage, fuel_level_pct, online_status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     snapshotId, tenantId, asset.getSerialNo(), now, BigDecimal.valueOf(asset.getGpsLat()), BigDecimal.valueOf(asset.getGpsLng()),
@@ -129,13 +129,34 @@ public class CanonicalDualWriteService {
         BigDecimal approved = approvedAmount == null ? base : approvedAmount;
         BigDecimal delta = approved.subtract(base);
         String policyRef = requiresSecondSignoff ? "P10_FOUR_EYES_OVERRIDE" : "P1_STANDARD_OVERRIDE";
-        if (exists("claim_adjudication_overrides", "override_id", overrideId)) {
-            jdbc.update("UPDATE claim_adjudication_overrides SET base_amount = ?, override_delta = ?, reason_code = ?, policy_ref = ?, justification_note = ?, requires_second_signoff = ?, approved_by_user_login_id = ?, second_approved_by_user_login_id = ? WHERE override_id = ?",
-                    base, delta, reason == null ? "MANUAL_OVERRIDE" : reason, policyRef, reason, requiresSecondSignoff, actor, secondApprover, overrideId);
+        if (existsForTenant("claim_adjudication_overrides", claim.getTenantId(), "override_id", overrideId)) {
+            jdbc.update("UPDATE claim_adjudication_overrides SET base_amount = ?, override_delta = ?, reason_code = ?, policy_ref = ?, justification_note = ?, requires_second_signoff = ?, approved_by_user_login_id = ?, second_approved_by_user_login_id = ? WHERE tenant_id = ? AND override_id = ?",
+                    base, delta, reason == null ? "MANUAL_OVERRIDE" : reason, policyRef, reason, requiresSecondSignoff, actor, secondApprover, claim.getTenantId(), overrideId);
         } else {
             jdbc.update("INSERT INTO claim_adjudication_overrides (override_id, tenant_id, claim_id, base_amount, override_delta, reason_code, policy_ref, justification_note, requires_second_signoff, approved_by_user_login_id, second_approved_by_user_login_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     overrideId, claim.getTenantId(), claim.getClaimNo(), base, delta,
                     reason == null ? "MANUAL_OVERRIDE" : reason, policyRef, reason, requiresSecondSignoff, actor, secondApprover, now);
+        }
+    }
+
+    private String maskDoubleBlindToken(String prefix, String rawValue) {
+        if (rawValue == null || rawValue.isBlank()) {
+            return prefix + "-REDACTED";
+        }
+        String trimmed = rawValue.trim();
+        if (trimmed.toUpperCase().startsWith(prefix + "-")) {
+            return trimmed;
+        }
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(trimmed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (int i = 0; i < 4; i++) {
+                hex.append(String.format("%02X", digest[i]));
+            }
+            return prefix + "-" + hex;
+        } catch (Exception ex) {
+            return prefix + "-REDACTED";
         }
     }
 
@@ -147,13 +168,15 @@ public class CanonicalDualWriteService {
             submissionId = submissionId.substring(0, 64);
         }
         String upstreamClaim = claim.getUpstreamProxyClaimNo() != null ? claim.getUpstreamProxyClaimNo() : "UP-" + claim.getClaimNo();
-        if (exists("upstream_warranty_submissions", "submission_id", submissionId)) {
-            jdbc.update("UPDATE upstream_warranty_submissions SET upstream_claim_id = ?, upstream_status_id = ?, principal_party_id = ?, target_oem_party_id = ?, masked_dealer_code = ?, masked_site_code = ?, meter_source = ?, submitted_hours = ? WHERE submission_id = ?",
-                    upstreamClaim, claim.getStatus(), principalParty, targetOem, claim.getDealerCode(), maskedSite, meterSource, submittedHours, submissionId);
+        String safeDealerToken = maskDoubleBlindToken("DLR-MASKED", claim.getDealerCode());
+        String safeSiteToken = maskDoubleBlindToken("SITE-MASKED", maskedSite);
+        if (existsForTenant("upstream_warranty_submissions", claim.getTenantId(), "submission_id", submissionId)) {
+            jdbc.update("UPDATE upstream_warranty_submissions SET upstream_claim_id = ?, upstream_status_id = ?, principal_party_id = ?, target_oem_party_id = ?, masked_dealer_code = ?, masked_site_code = ?, meter_source = ?, submitted_hours = ? WHERE tenant_id = ? AND submission_id = ?",
+                    upstreamClaim, claim.getStatus(), principalParty, targetOem, safeDealerToken, safeSiteToken, meterSource, submittedHours, claim.getTenantId(), submissionId);
         } else {
             jdbc.update("INSERT INTO upstream_warranty_submissions (submission_id, tenant_id, downstream_claim_id, upstream_claim_id, principal_party_id, target_oem_party_id, masked_dealer_code, masked_site_code, meter_source, submitted_hours, upstream_status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     submissionId, claim.getTenantId(), claim.getClaimNo(), upstreamClaim, principalParty, targetOem,
-                    claim.getDealerCode(), maskedSite, meterSource, submittedHours, claim.getStatus(), now);
+                    safeDealerToken, safeSiteToken, meterSource, submittedHours, claim.getStatus(), now);
         }
     }
 
@@ -218,9 +241,9 @@ public class CanonicalDualWriteService {
         if (elevationId.length() > 64) {
             elevationId = elevationId.substring(0, 64);
         }
-        if (exists("platform_support_elevations", "elevation_id", elevationId)) {
-            jdbc.update("UPDATE platform_support_elevations SET access_mode = ?, expires_at = ? WHERE elevation_id = ?",
-                    session.getMode(), expires, elevationId);
+        if (existsForTenant("platform_support_elevations", tenantId, "elevation_id", elevationId)) {
+            jdbc.update("UPDATE platform_support_elevations SET access_mode = ?, expires_at = ? WHERE tenant_id = ? AND elevation_id = ?",
+                    session.getMode(), expires, tenantId, elevationId);
         } else {
             jdbc.update("INSERT INTO platform_support_elevations (elevation_id, tenant_id, ops_user_login_id, target_tenant_id, support_ticket_code, approved_by_tenant_admin_id, access_mode, reason_summary, granted_at, expires_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     elevationId, tenantId, session.getOperatorCode(), tenantId, session.getSessionId(), approvedByAdmin,
@@ -234,8 +257,8 @@ public class CanonicalDualWriteService {
         if (elevationId.length() > 64) {
             elevationId = elevationId.substring(0, 64);
         }
-        int updated = jdbc.update("UPDATE platform_support_elevations SET revoked_at = ?, revoked_by_user_login_id = ? WHERE elevation_id = ?",
-                now, actor, elevationId);
+        int updated = jdbc.update("UPDATE platform_support_elevations SET revoked_at = ?, revoked_by_user_login_id = ? WHERE tenant_id = ? AND elevation_id = ?",
+                now, actor, tenantId, elevationId);
         if (updated == 0) {
             jdbc.update("INSERT INTO platform_support_elevations (elevation_id, tenant_id, ops_user_login_id, target_tenant_id, support_ticket_code, approved_by_tenant_admin_id, access_mode, reason_summary, granted_at, expires_at, revoked_at, revoked_by_user_login_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     elevationId, tenantId, actor, tenantId, sessionId, "UL-P9-ADMIN",

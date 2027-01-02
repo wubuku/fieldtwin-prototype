@@ -27,3 +27,5 @@ spring:
 
 fieldtwin:
   db-engine: H2_POSTGRES_MODE
+  auth:
+    allow-demo-headers: ${FIELDTWIN_ALLOW_DEMO_HEADERS:true}

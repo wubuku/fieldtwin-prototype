@@ -28,10 +28,21 @@ public final class RequestContext {
             String personaId,
             String userLoginId,
             String username,
-            String authMode
+            String authMode,
+            String scopedPartyId
     ) {
         public ContextData(String tenantId, String personaId) {
-            this(tenantId, personaId, null, null, "DEMO_HEADER");
+            this(tenantId, personaId, null, null, "DEMO_HEADER", null);
+        }
+
+        public ContextData(
+                String tenantId,
+                String personaId,
+                String userLoginId,
+                String username,
+                String authMode
+        ) {
+            this(tenantId, personaId, userLoginId, username, authMode, null);
         }
 
         public boolean isJwtAuthenticated() {
@@ -59,15 +70,35 @@ public final class RequestContext {
         public boolean isPlatformOps() {
             return "ops".equalsIgnoreCase(personaId);
         }
+
+        public String effectiveScopedPartyId() {
+            if (scopedPartyId != null && !scopedPartyId.isBlank()) {
+                return scopedPartyId.trim();
+            }
+            return isDealerScoped() ? "DLR-001" : "";
+        }
     }
 
     private RequestContext() {
     }
 
     public static void set(String tenantId, String personaId) {
+        set(tenantId, personaId, null);
+    }
+
+    public static void set(String tenantId, String personaId, String scopedPartyId) {
         String normalizedTenant = (tenantId == null || tenantId.isBlank()) ? "blueforce" : tenantId.trim();
         String normalizedPersona = (personaId == null || personaId.isBlank()) ? "p1" : personaId.trim().toLowerCase();
-        HOLDER.set(new ContextData(normalizedTenant, normalizedPersona, null, null, "DEMO_HEADER"));
+        String normalizedScopedPartyId = scopedPartyId == null || scopedPartyId.isBlank()
+                ? null : scopedPartyId.trim();
+        HOLDER.set(new ContextData(
+                normalizedTenant,
+                normalizedPersona,
+                null,
+                null,
+                "DEMO_HEADER",
+                normalizedScopedPartyId
+        ));
     }
 
     public static void setAuthenticated(
@@ -76,9 +107,28 @@ public final class RequestContext {
             String userLoginId,
             String username
     ) {
+        setAuthenticated(tenantId, personaId, userLoginId, username, null);
+    }
+
+    public static void setAuthenticated(
+            String tenantId,
+            String personaId,
+            String userLoginId,
+            String username,
+            String scopedPartyId
+    ) {
         String normalizedTenant = (tenantId == null || tenantId.isBlank()) ? "blueforce" : tenantId.trim();
         String normalizedPersona = (personaId == null || personaId.isBlank()) ? "p1" : personaId.trim().toLowerCase();
-        HOLDER.set(new ContextData(normalizedTenant, normalizedPersona, userLoginId, username, "JWT_BEARER"));
+        String normalizedScopedPartyId = scopedPartyId == null || scopedPartyId.isBlank()
+                ? null : scopedPartyId.trim();
+        HOLDER.set(new ContextData(
+                normalizedTenant,
+                normalizedPersona,
+                userLoginId,
+                username,
+                "JWT_BEARER",
+                normalizedScopedPartyId
+        ));
     }
 
     public static ContextData current() {

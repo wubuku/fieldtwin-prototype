@@ -113,6 +113,11 @@ public class OemFactoryPortalController {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_PO_STAGE_TRANSITION",
                     "Cannot regress PO stage from " + portal.getPoStage() + " to " + nextStage + ".");
         }
+        if (currentIdx >= 0 && nextIdx > currentIdx + 1) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_PO_STAGE_TRANSITION",
+                    "Cannot skip PO stage from " + portal.getPoStage() + " to " + nextStage
+                            + "; advance exactly one stage at a time.");
+        }
         String poSuffix = poNo.contains("-") ? poNo.substring(poNo.lastIndexOf('-') + 1).toUpperCase() : "0088";
         String tenantPrefix = "blueforce".equalsIgnoreCase(portal.getTenantId())
                 ? "BF"

@@ -290,6 +290,51 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
     );
   }
 
+  if (!persona.canSeePricing || !persona.canSeeRebates) {
+    return (
+      <div data-testid="rebates-pricing-restricted-guard" className="mx-auto max-w-2xl py-10">
+        <Card className="border-amber-signal/40 p-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-amber-tint text-amber-signal">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div className="space-y-2">
+              <Badge tone="amber">NO PRICING · RBAC_REBATES_RESTRICTED</Badge>
+              <h1 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? `当前角色（${persona.code} · ${persona.roleZh}）无权查看返利、净价与经销配额`
+                  : `Rebates, Net Pricing & Quota Details Are Restricted for ${persona.code} (${persona.roleEn})`}
+              </h1>
+              <p className="text-xs leading-relaxed text-slate-muted">
+                {isZh
+                  ? '依据最小权限原则（NO PRICING），年度返利计提、经销采购净额与配额台账仅对授权渠道、财务与经销高管角色开放。'
+                  : 'Under least-privilege access (NO PRICING), rebate accruals, net purchase volumes, and quota ledgers are restricted to authorized channel, finance, and dealer executive roles.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <Link to={persona.defaultRoute}>
+                  <Button size="sm" variant="secondary">
+                    {backLabel}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const isSimulating = hasSimulatedInvoice || hasSimulatedReturnClawback || hasSimulatedUnitShortfall;
+  const displayedNetYtdCad =
+    !isSimulating && typeof liveSummary?.netYtdCad === 'number'
+      ? liveSummary.netYtdCad
+      : netYtdCad;
+  const displayedRebateEarnedCad =
+    !isSimulating && typeof liveSummary?.accruedRebateCad === 'number'
+      ? liveSummary.accruedRebateCad
+      : rebateEarnedCad;
+
   return (
     <div className={className ?? 'space-y-6'}>
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -487,7 +532,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                 {t.rebates.netYtdLabel}
               </span>
               <div className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-ink sm:text-4xl dark:text-zinc-100">
-                {formatCad(netYtdCad)}
+                {formatCad(displayedNetYtdCad)}
               </div>
             </div>
             <Badge tone={activeTier.id === 't3' ? 'moss' : 'amber'}>
@@ -569,7 +614,7 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
                   )
                 </span>
                 <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-moss">
-                  {formatCad(rebateEarnedCad)}
+                  {formatCad(displayedRebateEarnedCad)}
                 </div>
               </div>
               <Badge tone="neutral">{t.rebates.fy26Accrual}</Badge>

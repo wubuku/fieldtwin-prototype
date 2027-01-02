@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Wave 2 Platform Ops (OPS) elevation governance endpoints enforcing:
@@ -27,6 +29,9 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/ops/elevations")
 public class OpsGovernanceController {
+
+    private static final Set<String> ALLOWED_ACCESS_MODES = Set.of("READ_ONLY", "READ_WRITE", "TEMP_WRITE");
+    private static final Set<String> WRITE_ACCESS_MODES = Set.of("READ_WRITE", "TEMP_WRITE");
 
     private final OpsElevationSessionRepository opsRepo;
     private final CanonicalDualWriteService dualWriteService;
@@ -55,6 +60,17 @@ public class OpsGovernanceController {
             );
         }
         String sessionId = String.valueOf(body.getOrDefault("sessionId", "TICKET-2026-0412"));
+        Object rawMode = body.containsKey("accessMode")
+                ? body.get("accessMode")
+                : body.getOrDefault("mode", "READ_ONLY");
+        String accessMode = String.valueOf(rawMode).trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_ACCESS_MODES.contains(accessMode)) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_ACCESS_MODE",
+                    "Unsupported access mode: " + rawMode + ". Allowed: " + ALLOWED_ACCESS_MODES
+            );
+        }
         String activeTenantId = RequestContext.current().tenantId();
         OpsElevationSessionEntity rawExisting = opsRepo.findById(sessionId).orElse(null);
         if (rawExisting != null && !activeTenantId.equals(rawExisting.getTenantId())) {
@@ -76,7 +92,7 @@ public class OpsGovernanceController {
         session.setSessionId(sessionId);
         session.setTenantId(activeTenantId);
         session.setOperatorCode(String.valueOf(body.getOrDefault("operatorCode", "ops_sre_01")));
-        session.setMode(String.valueOf(body.getOrDefault("mode", "READ_ONLY")));
+        session.setMode(accessMode);
         session.setTtlMinutes(ttlMinutes);
         session.setStatus("ACTIVE");
         session.setRevokedOnce(false);
@@ -108,7 +124,9 @@ public class OpsGovernanceController {
             throw new ApiException(HttpStatus.FORBIDDEN, "ELEVATION_SESSION_EXPIRED",
                     "Support elevation session expired (max 30 minutes TTL).");
         }
-        if ("READ_ONLY".equalsIgnoreCase(session.getMode())) {
+        String accessMode = session.getMode() == null
+                ? "" : session.getMode().trim().toUpperCase(Locale.ROOT);
+        if (!WRITE_ACCESS_MODES.contains(accessMode)) {
             throw new ApiException(
                     HttpStatus.FORBIDDEN,
                     "READ_ONLY_SESSION_WRITE_DENIED",

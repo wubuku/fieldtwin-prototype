@@ -165,6 +165,22 @@ class Wave54P1BackendRealnessTest {
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "oem_a")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\":\"IN_PRODUCTION\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poStage", is("IN_PRODUCTION")));
+
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\":\"PRE_SHIP_QC_PASSED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poStage", is("PRE_SHIP_QC_PASSED")));
+
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"stage\":\"READY_TO_SHIP\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.poStage", is("READY_TO_SHIP")));

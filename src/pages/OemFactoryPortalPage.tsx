@@ -34,6 +34,7 @@ export const OemFactoryPortalPage: React.FC = () => {
   const [purchaseOrderNo, setPurchaseOrderNo] = React.useState('PO-2026-BF-0088');
   const [tradeProbeBlocked, setTradeProbeBlocked] = React.useState(false);
   const [liveOverviewLoaded, setLiveOverviewLoaded] = React.useState(false);
+  const [poStageError, setPoStageError] = React.useState<string | null>(null);
 
   // Hydrate persisted PostgreSQL 16 OEM Factory PO & proxy claim state on mount / F5 reload
   React.useEffect(() => {
@@ -374,8 +375,13 @@ export const OemFactoryPortalPage: React.FC = () => {
               variant={poStage === 'IN_PRODUCTION' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-start-prod-btn"
               onClick={async () => {
+                setPoStageError(null);
                 const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'IN_PRODUCTION', { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok) setPoStage('IN_PRODUCTION');
+                if (res.ok) {
+                  setPoStage('IN_PRODUCTION');
+                } else {
+                  setPoStageError(`${res.error?.errorCode ?? `HTTP_${res.status}`}: ${res.error?.message ?? 'Stage transition blocked'}`);
+                }
               }}
             >
               {isZh ? '1. 确认接单排产' : '1. Confirm Production'}
@@ -385,8 +391,13 @@ export const OemFactoryPortalPage: React.FC = () => {
               variant={poStage === 'PRE_SHIP_QC_PASSED' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-qc-pass-btn"
               onClick={async () => {
+                setPoStageError(null);
                 const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'PRE_SHIP_QC_PASSED', { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok) setPoStage('PRE_SHIP_QC_PASSED');
+                if (res.ok) {
+                  setPoStage('PRE_SHIP_QC_PASSED');
+                } else {
+                  setPoStageError(`${res.error?.errorCode ?? `HTTP_${res.status}`}: ${res.error?.message ?? 'Stage transition blocked'}`);
+                }
               }}
             >
               <PackageCheck className="h-3.5 w-3.5" />
@@ -397,8 +408,13 @@ export const OemFactoryPortalPage: React.FC = () => {
               variant={poStage === 'READY_TO_SHIP' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-ready-ship-btn"
               onClick={async () => {
+                setPoStageError(null);
                 const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'READY_TO_SHIP', { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok) setPoStage('READY_TO_SHIP');
+                if (res.ok) {
+                  setPoStage('READY_TO_SHIP');
+                } else {
+                  setPoStageError(`${res.error?.errorCode ?? `HTTP_${res.status}`}: ${res.error?.message ?? 'Stage transition blocked'}`);
+                }
               }}
             >
               <Ship className="h-3.5 w-3.5" />
@@ -417,6 +433,15 @@ export const OemFactoryPortalPage: React.FC = () => {
               {isZh ? '尝试查看下游经销商销售单 / 毛利' : 'Probe Downstream Dealer SO / Margin'}
             </Button>
           </div>
+
+          {poStageError && (
+            <div
+              data-testid="oem-a-po-stage-error"
+              className="mt-3 rounded-[6px] border border-crimson-alert/40 bg-crimson-alert/10 px-3 py-2 font-mono text-xs text-crimson-alert"
+            >
+              {poStageError}
+            </div>
+          )}
 
           {tradeProbeBlocked && (
             <div

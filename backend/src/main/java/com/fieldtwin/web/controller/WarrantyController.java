@@ -74,7 +74,8 @@ public class WarrantyController {
         String effectiveTenant = ctx.tenantId();
 
         List<WarrantyClaimEntity> claims = ctx.isDealerScoped()
-                ? claimRepository.findByTenantIdAndDealerCodeOrderByClaimNoAsc(effectiveTenant, "DLR-001")
+                ? claimRepository.findByTenantIdAndDealerCodeOrderByClaimNoAsc(
+                        effectiveTenant, ctx.effectiveScopedPartyId())
                 : claimRepository.findByTenantIdOrderByClaimNoAsc(effectiveTenant);
 
         boolean stripPricing = ctx.isNoPricingPersona();
@@ -312,7 +313,8 @@ public class WarrantyController {
             String resolvedDealerCode = b.get("dealerCode") != null && !String.valueOf(b.get("dealerCode")).isBlank()
                     ? String.valueOf(b.get("dealerCode")).trim()
                     : (asset != null && asset.getDealerCode() != null && !asset.getDealerCode().isBlank()
-                            ? asset.getDealerCode() : "DLR-001");
+                            ? asset.getDealerCode()
+                            : (ctx.isDealerScoped() ? ctx.effectiveScopedPartyId() : "DLR-001"));
 
             BigDecimal partsCad = parsedParts != null ? parsedParts : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
             BigDecimal laborCad = parsedLabor != null ? parsedLabor : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);

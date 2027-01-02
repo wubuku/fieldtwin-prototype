@@ -104,8 +104,9 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
         <div className="divide-y divide-hairline dark:divide-zinc-800">
           {liveQueueItems
             .filter((item) => persona.canSeeRebates || !item.routeTo.startsWith('/rebates'))
-            .map((item) => {
+            .map((item, idx) => {
             const copy = t.queue[item.id as 'q-1' | 'q-2' | 'q-3'];
+            const liveEvt = homePulse?.actionQueue?.[idx];
             const canFollow = item.routeTo.startsWith('/rebates')
               ? persona.canSeeRebates
               : persona.canSeePricing;
@@ -117,8 +118,11 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={item.tone}>{copy?.tag ?? item.tag}</Badge>
+                    {liveEvt?.status && (
+                      <Badge tone="neutral">{liveEvt.status}</Badge>
+                    )}
                     <span className="font-mono text-[11px] text-slate-muted">
-                      {copy?.timestamp ?? item.timestamp}
+                      {liveEvt?.ref ? `${liveEvt.ref} · PG16` : (copy?.timestamp ?? item.timestamp)}
                     </span>
                   </div>
                   <div className="truncate text-sm font-medium text-ink dark:text-zinc-100">
@@ -205,7 +209,7 @@ export const AlbertaFieldPulse: React.FC<AlbertaFieldPulseProps> = ({
                     {t.home.contractPulseLabel}
                   </span>
                   <h2 className="mt-1 font-display text-xl font-semibold text-ink dark:text-zinc-100">
-                    {DEALER_CONTEXT.dealerName}
+                    {homePulse?.dealerContext?.dealerName ?? DEALER_CONTEXT.dealerName}
                   </h2>
                 </div>
                 <Badge tone="moss">{t.home.activeExclusive}</Badge>

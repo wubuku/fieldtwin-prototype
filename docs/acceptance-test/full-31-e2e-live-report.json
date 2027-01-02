@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T13:07:23.760Z",
+  "executedAt": "2027-01-02T14:16:27.134Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -130,13 +130,13 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 678,
-    "mobile": 21,
-    "total": 699,
+    "desktop": 680,
+    "mobile": 20,
+    "total": 700,
     "uniqueEndpoints": 118,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 670,
+      "200": 671,
       "201": 5,
       "400": 1,
       "403": 15,
@@ -493,9 +493,9 @@
     },
     {
       "id": "M03",
-      "title": "Mobile Real-Offline 409 Conflict -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending",
+      "title": "Mobile Hydrated 409 Resolution -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending",
       "status": "PASS",
-      "details": "Offline 412 stale-version rebase/reset + 409 conflict stayed DRAFT -> real online Wi-Fi sync cleared to 0 pending",
+      "details": "Hydrated 409 conflict stayed synced + offline 412 stale-version rebase/reset -> real online Wi-Fi sync cleared to 0 pending",
       "screenshot": "docs/user-manual/dist/ux-e2e-evidence/08-mobile-online-zero-pending-synced.png",
       "overflowPx": 0
     },

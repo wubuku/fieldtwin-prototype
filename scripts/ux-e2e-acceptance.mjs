@@ -1693,7 +1693,7 @@ async function main() {
       };
     });
 
-    await runCheck('M03', 'Mobile Real-Offline 409 Conflict -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending', async () => {
+    await runCheck('M03', 'Mobile Hydrated 409 Resolution -> 412 Stale Rebase -> Online Wi-Fi Sync Zero Pending', async () => {
       try {
         await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
         await mPage.waitForTimeout(300);
@@ -1715,13 +1715,12 @@ async function main() {
         if (!(await mPage.getByTestId('mobile-p6-stale-status').innerText()).includes('STALE_CONFLICT_412')) {
           throw new Error('Mobile P6 stale-version reset did not return to STALE_CONFLICT_412');
         }
-        await mPage.getByTestId('queue-resolve-OF-2026-018').tap();
-        await mPage.getByTestId('conflict-choice-new').tap();
-        await mPage.getByTestId('conflict-confirm-btn').tap();
-        await mPage.waitForTimeout(250);
+        if ((await mPage.getByTestId('queue-resolve-OF-2026-018').count()) !== 0) {
+          throw new Error('Hydrated OF-2026-018 still offered a 409 resolve action after server-side resolution');
+        }
         const stOffline = await mPage.getByTestId('queue-status-OF-2026-018').innerText();
-        if (stOffline.includes('SUBMITTED') || stOffline.includes('已同步')) {
-          throw new Error(`Offline conflict resolution falsely marked SUBMITTED: ${stOffline}`);
+        if (!stOffline.includes('SYNCED') && !stOffline.includes('已同步')) {
+          throw new Error(`Hydrated OF-2026-018 did not remain synced: ${stOffline}`);
         }
       } finally {
         // Always restore REAL browser online mode even if an offline assertion fails!
@@ -1737,7 +1736,7 @@ async function main() {
       const overflowPx = await checkNoOverflow(mPage);
       const shot = await saveShot(mPage, '08-mobile-online-zero-pending-synced.png');
       return {
-        details: 'Offline 412 stale-version rebase/reset + 409 conflict stayed DRAFT -> real online Wi-Fi sync cleared to 0 pending',
+        details: 'Hydrated 409 conflict stayed synced + offline 412 stale-version rebase/reset -> real online Wi-Fi sync cleared to 0 pending',
         shot,
         overflowPx,
       };

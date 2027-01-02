@@ -8267,43 +8267,16 @@ export const PlatformOpsView: React.FC = () => {
     return () => { active = false; };
   }, [tenant.id, tenants]);
 
-  const handleProvisionTenant = (overrideCode?: string) => {
+  const handleProvisionTenant = async (overrideCode?: string) => {
     const rawCode = (overrideCode ?? newTenantCode).trim().toLowerCase();
-    const existingCodes = new Set([
-      ...tenants.map((t) => t.id.toLowerCase()),
-      ...tenants.map((t) => t.code.toLowerCase()),
-      ...provisionedTenants.map((t) => t.code.toLowerCase()),
-    ]);
-    if (!rawCode || existingCodes.has(rawCode)) {
-      setProvisionConflict(rawCode || 'empty');
-      if (rawCode) {
-        void fieldtwinApi.createTenant(
-          {
-            tenantCode: rawCode,
-            brandNameZh: newTenantName.trim() || `新开通租户 (${rawCode})`,
-            businessMode: newBusinessMode,
-            preset: newPreset,
-          },
-          { personaId: 'ops' },
-        );
-      }
+    if (!rawCode) {
+      setProvisionConflict('empty');
       return;
     }
-    setProvisionConflict(null);
+    setOpsActionError(null);
     const brandNameZh = newTenantName.trim() || `新开通租户 (${rawCode})`;
     const brandNameEn = `Provisioned Tenant (${rawCode})`;
-    setProvisionedTenants((prev) => [
-      ...prev,
-      {
-        code: rawCode,
-        nameZh: brandNameZh,
-        nameEn: brandNameEn,
-        businessMode: newBusinessMode,
-        preset: newPreset,
-        status: 'ACTIVE',
-      },
-    ]);
-    void fieldtwinApi.createTenant(
+    const res = await fieldtwinApi.createTenant(
       {
         tenantCode: rawCode,
         brandNameZh,
@@ -8313,12 +8286,40 @@ export const PlatformOpsView: React.FC = () => {
       },
       { personaId: 'ops' },
     );
+    if (res.status === 409) {
+      setProvisionConflict(rawCode);
+      return;
+    }
+    if (!res.ok) {
+      setOpsActionError(res.error?.message ?? `create tenant failed (${res.status})`);
+      return;
+    }
+    setProvisionConflict(null);
+    setProvisionedTenants((prev) => {
+      if (prev.some((t) => t.code.toLowerCase() === rawCode)) return prev;
+      return [
+        ...prev,
+        {
+          code: rawCode,
+          nameZh: brandNameZh,
+          nameEn: brandNameEn,
+          businessMode: newBusinessMode,
+          preset: newPreset,
+          status: 'ACTIVE',
+        },
+      ];
+    });
   };
 
-  const toggleTenantSuspension = (code: string) => {
+  const toggleTenantSuspension = async (code: string) => {
     const nextSuspended = !suspendedTenantCodes[code];
+    setOpsActionError(null);
+    const res = await fieldtwinApi.updateTenantStatus(code, nextSuspended ? 'SUSPENDED' : 'ACTIVE', { personaId: 'ops' });
+    if (!res.ok) {
+      setOpsActionError(res.error?.message ?? `update tenant status failed (${res.status})`);
+      return;
+    }
     setSuspendedTenantCodes((prev) => ({ ...prev, [code]: nextSuspended }));
-    void fieldtwinApi.updateTenantStatus(code, nextSuspended ? 'SUSPENDED' : 'ACTIVE', { personaId: 'ops' });
   };
 
   return (
@@ -8384,9 +8385,17 @@ export const PlatformOpsView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                void fieldtwinApi.requestOpsElevation(45, 'READ_ONLY', { tenantId: tenant.id, personaId: 'ops' });
-                setGuardrailTest((v) => (v === 'OVER_30M_BLOCKED' ? 'NONE' : 'OVER_30M_BLOCKED'));
+              onClick={async () => {
+                if (guardrailTest === 'OVER_30M_BLOCKED') {
+                  setGuardrailTest('NONE');
+                  return;
+                }
+                const res = await fieldtwinApi.requestOpsElevation(45, 'READ_ONLY', { tenantId: tenant.id, personaId: 'ops' });
+                if (!res.ok) {
+                  setGuardrailTest('OVER_30M_BLOCKED');
+                } else {
+                  setOpsActionError('Expected 400 cap block for 45m elevation');
+                }
               }}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -8395,9 +8404,17 @@ export const PlatformOpsView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                void fieldtwinApi.probeOpsWrite('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' });
-                setGuardrailTest((v) => (v === 'WRITE_MUTATION_BLOCKED' ? 'NONE' : 'WRITE_MUTATION_BLOCKED'));
+              onClick={async () => {
+                if (guardrailTest === 'WRITE_MUTATION_BLOCKED') {
+                  setGuardrailTest('NONE');
+                  return;
+                }
+                const res = await fieldtwinApi.probeOpsWrite('TICKET-2026-0412', { tenantId: tenant.id, personaId: 'ops' });
+                if (!res.ok) {
+                  setGuardrailTest('WRITE_MUTATION_BLOCKED');
+                } else {
+                  setOpsActionError('Expected 403 write denial for read-only session');
+                }
               }}
             >
               <Database className="h-3.5 w-3.5" />

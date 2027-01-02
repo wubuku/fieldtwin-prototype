@@ -2,6 +2,7 @@ package com.fieldtwin.web.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.AgreementVersionEntity;
 import com.fieldtwin.domain.entity.RebateLedgerEntryEntity;
@@ -155,12 +156,29 @@ public class RebatesController {
             log.warn("Failed to load annual_quotas target for tenant {}: {}", ctx.tenantId(), ex.getMessage());
         }
         BigDecimal accruedRebate = qualifiedVolume.multiply(rebateRate).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal quotaProgressPct = qualifiedVolume.multiply(new BigDecimal("100"))
-                .divide(annualQuota, 1, RoundingMode.HALF_UP);
+        BigDecimal quotaProgressPct = annualQuota.compareTo(BigDecimal.ZERO) > 0
+                ? qualifiedVolume.multiply(new BigDecimal("100"))
+                    .divide(annualQuota, 1, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        String resolvedDealerCode = entries.isEmpty() ? "DLR-001" : entries.get(0).getDealerCode();
+        try {
+            var dealerRows = jdbcTemplate.queryForList(
+                    "SELECT channel_party_id FROM annual_quotas WHERE tenant_id = ? ORDER BY period_start DESC LIMIT 1",
+                    effectiveTenant);
+            if (!dealerRows.isEmpty() && dealerRows.get(0).get("channel_party_id") != null) {
+                resolvedDealerCode = String.valueOf(dealerRows.get(0).get("channel_party_id"));
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to resolve dealerCode from annual_quotas for tenant {}: {}", effectiveTenant, ex.getMessage());
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tenantId", ctx.tenantId());
         result.put("personaId", ctx.personaId());
+        result.put("dealerCode", resolvedDealerCode);
+        result.put("agreementNo", activeRule != null && activeRule.getAgreementNo() != null
+                ? activeRule.getAgreementNo() : "AGR-CA-2026-DLR001");
         result.put("pricingRedacted", stripPricing);
         result.put("activeTier", tierCode);
         if (ruleEngineTierCode != null) {
@@ -195,6 +213,11 @@ public class RebatesController {
     @Transactional
     public ResponseEntity<Map<String, Object>> addLedgerEntry(@Valid @RequestBody CreateLedgerRequest req) {
         RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
+        String trimmedInvoiceNo = req.invoiceNo().trim();
+        if (rebateRepository.existsById(trimmedInvoiceNo)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_INVOICE_NO",
+                    "Rebate ledger entry already exists for invoiceNo=" + trimmedInvoiceNo);
+        }
         String resolvedDealerCode = "DLR-001";
         try {
             var qRows = jdbcTemplate.queryForList(
@@ -207,7 +230,7 @@ public class RebatesController {
             log.warn("Failed to resolve dealer code from annual_quotas for tenant {}: {}", ctx.tenantId(), ex.getMessage());
         }
         RebateLedgerEntryEntity entry = new RebateLedgerEntryEntity();
-        entry.setInvoiceNo(req.invoiceNo().trim());
+        entry.setInvoiceNo(trimmedInvoiceNo);
         entry.setTenantId(ctx.tenantId());
         entry.setDealerCode(resolvedDealerCode);
         entry.setTrack(req.track().trim().toUpperCase());

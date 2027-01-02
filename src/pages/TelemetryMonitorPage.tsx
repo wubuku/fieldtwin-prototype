@@ -300,7 +300,7 @@ export const TelemetryMonitorPage: React.FC = () => {
           }
         }
         setLiveAssetsBySn(map);
-        if (mapped.length > 0) setLiveAssets(mapped);
+        setLiveAssets(mapped);
       }
       if (Array.isArray(d.alarms)) {
         setLiveAlarmCount(d.alarms.length);
@@ -331,9 +331,11 @@ export const TelemetryMonitorPage: React.FC = () => {
       if (!live || typeof live.engineHours !== 'number') return a;
       return { ...a, engineHours: live.engineHours };
     });
-    const dealerScoped = isDealerViewer
-      ? merged.filter((a) => a.dealerCode === 'DLR-001')
-      : merged;
+    const dealerScoped = liveAssets !== null
+      ? merged
+      : isDealerViewer
+        ? merged.filter((a) => a.dealerCode === 'DLR-001')
+        : merged;
     if (!modules.gpsTelemetry) {
       return dealerScoped.filter((a) => a.category === 'TIRE' || a.category === 'LIGHT_TOWER');
     }

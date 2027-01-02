@@ -79,6 +79,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod().toUpperCase();
         String authHeader = request.getHeader("Authorization");
+        String scopedPartyId = null;
 
         if (authHeader != null && !authHeader.isBlank()) {
             if (!authHeader.startsWith("Bearer ")) {
@@ -94,6 +95,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
                 return;
             }
             JwtTokenService.VerifiedClaims claims = verified.get();
+            scopedPartyId = claims.partyId();
             if (claims.userLoginId() != null && !claims.userLoginId().isBlank()) {
                 Optional<UserLoginEntity> loginOpt = userLoginRepository.findById(claims.userLoginId());
                 if (loginOpt.isEmpty()) {
@@ -120,12 +122,14 @@ public class RequestContextFilter extends OncePerRequestFilter {
                                     + " tenant or persona changed since token issuance; re-authentication required.");
                     return;
                 }
+                scopedPartyId = login.getPartyId();
             }
             RequestContext.setAuthenticated(
                     claims.tenantId(),
                     claims.personaId(),
                     claims.userLoginId(),
-                    claims.username()
+                    claims.username(),
+                    scopedPartyId
             );
         } else {
             boolean isPublicAuthOrHealth = path.equals("/api/v1/health")
@@ -139,7 +143,8 @@ public class RequestContextFilter extends OncePerRequestFilter {
             }
             String tenantId = request.getHeader("X-Tenant-Id");
             String personaId = request.getHeader("X-Persona-Id");
-            RequestContext.set(tenantId, personaId);
+            scopedPartyId = request.getHeader("X-Dealer-Code");
+            RequestContext.set(tenantId, personaId, scopedPartyId);
         }
 
         try {
@@ -148,9 +153,29 @@ public class RequestContextFilter extends OncePerRequestFilter {
             boolean isOpsControlPlane = isTenantControlPlane
                     || isAuthPath
                     || path.startsWith("/api/v1/canonical/audit")
-                    || path.startsWith("/api/v1/identity/")
+                    || path.startsWith("/api/v1/canonical/schema-audit")
+                    || path.startsWith("/api/v1/identity/control-plane-bindings")
                     || path.startsWith("/api/v1/ops/")
-                    || path.startsWith("/api/v1/workspace-state");
+                    || path.equals("/api/v1/workspace/state")
+                    || path.equals("/api/v1/health");
+
+            if (path.startsWith("/api/v1/")
+                    && !"OPTIONS".equals(method)
+                    && RequestContext.current().isPlatformOps()
+                    && !isOpsControlPlane) {
+                String activeTenantId = RequestContext.current().tenantId();
+                boolean writeRequest = WRITE_METHODS.contains(method);
+                if (!hasActiveOpsElevation(activeTenantId, writeRequest)) {
+                    if (writeRequest) {
+                        writeJsonError(response, HttpStatus.FORBIDDEN, "OPS_WRITE_ELEVATION_REQUIRED",
+                                "Platform OPS zero-default-access policy: mutating tenant business data requires an active, non-revoked WRITE support elevation.");
+                    } else {
+                        writeJsonError(response, HttpStatus.FORBIDDEN, "OPS_READ_ELEVATION_REQUIRED",
+                                "Platform OPS zero-default-access policy: reading tenant business data requires an active, non-revoked support elevation.");
+                    }
+                    return;
+                }
+            }
 
             if (path.startsWith("/api/v1/") && WRITE_METHODS.contains(method) && !isTenantControlPlane && !isAuthPath) {
                 String activeTenantId = RequestContext.current().tenantId();
@@ -161,14 +186,6 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             "Tenant " + tenantOpt.get().getTenantCode()
                                     + " is SUSPENDED; all write mutations are blocked (HTTP 423 LOCKED).");
                     return;
-                }
-                if (RequestContext.current().isPlatformOps() && !isOpsControlPlane) {
-                    boolean hasWriteElevation = hasActiveOpsElevation(activeTenantId, true);
-                    if (!hasWriteElevation) {
-                        writeJsonError(response, HttpStatus.FORBIDDEN, "OPS_WRITE_ELEVATION_REQUIRED",
-                                "Platform OPS zero-default-access policy: mutating tenant business data requires an active, non-revoked WRITE support elevation.");
-                        return;
-                    }
                 }
             }
             boolean applyRuntimeRls = rlsRuntimeRoleEnabled
@@ -196,8 +213,9 @@ public class RequestContextFilter extends OncePerRequestFilter {
                             String role = (RequestContext.current().isPlatformOps() && (isOpsControlPlane || hasActiveElevation))
                                     ? "platform_ops" : "tenant_user";
                             jdbcTemplate.queryForObject("SELECT set_config('app.current_role', ?, true)", String.class, role);
-                            String scoped = RequestContext.current().isDealerScoped() ? "DLR-001" : "";
+                            String scoped = RequestContext.current().effectiveScopedPartyId();
                             jdbcTemplate.queryForObject("SELECT set_config('app.scoped_party_id', ?, true)", String.class, scoped);
+                            jdbcTemplate.queryForObject("SELECT set_config('app.current_dealer_code', ?, true)", String.class, scoped);
                             filterChain.doFilter(request, response);
                         } catch (IOException e) {
                             ioErr[0] = e;
@@ -223,7 +241,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
     private boolean hasActiveOpsElevation(String tenantId, boolean requireWriteMode) {
         try {
             String sql = requireWriteMode
-                    ? "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP AND UPPER(access_mode) LIKE '%WRITE%'"
+                    ? "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP AND UPPER(access_mode) IN ('READ_WRITE', 'TEMP_WRITE')"
                     : "SELECT COUNT(*) FROM platform_support_elevations WHERE target_tenant_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP";
             Integer activeElev = jdbcTemplate.queryForObject(sql, Integer.class, tenantId);
             return activeElev != null && activeElev > 0;

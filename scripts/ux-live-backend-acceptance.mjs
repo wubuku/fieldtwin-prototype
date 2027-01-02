@@ -418,9 +418,18 @@ async function main() {
       const oemOverviewSeen = observedApiCalls.some((c) => c.url === '/api/v1/oem-factory/overview' && c.status === 200);
       if (!oemOverviewSeen) throw new Error('OemFactoryPortalPage did not hydrate from live GET /api/v1/oem-factory/overview');
       await dPage.getByTestId('oem-a-trade-po-card').scrollIntoViewIfNeeded();
-      await dPage.getByTestId('oem-a-po-start-prod-btn').click();
-      await dPage.getByTestId('oem-a-po-qc-pass-btn').click();
-      await dPage.getByTestId('oem-a-po-ready-ship-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/oem-factory/purchase-orders/') && r.url().endsWith('/stage') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('oem-a-po-start-prod-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/oem-factory/purchase-orders/') && r.url().endsWith('/stage') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('oem-a-po-qc-pass-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/oem-factory/purchase-orders/') && r.url().endsWith('/stage') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('oem-a-po-ready-ship-btn').click(),
+      ]);
       await dPage.getByTestId('oem-a-probe-downstream-so-btn').click();
       await dPage.getByTestId('oem-a-trade-probe-blocked-alert').waitFor({ state: 'visible', timeout: 5000 });
       await assertNoRealBrandLeaks(dPage, 'UX-05 OEM-A');

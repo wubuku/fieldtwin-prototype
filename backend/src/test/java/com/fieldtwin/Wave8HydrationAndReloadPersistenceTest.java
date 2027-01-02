@@ -117,10 +117,12 @@ class Wave8HydrationAndReloadPersistenceTest {
                 .andExpect(status().isOk());
 
         // 2) OEM Factory mutations
-        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
-                        .header("X-Tenant-Id", TENANT).header("X-Persona-Id", "p11")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stage\":\"READY_TO_SHIP\"}"))
-                .andExpect(status().isOk());
+        for (String stage : java.util.List.of("IN_PRODUCTION", "PRE_SHIP_QC_PASSED", "READY_TO_SHIP")) {
+            mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                            .header("X-Tenant-Id", TENANT).header("X-Persona-Id", "p11")
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"stage\":\"" + stage + "\"}"))
+                    .andExpect(status().isOk());
+        }
         mockMvc.perform(post("/api/v1/oem-factory/claims/UP-WC-2026-0891/decision")
                         .header("X-Tenant-Id", TENANT).header("X-Persona-Id", "p11")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"REQUEST_MORE_EVIDENCE\"}"))

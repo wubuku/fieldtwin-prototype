@@ -569,7 +569,7 @@ public class CatalogInventoryMediaController {
         dr.setResourceId(id);
         dr.setTenantId(ctx.tenantId());
         dr.setResourceScope(scope);
-        dr.setOwnerPartyCode(ctx.isDealerPersona() ? "DLR-001" : null);
+        dr.setOwnerPartyCode(ctx.isDealerPersona() ? ctx.effectiveScopedPartyId() : null);
         dr.setResourceName(name);
         dr.setMimeType(mime);
         dr.setByteSize(body.get("contentBase64") != null ? actualSize : declaredSize);

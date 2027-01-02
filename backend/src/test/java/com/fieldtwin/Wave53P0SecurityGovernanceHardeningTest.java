@@ -106,7 +106,7 @@ class Wave53P0SecurityGovernanceHardeningTest {
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "ops")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sessionId\":\"W53-TICKET-RW\",\"mode\":\"WRITE\",\"ttlMinutes\":15}"))
+                        .content("{\"sessionId\":\"W53-TICKET-RW\",\"mode\":\"READ_WRITE\",\"ttlMinutes\":15}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/trade/orders/milestone")

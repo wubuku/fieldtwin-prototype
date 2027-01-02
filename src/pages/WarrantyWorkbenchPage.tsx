@@ -55,30 +55,34 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
   const [liveClaimLinesCount, setLiveClaimLinesCount] = React.useState<number | null>(null);
   const [liveClaimVersion, setLiveClaimVersion] = React.useState<number | null>(null);
   const [liveMediaVerified, setLiveMediaVerified] = React.useState(false);
+  const [liveRuleVerdict, setLiveRuleVerdict] = React.useState<string | null>(null);
+
+  const refreshLiveClaims = React.useCallback(async () => {
+    const res = await fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id });
+    if (!res.ok || !res.data) return;
+    const rawClaims = Array.isArray(res.data)
+      ? (res.data as ReadonlyArray<Record<string, unknown>>)
+      : Array.isArray((res.data as { claims?: unknown }).claims)
+        ? ((res.data as { claims: ReadonlyArray<Record<string, unknown>> }).claims)
+        : [];
+    const mapped: Record<string, { readonly status?: string; readonly approvedPayoutCad?: number }> = {};
+    for (const raw of rawClaims) {
+      const num = typeof raw.claimNo === 'string' ? raw.claimNo : typeof raw.claimNumber === 'string' ? raw.claimNumber : '';
+      if (!num) continue;
+      const key = num.startsWith('#') ? num : `#${num}`;
+      const amt = typeof raw.approvedAmountCad === 'number' ? raw.approvedAmountCad : typeof raw.approvedPayoutCad === 'number' ? raw.approvedPayoutCad : undefined;
+      mapped[key] = {
+        status: typeof raw.status === 'string' ? raw.status : undefined,
+        approvedPayoutCad: amt,
+      };
+    }
+    setLiveClaimsByNumber(mapped);
+  }, [tenant.id, persona.id]);
 
   // Hydrate persisted PostgreSQL 16 warranty state on mount / F5 reload
   React.useEffect(() => {
     let active = true;
-    void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
-      if (!active || !res.ok || !res.data) return;
-      const rawClaims = Array.isArray(res.data)
-        ? (res.data as ReadonlyArray<Record<string, unknown>>)
-        : Array.isArray((res.data as { claims?: unknown }).claims)
-          ? ((res.data as { claims: ReadonlyArray<Record<string, unknown>> }).claims)
-          : [];
-      const mapped: Record<string, { readonly status?: string; readonly approvedPayoutCad?: number }> = {};
-      for (const raw of rawClaims) {
-        const num = typeof raw.claimNo === 'string' ? raw.claimNo : typeof raw.claimNumber === 'string' ? raw.claimNumber : '';
-        if (!num) continue;
-        const key = num.startsWith('#') ? num : `#${num}`;
-        const amt = typeof raw.approvedAmountCad === 'number' ? raw.approvedAmountCad : typeof raw.approvedPayoutCad === 'number' ? raw.approvedPayoutCad : undefined;
-        mapped[key] = {
-          status: typeof raw.status === 'string' ? raw.status : undefined,
-          approvedPayoutCad: amt,
-        };
-      }
-      setLiveClaimsByNumber(mapped);
-    });
+    void refreshLiveClaims();
     void fieldtwinApi.listClaimLineItems('WC-2026-0891', { tenantId: tenant.id, personaId: persona.id }).then((res) => {
       const lines = res.data?.lines;
       if (active && res.ok && Array.isArray(lines)) setLiveClaimLinesCount(lines.length);
@@ -174,6 +178,11 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 : `PG16 LIVE · ${liveClaimLinesCount ?? 0} Lines${liveClaimVersion !== null ? ` · v${liveClaimVersion}` : ''}${liveMediaVerified ? ' · Media OK' : ''}`}
             </span>
           )}
+          {liveRuleVerdict && (
+            <Badge tone="moss" data-testid="warranty-live-rule-verdict">
+              {`PG16 RULE · ${liveRuleVerdict}`}
+            </Badge>
+          )}
           <Badge tone={scenario.has3DModel ? 'amber' : 'neutral'}>
             {scenario.claimNumber} · {scenario.maturityLevel}
           </Badge>
@@ -254,7 +263,10 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                       personaId: persona.id,
                     })
                     .then((res) => {
-                      if (res.ok) setBatchSettled(true);
+                      if (res.ok) {
+                        setBatchSettled(true);
+                        void refreshLiveClaims();
+                      }
                     });
                 }}
                 data-testid="p1-batch-auto-approve-btn"
@@ -300,6 +312,20 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
               );
             })}
           </div>
+          {Object.entries(liveClaimsByNumber).filter(([k]) => !['#WC-2026-0891', '#WC-2026-0912', '#WC-2026-0920'].includes(k)).length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1" data-testid="p1-extra-live-claims">
+              <span className="font-mono text-[10px] uppercase text-slate-muted">
+                {isZh ? 'PG16 新增实盘理赔：' : 'PG16 Live Claims:'}
+              </span>
+              {Object.entries(liveClaimsByNumber)
+                .filter(([k]) => !['#WC-2026-0891', '#WC-2026-0912', '#WC-2026-0920'].includes(k))
+                .map(([claimKey, info]) => (
+                  <Badge key={claimKey} tone="neutral">
+                    {claimKey} · {info.status ?? 'DRAFT'}
+                  </Badge>
+                ))}
+            </div>
+          )}
           {batchSettled && (
             <div
               className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-moss/35 bg-moss-bg/55 px-3 py-2 text-[11px] text-moss"
@@ -484,7 +510,10 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                     { tenantId: tenant.id, personaId: persona.id },
                   )
                   .then((res) => {
-                    if (res.ok) toggleColdWeatherOverride();
+                    if (res.ok) {
+                      toggleColdWeatherOverride();
+                      void refreshLiveClaims();
+                    }
                   });
               } else {
                 toggleColdWeatherOverride();
@@ -503,7 +532,10 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                   { tenantId: tenant.id, personaId: persona.id },
                 )
                 .then((res) => {
-                  if (res.ok) settleCurrentScenario();
+                  if (res.ok) {
+                    settleCurrentScenario();
+                    void refreshLiveClaims();
+                  }
                 });
             }}
             isAppealed={
@@ -518,7 +550,10 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                   { tenantId: tenant.id, personaId: persona.id },
                 )
                 .then((res) => {
-                  if (res.ok) submitAppealCurrentScenario();
+                  if (res.ok) {
+                    submitAppealCurrentScenario();
+                    void refreshLiveClaims();
+                  }
                 });
             }}
             canApproveOverride={persona.canApproveOverride}
@@ -556,7 +591,12 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                   partialApproved,
                 },
                 { tenantId: tenant.id, personaId: persona.id },
-              );
+              ).then((res) => {
+                if (!res.ok || !res.data) return;
+                const d = res.data as Record<string, unknown>;
+                const verdict = typeof d.verdict === 'string' ? d.verdict : typeof d.status === 'string' ? d.status : 'EVALUATED';
+                setLiveRuleVerdict(verdict);
+              });
             }}
           />
         </div>

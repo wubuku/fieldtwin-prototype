@@ -827,4 +827,32 @@
 - 目视复核刷新后的 5 张核心截图（`01-desktop-home-p1-live-pg16.png`、`02-desktop-telemetry-geofence-live.png`、`04-desktop-trade-principal-and-mn-links.png`、`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、遥测台账与地理围栏、贸易清关 10 台 SN 入账、移动端 P6 全量同步及移动端 P11 英文严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部确认通过。
 - **全仓最终扫查**：后端 `backend/src/main/java`、桌面端 `src` 与移动端 `mobile-app/src` 中 `TODO`/`FIXME`/`MOCK_ONLY`/`FAKE_`/`not implemented` 命中数均为 **0**；P0/P1 真实性缺口已全部清零闭环。
 
+---
+
+## 三十九、Wave 56 实施与验收记录（2027-01-02）
+
+### 39.1 本轮落地（OPS 零默认读权限、动态经销商作用域、OEM PO 严格顺序推进与全栈实时水合）
+- **OPS 零默认业务数据访问与严格 access mode 校验（`RequestContextFilter.java`、`OpsGovernanceController.java`）**：
+  - 扩展 OPS 控制面白名单覆盖 `/api/v1/workspace/state`、`/api/v1/health`、`/api/v1/canonical/schema-audit`、租户、认证、OPS 与身份控制面；非控制面业务 GET 无有效提权返回 `403 OPS_READ_ELEVATION_REQUIRED`，业务写请求严格要求 `READ_WRITE`/`TEMP_WRITE`。
+  - 提权模式仅允许 `READ_ONLY`、`READ_WRITE`、`TEMP_WRITE`，非法值返回 `400 INVALID_ACCESS_MODE`；写探针严格拒绝只读或非法模式并返回 `403 READ_ONLY_SESSION_WRITE_DENIED`。
+- **动态经销商作用域替代 `DLR-001` 硬编码（`RequestContext.java`、`RequestContextFilter.java`、`WarrantyController.java`、`TelemetryController.java`、`CatalogInventoryMediaController.java`）**：
+  - `ContextData` 增加 `scopedPartyId` 与 `effectiveScopedPartyId()`；JWT 请求使用实库登录账号 `partyId`，demo 请求读取 `X-Dealer-Code`，并同步写入 `app.scoped_party_id` 与 `app.current_dealer_code` RLS GUC。
+  - 遥测、理赔与媒体资源经销商作用域改为动态值，支持同一租户下 `DLR-002+` 独立过滤，不再固定命中 `DLR-001`。
+- **OEM 采购订单阶段顺序校验（`OemFactoryPortalController.java`）**：
+  - 在原有阶段白名单与禁止回退基础上新增禁止跨阶段跳跃，必须按 `PO_RECEIVED → IN_PRODUCTION → PRE_SHIP_QC_PASSED → READY_TO_SHIP` 逐级推进，违规返回 `409 INVALID_PO_STAGE_TRANSITION`。
+- **返利重复发票幂等保护（`RebatesController.java`）**：
+  - `POST /api/v1/rebates/ledger` 在写入前校验全局 `invoiceNo`，重复发票返回 `409 DUPLICATE_INVOICE_NO`，避免重复入账与年度配额重复累计。
+- **前端与 E2E 实时水合对齐**：
+  - `TelemetryMonitorPage`、`TradeUpstreamPage`、`OemFactoryPortalPage`、`RebatesQuotaPage`、`WarrantyWorkbenchPage`、`RoleWorkspaces` 与 `AlbertaFieldPulse` 同步接入后端响应后的真实状态更新，消除空列表静态回退与乐观假成功。
+  - `ux-live-backend-acceptance.mjs` 串行执行 OEM PO 阶段点击；`ux-e2e-acceptance.mjs` M03 验证 D09 已裁决同步的 `OF-2026-018` 在水合后保持已同步，不再要求已解决冲突重新出现。
+- **自动化测试覆盖**：新增 `Wave56P0OpsDealerScopeAndOemSequenceTest.java`（4 项 MockMvc 集成测试，覆盖 OPS 读提权/控制面放行/非法模式、`DLR-002` 动态作用域、OEM 逐阶段推进与重复发票 409），后端测试 117 → **121**。
+
+### 39.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **121/121 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与移动端：Desktop `typecheck`、`build` 通过，Vitest **34/34 PASS**；Mobile `typecheck`、`build` 通过。
+- 真 PG16 双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**700** 次真实 API 调用（Desktop 680 / Mobile 20），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**267** 次真实 API 调用（Desktop 244 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的 5 张核心截图全部通过；验收截图、JSON 报告与用户手册资产已同步刷新。
+
 

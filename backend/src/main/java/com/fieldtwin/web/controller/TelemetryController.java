@@ -63,7 +63,8 @@ public class TelemetryController {
         String effectiveTenant = ctx.tenantId();
 
         List<TelematicsAssetEntity> assets = ctx.isDealerScoped()
-                ? assetRepository.findByTenantIdAndDealerCodeOrderBySerialNoAsc(effectiveTenant, "DLR-001")
+                ? assetRepository.findByTenantIdAndDealerCodeOrderBySerialNoAsc(
+                        effectiveTenant, ctx.effectiveScopedPartyId())
                 : assetRepository.findByTenantIdOrderBySerialNoAsc(effectiveTenant);
 
         boolean maskGpsForOem = ctx.isOemFactory() && tenantRepository.findById(effectiveTenant)
@@ -82,7 +83,7 @@ public class TelemetryController {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("tenantId", ctx.tenantId());
         result.put("personaId", ctx.personaId());
-        result.put("rlsScopedDealer", ctx.isDealerScoped() ? "DLR-001" : null);
+        result.put("rlsScopedDealer", ctx.isDealerScoped() ? ctx.effectiveScopedPartyId() : null);
         result.put("oemGpsMasked", maskGpsForOem);
         result.put("assets", dtoList);
         result.put("alarms", alarms);

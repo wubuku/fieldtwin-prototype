@@ -88,7 +88,7 @@ export const TradeUpstreamPage: React.FC = () => {
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.getTradeCatalog({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
-      if (!active || !res.ok || !res.data?.items || res.data.items.length === 0) return;
+      if (!active || !res.ok || !Array.isArray(res.data?.items)) return;
       setCatalogItems(res.data.items);
       setCatalogLiveSource(res.data.source || 'supplier_products');
     });
@@ -328,15 +328,23 @@ export const TradeUpstreamPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline dark:divide-zinc-800">
-                  {catalogItems.map((item) => (
-                    <tr key={item.sku}>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">{item.sku}</td>
-                      <td className="py-2.5 pr-3 font-medium text-ink dark:text-zinc-200">{isZh ? item.nameZh : item.nameEn}</td>
-                      <td className="py-2.5 pr-3 text-slate-muted">{isZh ? tenant.nameZh : tenant.nameEn}</td>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">{item.dealerQuoteCad ?? '—'}</td>
-                      <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
+                  {catalogItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-xs text-slate-muted">
+                        {isZh ? '当前租户暂无已上架供货产品' : 'No supplier catalog items for this tenant'}
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    catalogItems.map((item) => (
+                      <tr key={item.sku}>
+                        <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">{item.sku}</td>
+                        <td className="py-2.5 pr-3 font-medium text-ink dark:text-zinc-200">{isZh ? item.nameZh : item.nameEn}</td>
+                        <td className="py-2.5 pr-3 text-slate-muted">{isZh ? tenant.nameZh : tenant.nameEn}</td>
+                        <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">{item.dealerQuoteCad ?? '—'}</td>
+                        <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </CardContent>
@@ -531,26 +539,34 @@ export const TradeUpstreamPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline dark:divide-zinc-800">
-                {catalogItems.map((item) => (
-                  <tr key={item.sku}>
-                    <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">
-                      {item.sku}
+                {catalogItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-xs text-slate-muted">
+                      {isZh ? '当前租户暂无供应商产品目录数据' : 'No supplier catalog items found for this tenant'}
                     </td>
-                    <td className="py-2.5 pr-3 font-medium text-ink dark:text-zinc-200">
-                      {isZh ? item.nameZh : item.nameEn}
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-muted">
-                      {isZh ? (item.factoryZh ?? '—') : (item.factoryEn ?? '—')}
-                    </td>
-                    <td className="py-2.5 pr-3 font-mono text-amber-700 dark:text-amber-300">
-                      {item.fobUsd ?? (catalogLiveSource ? 'REDACTED' : '—')}
-                    </td>
-                    <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                      {item.dealerQuoteCad ?? '—'}
-                    </td>
-                    <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
                   </tr>
-                ))}
+                ) : (
+                  catalogItems.map((item) => (
+                    <tr key={item.sku}>
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">
+                        {item.sku}
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium text-ink dark:text-zinc-200">
+                        {isZh ? item.nameZh : item.nameEn}
+                      </td>
+                      <td className="py-2.5 pr-3 text-slate-muted">
+                        {isZh ? (item.factoryZh ?? '—') : (item.factoryEn ?? '—')}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono text-amber-700 dark:text-amber-300">
+                        {item.fobUsd ?? (catalogLiveSource ? 'REDACTED' : '—')}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                        {item.dealerQuoteCad ?? '—'}
+                      </td>
+                      <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </CardContent>

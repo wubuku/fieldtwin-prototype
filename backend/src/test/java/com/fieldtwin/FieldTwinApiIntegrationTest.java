@@ -204,6 +204,14 @@ class FieldTwinApiIntegrationTest {
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p11")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\": \"IN_PRODUCTION\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poStage", is("IN_PRODUCTION")));
+
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "p11")
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"stage": "PRE_SHIP_QC_PASSED"}
                                 """))
@@ -1193,7 +1201,22 @@ class FieldTwinApiIntegrationTest {
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "oem_a")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"stage\": \"READY_TO_SHIP\", \"qcCertificateNo\": \"QC-TEST-0088\", \"shippingMarkCode\": \"BF-CA-YVR-0088\"}"))
+                        .content("{\"stage\": \"IN_PRODUCTION\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poStage", is("IN_PRODUCTION")));
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\": \"PRE_SHIP_QC_PASSED\", \"qcCertificateNo\": \"QC-TEST-0088\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.poStage", is("PRE_SHIP_QC_PASSED")))
+                .andExpect(jsonPath("$.qcCertificateNo", is("QC-TEST-0088")));
+        mockMvc.perform(post("/api/v1/oem-factory/purchase-orders/PO-2026-BF-0088/stage")
+                        .header("X-Tenant-Id", "blueforce")
+                        .header("X-Persona-Id", "oem_a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"stage\": \"READY_TO_SHIP\", \"shippingMarkCode\": \"BF-CA-YVR-0088\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.poStage", is("READY_TO_SHIP")))
                 .andExpect(jsonPath("$.qcCertificateNo", is("QC-TEST-0088")));

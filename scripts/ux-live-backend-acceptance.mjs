@@ -585,6 +585,11 @@ async function main() {
       ]);
       if (offsetRes.status() !== 200) throw new Error(`P3 rebate offset POST failed: ${offsetRes.status()}`);
       await dPage.getByText('OFFSET-2026-1201').first().waitFor({ state: 'visible', timeout: 5000 });
+      await dPage.getByTestId('advance-outbox-btn').scrollIntoViewIfNeeded();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/finance/outbox/export.csv') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('advance-outbox-btn').click(),
+      ]);
       await dPage.getByTestId('fix-staging-rows-btn').scrollIntoViewIfNeeded();
       await Promise.all([
         dPage.waitForResponse((r) => r.url().includes('/api/v1/finance/outbox/reconcile-all') && r.status() === 200, { timeout: 5000 }),
@@ -594,7 +599,7 @@ async function main() {
       await assertNoRealBrandLeaks(dPage, 'UX-12 P3 Finance');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '12-desktop-p3-finance-netting-fx-live.png');
-      return { details: 'Append-Only 409 guard + Reversal + Batch Netting + USD->CAD FX settlement persisted', shot, overflowPx };
+      return { details: 'Append-Only 409 guard + Reversal + Batch Netting + FX + live /finance/outbox/export.csv (200) persisted', shot, overflowPx };
     });
 
     await runCase('UX-13', 'P5 Dealer Service via Switcher — Appeal, Tamper 403, Resale Void, 50 MiB 413 & Dup 409', async () => {
@@ -644,7 +649,7 @@ async function main() {
         throw new Error('P8 EngineOemSubrogationView did not hydrate from live GET /api/v1/subrogation/cases');
       }
       await Promise.all([
-        dPage.waitForResponse((r) => r.url().includes('/api/v1/subrogation/cases') && r.request().method() === 'GET' && r.status() === 200, { timeout: 5000 }),
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/subrogation/cases/ARB-2026-0419/export-evidence/download') && r.status() === 200, { timeout: 5000 }),
         dPage.getByTestId('p8-export-zip-btn').click(),
       ]);
       await Promise.all([

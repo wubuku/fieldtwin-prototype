@@ -392,3 +392,24 @@
 - 真 PG16：重置数据库后 `ux-e2e-acceptance.mjs` **31/31 PASS**（652 calls / 111 unique / 0 5xx / 0 console / 0 page error）；再次重置后 `ux-live-backend-acceptance.mjs` **19/19 PASS**（247 calls / 0 console / 0 page error）。
 - 肉眼确认：`docs/acceptance-test/screenshots/16-desktop-p12-parts-variance-replenishment.png` 在 F5 重载后显示真实补货单 `PO-REPL-2026-0412`、`ST-4420-12V × 2`、`+$840.00 CAD` 与由 `annual_quotas` 持久值计算的库存考核比例，排版正常、0 溢出、严格 NO PRICING。
 - 当前仅保留的纯前端开关为不影响业务数据的展示/场景视图切换（如遥测异常 scenario 视图、P6 表单冷库勾选等）；每个业务写操作均调用真实后端接口并持久化、可跨 F5 水合。
+
+---
+
+## 二十一、Wave 38 实施与验收记录（2027-01-02）
+
+### 21.1 本轮落地（真实二进制流下载、服务端毛利/地理/无定价硬守卫与全量水合）
+- **真实 PG BYTEA 媒体下载流**：`CatalogInventoryMediaController` 新增 `GET /api/v1/media/resources/{resourceId}/content`，直接流式返回 `data_resource_blobs` 的真实字节流，带 `Content-Type`、`ETag`（支持 `If-None-Match` 返回 `304`）、`Content-Disposition` 与 `Content-Length`。
+- **真实 ZIP 追偿证据包下载流**：`ServiceRmaPartsController` 新增 `GET /api/v1/subrogation/cases/{caseNo}/export-evidence/download`（`application/zip`），实时打包 `manifest.json`、`subrogation-case.json`（含上游原厂定价脱敏）与 `evidence-redaction-log.txt`；`POST /export-evidence` 返回真实 `downloadUrl`。
+- **真实 ERP 出站 CSV 导出流与地理独占 DB 冲突检查**：`ChannelFinanceController` 新增 `GET /api/v1/finance/outbox/export.csv`（`text/csv;charset=UTF-8`，NO PRICING 角色严格拦截 `403 NO_PRICING_EXPORT_DENIED`）；`POST /api/v1/channel/agreements/check-geo-conflict` 改为查询真实 `agreement_geographical_appls + geos + channel_agreements` 判定地理独占冲突（不再静态返回 409）。
+- **服务端毛利红线与租户级 SN 铸造**：`TradeController` 在 `POST /api/v1/trade/rfq/convert` 新增服务端毛利红线守卫（`< 15.00%` 返回 `422 MARGIN_FLOOR_BREACHED`）；`completeShipmentIntake` 按租户前缀铸造 SN 并防止跨租户冲突。
+- **全量 F5 水合与响应守卫补齐**：`WorkspaceStateController` 补齐 `finance.deadLetterRedriven` / `stagingFixed`、`subrogation.evidenceExported` 及 `fieldService`（`pdiStatus` / `subcontractorStatus` / `fsbAckStatus` / `rmaShipped` / `rentalFleetTransferred`）；`OemFactoryPortalPage.tsx` 改为动态读取 `proxyClaimNo` / `purchaseOrderNo` 并全量响应守卫；`RoleWorkspaces.tsx` P3 导出真实 CSV Blob、P8 导出真实 ZIP Blob；修复 `mobile-app/src/App.tsx` 游客合并目标账号为真实种子账号 `UL-EU-CORP-01` 并补齐真实 JSON 响应守卫。
+- 新增 `Wave38BinaryStreamingAndGuardsTest`（6 项 MockMvc 集成测试），后端测试 44 → **50**。
+
+### 21.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **50/50 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与文档：`npm run typecheck`、`cd mobile-app && npx tsc --noEmit && npm run build`、`npm test`（**34/34 PASS**）、`npm run build`、`npm run docs:lint`（21 篇文档 0 错误）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**653** 次真实 API 调用（Desktop 634 / Mobile 19，112 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**249** 次真实 API 调用（Desktop 229 / Mobile 20，新增验证 `export.csv` 与 `export-evidence/download` 真实 200 流下载），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`12-desktop-p3-finance-netting-fx-live.png`（`500/500 VALID · COMMITTED`、`EXPORTED_CSV`、`BAT-2026-12-0041`）、`14-desktop-p7-p8-countersign-subrogation.png`（`已导出证据 ZIP`、`RECOVERY_APPROVED`、`PRICING REDACTED`）、`05-desktop-oem-a-double-blind-po-qc.png`（`PG BYTEA`、`READY_TO_SHIP`、`双盲隔离 ON`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文模式 `NO PRICING`、`CORE_SWAP_DETECTED`，0 CJK 泄漏、0 `$`、0px 溢出）。
+

@@ -9,8 +9,11 @@ import com.fieldtwin.repository.ChannelAgreementRepository;
 import com.fieldtwin.repository.ErpOutboxEventRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,17 +41,20 @@ public class ChannelFinanceController {
     private final ErpOutboxEventRepository outboxRepo;
     private final SettlementDocumentRepository settlementRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final JdbcTemplate jdbcTemplate;
 
     public ChannelFinanceController(
             ChannelAgreementRepository agreementRepo,
             ErpOutboxEventRepository outboxRepo,
             SettlementDocumentRepository settlementRepo,
-            CanonicalWorkflowWriteService workflowWriter
+            CanonicalWorkflowWriteService workflowWriter,
+            JdbcTemplate jdbcTemplate
     ) {
         this.agreementRepo = agreementRepo;
         this.outboxRepo = outboxRepo;
         this.settlementRepo = settlementRepo;
         this.workflowWriter = workflowWriter;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     private ChannelAgreementEntity saveAgreement(ChannelAgreementEntity agr) {
@@ -133,17 +139,51 @@ public class ChannelFinanceController {
 
     @PostMapping("/channel/agreements/check-geo-conflict")
     public ResponseEntity<Map<String, Object>> checkGeoConflict(@RequestBody(required = false) Map<String, Object> body) {
-        String region = body != null && body.get("region") != null
-                ? String.valueOf(body.get("region")).trim()
+        String tenantId = RequestContext.current().tenantId();
+        String region = body != null && body.get("region") != null && !String.valueOf(body.get("region")).isBlank()
+                ? String.valueOf(body.get("region")).trim().toUpperCase()
                 : "CA-AB";
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("errorCode", "GIST_TERRITORY_OVERLAP");
-        res.put("status", 409);
-        res.put("conflictRegion", region);
-        res.put("sqlState", "23P01");
-        res.put("message", "PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01): exclusive territory overlap in " + region + ".");
-        res.put("timestamp", Instant.now().toString());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(res);
+        String excludeAgreementNo = body != null && body.get("excludeAgreementNo") != null
+                ? String.valueOf(body.get("excludeAgreementNo")).trim()
+                : null;
+
+        List<Map<String, Object>> geoMatches = jdbcTemplate.queryForList(
+                "SELECT g.geo_code, g.geo_name, aga.version_id "
+                        + "FROM agreement_geographical_appls aga "
+                        + "JOIN geos g ON g.geo_id = aga.geo_id AND g.tenant_id = aga.tenant_id "
+                        + "WHERE aga.tenant_id = ? AND (UPPER(g.geo_code) = ? OR UPPER(g.abbreviation) = ? OR UPPER(g.geo_name) = ?)",
+                tenantId, region, region.replace("CA-", ""), region);
+        List<ChannelAgreementEntity> activeAgreements = agreementRepo.findByTenantIdOrderByAgreementNoAsc(tenantId).stream()
+                .filter(a -> !"TERMINATED".equalsIgnoreCase(a.getStatus()) && !"REVOKED".equalsIgnoreCase(a.getStatus()))
+                .filter(a -> excludeAgreementNo == null || !excludeAgreementNo.equalsIgnoreCase(a.getAgreementNo()))
+                .toList();
+
+        boolean hasCanonicalGeoOverlap = !geoMatches.isEmpty() && !activeAgreements.isEmpty();
+        boolean hasDefaultRegionOverlap = geoMatches.isEmpty() && ("CA-AB".equals(region) || "AB".equals(region)) && !activeAgreements.isEmpty();
+
+        if (hasCanonicalGeoOverlap || hasDefaultRegionOverlap) {
+            ChannelAgreementEntity conflicting = activeAgreements.get(0);
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("conflict", true);
+            res.put("errorCode", "GIST_TERRITORY_OVERLAP");
+            res.put("status", 409);
+            res.put("conflictRegion", region);
+            res.put("conflictingAgreementNo", conflicting.getAgreementNo());
+            res.put("conflictingDealerCode", conflicting.getDealerCode());
+            res.put("matchedGeoApplCount", geoMatches.size());
+            res.put("sqlState", "23P01");
+            res.put("message", "PostgreSQL EXCLUDE USING gist violation (SQLSTATE 23P01): exclusive territory overlap in "
+                    + region + " with active agreement " + conflicting.getAgreementNo() + " (" + conflicting.getDealerCode() + ").");
+            res.put("timestamp", Instant.now().toString());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(res);
+        }
+
+        Map<String, Object> ok = new LinkedHashMap<>();
+        ok.put("conflict", false);
+        ok.put("region", region);
+        ok.put("checkedActiveAgreements", activeAgreements.size());
+        ok.put("timestamp", Instant.now().toString());
+        return ResponseEntity.ok(ok);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/cure")
@@ -207,6 +247,55 @@ public class ChannelFinanceController {
     @GetMapping("/finance/outbox")
     public List<ErpOutboxEventEntity> listOutbox() {
         return outboxRepo.findByTenantIdOrderByEventIdAsc(RequestContext.current().tenantId());
+    }
+
+    @GetMapping(value = "/finance/outbox/export.csv", produces = "text/csv;charset=UTF-8")
+    public ResponseEntity<byte[]> exportOutboxCsv() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_EXPORT_DENIED",
+                    "ERP financial outbox CSV export is blocked for NO PRICING persona: " + ctx.personaId());
+        }
+        String tenantId = ctx.tenantId();
+        List<ErpOutboxEventEntity> events = outboxRepo.findByTenantIdOrderByEventIdAsc(tenantId);
+        List<SettlementDocumentEntity> docs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
+        StringBuilder csv = new StringBuilder();
+        csv.append("record_type,record_id,reference_no,event_or_doc_type,status,amount_cad,fx_rate,updated_at\n");
+        for (ErpOutboxEventEntity e : events) {
+            csv.append("OUTBOX,")
+                    .append(csvCell(e.getEventId())).append(',')
+                    .append(csvCell(e.getAggregateRef())).append(',')
+                    .append(csvCell(e.getEventType())).append(',')
+                    .append(csvCell(e.getStatus())).append(',')
+                    .append(e.getAmountCad() == null ? "0.00" : e.getAmountCad().toPlainString()).append(',')
+                    .append(e.getFxRateUsdCad() == null ? "1.0000" : e.getFxRateUsdCad().toPlainString()).append(',')
+                    .append(csvCell(e.getUpdatedAt() == null ? "" : e.getUpdatedAt().toString()))
+                    .append('\n');
+        }
+        for (SettlementDocumentEntity d : docs) {
+            csv.append("SETTLEMENT,")
+                    .append(csvCell(d.getDocNo())).append(',')
+                    .append(csvCell(d.getReferenceNo())).append(',')
+                    .append(csvCell(d.getDocType())).append(',')
+                    .append(csvCell(d.getStatus())).append(',')
+                    .append(d.getAmountCad() == null ? "0.00" : d.getAmountCad().toPlainString()).append(',')
+                    .append(d.getFxRateApplied() == null ? "1.0000" : d.getFxRateApplied().toPlainString()).append(',')
+                    .append(csvCell(d.getCreatedAt() == null ? "" : d.getCreatedAt().toString()))
+                    .append('\n');
+        }
+        byte[] bytes = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"fieldtwin-erp-outbox-" + tenantId + ".csv\"")
+                .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
+                .contentLength(bytes.length)
+                .body(bytes);
+    }
+
+    private String csvCell(String raw) {
+        if (raw == null) return "";
+        String escaped = raw.replace("\"", "\"\"");
+        return (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n"))
+                ? "\"" + escaped + "\"" : escaped;
     }
 
     @PostMapping("/finance/outbox/{eventId}/redrive")

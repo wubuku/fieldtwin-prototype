@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-01T20:06:11.084Z",
+  "executedAt": "2027-01-02T03:38:18.258Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -116,12 +116,12 @@
   "server5xx": 0,
   "liveBackendApiCalls": {
     "desktop": 634,
-    "mobile": 18,
-    "total": 652,
-    "uniqueEndpoints": 111,
+    "mobile": 19,
+    "total": 653,
+    "uniqueEndpoints": 112,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 626,
+      "200": 627,
       "201": 5,
       "400": 1,
       "403": 15,
@@ -161,6 +161,7 @@
     "/api/v1/finance/credit-hold/offset",
     "/api/v1/finance/outbox",
     "/api/v1/finance/outbox/OUTBOX-CM-2026-8839/redrive",
+    "/api/v1/finance/outbox/export.csv",
     "/api/v1/finance/outbox/reconcile-all",
     "/api/v1/guardrails/audit-logs",
     "/api/v1/guardrails/claims/WC-2026-0891/note",

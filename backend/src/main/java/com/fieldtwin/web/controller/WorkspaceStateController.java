@@ -23,11 +23,17 @@ import com.fieldtwin.repository.ErpOutboxEventRepository;
 import com.fieldtwin.repository.InventoryVarianceRepository;
 import com.fieldtwin.repository.MobileFieldEventRepository;
 import com.fieldtwin.repository.MobileOfflineQueueRepository;
+import com.fieldtwin.domain.entity.PdiInspectionEntity;
+import com.fieldtwin.domain.entity.ProductLotEntity;
+import com.fieldtwin.domain.entity.SubcontractorAssignmentEntity;
 import com.fieldtwin.repository.OemFactoryPortalRepository;
 import com.fieldtwin.repository.PartsCoreBackorderRepository;
+import com.fieldtwin.repository.PdiInspectionRepository;
+import com.fieldtwin.repository.ProductLotRepository;
 import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import com.fieldtwin.repository.RmaInspectionRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
+import com.fieldtwin.repository.SubcontractorAssignmentRepository;
 import com.fieldtwin.repository.SubrogationCaseRepository;
 import com.fieldtwin.repository.TelematicsAlarmRepository;
 import com.fieldtwin.repository.TelematicsAssetRepository;
@@ -75,6 +81,9 @@ public class WorkspaceStateController {
     private final MobileOfflineQueueRepository mobileQueueRepo;
     private final MobileFieldEventRepository fieldEventRepo;
     private final RlsSecurityAuditLogRepository auditLogRepo;
+    private final PdiInspectionRepository pdiRepo;
+    private final SubcontractorAssignmentRepository subcontractorRepo;
+    private final ProductLotRepository lotRepo;
     private final JdbcTemplate jdbcTemplate;
 
     public WorkspaceStateController(
@@ -96,6 +105,9 @@ public class WorkspaceStateController {
             MobileOfflineQueueRepository mobileQueueRepo,
             MobileFieldEventRepository fieldEventRepo,
             RlsSecurityAuditLogRepository auditLogRepo,
+            PdiInspectionRepository pdiRepo,
+            SubcontractorAssignmentRepository subcontractorRepo,
+            ProductLotRepository lotRepo,
             JdbcTemplate jdbcTemplate
     ) {
         this.tenantRepo = tenantRepo;
@@ -116,6 +128,9 @@ public class WorkspaceStateController {
         this.mobileQueueRepo = mobileQueueRepo;
         this.fieldEventRepo = fieldEventRepo;
         this.auditLogRepo = auditLogRepo;
+        this.pdiRepo = pdiRepo;
+        this.subcontractorRepo = subcontractorRepo;
+        this.lotRepo = lotRepo;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -138,6 +153,7 @@ public class WorkspaceStateController {
         state.put("rma", buildRma(tenantId));
         state.put("parts", buildParts(tenantId));
         state.put("mobile", buildMobile(tenantId));
+        state.put("fieldService", buildFieldService(tenantId));
         return state;
     }
 
@@ -227,6 +243,10 @@ public class WorkspaceStateController {
 
         List<ErpOutboxEventEntity> outbox = outboxRepo.findByTenantIdOrderByEventIdAsc(tenantId);
         long pending = outbox.stream().filter(e -> !"RECONCILED".equalsIgnoreCase(e.getStatus())).count();
+        boolean deadLetterRedriven = outbox.stream()
+                .filter(e -> "OUTBOX-CM-2026-8839".equals(e.getEventId()))
+                .map(e -> "RECONCILED".equalsIgnoreCase(e.getStatus()) || "REDRIVEN".equalsIgnoreCase(e.getStatus()))
+                .findFirst().orElse(false);
 
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("settlementCount", docs.size());
@@ -236,6 +256,8 @@ public class WorkspaceStateController {
         m.put("creditHoldOpen", creditHoldOpen);
         m.put("hasRebateOffset", hasRebateOffset);
         m.put("outboxPendingCount", pending);
+        m.put("deadLetterRedriven", deadLetterRedriven);
+        m.put("stagingFixed", pending == 0);
         return m;
     }
 
@@ -304,8 +326,12 @@ public class WorkspaceStateController {
                 .filter(c -> "ARB-2026-0419".equals(c.getCaseNo()))
                 .map(SubrogationCaseEntity::getStatus)
                 .findFirst().orElse("DEADLOCK_PENDING");
+        Integer exportCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM communication_events WHERE tenant_id = ? AND communication_event_type_id = 'EVIDENCE_EXPORT' AND related_entity_id = 'ARB-2026-0419'",
+                Integer.class, tenantId);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("arbStatus", status);
+        m.put("evidenceExported", exportCount != null && exportCount > 0);
         return m;
     }
 
@@ -388,6 +414,45 @@ public class WorkspaceStateController {
         m.put("queueItems", queueItems);
         m.put("fieldEventTypes", new ArrayList<>(types));
         m.put("euPdiSigned", euPdiSigned);
+        return m;
+    }
+
+    private Map<String, Object> buildFieldService(String tenantId) {
+        List<PdiInspectionEntity> pdis = pdiRepo.findByTenantIdOrderByPdiNoAsc(tenantId);
+        String pdiStatus = pdis.stream()
+                .filter(p -> "PDI-2026-UTV-0318".equals(p.getPdiNo()))
+                .map(PdiInspectionEntity::getStatus)
+                .findFirst().orElse("PENDING");
+
+        List<SubcontractorAssignmentEntity> subs = subcontractorRepo.findByTenantIdOrderByAssignmentIdAsc(tenantId);
+        String subStatus = subs.stream()
+                .map(SubcontractorAssignmentEntity::getStatus)
+                .findFirst().orElse("UNASSIGNED");
+
+        List<ProductLotEntity> lots = lotRepo.findByTenantIdOrderByLotCodeAsc(tenantId);
+        String fsbAckStatus = lots.stream()
+                .filter(l -> "LOT-2026-ST44-B09".equals(l.getLotCode()))
+                .map(ProductLotEntity::getAckStatus)
+                .findFirst().orElse("PENDING_ACK");
+
+        List<RmaInspectionEntity> rmas = rmaRepo.findByTenantIdOrderByRmaNoAsc(tenantId);
+        boolean rmaShipped = rmas.stream()
+                .filter(r -> "RMA-2026-0318".equals(r.getRmaNo()))
+                .map(RmaInspectionEntity::getDockStatus)
+                .anyMatch(s -> "RETURN_IN_TRANSIT".equalsIgnoreCase(s)
+                        || "RECEIVED_OK".equalsIgnoreCase(s)
+                        || "SN_MISMATCH_BLOCKED".equalsIgnoreCase(s));
+
+        Integer rentalTransferCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM fixed_asset_idents WHERE tenant_id = ? AND fixed_asset_id = 'BF-G100-2024-88412' AND fixed_asset_ident_type_id = 'RESALE_BUYER' AND id_value LIKE '%Rental Fleet%'",
+                Integer.class, tenantId);
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("pdiStatus", pdiStatus);
+        m.put("subcontractorStatus", subStatus);
+        m.put("fsbAckStatus", fsbAckStatus);
+        m.put("rmaShipped", rmaShipped);
+        m.put("rentalFleetTransferred", rentalTransferCount != null && rentalTransferCount > 0);
         return m;
     }
 }

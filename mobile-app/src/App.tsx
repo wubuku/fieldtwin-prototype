@@ -990,8 +990,9 @@ const App: React.FC = () => {
                   disabled={euGuestMerged}
                   onClick={() => {
                     if (euGuestMerged) return;
-                    void mobileApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-FLEET-OPS-01');
-                    setEuGuestMerged(true);
+                    void mobileApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-EU-CORP-01').then((res) => {
+                      if (res) setEuGuestMerged(true);
+                    });
                   }}
                   className="flex min-h-[42px] w-full items-center justify-center rounded-[8px] border border-rail bg-rail px-3 font-mono text-[10.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-55"
                 >

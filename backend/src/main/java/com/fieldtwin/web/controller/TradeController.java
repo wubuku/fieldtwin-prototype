@@ -60,10 +60,31 @@ public class TradeController {
         return toFullDto(state, ctx.isNoPricingPersona());
     }
 
+    public record ConvertRfqRequest(java.math.BigDecimal fxCadPerUsd, Boolean fxShockActive) {}
+
     @PostMapping("/rfq/convert")
     @Transactional
-    public Map<String, Object> convertRfqToPoSo() {
+    public Map<String, Object> convertRfqToPoSo(@RequestBody(required = false) ConvertRfqRequest req) {
         TradeStateEntity state = getTradeStateOrDefault();
+        java.math.BigDecimal effectiveFx = (req != null && req.fxCadPerUsd() != null)
+                ? req.fxCadPerUsd()
+                : (req != null && Boolean.TRUE.equals(req.fxShockActive())
+                        ? new java.math.BigDecimal("1.4850")
+                        : (state.getFxCadPerUsd() != null ? state.getFxCadPerUsd() : new java.math.BigDecimal("1.3650")));
+        java.math.BigDecimal landedCostCad = new java.math.BigDecimal("11000").multiply(effectiveFx).add(new java.math.BigDecimal("1280"));
+        java.math.BigDecimal dealerSellCad = new java.math.BigDecimal("19200");
+        java.math.BigDecimal grossMarginPct = dealerSellCad.subtract(landedCostCad)
+                .multiply(new java.math.BigDecimal("100"))
+                .divide(dealerSellCad, 2, java.math.RoundingMode.HALF_UP);
+        if (grossMarginPct.compareTo(new java.math.BigDecimal("15.00")) < 0) {
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "MARGIN_FLOOR_BREACHED",
+                    "HTTP 422 MARGIN_FLOOR_BREACHED: FX " + effectiveFx + " reduces gross margin to "
+                            + grossMarginPct + "% (below mandatory 15.00% distributor floor)."
+            );
+        }
+        state.setFxCadPerUsd(effectiveFx);
         state.setRfqConverted(true);
         state.setUpdatedAt(Instant.now());
         TradeStateEntity saved = tradeRepository.save(state);
@@ -119,9 +140,13 @@ public class TradeController {
         int quantity = (req != null && req.quantity() != null)
                 ? Math.max(1, Math.min(50, req.quantity())) : 10;
         String tenantId = state.getTenantId();
+        String snPrefix = "blueforce".equalsIgnoreCase(tenantId)
+                ? "BF"
+                : tenantId.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
+        if (snPrefix.length() > 6) snPrefix = snPrefix.substring(0, 6);
         List<String> serials = new ArrayList<>();
         for (int i = 1; i <= quantity; i++) {
-            String serial = String.format("BF-LT20-2026-%04d", 9000 + i);
+            String serial = String.format("%s-LT20-2026-%04d", snPrefix, 9000 + i);
             serials.add(serial);
             TelematicsAssetEntity existingAsset = assetRepository.findById(serial).orElse(null);
             if (existingAsset != null) {

@@ -1042,15 +1042,34 @@ export const FinanceLedgerView: React.FC = () => {
       if (fin.hasReversal) setLedgerGuardMode('REVERSAL_POSTED');
       if (typeof fin.creditHoldOpen === 'boolean') setCreditHoldOpen(fin.creditHoldOpen);
       if (fin.hasRebateOffset === true) setRebateOffsetExecuted(true);
+      if (fin.deadLetterRedriven === true) setDeadLetterRedriven(true);
+      if (fin.stagingFixed === true) setStagingFixed(true);
     });
     return () => { active = false; };
   }, [tenant.id, loadSettlements]);
 
   const advanceOutbox = () => {
-    void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' });
-    setOutboxStage((prev) =>
-      prev === 'PENDING' ? 'EXPORTED_CSV' : prev === 'EXPORTED_CSV' ? 'RECONCILED' : 'PENDING',
-    );
+    if (outboxStage === 'PENDING') {
+      void fieldtwinApi.downloadFinanceOutboxCsv({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+        if (res.ok && res.data) {
+          if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            const url = URL.createObjectURL(res.data);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `fieldtwin-erp-outbox-${tenant.id}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }
+          setOutboxStage('EXPORTED_CSV');
+        }
+      });
+    } else if (outboxStage === 'EXPORTED_CSV') {
+      void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+        if (res.ok) setOutboxStage('RECONCILED');
+      });
+    } else {
+      setOutboxStage('PENDING');
+    }
   };
 
   const formatLedgerAmount = (value: unknown, currency: unknown, plusSign = false) => {
@@ -1622,11 +1641,13 @@ export const FinanceLedgerView: React.FC = () => {
                 size="sm"
                 variant={stagingFixed ? 'secondary' : 'primary'}
                 onClick={() => {
-                  const next = !stagingFixed;
-                  setStagingFixed(next);
-                  if (next) {
-                    void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' });
+                  if (stagingFixed) {
+                    setStagingFixed(false);
+                    return;
                   }
+                  void fieldtwinApi.reconcileAllErpOutbox({ tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+                    if (res.ok) setStagingFixed(true);
+                  });
                 }}
                 data-testid="fix-staging-rows-btn"
               >
@@ -1712,8 +1733,11 @@ export const FinanceLedgerView: React.FC = () => {
                       size="sm"
                       variant="amber"
                       onClick={() => {
-                        void fieldtwinApi.redriveFinanceOutbox('OUTBOX-CM-2026-8839', { tenantId: tenant.id, personaId: 'p3' });
-                        setDeadLetterRedriven(true);
+                        void fieldtwinApi
+                          .redriveFinanceOutbox('OUTBOX-CM-2026-8839', { tenantId: tenant.id, personaId: 'p3' })
+                          .then((res) => {
+                            if (res.ok) setDeadLetterRedriven(true);
+                          });
                       }}
                       data-testid="outbox-redrive-8839-btn"
                     >
@@ -2717,6 +2741,13 @@ export const DealerServiceView: React.FC = () => {
       if (res.data.telemetry?.bfG100Status === 'TERMINATED_ON_RESALE') {
         setResaleTransferred(true);
       }
+      const fs = res.data.fieldService;
+      if (fs?.pdiStatus === 'WARRANTY_ACTIVATED') setPdiStatus('ACTIVATED');
+      if (fs?.subcontractorStatus === 'ASSIGNED_SCOPED' || fs?.subcontractorStatus === 'REVOKED') {
+        setSubDispatchStatus(fs.subcontractorStatus);
+      }
+      if (fs?.rmaShipped === true) setRmaShipped(true);
+      if (fs?.rentalFleetTransferred === true) setRentalFleetTransferred(true);
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -3308,15 +3339,19 @@ export const DealerServiceView: React.FC = () => {
             size="sm"
             variant={rentalFleetTransferred ? 'secondary' : 'amber'}
             onClick={() => {
-              const next = !rentalFleetTransferred;
-              setRentalFleetTransferred(next);
-              if (next) {
-                void fieldtwinApi.transferAssetResale(
+              if (rentalFleetTransferred) {
+                setRentalFleetTransferred(false);
+                return;
+              }
+              void fieldtwinApi
+                .transferAssetResale(
                   'BF-G100-2024-88412',
                   'BlueForce Self-Owned Rental Fleet',
                   { tenantId: tenant.id, personaId: 'p5' },
-                );
-              }
+                )
+                .then((res) => {
+                  if (res.ok) setRentalFleetTransferred(true);
+                });
             }}
             data-testid="p5-transfer-rental-btn"
           >
@@ -3591,12 +3626,15 @@ export const DealerServiceView: React.FC = () => {
                   data-testid="p5-log-rma-shipment-btn"
                   onClick={() => {
                     const next = !rmaShipped;
-                    setRmaShipped(next);
-                    void fieldtwinApi.updateRmaDock(
-                      'RMA-2026-0318',
-                      next ? 'RETURN_IN_TRANSIT' : 'DOCK_SCAN_PENDING',
-                      { tenantId: tenant.id, personaId: 'p5' },
-                    );
+                    void fieldtwinApi
+                      .updateRmaDock(
+                        'RMA-2026-0318',
+                        next ? 'RETURN_IN_TRANSIT' : 'DOCK_SCAN_PENDING',
+                        { tenantId: tenant.id, personaId: 'p5' },
+                      )
+                      .then((res) => {
+                        if (res.ok) setRmaShipped(next);
+                      });
                   }}
                   className="rounded-[4px] border border-hairline bg-canvas px-2 py-0.5 text-[10px] font-semibold text-ink hover:bg-well"
                 >
@@ -4024,10 +4062,13 @@ export const DealerExecView: React.FC = () => {
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: 'p7' }).then((res) => {
-      if (!active || !res.ok || !res.data?.channel) return;
-      const st = res.data.channel.fy27Status;
+      if (!active || !res.ok || !res.data) return;
+      const st = res.data.channel?.fy27Status;
       if (st === 'DEALER_COUNTERSIGNED' || st === 'AMENDMENT_REQUESTED') {
         setRenewalStatus(st);
+      }
+      if (res.data.fieldService?.fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED') {
+        setFsbAckStatus('ACKNOWLEDGED_SCHEDULED');
       }
     });
     return () => { active = false; };
@@ -4180,8 +4221,11 @@ export const DealerExecView: React.FC = () => {
               variant={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED' ? 'secondary' : 'primary'}
               disabled={fsbAckStatus === 'ACKNOWLEDGED_SCHEDULED'}
               onClick={() => {
-                void fieldtwinApi.acknowledgeFsbLot('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p7' });
-                setFsbAckStatus('ACKNOWLEDGED_SCHEDULED');
+                void fieldtwinApi
+                  .acknowledgeFsbLot('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p7' })
+                  .then((res) => {
+                    if (res.ok) setFsbAckStatus('ACKNOWLEDGED_SCHEDULED');
+                  });
               }}
               data-testid="p7-fsb-ack-btn"
             >
@@ -4195,8 +4239,11 @@ export const DealerExecView: React.FC = () => {
               variant="secondary"
               disabled={fsbAckStatus === 'PENDING_ACK'}
               onClick={() => {
-                void fieldtwinApi.resetFsbAck('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p7' });
-                setFsbAckStatus('PENDING_ACK');
+                void fieldtwinApi
+                  .resetFsbAck('LOT-2026-ST44-B09', { tenantId: tenant.id, personaId: 'p7' })
+                  .then((res) => {
+                    if (res.ok) setFsbAckStatus('PENDING_ACK');
+                  });
               }}
               data-testid="p7-fsb-reset-btn"
             >
@@ -4384,6 +4431,9 @@ export const EngineOemSubrogationView: React.FC = () => {
       if (st === 'IN_ARBITRATION' || st === 'ARBITRATION_FINAL_LOCKED') {
         setArbStatus(st);
       }
+      if (res.data.subrogation.evidenceExported === true) {
+        setExported(true);
+      }
     });
     return () => { active = false; };
   }, [tenant.id]);
@@ -4458,7 +4508,19 @@ export const EngineOemSubrogationView: React.FC = () => {
                 void fieldtwinApi
                   .exportSubrogationEvidence('ARB-2026-0419', { tenantId: tenant.id, personaId: 'p8' })
                   .then((res) => {
-                    if (res.ok) setExported(true);
+                    if (res.ok) {
+                      setExported(true);
+                      void fieldtwinApi.downloadSubrogationEvidenceZip('ARB-2026-0419', { tenantId: tenant.id, personaId: 'p8' }).then((dl) => {
+                        if (dl.ok && dl.data && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                          const url = URL.createObjectURL(dl.data);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = 'subrogation-ARB-2026-0419-evidence.zip';
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }
+                      });
+                    }
                     return fieldtwinApi.listSubrogationCases({ tenantId: tenant.id, personaId: 'p8' });
                   })
                   .then((res) => {

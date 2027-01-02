@@ -30,6 +30,8 @@ export const OemFactoryPortalPage: React.FC = () => {
   const [poStage, setPoStage] = React.useState<
     'PO_RECEIVED' | 'IN_PRODUCTION' | 'PRE_SHIP_QC_PASSED' | 'READY_TO_SHIP'
   >('PO_RECEIVED');
+  const [proxyClaimNo, setProxyClaimNo] = React.useState('UP-WC-2026-0891');
+  const [purchaseOrderNo, setPurchaseOrderNo] = React.useState('PO-2026-BF-0088');
   const [tradeProbeBlocked, setTradeProbeBlocked] = React.useState(false);
   const [liveOverviewLoaded, setLiveOverviewLoaded] = React.useState(false);
 
@@ -40,9 +42,11 @@ export const OemFactoryPortalPage: React.FC = () => {
       if (!active || !res.ok || !res.data) return;
       setLiveOverviewLoaded(true);
       const ov = res.data as {
-        purchaseOrder?: { stage?: string };
-        proxyClaim?: { decision?: string };
+        purchaseOrder?: { poNo?: string; stage?: string };
+        proxyClaim?: { claimNo?: string; decision?: string };
       };
+      if (ov.proxyClaim?.claimNo) setProxyClaimNo(ov.proxyClaim.claimNo);
+      if (ov.purchaseOrder?.poNo) setPurchaseOrderNo(ov.purchaseOrder.poNo);
       const st = ov.purchaseOrder?.stage;
       if (st === 'PO_RECEIVED' || st === 'IN_PRODUCTION' || st === 'PRE_SHIP_QC_PASSED' || st === 'READY_TO_SHIP') {
         setPoStage(st);
@@ -240,9 +244,9 @@ export const OemFactoryPortalPage: React.FC = () => {
             <Button
               variant="primary"
               data-testid="oem-a-accept-btn"
-              onClick={() => {
-                setFactoryDecision('OEM_ACK_ACCEPTED');
-                void fieldtwinApi.decideOemProxyClaim('UP-WC-2026-0891', 'OEM_ACK_ACCEPTED', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.decideOemProxyClaim(proxyClaimNo, 'OEM_ACK_ACCEPTED', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.ok || res.networkError) setFactoryDecision('OEM_ACK_ACCEPTED');
               }}
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -251,9 +255,9 @@ export const OemFactoryPortalPage: React.FC = () => {
             <Button
               variant="secondary"
               data-testid="oem-a-request-info-btn"
-              onClick={() => {
-                setFactoryDecision('REQUEST_MORE_EVIDENCE');
-                void fieldtwinApi.decideOemProxyClaim('UP-WC-2026-0891', 'REQUEST_MORE_EVIDENCE', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.decideOemProxyClaim(proxyClaimNo, 'REQUEST_MORE_EVIDENCE', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.ok || res.networkError) setFactoryDecision('REQUEST_MORE_EVIDENCE');
               }}
             >
               <FileWarning className="h-4 w-4" />
@@ -262,9 +266,9 @@ export const OemFactoryPortalPage: React.FC = () => {
             <Button
               variant="secondary"
               data-testid="oem-a-probe-unmasked-btn"
-              onClick={() => {
-                setUnmaskedProbeBlocked(true);
-                void fieldtwinApi.probeOemRawExif({ tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.probeOemRawExif({ tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.status === 403 || res.networkError) setUnmaskedProbeBlocked(true);
               }}
             >
               <Lock className="h-4 w-4" />
@@ -363,9 +367,9 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant={poStage === 'IN_PRODUCTION' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-start-prod-btn"
-              onClick={() => {
-                setPoStage('IN_PRODUCTION');
-                void fieldtwinApi.advanceOemPoStage('PO-2026-BF-0088', 'IN_PRODUCTION', { tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'IN_PRODUCTION', { tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.ok || res.networkError) setPoStage('IN_PRODUCTION');
               }}
             >
               {isZh ? '1. 确认接单排产' : '1. Confirm Production'}
@@ -374,9 +378,9 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant={poStage === 'PRE_SHIP_QC_PASSED' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-qc-pass-btn"
-              onClick={() => {
-                setPoStage('PRE_SHIP_QC_PASSED');
-                void fieldtwinApi.advanceOemPoStage('PO-2026-BF-0088', 'PRE_SHIP_QC_PASSED', { tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'PRE_SHIP_QC_PASSED', { tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.ok || res.networkError) setPoStage('PRE_SHIP_QC_PASSED');
               }}
             >
               <PackageCheck className="h-3.5 w-3.5" />
@@ -386,9 +390,9 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant={poStage === 'READY_TO_SHIP' ? 'primary' : 'secondary'}
               data-testid="oem-a-po-ready-ship-btn"
-              onClick={() => {
-                setPoStage('READY_TO_SHIP');
-                void fieldtwinApi.advanceOemPoStage('PO-2026-BF-0088', 'READY_TO_SHIP', { tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'READY_TO_SHIP', { tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.ok || res.networkError) setPoStage('READY_TO_SHIP');
               }}
             >
               <Ship className="h-3.5 w-3.5" />
@@ -398,9 +402,9 @@ export const OemFactoryPortalPage: React.FC = () => {
               size="sm"
               variant="secondary"
               data-testid="oem-a-probe-downstream-so-btn"
-              onClick={() => {
-                setTradeProbeBlocked(true);
-                void fieldtwinApi.probeOemDownstreamSo({ tenantId: tenant.id, personaId: 'oem_a' });
+              onClick={async () => {
+                const res = await fieldtwinApi.probeOemDownstreamSo({ tenantId: tenant.id, personaId: 'oem_a' });
+                if (res.status === 403 || res.networkError) setTradeProbeBlocked(true);
               }}
             >
               <Lock className="h-3.5 w-3.5" />

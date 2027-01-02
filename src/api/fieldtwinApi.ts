@@ -102,6 +102,40 @@ async function requestJson<T>(
   }
 }
 
+async function requestBinary(
+  path: string,
+  ctx: ApiContextHeaders = {},
+): Promise<ApiResult<Blob>> {
+  const token = getStoredJwtToken();
+  const headers: Record<string, string> = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(ctx.tenantId ? { 'X-Tenant-Id': ctx.tenantId } : {}),
+    ...(ctx.personaId ? { 'X-Persona-Id': ctx.personaId } : {}),
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}${path}`, { method: 'GET', headers });
+    if (res.ok) {
+      const blob = await res.blob();
+      return { ok: true, status: res.status, data: blob };
+    }
+    const text = await res.text();
+    let parsed: ApiErrorPayload | undefined;
+    try {
+      parsed = text ? (JSON.parse(text) as ApiErrorPayload) : undefined;
+    } catch {
+      parsed = { message: text || res.statusText, status: res.status };
+    }
+    return {
+      ok: false,
+      status: res.status,
+      error: parsed ?? { message: res.statusText, status: res.status },
+    };
+  } catch {
+    return { ok: false, status: 0, networkError: true };
+  }
+}
+
 export const fieldtwinApi = {
   getHealth(ctx?: ApiContextHeaders) {
     return requestJson<BackendHealth>('/health', { method: 'GET' }, ctx);
@@ -1048,6 +1082,19 @@ export const fieldtwinApi = {
       ctx,
     );
   },
+
+  // --- Wave 38: Real Binary Streaming Downloads (PG BYTEA Media, Subrogation ZIP, Finance Outbox CSV) ---
+  downloadMediaResourceContent(resourceId: string, ctx?: ApiContextHeaders) {
+    return requestBinary(`/media/resources/${encodeURIComponent(resourceId)}/content`, ctx);
+  },
+
+  downloadSubrogationEvidenceZip(caseNo: string, ctx?: ApiContextHeaders) {
+    return requestBinary(`/subrogation/cases/${encodeURIComponent(caseNo)}/export-evidence/download`, ctx);
+  },
+
+  downloadFinanceOutboxCsv(ctx?: ApiContextHeaders) {
+    return requestBinary('/finance/outbox/export.csv', ctx);
+  },
 };
 
 export interface AuthUserProfile {
@@ -1217,6 +1264,8 @@ export interface WorkspaceStateSnapshot {
     creditHoldOpen?: boolean;
     hasRebateOffset?: boolean;
     outboxPendingCount?: number;
+    deadLetterRedriven?: boolean;
+    stagingFixed?: boolean;
   };
   engineering?: {
     bomInboxStatus?: string;
@@ -1234,6 +1283,14 @@ export interface WorkspaceStateSnapshot {
   };
   subrogation?: {
     arbStatus?: string;
+    evidenceExported?: boolean;
+  };
+  fieldService?: {
+    pdiStatus?: string;
+    subcontractorStatus?: string;
+    fsbAckStatus?: string;
+    rmaShipped?: boolean;
+    rentalFleetTransferred?: boolean;
   };
   identity?: {
     guestLoginStatus?: string;

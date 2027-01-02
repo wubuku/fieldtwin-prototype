@@ -558,18 +558,29 @@ async function main() {
     await runCheck('D10', 'P7 Dealer Exec + FSB Campaign Ack + Real Browser Reload Persistence', async () => {
       await switchDesktopPersona(dPage, 'P7');
       await dPage.getByTestId('p7-fsb-campaign-card').waitFor({ state: 'visible', timeout: 3000 });
-      await dPage.getByTestId('p7-fsb-ack-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/acknowledge') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p7-fsb-ack-btn').click(),
+      ]);
+      await dPage.waitForFunction(() => document.querySelector('[data-testid="p7-fsb-status"]')?.textContent?.includes('ACKNOWLEDGED_SCHEDULED'), { timeout: 5000 });
       const fsbAck = await dPage.getByTestId('p7-fsb-status').innerText();
       if (!fsbAck.includes('ACKNOWLEDGED_SCHEDULED')) {
         throw new Error(`P7 FSB status expected ACKNOWLEDGED_SCHEDULED, got: ${fsbAck}`);
       }
       await dPage.getByTestId('p7-fsb-ack-result').waitFor({ state: 'visible', timeout: 3000 });
-      await dPage.getByTestId('p7-fsb-reset-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/ack-reset') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p7-fsb-reset-btn').click(),
+      ]);
+      await dPage.waitForFunction(() => document.querySelector('[data-testid="p7-fsb-status"]')?.textContent?.includes('PENDING_ACK'), { timeout: 5000 });
       const fsbPending = await dPage.getByTestId('p7-fsb-status').innerText();
       if (!fsbPending.includes('PENDING_ACK')) {
         throw new Error(`P7 FSB reset expected PENDING_ACK, got: ${fsbPending}`);
       }
-      await dPage.getByTestId('p7-fsb-ack-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/lots/LOT-2026-ST44-B09/acknowledge') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('p7-fsb-ack-btn').click(),
+      ]);
       await dPage.getByTestId('p7-renewal-review-btn').click();
       await dPage.getByTestId('p7-renewal-review-card').waitFor({ state: 'visible', timeout: 3000 });
       await dPage.getByTestId('p7-renewal-countersign-btn').click();
@@ -1371,9 +1382,19 @@ async function main() {
       await switchDesktopPersona(dPage, 'OEM-A');
       await dPage.getByTestId('oem-a-trade-po-card').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('oem-a-trade-po-card').scrollIntoViewIfNeeded();
-      await dPage.getByTestId('oem-a-po-start-prod-btn').click();
-      await dPage.getByTestId('oem-a-po-qc-pass-btn').click();
-      await dPage.getByTestId('oem-a-po-ready-ship-btn').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/oem-factory/purchase-orders/') && r.url().includes('/stage') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('oem-a-po-start-prod-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/oem-factory/purchase-orders/') && r.url().includes('/stage') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('oem-a-po-qc-pass-btn').click(),
+      ]);
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/oem-factory/purchase-orders/') && r.url().includes('/stage') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('oem-a-po-ready-ship-btn').click(),
+      ]);
+      await dPage.waitForFunction(() => document.querySelector('[data-testid="oem-a-po-stage-badge"]')?.textContent?.includes('READY_TO_SHIP'), { timeout: 5000 });
       const poBadge = await dPage.getByTestId('oem-a-po-stage-badge').innerText();
       if (!poBadge.includes('READY_TO_SHIP')) {
         throw new Error(`D24 expected READY_TO_SHIP PO stage badge, got: ${poBadge}`);
@@ -1987,7 +2008,18 @@ async function main() {
       await mergeBtn.scrollIntoViewIfNeeded();
       const mergeBadgeBefore = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
       if (!mergeBadgeBefore.includes('MERGED')) {
-        await mergeBtn.tap();
+        await Promise.all([
+          mPage.waitForResponse(
+            (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/identity/logins/UL-EU-GUEST-01/merge'),
+            { timeout: 5000 }
+          ).catch(() => null),
+          mergeBtn.tap(),
+        ]);
+        await mPage.waitForFunction(
+          () => document.querySelector('[data-testid="mobile-eu-guest-merge-badge"]')?.textContent?.includes('MERGED') ?? false,
+          undefined,
+          { timeout: 5000 }
+        ).catch(() => undefined);
       }
       const mergeBadge = await mPage.getByTestId('mobile-eu-guest-merge-badge').innerText();
       if (!mergeBadge.includes('MERGED')) {

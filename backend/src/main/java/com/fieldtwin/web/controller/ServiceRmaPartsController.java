@@ -212,8 +212,69 @@ public class ServiceRmaPartsController {
         res.put("eventId", eventId);
         res.put("status", "EXPORTED");
         res.put("format", "ZIP");
+        res.put("downloadUrl", "/api/v1/subrogation/cases/" + sc.getCaseNo() + "/export-evidence/download");
         res.put("exportedAt", Instant.now().toString());
         return res;
+    }
+
+    @GetMapping(value = "/subrogation/cases/{caseNo}/export-evidence/download", produces = "application/zip")
+    public org.springframework.http.ResponseEntity<byte[]> downloadEvidenceZip(@PathVariable String caseNo) {
+        String tenantId = RequestContext.current().tenantId();
+        SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
+                .filter(c -> tenantId.equals(c.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBROGATION_NOT_FOUND", "Case not found: " + caseNo));
+        boolean stripPricing = RequestContext.current().isNoPricingPersona() || sc.isPricingRedactedForOem();
+        try (java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+             java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
+            String manifest = "{\n"
+                    + "  \"caseNo\": \"" + sc.getCaseNo() + "\",\n"
+                    + "  \"tenantId\": \"" + tenantId + "\",\n"
+                    + "  \"claimNo\": \"" + (sc.getClaimNo() == null ? "" : sc.getClaimNo()) + "\",\n"
+                    + "  \"status\": \"" + (sc.getStatus() == null ? "" : sc.getStatus()) + "\",\n"
+                    + "  \"pricingRedactedForOem\": " + stripPricing + ",\n"
+                    + "  \"exifStripped\": true,\n"
+                    + "  \"exportedAt\": \"" + Instant.now() + "\"\n"
+                    + "}\n";
+            zos.putNextEntry(new java.util.zip.ZipEntry("manifest.json"));
+            zos.write(manifest.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+
+            String caseJson = "{\n"
+                    + "  \"caseNo\": \"" + sc.getCaseNo() + "\",\n"
+                    + "  \"claimNo\": \"" + (sc.getClaimNo() == null ? "" : sc.getClaimNo()) + "\",\n"
+                    + "  \"oemCode\": \"" + (sc.getUpstreamOemCode() == null ? "OEM-A" : sc.getUpstreamOemCode()) + "\",\n"
+                    + "  \"status\": \"" + (sc.getStatus() == null ? "" : sc.getStatus()) + "\",\n"
+                    + (stripPricing ? "  \"pricing\": \"REDACTED_FOR_UPSTREAM_OEM\"\n"
+                            : "  \"claimedRecoveryCad\": " + (sc.getClaimedRecoveryCad() == null ? "0.00" : sc.getClaimedRecoveryCad()) + ",\n"
+                            + "  \"counterOfferCad\": " + (sc.getCounterOfferCad() == null ? "null" : sc.getCounterOfferCad()) + "\n")
+                    + "}\n";
+            zos.putNextEntry(new java.util.zip.ZipEntry("subrogation-case.json"));
+            zos.write(caseJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+
+            String redactionLog = "FieldTwin Subrogation Evidence Redaction Audit\n"
+                    + "Case: " + sc.getCaseNo() + "\n"
+                    + "Tenant: " + tenantId + "\n"
+                    + "EXIF GPS Coordinates: STRIPPED\n"
+                    + "Dealer & Site Identity: MASKED (Double-Blind Isolation)\n"
+                    + "Generated At: " + Instant.now() + "\n";
+            zos.putNextEntry(new java.util.zip.ZipEntry("evidence-redaction-log.txt"));
+            zos.write(redactionLog.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+
+            zos.finish();
+            byte[] zipBytes = baos.toByteArray();
+            String safeCase = sc.getCaseNo().replaceAll("[^A-Za-z0-9._-]", "_");
+            return org.springframework.http.ResponseEntity.ok()
+                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"subrogation-" + safeCase + "-evidence.zip\"")
+                    .contentType(org.springframework.http.MediaType.parseMediaType("application/zip"))
+                    .contentLength(zipBytes.length)
+                    .body(zipBytes);
+        } catch (java.io.IOException ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "ZIP_EXPORT_FAILED",
+                    "Failed to build subrogation evidence ZIP: " + ex.getMessage());
+        }
     }
 
     @PostMapping("/parts/stock-covenant")

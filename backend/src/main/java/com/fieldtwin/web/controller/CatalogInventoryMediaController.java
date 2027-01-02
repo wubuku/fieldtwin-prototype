@@ -571,6 +571,40 @@ public class CatalogInventoryMediaController {
         return ResponseEntity.ok().eTag(etag).body(dr);
     }
 
+    @GetMapping("/media/resources/{resourceId}/content")
+    public ResponseEntity<byte[]> downloadMediaResourceContent(
+            @PathVariable String resourceId,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch
+    ) {
+        String tenantId = RequestContext.current().tenantId();
+        DataResourceEntity dr = resourceRepo.findById(resourceId)
+                .filter(r -> tenantId.equals(r.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
+        String etag = "\"" + dr.getContentSha256().substring(0, 16) + "\"";
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+        DataResourceBlobEntity blob = blobRepo.findById(resourceId)
+                .filter(b -> tenantId.equals(b.getTenantId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_BLOB_NOT_FOUND", "Media blob not found: " + resourceId));
+        byte[] bytes = blob.getContentBytes() != null ? blob.getContentBytes() : new byte[0];
+        String safeName = dr.getResourceName() == null ? (resourceId + ".bin") : dr.getResourceName().replaceAll("[^A-Za-z0-9._-]", "_");
+        org.springframework.http.MediaType mediaType;
+        try {
+            mediaType = dr.getMimeType() != null && !dr.getMimeType().isBlank()
+                    ? org.springframework.http.MediaType.parseMediaType(dr.getMimeType())
+                    : org.springframework.http.MediaType.APPLICATION_OCTET_STREAM;
+        } catch (Exception ex) {
+            mediaType = org.springframework.http.MediaType.APPLICATION_OCTET_STREAM;
+        }
+        return ResponseEntity.ok()
+                .eTag(etag)
+                .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeName + "\"")
+                .contentLength(bytes.length)
+                .body(bytes);
+    }
+
     @PostMapping("/media/resources/{resourceId}/redact")
     @Transactional
     public MediaRedactionRecordEntity redactMediaResource(

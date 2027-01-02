@@ -8,6 +8,7 @@ import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TradeStateRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,28 +16,37 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/trade")
 public class TradeController {
 
+    private static final Set<String> VALID_LINK_TYPES = Set.of(
+            "BACK_TO_BACK", "SPLIT_ALLOCATION", "CONSOLIDATED_SOURCING", "DROPSHIP"
+    );
+
     private final TradeStateRepository tradeRepository;
     private final CanonicalDualWriteService dualWriteService;
     private final TelematicsAssetRepository assetRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public TradeController(
             TradeStateRepository tradeRepository,
             CanonicalDualWriteService dualWriteService,
-            TelematicsAssetRepository assetRepository
+            TelematicsAssetRepository assetRepository,
+            JdbcTemplate jdbcTemplate
     ) {
         this.tradeRepository = tradeRepository;
         this.dualWriteService = dualWriteService;
         this.assetRepository = assetRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @GetMapping("/overview")
@@ -106,6 +116,79 @@ public class TradeController {
         TradeStateEntity saved = tradeRepository.save(state);
         dualWriteService.syncTradeState(saved.getTenantId(), saved);
         return toFullDto(saved, RequestContext.current().isNoPricingPersona());
+    }
+
+    @GetMapping("/order-links")
+    public Map<String, Object> listOrderLinks() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
+        boolean dealerIsolated = ctx.isDealerScoped();
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT link_id, source_order_id, target_order_id, link_type_id, allocated_qty, min_gross_margin_pct, created_at FROM trade_order_links WHERE tenant_id = ? ORDER BY link_id ASC",
+                tenantId);
+        List<Map<String, Object>> links = new ArrayList<>();
+        String activeLinkType = "BACK_TO_BACK";
+        for (Map<String, Object> row : rows) {
+            String lt = String.valueOf(row.get("link_type_id"));
+            if (VALID_LINK_TYPES.contains(lt)) {
+                activeLinkType = lt;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("linkId", row.get("link_id"));
+            item.put("sourceOrderId", dealerIsolated ? "REDACTED_UPSTREAM_PO" : row.get("source_order_id"));
+            item.put("targetOrderId", row.get("target_order_id"));
+            item.put("linkType", lt);
+            item.put("allocatedQty", row.get("allocated_qty"));
+            if (!dealerIsolated && !ctx.isNoPricingPersona()) {
+                item.put("minGrossMarginPct", row.get("min_gross_margin_pct"));
+            }
+            item.put("createdAt", row.get("created_at") == null ? null : String.valueOf(row.get("created_at")));
+            links.add(item);
+        }
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("tenantId", tenantId);
+        res.put("doubleBlindIsolated", dealerIsolated);
+        res.put("activeLinkType", activeLinkType);
+        res.put("links", links);
+        return res;
+    }
+
+    public record OrderLinkModeRequest(String linkType, java.math.BigDecimal allocatedQty) {}
+
+    @PostMapping("/order-links/mode")
+    @Transactional
+    public Map<String, Object> updateOrderLinkMode(@RequestBody OrderLinkModeRequest req) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isDealerScoped() || ctx.isOemFactory()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "TRADE_ISOLATION_DENIED",
+                    "Upstream/downstream order link topology mutation is restricted to distributor principal roles.");
+        }
+        String linkType = req != null && req.linkType() != null ? req.linkType().trim().toUpperCase() : "";
+        if (!VALID_LINK_TYPES.contains(linkType)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_LINK_TYPE",
+                    "Unsupported trade_order_links.link_type_id: " + linkType);
+        }
+        String tenantId = ctx.tenantId();
+        TradeStateEntity state = getTradeStateOrDefault();
+        String linkId = "TOL-" + tenantId + "-PRIMARY";
+        if (linkId.length() > 64) linkId = linkId.substring(0, 64);
+        java.math.BigDecimal qty = (req.allocatedQty() != null && req.allocatedQty().compareTo(java.math.BigDecimal.ZERO) > 0)
+                ? req.allocatedQty() : new java.math.BigDecimal("4.00");
+        int updated = jdbcTemplate.update(
+                "UPDATE trade_order_links SET link_type_id = ?, allocated_qty = ? WHERE tenant_id = ? AND link_id = ?",
+                linkType, qty, tenantId, linkId);
+        if (updated == 0) {
+            updated = jdbcTemplate.update(
+                    "UPDATE trade_order_links SET link_type_id = ?, allocated_qty = ? WHERE tenant_id = ?",
+                    linkType, qty, tenantId);
+        }
+        if (updated == 0) {
+            jdbcTemplate.update(
+                    "INSERT INTO trade_order_links (link_id, tenant_id, source_order_id, target_order_id, link_type_id, allocated_qty, min_gross_margin_pct, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    linkId, tenantId, state.getUpstreamPoNo(), state.getDownstreamSoNo(),
+                    linkType, qty, new java.math.BigDecimal("15.00"), Timestamp.from(Instant.now()));
+        }
+        return listOrderLinks();
     }
 
     @PostMapping("/shipments/clear-customs")

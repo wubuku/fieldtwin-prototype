@@ -5,9 +5,11 @@ import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.TelematicsAlarmEntity;
 import com.fieldtwin.domain.entity.TelematicsAssetEntity;
 import com.fieldtwin.domain.entity.TenantEntity;
+import com.fieldtwin.domain.entity.WarrantyClaimEntity;
 import com.fieldtwin.repository.TelematicsAlarmRepository;
 import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TenantRepository;
+import com.fieldtwin.repository.WarrantyClaimRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,6 +37,7 @@ public class TelemetryController {
     private final TelematicsAssetRepository assetRepository;
     private final TelematicsAlarmRepository alarmRepository;
     private final TenantRepository tenantRepository;
+    private final WarrantyClaimRepository warrantyClaimRepository;
     private final CanonicalDualWriteService dualWriteService;
     private final JdbcTemplate jdbcTemplate;
 
@@ -41,12 +45,14 @@ public class TelemetryController {
             TelematicsAssetRepository assetRepository,
             TelematicsAlarmRepository alarmRepository,
             TenantRepository tenantRepository,
+            WarrantyClaimRepository warrantyClaimRepository,
             CanonicalDualWriteService dualWriteService,
             JdbcTemplate jdbcTemplate
     ) {
         this.assetRepository = assetRepository;
         this.alarmRepository = alarmRepository;
         this.tenantRepository = tenantRepository;
+        this.warrantyClaimRepository = warrantyClaimRepository;
         this.dualWriteService = dualWriteService;
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -101,16 +107,43 @@ public class TelemetryController {
                 "SELECT COUNT(*) FROM fixed_assets WHERE tenant_id = ? AND dispatched_claim_no LIKE ?",
                 Integer.class, asset.getTenantId(), claimPrefix + "%");
         String claimNo = claimPrefix + String.format("%04d", 942 + (usedClaims == null ? 0 : usedClaims));
+        Instant now = Instant.now();
         asset.setDispatchedClaimNo(claimNo);
         assetRepository.save(asset);
         dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "CLAIM", "CLAIM_DISPATCHED");
+
+        if (!warrantyClaimRepository.existsById(claimNo)) {
+            WarrantyClaimEntity claim = new WarrantyClaimEntity();
+            claim.setClaimNo(claimNo);
+            claim.setTenantId(asset.getTenantId());
+            claim.setSerialNo(asset.getSerialNo());
+            claim.setModelName(asset.getModelName());
+            claim.setDealerCode(asset.getDealerCode() == null ? "DLR-001" : asset.getDealerCode());
+            claim.setDealerName("Dealer " + (asset.getDealerCode() == null ? "DLR-001" : asset.getDealerCode()));
+            claim.setStatus("SUBMITTED");
+            String dtc = (asset.getActiveDtcCode() != null && !asset.getActiveDtcCode().isBlank())
+                    ? asset.getActiveDtcCode() : "GPS_TELEMETRY_ALERT";
+            claim.setFailureCode(dtc);
+            String mode = req.sourceMode() == null ? "GPS" : req.sourceMode().trim().toUpperCase();
+            claim.setSummaryZh("遥测 " + mode + " 自动派发质保工单 · " + asset.getSerialNo() + " (" + dtc + ")");
+            claim.setSummaryEn("Telemetry " + mode + " auto-dispatched warranty claim · " + asset.getSerialNo() + " (" + dtc + ")");
+            claim.setClaimedAmountCad(BigDecimal.ZERO.setScale(2));
+            claim.setPartsCostCad(BigDecimal.ZERO.setScale(2));
+            claim.setLaborCostCad(BigDecimal.ZERO.setScale(2));
+            claim.setRiskScore(25);
+            claim.setPhotoRedacted(false);
+            claim.setUpdatedAt(now);
+            claim.setRowVersion(1);
+            warrantyClaimRepository.save(claim);
+        }
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("serialNo", asset.getSerialNo());
         response.put("claimNo", claimNo);
         response.put("sourceMode", req.sourceMode() == null ? "GPS" : req.sourceMode());
         response.put("status", "DISPATCHED");
-        response.put("dispatchedAt", Instant.now().toString());
+        response.put("warrantyClaimPersisted", true);
+        response.put("dispatchedAt", now.toString());
         return response;
     }
 

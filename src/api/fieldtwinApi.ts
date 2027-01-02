@@ -313,8 +313,40 @@ export const fieldtwinApi = {
     return requestJson<Record<string, unknown>>('/trade/overview', { method: 'GET' }, ctx);
   },
 
-  convertTradeRfq(ctx?: ApiContextHeaders) {
-    return requestJson<Record<string, unknown>>('/trade/rfq/convert', { method: 'POST' }, ctx);
+  convertTradeRfq(
+    payloadOrCtx?: { fxCadPerUsd?: number; fxShockActive?: boolean } | ApiContextHeaders,
+    ctx?: ApiContextHeaders,
+  ) {
+    const isPayload =
+      payloadOrCtx && ('fxCadPerUsd' in payloadOrCtx || 'fxShockActive' in payloadOrCtx);
+    const body = isPayload ? payloadOrCtx : undefined;
+    const effectiveCtx = isPayload ? ctx : (payloadOrCtx as ApiContextHeaders | undefined);
+    return requestJson<Record<string, unknown>>(
+      '/trade/rfq/convert',
+      body ? { method: 'POST', body: JSON.stringify(body) } : { method: 'POST' },
+      effectiveCtx,
+    );
+  },
+
+  getTradeOrderLinks(ctx?: ApiContextHeaders) {
+    return requestJson<{
+      tenantId: string;
+      doubleBlindIsolated: boolean;
+      activeLinkType: 'BACK_TO_BACK' | 'SPLIT_ALLOCATION' | 'CONSOLIDATED_SOURCING' | 'DROPSHIP';
+      links: Array<Record<string, unknown>>;
+    }>('/trade/order-links', { method: 'GET' }, ctx);
+  },
+
+  setTradeOrderLinkMode(
+    linkType: 'BACK_TO_BACK' | 'SPLIT_ALLOCATION' | 'CONSOLIDATED_SOURCING' | 'DROPSHIP',
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<{
+      tenantId: string;
+      doubleBlindIsolated: boolean;
+      activeLinkType: 'BACK_TO_BACK' | 'SPLIT_ALLOCATION' | 'CONSOLIDATED_SOURCING' | 'DROPSHIP';
+      links: Array<Record<string, unknown>>;
+    }>('/trade/order-links/mode', { method: 'POST', body: JSON.stringify({ linkType }) }, ctx);
   },
 
   advanceTradeMilestone(step: number, ctx?: ApiContextHeaders) {

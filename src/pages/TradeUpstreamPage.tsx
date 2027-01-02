@@ -101,6 +101,10 @@ export const TradeUpstreamPage: React.FC = () => {
       if (ov.intakeCompleted) setIntakedToAssets(true);
       if (ov.customsStatus === 'CUSTOMS_CLEARED') setCustomsHoldActive(false);
     });
+    void fieldtwinApi.getTradeOrderLinks({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data?.activeLinkType) return;
+      setOrderLinkType(res.data.activeLinkType);
+    });
     void fieldtwinApi.getWorkspaceState({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
       if (!active || !res.ok || !res.data?.trade) return;
       const t = res.data.trade;
@@ -592,8 +596,11 @@ export const TradeUpstreamPage: React.FC = () => {
               data-testid="trade-convert-rfq-btn"
               disabled={fxShockActive}
               onClick={() => {
-                setRfqConverted(true);
-                void fieldtwinApi.convertTradeRfq({ tenantId: tenant.id, personaId: persona.id });
+                void fieldtwinApi
+                  .convertTradeRfq({ fxShockActive }, { tenantId: tenant.id, personaId: persona.id })
+                  .then((res) => {
+                    if (res.ok) setRfqConverted(true);
+                  });
               }}
             >
               <Layers className="h-4 w-4" />
@@ -640,8 +647,11 @@ export const TradeUpstreamPage: React.FC = () => {
               disabled={milestoneStep >= 4}
               onClick={() => {
                 const nextStep = Math.min(4, milestoneStep + 1);
-                setMilestoneStep(nextStep);
-                void fieldtwinApi.advanceTradeMilestone(nextStep, { tenantId: tenant.id, personaId: persona.id });
+                void fieldtwinApi
+                  .advanceTradeMilestone(nextStep, { tenantId: tenant.id, personaId: persona.id })
+                  .then((res) => {
+                    if (res.ok) setMilestoneStep(nextStep);
+                  });
               }}
             >
               {milestoneStep >= 4
@@ -720,7 +730,15 @@ export const TradeUpstreamPage: React.FC = () => {
                     key={mode.id}
                     type="button"
                     data-testid={`trade-link-mode-${mode.id.toLowerCase()}`}
-                    onClick={() => setOrderLinkType(mode.id)}
+                    onClick={() => {
+                      void fieldtwinApi
+                        .setTradeOrderLinkMode(mode.id, { tenantId: tenant.id, personaId: persona.id })
+                        .then((res) => {
+                          if (res.ok && res.data?.activeLinkType) {
+                            setOrderLinkType(res.data.activeLinkType);
+                          }
+                        });
+                    }}
                     className={cn(
                       'rounded-[4px] px-2 py-1 font-medium transition-colors',
                       orderLinkType === mode.id
@@ -806,8 +824,11 @@ export const TradeUpstreamPage: React.FC = () => {
                 data-testid="trade-intake-assets-btn"
                 disabled={customsHoldActive}
                 onClick={() => {
-                  setIntakedToAssets(true);
-                  void fieldtwinApi.completeTradeIntake(true, { tenantId: tenant.id, personaId: persona.id });
+                  void fieldtwinApi
+                    .completeTradeIntake(true, { tenantId: tenant.id, personaId: persona.id })
+                    .then((res) => {
+                      if (res.ok) setIntakedToAssets(true);
+                    });
                 }}
               >
                 <Ship className="h-4 w-4" />

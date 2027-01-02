@@ -1267,7 +1267,11 @@ async function main() {
       await dPage.getByTestId('trade-upstream-page').waitFor({ state: 'visible', timeout: 5000 });
       await dPage.getByTestId('trade-tab-orders').click();
       await dPage.getByTestId('trade-order-links-panel').waitFor({ state: 'visible', timeout: 5000 });
-      await dPage.getByTestId('trade-link-mode-split_allocation').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/trade/order-links/mode') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('trade-link-mode-split_allocation').click(),
+      ]);
+      await dPage.waitForFunction(() => document.querySelector('[data-testid="trade-order-link-badge"]')?.textContent?.includes('SPLIT_ALLOCATION'), { timeout: 5000 });
       const splitBadge = await dPage.getByTestId('trade-order-link-badge').innerText();
       if (!splitBadge.includes('SPLIT_ALLOCATION')) {
         throw new Error(`D22 /trade link badge expected SPLIT_ALLOCATION, got: ${splitBadge}`);

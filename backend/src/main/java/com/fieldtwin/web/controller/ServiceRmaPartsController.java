@@ -503,7 +503,17 @@ public class ServiceRmaPartsController {
             ticket.setCustodyStatus("PENDING_HANDOVER");
         }
         ticket.setUpdatedAt(Instant.now());
-        return euTicketRepo.save(ticket);
+        EndUserTicketEntity saved = euTicketRepo.save(ticket);
+        String auditId = "COMM-EU-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now());
+        jdbcTemplate.update(
+                "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                auditId, tenantId, "EU_TICKET_DISPATCH", "DISPATCHED",
+                RequestContext.current().personaId(), saved.getSerialNo(),
+                saved.getTicketNo() + " · " + scenarioType,
+                "Dispatched end-user service ticket " + saved.getTicketNo() + " (" + scenarioType + ") for serial " + saved.getSerialNo(),
+                "end_user_tickets", saved.getTicketNo(), now, now);
+        return saved;
     }
 
     @PostMapping("/end-user/tickets/{ticketNo}/custody")

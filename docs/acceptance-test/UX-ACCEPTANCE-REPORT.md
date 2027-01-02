@@ -413,3 +413,23 @@
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**249** 次真实 API 调用（Desktop 229 / Mobile 20，新增验证 `export.csv` 与 `export-evidence/download` 真实 200 流下载），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`12-desktop-p3-finance-netting-fx-live.png`（`500/500 VALID · COMMITTED`、`EXPORTED_CSV`、`BAT-2026-12-0041`）、`14-desktop-p7-p8-countersign-subrogation.png`（`已导出证据 ZIP`、`RECOVERY_APPROVED`、`PRICING REDACTED`）、`05-desktop-oem-a-double-blind-po-qc.png`（`PG BYTEA`、`READY_TO_SHIP`、`双盲隔离 ON`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文模式 `NO PRICING`、`CORE_SWAP_DETECTED`，0 CJK 泄漏、0 `$`、0px 溢出）。
 
+---
+
+## 二十二、Wave 39 实施与验收记录（2027-01-02）
+
+### 22.1 本轮落地（消除最后剩余硬编码与本地状态，100% 真后端闭环）
+- **贸易订单 M:N 关联真持久化与双盲隔离**：`TradeController` 新增 `GET /api/v1/trade/order-links` 与 `POST /api/v1/trade/order-links/mode`，直接读写 `trade_order_links`（支持 `BACK_TO_BACK / SPLIT_ALLOCATION / CONSOLIDATED_SOURCING / DROPSHIP`，下游经销商读脱敏、写拦截 `403 TRADE_ISOLATION_DENIED`）；`TradeUpstreamPage.tsx` 挂载时由 `/api/v1/trade/order-links` 水合，切换模式、RFQ 转单（携带 `fxShockActive`）、推进里程碑与海运清关入账全部响应守卫化。
+- **返利阶梯与配额动态化**：`RebatesController` 注入 `AgreementVersionRepository` 与 `ObjectMapper`，`GET /api/v1/rebates/summary` 动态解析租户生效 `agreement_versions.rule_json` 阶梯阈值/费率及年度保底配额并返回 `ruleEngineTierCode` 与 `ruleVersionRef`；`POST /api/v1/rebates/ledger` 由租户 `annual_quotas.channel_party_id` 动态解析 `dealerCode`（消除硬编码阈值与固定 `DLR-001`）。
+- **遥测派单真实写入质保理赔表**：`TelemetryController.dispatchClaim` 注入 `WarrantyClaimRepository`，派发 `WC-GPS-*` / `WC-OCR-*` 时同步向 `warranty_claims` 持久化真实 `SUBMITTED` 理赔行（含设备 SN、型号、经销商、活跃 DTC 故障码与 `warrantyClaimPersisted: true`）。
+- **终端用户派单审计落库**：`ServiceRmaPartsController.dispatchEndUserTicket` 每次派单同步写入规范列 `communication_events`（`communication_event_type_id = 'EU_TICKET_DISPATCH'`），形成不可篡改审计轨迹。
+- 新增 `Wave39TradeLinksRebatesAndTelemetryClaimTest`（4 项 MockMvc 集成测试），后端测试 50 → **54**。
+
+### 22.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **54/54 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`、`npm test`（**34/34 PASS**）、`npm run build` 全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**665** 次真实 API 调用（Desktop 646 / Mobile 19，**114** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**252** 次真实 API 调用（Desktop 232 / Mobile 20，101 个唯一 URL，新增验证 `GET /api/v1/trade/order-links` 与 `POST /api/v1/trade/order-links/mode` 200 持久化），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`04-desktop-trade-principal-and-mn-links.png`（`API: LIVE · POSTGRESQL 16`、`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`、`fixed_assets BF-LT20-2026-9001..9010` 闭环确认），排版工整、0 溢出。
+
+

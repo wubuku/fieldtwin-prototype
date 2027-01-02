@@ -1,7 +1,11 @@
 package com.fieldtwin.web.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fieldtwin.config.RequestContext;
+import com.fieldtwin.domain.entity.AgreementVersionEntity;
 import com.fieldtwin.domain.entity.RebateLedgerEntryEntity;
+import com.fieldtwin.repository.AgreementVersionRepository;
 import com.fieldtwin.repository.RebateLedgerRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -19,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,10 +36,19 @@ public class RebatesController {
     private static final BigDecimal ANNUAL_QUOTA_CAD = new BigDecimal("1800000.00");
 
     private final RebateLedgerRepository rebateRepository;
+    private final AgreementVersionRepository agreementVersionRepository;
+    private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
 
-    public RebatesController(RebateLedgerRepository rebateRepository, JdbcTemplate jdbcTemplate) {
+    public RebatesController(
+            RebateLedgerRepository rebateRepository,
+            AgreementVersionRepository agreementVersionRepository,
+            ObjectMapper objectMapper,
+            JdbcTemplate jdbcTemplate
+    ) {
         this.rebateRepository = rebateRepository;
+        this.agreementVersionRepository = agreementVersionRepository;
+        this.objectMapper = objectMapper;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -60,20 +75,66 @@ public class RebatesController {
         }
 
         BigDecimal qualifiedVolume = wholegoodsTotal.add(partsTotal);
-        String tierCode;
-        BigDecimal rebateRate;
-        if (qualifiedVolume.compareTo(new BigDecimal("1500000")) >= 0) {
-            tierCode = "T3_PLATINUM_6PCT";
-            rebateRate = new BigDecimal("0.06");
-        } else if (qualifiedVolume.compareTo(new BigDecimal("800000")) >= 0) {
-            tierCode = "T2_GOLD_4PCT";
-            rebateRate = new BigDecimal("0.04");
-        } else {
-            tierCode = "T1_BASE_2PCT";
-            rebateRate = new BigDecimal("0.02");
+        BigDecimal annualQuota = ANNUAL_QUOTA_CAD;
+        String ruleEngineTierCode = null;
+        String ruleVersionRef = null;
+        String tierCode = "T1_BASE_2PCT";
+        BigDecimal rebateRate = new BigDecimal("0.02");
+
+        // Resolve authoritative tier thresholds & annual minimum quota from agreement_versions.rule_json
+        AgreementVersionEntity activeRule = agreementVersionRepository
+                .findByTenantIdOrderByVersionNoDesc(effectiveTenant).stream()
+                .filter(v -> "ACTIVE".equalsIgnoreCase(v.getStatus()))
+                .findFirst()
+                .orElse(null);
+        boolean resolvedFromRuleJson = false;
+        if (activeRule != null && activeRule.getRuleJson() != null) {
+            try {
+                JsonNode ruleNode = objectMapper.readTree(activeRule.getRuleJson());
+                ruleVersionRef = activeRule.getAgreementNo() + "#v" + activeRule.getVersionNo();
+                double ruleAnnualMin = ruleNode.path("exclusivity_quota").path("annual_minimum_amount").asDouble(0.0);
+                if (ruleAnnualMin > 0.0) {
+                    annualQuota = BigDecimal.valueOf(ruleAnnualMin).setScale(2, RoundingMode.HALF_UP);
+                }
+                JsonNode tierPrograms = ruleNode.path("discount_policy").path("tier_programs");
+                if (tierPrograms.isArray() && !tierPrograms.isEmpty()) {
+                    JsonNode primaryProgram = tierPrograms.get(0);
+                    List<JsonNode> sortedTiers = new ArrayList<>();
+                    primaryProgram.path("tiers").forEach(sortedTiers::add);
+                    sortedTiers.sort(Comparator.comparingDouble(t -> t.path("min_amount").asDouble(0.0)));
+                    JsonNode matched = null;
+                    for (JsonNode t : sortedTiers) {
+                        if (qualifiedVolume.doubleValue() >= t.path("min_amount").asDouble(0.0)) {
+                            matched = t;
+                        }
+                    }
+                    if (matched != null) {
+                        ruleEngineTierCode = matched.path("tier_code").asText();
+                        double pct = matched.path("discount_rate_pct").asDouble(2.0);
+                        rebateRate = BigDecimal.valueOf(pct).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
+                        if (pct >= 6.0) {
+                            tierCode = "T3_PLATINUM_6PCT";
+                        } else if (pct >= 4.0) {
+                            tierCode = "T2_GOLD_4PCT";
+                        } else {
+                            tierCode = "T1_BASE_2PCT";
+                        }
+                        resolvedFromRuleJson = true;
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (!resolvedFromRuleJson) {
+            if (qualifiedVolume.compareTo(new BigDecimal("1500000")) >= 0) {
+                tierCode = "T3_PLATINUM_6PCT";
+                rebateRate = new BigDecimal("0.06");
+            } else if (qualifiedVolume.compareTo(new BigDecimal("800000")) >= 0) {
+                tierCode = "T2_GOLD_4PCT";
+                rebateRate = new BigDecimal("0.04");
+            }
         }
 
-        BigDecimal annualQuota = ANNUAL_QUOTA_CAD;
         try {
             var quotaRows = jdbcTemplate.queryForList(
                     "SELECT minimum_target_amount FROM annual_quotas WHERE tenant_id = ? ORDER BY period_start DESC",
@@ -92,7 +153,11 @@ public class RebatesController {
         result.put("personaId", ctx.personaId());
         result.put("pricingRedacted", stripPricing);
         result.put("activeTier", tierCode);
-        result.put("rebateRatePct", rebateRate.multiply(new BigDecimal("100")));
+        if (ruleEngineTierCode != null) {
+            result.put("ruleEngineTierCode", ruleEngineTierCode);
+            result.put("ruleVersionRef", ruleVersionRef);
+        }
+        result.put("rebateRatePct", rebateRate.multiply(new BigDecimal("100")).stripTrailingZeros());
         result.put("quotaProgressPct", quotaProgressPct);
         if (!stripPricing) {
             result.put("annualQuotaCad", annualQuota);
@@ -123,10 +188,20 @@ public class RebatesController {
             throw new com.fieldtwin.config.ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_REBATE_LEDGER_DENIED",
                     "Rebate ledger mutation is blocked for persona: " + ctx.personaId());
         }
+        String resolvedDealerCode = "DLR-001";
+        try {
+            var qRows = jdbcTemplate.queryForList(
+                    "SELECT channel_party_id FROM annual_quotas WHERE tenant_id = ? ORDER BY period_start DESC LIMIT 1",
+                    ctx.tenantId());
+            if (!qRows.isEmpty() && qRows.get(0).get("channel_party_id") != null) {
+                resolvedDealerCode = String.valueOf(qRows.get(0).get("channel_party_id"));
+            }
+        } catch (Exception ignored) {
+        }
         RebateLedgerEntryEntity entry = new RebateLedgerEntryEntity();
         entry.setInvoiceNo(req.invoiceNo().trim());
         entry.setTenantId(ctx.tenantId());
-        entry.setDealerCode("DLR-001");
+        entry.setDealerCode(resolvedDealerCode);
         entry.setTrack(req.track().trim().toUpperCase());
         entry.setDescriptionZh(req.descriptionZh().trim());
         entry.setDescriptionEn((req.descriptionEn() == null || req.descriptionEn().isBlank())

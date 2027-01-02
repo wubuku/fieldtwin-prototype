@@ -393,10 +393,16 @@ async function main() {
       await dPage.getByTestId('trade-convert-rfq-btn').click();
       await dPage.getByTestId('trade-tab-orders').click();
       await dPage.getByTestId('trade-order-links-panel').waitFor({ state: 'visible', timeout: 5000 });
-      await dPage.getByTestId('trade-link-mode-split_allocation').click();
+      await Promise.all([
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/trade/order-links/mode') && r.status() === 200, { timeout: 5000 }),
+        dPage.getByTestId('trade-link-mode-split_allocation').click(),
+      ]);
+      await dPage.waitForFunction(() => document.querySelector('[data-testid="trade-order-link-badge"]')?.textContent?.includes('SPLIT_ALLOCATION'), { timeout: 5000 });
+      const tradeOrderLinksSeen = observedApiCalls.some((c) => c.url === '/api/v1/trade/order-links' && c.status === 200);
+      if (!tradeOrderLinksSeen) throw new Error('TradeUpstreamPage did not hydrate from live GET /api/v1/trade/order-links');
       await dPage.getByTestId('trade-tab-logistics').click();
       await dPage.getByTestId('trade-intake-assets-btn').click();
-      await dPage.getByTestId('trade-intake-confirmed').waitFor({ state: 'visible', timeout: 3000 });
+      await dPage.getByTestId('trade-intake-confirmed').waitFor({ state: 'visible', timeout: 5000 });
       await assertNoRealBrandLeaks(dPage, 'UX-04 Trade');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '04-desktop-trade-principal-and-mn-links.png');

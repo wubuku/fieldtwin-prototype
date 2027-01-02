@@ -168,6 +168,43 @@ export const TradeUpstreamPage: React.FC = () => {
     );
   }
 
+  const isPricingRestricted = ['p4', 'p6', 'p8', 'p9', 'p11', 'eu', 'ops', 'oem_a'].includes(persona.id);
+
+  if (isPricingRestricted) {
+    return (
+      <div data-testid="trade-pricing-restricted-guard" className="mx-auto max-w-2xl py-10">
+        <Card className="border-amber-signal/40 p-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-amber-tint text-amber-signal">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div className="space-y-2">
+              <Badge tone="amber">NO PRICING · RBAC_TRADE_PRICING_MASKED</Badge>
+              <h1 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
+                {isZh
+                  ? `当前角色（${persona.code} · ${persona.roleZh}）无权查看双向贸易报价与成本`
+                  : `Commercial Trade Pricing & Quotes Are Restricted for ${persona.code} (${persona.roleEn})`}
+              </h1>
+              <p className="text-xs leading-relaxed text-slate-muted">
+                {isZh
+                  ? '根据最小权限与双盲保密原则（NO PRICING），上游工厂出厂成本、经销报价、付款节点金额与毛利率仅对授权商务/财务角色开放。'
+                  : 'Under least-privilege and double-blind confidentiality (NO PRICING), factory FOB costs, dealer quotes, payment milestone amounts, and margins are hidden from this role.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <Link to="/telemetry">
+                  <Button size="sm" variant="secondary">
+                    {isZh ? '返回 GPS 与设备台账' : 'Back to GPS & Registry'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   const isDownstreamIsolated =
     (persona.id === 'p7' || persona.id === 'p12') && maskingPolicy.maskUpstreamToDownstream;
 

@@ -58,7 +58,7 @@ class Wave43FourEyesRedactionCascadeAndTenantProvisioningTest {
                         .content("{\"reason\":\"EX_COLD_WEATHER_EXTRACTION\",\"approvedAmountCad\":630.00,\"overrideDeltaCad\":142.50}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.requiresFourEyes", is(false)))
-                .andExpect(jsonPath("$.approvedByUserLoginId", is("UL-P1-ADMIN")))
+                .andExpect(jsonPath("$.approvedByUserLoginId", is("UL-P1")))
                 .andExpect(jsonPath("$.secondApprovedByUserLoginId", nullValue()));
 
         assertNull(jdbcTemplate.queryForObject(
@@ -68,7 +68,7 @@ class Wave43FourEyesRedactionCascadeAndTenantProvisioningTest {
                 "SELECT requires_second_signoff FROM claim_adjudication_overrides WHERE override_id = 'OVR-WC-2026-0891'",
                 Boolean.class));
 
-        // P10 Director co-signing >$250 CAD override succeeds and records distinct UL-P1-ADMIN + UL-P10
+        // P10 Director co-signing >$250 CAD override succeeds and records distinct UL-P1 + UL-P10
         mockMvc.perform(post("/api/v1/warranty/claims/WC-2026-0891/override")
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p10")
@@ -76,7 +76,7 @@ class Wave43FourEyesRedactionCascadeAndTenantProvisioningTest {
                         .content("{\"reason\":\"EX_EMERGENCY_NO_PREAUTH\",\"approvedAmountCad\":2800.00}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.requiresFourEyes", is(true)))
-                .andExpect(jsonPath("$.approvedByUserLoginId", is("UL-P1-ADMIN")))
+                .andExpect(jsonPath("$.approvedByUserLoginId", is("UL-P1")))
                 .andExpect(jsonPath("$.secondApprovedByUserLoginId", is("UL-P10")));
 
         assertEquals("UL-P10", jdbcTemplate.queryForObject(

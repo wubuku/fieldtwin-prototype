@@ -152,6 +152,24 @@ public class CanonicalDomainController {
             "trade_rfqs", "claim_line_items"
     );
 
+    private static final Set<String> DEALER_BLOCKED_TABLES = Set.of(
+            "trade_order_links", "supplier_products", "settlement_documents",
+            "erp_sync_outbox", "upstream_warranty_submissions",
+            "trade_orders", "trade_rfqs", "order_payment_milestones",
+            "sales_transactions", "annual_quotas", "product_prices",
+            "agent_runs"
+    );
+
+    private static final Set<String> OEM_BLOCKED_TABLES = Set.of(
+            "trade_order_links", "trade_orders", "trade_rfqs",
+            "sales_transactions", "annual_quotas", "settlement_documents",
+            "product_prices", "agreements", "agreement_versions",
+            "agreement_terms", "agreement_product_appls",
+            "agreement_geographical_appls", "erp_sync_outbox"
+    );
+
+    private static final Set<String> DEALER_ONLY_PERSONAS = Set.of("p5", "p6", "p7", "p12");
+
     private static final Set<String> ALWAYS_STRIPPED_COLUMNS = Set.of(
             "password_hash", "blob_bytes", "content_bytes", "secret_key"
     );
@@ -176,11 +194,19 @@ public class CanonicalDomainController {
                     "Persona " + ctx.personaId() + " is not permitted to inspect sensitive table: " + normalized);
         }
         boolean stripPricing = ctx.isNoPricingPersona();
+        boolean maskOem = ctx.isOemFactory();
+        if (maskOem && OEM_BLOCKED_TABLES.contains(normalized)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "OEM_DOUBLE_BLIND_TABLE_DENIED",
+                    "Upstream OEM persona " + ctx.personaId() + " is blocked from raw table: " + normalized);
+        }
         if (stripPricing && PRICING_SENSITIVE_TABLES.contains(normalized)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_TABLE_DENIED",
                     "Commercial/pricing table " + normalized + " is blocked for NO PRICING persona: " + ctx.personaId());
         }
-        boolean maskOem = ctx.isOemFactory();
+        if (DEALER_ONLY_PERSONAS.contains(ctx.personaId().toLowerCase()) && DEALER_BLOCKED_TABLES.contains(normalized)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "DEALER_TABLE_ACCESS_DENIED",
+                    "Dealer persona " + ctx.personaId() + " is not permitted to inspect raw table: " + normalized);
+        }
         String tenantId = ctx.tenantId();
         List<Map<String, Object>> rawRows = jdbc.queryForList(
                 "SELECT * FROM " + normalized + " WHERE tenant_id = ? LIMIT 50", tenantId);

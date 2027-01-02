@@ -111,8 +111,19 @@ public class RuleEngineController {
         return res;
     }
 
+    private static final java.util.Set<String> ALLOWED_SETTLEMENT_DOC_TYPES = java.util.Set.of(
+            "CREDIT_MEMO", "DEBIT_MEMO", "REBATE_PAYOUT", "REBATE_DISBURSEMENT", "CASH_PAYOUT",
+            "AR_CREDIT_HOLD", "AR_CREDIT_HOLD_RELEASE", "REBATE_OFFSET_AGAINST_AR",
+            "AR_RECONCILIATION", "FX_REALIZED_VARIANCE", "BATCH_NETTING", "DEBIT_MEMO_DISPUTE"
+    );
+
     @PostMapping("/rule-engine/warranty/adjudicate")
     public Map<String, Object> adjudicateWarranty(@RequestBody Map<String, Object> payload) {
+        boolean persistToClaim = payload != null && (Boolean.TRUE.equals(payload.get("persistToClaim"))
+                || "true".equalsIgnoreCase(String.valueOf(payload.get("persistToClaim"))));
+        if (persistToClaim) {
+            RequestContext.requirePersona("p1", "p10", "ops");
+        }
         return warrantyEngine.adjudicate(payload);
     }
 
@@ -161,6 +172,7 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Settlement ledger contains commercial amounts and is blocked for persona: " + ctx.personaId());
         }
+        RequestContext.requirePersona("p1", "p2", "p3", "p7", "p10", "p12", "ops");
         List<SettlementDocumentEntity> docs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("appendOnly", true);
@@ -176,20 +188,41 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         String docType = String.valueOf(body.getOrDefault("docType", "CREDIT_MEMO")).trim().toUpperCase();
+        if (!ALLOWED_SETTLEMENT_DOC_TYPES.contains(docType)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SETTLEMENT_DOC_TYPE",
+                    "Unsupported settlement docType: " + docType);
+        }
         String dealerCode = String.valueOf(body.getOrDefault("dealerCode", "DLR-001")).trim();
         if ("REBATE_PAYOUT".equals(docType) || "REBATE_DISBURSEMENT".equals(docType) || "CASH_PAYOUT".equals(docType)) {
             complianceGuard.assertRebatePayoutAllowed(ctx.tenantId(), dealerCode);
         }
+        String requestedDocNo = body.get("docNo") != null && !String.valueOf(body.get("docNo")).isBlank()
+                ? String.valueOf(body.get("docNo")).trim()
+                : "DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        if (settlementRepo.findById(requestedDocNo).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_SETTLEMENT_DOC",
+                    "Settlement document already exists (append-only): " + requestedDocNo);
+        }
+        BigDecimal amountCad;
+        BigDecimal fxRateApplied;
+        try {
+            amountCad = new BigDecimal(String.valueOf(body.getOrDefault("amountCad", "0.00")));
+            fxRateApplied = new BigDecimal(String.valueOf(body.getOrDefault("fxRateApplied", "1.0000")));
+        } catch (NumberFormatException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SETTLEMENT_AMOUNT",
+                    "amountCad and fxRateApplied must be valid decimal numbers.");
+        }
         SettlementDocumentEntity doc = new SettlementDocumentEntity();
-        doc.setDocNo(String.valueOf(body.getOrDefault("docNo", "DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())));
+        doc.setDocNo(requestedDocNo);
         doc.setTenantId(ctx.tenantId());
         doc.setDocType(docType);
         doc.setReferenceNo(String.valueOf(body.getOrDefault("referenceNo", "MANUAL")));
         doc.setDealerCode(dealerCode);
         doc.setCurrency(String.valueOf(body.getOrDefault("currency", "CAD")));
-        doc.setAmountCad(new BigDecimal(String.valueOf(body.getOrDefault("amountCad", "0.00"))));
-        doc.setFxRateApplied(new BigDecimal(String.valueOf(body.getOrDefault("fxRateApplied", "1.0000"))));
+        doc.setAmountCad(amountCad);
+        doc.setFxRateApplied(fxRateApplied);
         doc.setStatus("POSTED");
         doc.setMemoNote(body.get("memoNote") == null ? null : String.valueOf(body.get("memoNote")));
         doc.setCreatedBy(ctx.personaId());
@@ -205,6 +238,7 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         List<SettlementDocumentEntity> tenantDocs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
         for (SettlementDocumentEntity existing : tenantDocs) {
             if ("BATCH_NETTING".equalsIgnoreCase(existing.getDocType())) {
@@ -268,6 +302,7 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         String tenantId = ctx.tenantId();
         List<SettlementDocumentEntity> tenantDocs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
         for (SettlementDocumentEntity existing : tenantDocs) {
@@ -329,6 +364,7 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Settlement ledger contains commercial amounts and is blocked for persona: " + ctx.personaId());
         }
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "p12", "ops");
         SettlementDocumentEntity orig = settlementRepo.findById(docNo)
                 .filter(d -> ctx.tenantId().equals(d.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SETTLEMENT_NOT_FOUND", "Document not found: " + docNo));

@@ -73,10 +73,7 @@ public class WarrantyRuleEngineService {
         Integer persistedCurrentVersion = null;
         String persistedClaimSerialNo = null;
         if (persistToClaim) {
-            if (ctx.isNoPricingPersona()) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
-                        "Rule writeback to warranty_claims is not permitted for persona: " + ctx.personaId());
-            }
+            RequestContext.requirePersona("p1", "p10", "ops");
             List<Map<String, Object>> claimRows = jdbcTemplate.queryForList(
                     "SELECT status, row_version, serial_no FROM warranty_claims WHERE tenant_id = ? AND claim_no = ?",
                     ctx.tenantId(), claimNo);
@@ -105,8 +102,8 @@ public class WarrantyRuleEngineService {
         List<Map<String, Object>> trace = new ArrayList<>();
         List<String> reasons = new ArrayList<>();
 
-        // Wave 44: Anti-tamper authoritative GPS engine-hours floor when persisting a GPS_TELEMETRY evaluation
-        if (persistToClaim && "GPS_TELEMETRY".equalsIgnoreCase(meterSource) && persistedClaimSerialNo != null && !persistedClaimSerialNo.isBlank()) {
+        // Wave 44 / Wave 49: Anti-tamper authoritative engine-hours floor from fixed_assets regardless of declared meterSource
+        if (persistToClaim && persistedClaimSerialNo != null && !persistedClaimSerialNo.isBlank()) {
             List<Map<String, Object>> assetRows = jdbcTemplate.queryForList(
                     "SELECT engine_hours FROM fixed_assets WHERE tenant_id = ? AND serial_no = ?",
                     ctx.tenantId(), persistedClaimSerialNo);
@@ -115,7 +112,7 @@ public class WarrantyRuleEngineService {
                 if (authoritativeHours > hoursLogged) {
                     trace.add(traceItem("WARRANTY_GPS_HOURS_FLOOR", "fixed_assets.engine_hours",
                             true, "FLOOR_ENFORCED",
-                            "Requested " + hoursLogged + "h raised to authoritative GPS " + authoritativeHours + "h for " + persistedClaimSerialNo));
+                            "Requested " + hoursLogged + "h raised to authoritative asset " + authoritativeHours + "h for " + persistedClaimSerialNo));
                     hoursLogged = authoritativeHours;
                 }
             }

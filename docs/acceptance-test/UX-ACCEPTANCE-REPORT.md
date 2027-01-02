@@ -653,3 +653,25 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用，**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用，**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`、`19-desktop-rebates-live-ledger.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、贸易清关 10 台 SN 入账、返利台账实盘过账与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。
+
+---
+
+## 三十二、Wave 49 实施与验收记录（2027-01-02）
+
+### 32.1 本轮落地（7 项 P0 安全边界、RBAC、双盲隔离与财务/四眼完整性修复）
+- **P0-1 规范表浏览器双盲隔离（`CanonicalDomainController.java`）**：新增 `OEM_BLOCKED_TABLES`（对上游原厂角色拦截 `403 OEM_DOUBLE_BLIND_TABLE_DENIED`）与 `DEALER_BLOCKED_TABLES`（对纯经销商角色 `p5/p6/p7/p12` 拦截 `403 DEALER_TABLE_ACCESS_DENIED`，保留 `p3` 财务权限）。
+- **P0-2 结算台账读写 RBAC 与输入校验（`RuleEngineController.java`）**：收口 `GET /settlements`、`POST /settlements`（校验 `ALLOWED_SETTLEMENT_DOC_TYPES` `400`、重复 `docNo` `409`、金额数值校验 `400`）、`batch-netting`、`fx-settlement` 及 `reconcile`（保留 `p12` 备件经理对账权限）的精确服务端 RBAC。
+- **P0-3 质保规则写回权限与全源工时防篡改下限（`RuleEngineController.java` & `WarrantyRuleEngineService.java`）**：`persistToClaim=true` 严格限定 `p1/p10/ops` 角色；无论客户端声明的 `meterSource` 为何值，均强制以 `fixed_assets.engine_hours` 作为权威小时数下限。
+- **P0-4 媒体上传防伪造脱敏与 OEM 实库核验（`CatalogInventoryMediaController.java`）**：校验 `resourceScope`，上传时服务端强制置 `exifStripped=false` 拒绝客户端自声明；OEM 访问 `CLAIM_SCOPED` 媒体必须同时满足 `exifStripped=true` 且存在持久化 `media_redaction_records`（`status='EXIF_STRIPPED'`）记录。
+- **P0-5 双向贸易前端无价格硬守卫（`src/pages/TradeUpstreamPage.tsx`）**：新增 `isPricingRestricted` 守卫（覆盖 `p4/p6/p8/p9/p11/eu/ops/oem_a`），渲染 `data-testid="trade-pricing-restricted-guard"` 且严格输出 0 个 `$` 符号。
+- **P0-6 原厂门户总览 RBAC 与 GET 零副作用（`OemFactoryPortalController.java`）**：`GET /api/v1/oem-factory/overview` 收口至 `p11/oem_a/p1/p8/p10/ops`，并移除 GET 请求中的延迟数据库写入副作用。
+- **P0-7 真实操作人四眼自批拦截与完整校验（`WarrantyController.java` & `GuardrailsController.java`）**：从 JWT `userLoginId` 推导真实操作人 `actorLoginId`，回查 `cust_request_statuses` 识别前序非本人复核人并强制拦截同人自批（`403 FOUR_EYES_SELF_APPROVAL_DENIED`）；`verifyFourEyes` 严格拒绝缺失主审、需双签时第二审批人为空及同人自批；同步将 `CanonicalWorkflowWriteService.java` 中地理围栏静默异常改为 `log.warn`。
+- **自动化测试覆盖**：新增 `Wave49SecurityBoundaryAndIntegrityTest.java`（6 项 MockMvc 集成测试），同步校准 `Wave43FourEyesRedactionCascadeAndTenantProvisioningTest.java` 的真实操作人断言（`UL-P1`），后端测试 89 → **95**。
+
+### 32.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **95/95 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用，**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用，**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、贸易清关 10 台 SN 入账、原厂 A 双盲隔离与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。

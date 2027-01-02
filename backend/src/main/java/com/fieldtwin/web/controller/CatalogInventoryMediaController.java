@@ -521,11 +521,16 @@ public class CatalogInventoryMediaController {
     }
 
     // --- 4. Zero-S3 PostgreSQL BYTEA Media Upload (50/20 MiB Cap, ETag/304, Idempotency) & Server-Side EXIF Redaction ---
+    private static final java.util.Set<String> ALLOWED_RESOURCE_SCOPES = java.util.Set.of(
+            "CLAIM_SCOPED", "CATALOG_SHARED", "TENANT_INTERNAL", "TWIN_ASSET"
+    );
+
     @PostMapping("/media/resources")
     @Transactional
     public ResponseEntity<DataResourceEntity> uploadMediaResource(@RequestBody Map<String, Object> body) {
         RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p4", "p5", "p6", "p7", "p9", "p10", "p11", "p12", "eu", "ops");
-        String scope = String.valueOf(body.getOrDefault("resourceScope", "CLAIM_SCOPED")).toUpperCase();
+        String rawScope = String.valueOf(body.getOrDefault("resourceScope", "CLAIM_SCOPED")).trim().toUpperCase();
+        String scope = ALLOWED_RESOURCE_SCOPES.contains(rawScope) ? rawScope : "CLAIM_SCOPED";
         String name = String.valueOf(body.getOrDefault("resourceName", "evidence.jpg"));
         String mime = String.valueOf(body.getOrDefault("mimeType", "image/jpeg"));
         String clientSubId = body.get("clientSubmissionId") == null ? null : String.valueOf(body.get("clientSubmissionId"));
@@ -570,7 +575,8 @@ public class CatalogInventoryMediaController {
         dr.setByteSize(body.get("contentBase64") != null ? actualSize : declaredSize);
         dr.setContentSha256(sha);
         dr.setClientSubmissionId(clientSubId);
-        dr.setExifStripped(Boolean.TRUE.equals(body.get("exifStripped")));
+        // Wave 49: Never trust client-declared exifStripped=true; only server-side /redact may set it.
+        dr.setExifStripped(false);
         dr.setCreatedAt(Instant.now());
         resourceRepo.save(dr);
 
@@ -749,9 +755,16 @@ public class CatalogInventoryMediaController {
     }
 
     private void enforceOemMediaRedaction(RequestContext.ContextData ctx, DataResourceEntity dr) {
-        if (ctx.isOemFactory() && "CLAIM_SCOPED".equalsIgnoreCase(dr.getResourceScope()) && !dr.isExifStripped()) {
+        if (!ctx.isOemFactory() || !"CLAIM_SCOPED".equalsIgnoreCase(dr.getResourceScope())) {
+            return;
+        }
+        boolean hasPersistedRedaction = dr.isExifStripped() && redactionRepo.findByTenantIdOrderByCreatedAtDesc(dr.getTenantId()).stream()
+                .anyMatch(r -> dr.getResourceId().equals(r.getRedactedResourceId())
+                        && r.isExifStripped()
+                        && "EXIF_STRIPPED".equalsIgnoreCase(r.getStatus()));
+        if (!hasPersistedRedaction) {
             throw new ApiException(HttpStatus.FORBIDDEN, "REDACTION_REQUIRED",
-                    "Upstream OEM cannot access unredacted CLAIM_SCOPED media: " + dr.getResourceId());
+                    "Upstream OEM cannot access unredacted CLAIM_SCOPED media without server EXIF_STRIPPED record: " + dr.getResourceId());
         }
     }
 

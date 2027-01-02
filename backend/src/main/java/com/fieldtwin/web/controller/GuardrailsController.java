@@ -219,9 +219,10 @@ public class GuardrailsController {
         if (body.get("claimNo") != null) {
             String claimNo = String.valueOf(body.get("claimNo")).trim();
             List<Map<String, Object>> overrides = jdbcTemplate.query(
-                    "SELECT approved_by_user_login_id, second_approved_by_user_login_id FROM claim_adjudication_overrides WHERE tenant_id = ? AND claim_id = ?",
+                    "SELECT requires_second_signoff, approved_by_user_login_id, second_approved_by_user_login_id FROM claim_adjudication_overrides WHERE tenant_id = ? AND claim_id = ?",
                     (rs, i) -> {
                         Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("requiresSecondSignoff", rs.getBoolean("requires_second_signoff"));
                         row.put("approvedBy", rs.getString("approved_by_user_login_id"));
                         row.put("secondApprovedBy", rs.getString("second_approved_by_user_login_id"));
                         return row;
@@ -230,9 +231,18 @@ public class GuardrailsController {
                 throw new ApiException(HttpStatus.NOT_FOUND, "OVERRIDE_NOT_FOUND",
                         "No persisted override record for claim: " + claimNo);
             }
-            String first = String.valueOf(overrides.get(0).get("approvedBy"));
-            String second = String.valueOf(overrides.get(0).get("secondApprovedBy"));
-            if (first.equalsIgnoreCase(second)) {
+            boolean requiresSecond = Boolean.TRUE.equals(overrides.get(0).get("requiresSecondSignoff"));
+            String first = overrides.get(0).get("approvedBy") == null ? null : String.valueOf(overrides.get(0).get("approvedBy")).trim();
+            String second = overrides.get(0).get("secondApprovedBy") == null ? null : String.valueOf(overrides.get(0).get("secondApprovedBy")).trim();
+            if (first == null || first.isBlank()) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "FOUR_EYES_PRIMARY_MISSING",
+                        "Persisted override record is missing primary approver (approved_by_user_login_id).");
+            }
+            if (requiresSecond && (second == null || second.isBlank())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "FOUR_EYES_SECOND_SIGNOFF_MISSING",
+                        "Persisted override requires second sign-off but second_approved_by_user_login_id is NULL.");
+            }
+            if (second != null && !second.isBlank() && first.equalsIgnoreCase(second)) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "FOUR_EYES_SELF_APPROVAL_DENIED",
                         "Persisted override record violates four-eyes separation (approved_by == second_approved_by).");
             }

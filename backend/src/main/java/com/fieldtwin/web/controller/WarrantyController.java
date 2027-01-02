@@ -152,8 +152,28 @@ public class WarrantyController {
         claim.setApprovedAmountCad(approved);
         claim.setUpdatedAt(Instant.now());
         WarrantyClaimEntity saved = claimRepository.save(claim);
-        String primaryApprover = "UL-P1-ADMIN";
-        String secondApprover = isDirectorOrOps ? "UL-" + ctx.personaId().toUpperCase() : null;
+        String actorLoginId = (ctx.userLoginId() != null && !ctx.userLoginId().isBlank())
+                ? ctx.userLoginId()
+                : "UL-" + ctx.personaId().toUpperCase();
+        String primaryApprover;
+        String secondApprover;
+        if (isDirectorOrOps) {
+            List<String> priorReviewers = jdbcTemplate.queryForList(
+                    "SELECT change_by_user_login_id FROM cust_request_statuses WHERE tenant_id = ? AND claim_id = ? AND change_by_user_login_id IS NOT NULL ORDER BY status_date DESC LIMIT 5",
+                    String.class, saved.getTenantId(), claimNo);
+            primaryApprover = priorReviewers.stream()
+                    .filter(u -> u != null && !u.isBlank() && !u.equalsIgnoreCase(actorLoginId) && !u.equalsIgnoreCase(ctx.personaId()))
+                    .findFirst()
+                    .orElse("UL-P1-ADMIN");
+            secondApprover = actorLoginId;
+            if (primaryApprover.equalsIgnoreCase(secondApprover)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "FOUR_EYES_SELF_APPROVAL_DENIED",
+                        "Approver cannot self-approve four-eyes override: " + actorLoginId);
+            }
+        } else {
+            primaryApprover = actorLoginId;
+            secondApprover = null;
+        }
         dualWriteService.syncClaimOverride(
                 saved,
                 saved.getOverrideReason(),
@@ -162,7 +182,7 @@ public class WarrantyController {
                 secondApprover,
                 requiresFourEyes || isDirectorOrOps
         );
-        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "OVERRIDDEN_APPROVED", ctx.personaId(), "MANUAL_OVERRIDE", saved.getOverrideReason());
+        workflowWriter.recordClaimStatus(saved.getTenantId(), claimNo, "OVERRIDDEN_APPROVED", actorLoginId, "MANUAL_OVERRIDE", saved.getOverrideReason());
         Map<String, Object> dto = new LinkedHashMap<>(toClaimDto(saved, ctx.isNoPricingPersona()));
         dto.put("requiresFourEyes", requiresFourEyes || isDirectorOrOps);
         dto.put("approvedByUserLoginId", primaryApprover);

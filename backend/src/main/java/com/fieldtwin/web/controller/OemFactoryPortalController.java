@@ -41,7 +41,17 @@ public class OemFactoryPortalController {
 
     @GetMapping("/overview")
     public Map<String, Object> overview() {
-        OemFactoryPortalEntity portal = getPortalOrDefault();
+        RequestContext.requirePersona("p11", "oem_a", "p1", "p8", "p10", "ops");
+        String tenantId = RequestContext.current().tenantId();
+        OemFactoryPortalEntity portal = portalRepository.findFirstByTenantId(tenantId).orElse(null);
+        if (portal == null) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("portalKey", null);
+            empty.put("initialized", false);
+            empty.put("tenantId", tenantId);
+            empty.put("isolationPolicy", "DOUBLE_BLIND_NO_PRICING");
+            return empty;
+        }
         return toDto(portal);
     }
 

@@ -28,6 +28,8 @@ import java.util.UUID;
 @Service
 public class CanonicalWorkflowWriteService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CanonicalWorkflowWriteService.class);
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
 
@@ -347,7 +349,8 @@ public class CanonicalWorkflowWriteService {
                 }
                 jdbc.update("INSERT INTO fixed_asset_geo_points (fixed_asset_geo_point_id, tenant_id, fixed_asset_id, geo_point_id, from_date, thru_date, recorded_by_party_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
                         mk("FAGP-" + ev.getEventId(), 64), tenantId, serial, geoId, today, null, ev.getActorRole(), now);
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.warn("Failed to record geofence geo_point for event {} in tenant {}: {}", ev.getEventId(), tenantId, ex.getMessage());
             }
         }
     }

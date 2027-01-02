@@ -13,6 +13,7 @@ import com.fieldtwin.repository.SettlementDocumentRepository;
 import com.fieldtwin.repository.SubcontractorAssignmentRepository;
 import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
+import com.fieldtwin.service.ChannelComplianceGuardService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
@@ -47,6 +49,7 @@ public class ChannelFinanceController {
     private final SubcontractorAssignmentRepository subcontractorRepo;
     private final UserLoginRepository userLoginRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final ChannelComplianceGuardService complianceGuard;
     private final JdbcTemplate jdbcTemplate;
 
     public ChannelFinanceController(
@@ -56,6 +59,7 @@ public class ChannelFinanceController {
             SubcontractorAssignmentRepository subcontractorRepo,
             UserLoginRepository userLoginRepo,
             CanonicalWorkflowWriteService workflowWriter,
+            ChannelComplianceGuardService complianceGuard,
             JdbcTemplate jdbcTemplate
     ) {
         this.agreementRepo = agreementRepo;
@@ -64,6 +68,7 @@ public class ChannelFinanceController {
         this.subcontractorRepo = subcontractorRepo;
         this.userLoginRepo = userLoginRepo;
         this.workflowWriter = workflowWriter;
+        this.complianceGuard = complianceGuard;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -76,6 +81,11 @@ public class ChannelFinanceController {
     @GetMapping("/channel/agreements")
     public List<ChannelAgreementEntity> listAgreements() {
         return agreementRepo.findByTenantIdOrderByAgreementNoAsc(RequestContext.current().tenantId());
+    }
+
+    @GetMapping("/channel/compliance-holds")
+    public Map<String, Object> getComplianceHolds(@RequestParam(required = false) String dealerCode) {
+        return complianceGuard.getComplianceHoldStatus(RequestContext.current().tenantId(), dealerCode);
     }
 
     @PostMapping("/channel/agreements/{agreementNo}/verify-provenance")

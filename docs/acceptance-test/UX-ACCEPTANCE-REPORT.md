@@ -631,3 +631,25 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用（Desktop 666 / Mobile 19），**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用（Desktop 237 / Mobile 19），**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`03-desktop-warranty-rules-redaction-live.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、双盲脱敏与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）均通过。
+
+---
+
+## 三十一、Wave 48 实施与验收记录（2027-01-02）
+
+### 31.1 本轮落地（统一数据库级合规拦截服务 + 幂等理赔单号唯一性、RBAC 与资产动态水合）
+- **权威数据库级合规拦截服务 (`ChannelComplianceGuardService.java`)**：
+  - 实时从 `channel_agreements`（`wcb_hold`、`force_majeure_active`、`force_majeure_code`）与 `settlement_documents`（最新 `AR_CREDIT_HOLD` / `AR_CREDIT_HOLD_RELEASE` 只追加凭证）评估合规状态，并暴露统一状态接口 `GET /api/v1/channel/compliance-holds`（支持按 `dealerCode` 过滤）。
+  - `RuleEngineController.java`：`POST /api/v1/settlements` 在过账 `REBATE_PAYOUT` / `REBATE_DISBURSEMENT` / `CASH_PAYOUT` 返利现金发放前强制校验 `assertRebatePayoutAllowed`，命中 WCB 冻结返回 `409 WCB_HOLD_PAYOUT_BLOCKED`，命中 AR 信用冻结返回 `409 AR_CREDIT_HOLD_PAYOUT_BLOCKED`，解除后恢复放行。
+  - `RebatesController.java`：`GET /api/v1/rebates/summary` 实盘挂载 `complianceHolds` 实时状态。
+  - `TradeController.java`：新增 `POST /api/v1/trade/shipments/dispatch-dealer` 整机出库发货端点（前置校验 `CUSTOMS_CLEARED` `412 CUSTOMS_HOLD_BLOCKED` 与 `assertWholeGoodsShipmentAllowed` `409 AR_CREDIT_HOLD_SHIPMENT_BLOCKED`，紧急保修与入库清关不受阻断），并在 `GET /api/v1/trade/overview` 返回 `complianceHolds`。
+- **幂等质保索赔 RBAC、唯一单号生成、资产水合与金额校验 (`WarrantyController.java`)**：
+  - `POST /api/v1/warranty/claims/submit-idempotent` 补齐 `RequestContext.requirePersona("p1", "p5", "p6", "p7", "p10", "ops")` 服务端 RBAC；省略 `claimNo` 时生成租户级唯一单号（`WC-2026-<tenantSlug><6-char-UUID>`），显式传入 `claimNo` 时保留既有幂等绑定；动态从 `telematics_assets` 水合 `modelName` / `dealerCode`；增加 `parseOptionalNonNegativeAmount` 金额校验（负数/非法格式返回 `400 INVALID_CLAIM_AMOUNT`，并自动汇总 `partsCostCad + laborCostCad`）。
+- **自动化测试覆盖**：新增 `Wave48ComplianceHoldsAndClaimIdempotencyTest.java`（3 项 MockMvc 集成测试，覆盖 WCB/AR 信用冻结对返利现金发放与整机出库的拦截与解除放行，以及幂等理赔 RBAC、唯一单号、金额汇总与负值 `400` 校验），后端测试 86 → **89**。
+
+### 31.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **89/89 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用，**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用，**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`、`19-desktop-rebates-live-ledger.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、贸易清关 10 台 SN 入账、返利台账实盘过账与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。

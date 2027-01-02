@@ -235,7 +235,7 @@ public class WarrantyController {
     public ResponseEntity<Map<String, Object>> submitClaimIdempotent(
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "p10", "ops");
         Map<String, Object> b = body != null ? body : Map.of();
         String clientSubmissionId = b.get("clientSubmissionId") == null
                 ? null : String.valueOf(b.get("clientSubmissionId")).trim();
@@ -250,33 +250,70 @@ public class WarrantyController {
                             + duplicate.get().getClaimNo() + " (0 duplicate claims created).");
         }
 
-        String claimNo = b.get("claimNo") != null
-                ? String.valueOf(b.get("claimNo")) : "WC-2026-0891";
+        String requestedClaimNo = b.get("claimNo") != null ? String.valueOf(b.get("claimNo")).trim() : "";
+        String tenantSlug = "blueforce".equalsIgnoreCase(ctx.tenantId())
+                ? "" : ctx.tenantId().replaceAll("[^A-Za-z0-9]", "").toUpperCase() + "-";
+        if (tenantSlug.length() > 10) tenantSlug = tenantSlug.substring(0, 10) + "-";
+        String claimNo = !requestedClaimNo.isBlank()
+                ? requestedClaimNo
+                : "WC-2026-" + tenantSlug + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         Instant now = Instant.now();
         var existingClaim = claimRepository.findById(claimNo);
         if (existingClaim.isPresent() && !ctx.tenantId().equals(existingClaim.get().getTenantId())) {
             throw new ApiException(HttpStatus.CONFLICT, "CLAIM_NO_TENANT_CONFLICT",
                     "Claim number already belongs to another tenant: " + claimNo);
         }
+
+        BigDecimal parsedParts = parseOptionalNonNegativeAmount(b.get("partsCostCad"), "partsCostCad");
+        BigDecimal parsedLabor = parseOptionalNonNegativeAmount(b.get("laborCostCad"), "laborCostCad");
+        BigDecimal parsedClaimed = parseOptionalNonNegativeAmount(b.get("claimedAmountCad"), "claimedAmountCad");
+
         WarrantyClaimEntity claim = existingClaim.orElseGet(() -> {
+            String serialNo = b.get("serialNo") != null && !String.valueOf(b.get("serialNo")).isBlank()
+                    ? String.valueOf(b.get("serialNo")).trim() : "BF-G100-2024-88412";
+            TelematicsAssetEntity asset = assetRepository.findById(serialNo)
+                    .filter(a -> ctx.tenantId().equals(a.getTenantId()))
+                    .orElse(null);
+            String resolvedModel = b.get("modelName") != null && !String.valueOf(b.get("modelName")).isBlank()
+                    ? String.valueOf(b.get("modelName")).trim()
+                    : (asset != null && asset.getModelName() != null && !asset.getModelName().isBlank()
+                            ? asset.getModelName() : "BlueForce G100 Tier-4F Generator");
+            String resolvedDealerCode = b.get("dealerCode") != null && !String.valueOf(b.get("dealerCode")).isBlank()
+                    ? String.valueOf(b.get("dealerCode")).trim()
+                    : (asset != null && asset.getDealerCode() != null && !asset.getDealerCode().isBlank()
+                            ? asset.getDealerCode() : "DLR-001");
+
+            BigDecimal partsCad = parsedParts != null ? parsedParts : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal laborCad = parsedLabor != null ? parsedLabor : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal claimedCad;
+            if (parsedClaimed != null) {
+                claimedCad = parsedClaimed;
+            } else if (parsedParts != null || parsedLabor != null) {
+                claimedCad = partsCad.add(laborCad).setScale(2, RoundingMode.HALF_UP);
+            } else {
+                partsCad = new BigDecimal("1820.00");
+                laborCad = new BigDecimal("660.00");
+                claimedCad = new BigDecimal("2480.00");
+            }
+
             WarrantyClaimEntity created = new WarrantyClaimEntity();
             created.setClaimNo(claimNo);
             created.setTenantId(ctx.tenantId());
-            created.setSerialNo(b.get("serialNo") != null ? String.valueOf(b.get("serialNo")) : "BF-G100-2024-88412");
-            created.setModelName(b.get("modelName") != null
-                    ? String.valueOf(b.get("modelName")) : "BlueForce G100 Tier-4F Generator");
-            created.setDealerCode(b.get("dealerCode") != null ? String.valueOf(b.get("dealerCode")) : "DLR-001");
-            created.setDealerName(b.get("dealerName") != null
-                    ? String.valueOf(b.get("dealerName")) : "NorthWest Rentals Ltd.");
+            created.setSerialNo(serialNo);
+            created.setModelName(resolvedModel);
+            created.setDealerCode(resolvedDealerCode);
+            created.setDealerName(b.get("dealerName") != null && !String.valueOf(b.get("dealerName")).isBlank()
+                    ? String.valueOf(b.get("dealerName")).trim() : "NorthWest Rentals Ltd.");
             created.setStatus("PENDING_REVIEW");
-            created.setFailureCode(b.get("failureCode") != null ? String.valueOf(b.get("failureCode")) : "ALT-AVR-04");
-            created.setSummaryZh(b.get("summaryZh") != null
-                    ? String.valueOf(b.get("summaryZh")) : "客户提交的质保理赔（幂等提交）");
-            created.setSummaryEn(b.get("summaryEn") != null
-                    ? String.valueOf(b.get("summaryEn")) : "Customer submitted warranty claim (idempotent submission)");
-            created.setClaimedAmountCad(new BigDecimal("2480.00"));
-            created.setPartsCostCad(new BigDecimal("1820.00"));
-            created.setLaborCostCad(new BigDecimal("660.00"));
+            created.setFailureCode(b.get("failureCode") != null && !String.valueOf(b.get("failureCode")).isBlank()
+                    ? String.valueOf(b.get("failureCode")).trim() : "ALT-AVR-04");
+            created.setSummaryZh(b.get("summaryZh") != null && !String.valueOf(b.get("summaryZh")).isBlank()
+                    ? String.valueOf(b.get("summaryZh")).trim() : "客户提交的质保理赔（幂等提交）");
+            created.setSummaryEn(b.get("summaryEn") != null && !String.valueOf(b.get("summaryEn")).isBlank()
+                    ? String.valueOf(b.get("summaryEn")).trim() : "Customer submitted warranty claim (idempotent submission)");
+            created.setClaimedAmountCad(claimedCad);
+            created.setPartsCostCad(partsCad);
+            created.setLaborCostCad(laborCad);
             created.setRiskScore(24);
             created.setPhotoRedacted(false);
             return created;
@@ -290,6 +327,27 @@ public class WarrantyController {
         res.put("clientSubmissionId", clientSubmissionId);
         res.put("idempotentReplay", false);
         return ResponseEntity.status(HttpStatus.CREATED).body(res);
+    }
+
+    private BigDecimal parseOptionalNonNegativeAmount(Object raw, String fieldName) {
+        if (raw == null) {
+            return null;
+        }
+        String str = String.valueOf(raw).trim();
+        if (str.isBlank()) {
+            return null;
+        }
+        try {
+            BigDecimal val = new BigDecimal(str).setScale(2, RoundingMode.HALF_UP);
+            if (val.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CLAIM_AMOUNT",
+                        fieldName + " must be >= 0.00 CAD.");
+            }
+            return val;
+        } catch (NumberFormatException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CLAIM_AMOUNT",
+                    fieldName + " must be a valid decimal amount.");
+        }
     }
 
     @PostMapping("/compliance-hold")

@@ -11,6 +11,7 @@ import com.fieldtwin.repository.ClaimLineItemRepository;
 import com.fieldtwin.repository.RuleEvaluationLogRepository;
 import com.fieldtwin.repository.SettlementDocumentRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
+import com.fieldtwin.service.ChannelComplianceGuardService;
 import com.fieldtwin.service.RebateRuleEngineService;
 import com.fieldtwin.service.WarrantyRuleEngineService;
 import org.springframework.http.HttpStatus;
@@ -46,6 +47,7 @@ public class RuleEngineController {
     private final RuleEvaluationLogRepository evalLogRepo;
     private final SettlementDocumentRepository settlementRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final ChannelComplianceGuardService complianceGuard;
     private final JdbcTemplate jdbcTemplate;
 
     public RuleEngineController(
@@ -56,6 +58,7 @@ public class RuleEngineController {
             RuleEvaluationLogRepository evalLogRepo,
             SettlementDocumentRepository settlementRepo,
             CanonicalWorkflowWriteService workflowWriter,
+            ChannelComplianceGuardService complianceGuard,
             JdbcTemplate jdbcTemplate
     ) {
         this.warrantyEngine = warrantyEngine;
@@ -65,6 +68,7 @@ public class RuleEngineController {
         this.evalLogRepo = evalLogRepo;
         this.settlementRepo = settlementRepo;
         this.workflowWriter = workflowWriter;
+        this.complianceGuard = complianceGuard;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -172,12 +176,17 @@ public class RuleEngineController {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
+        String docType = String.valueOf(body.getOrDefault("docType", "CREDIT_MEMO")).trim().toUpperCase();
+        String dealerCode = String.valueOf(body.getOrDefault("dealerCode", "DLR-001")).trim();
+        if ("REBATE_PAYOUT".equals(docType) || "REBATE_DISBURSEMENT".equals(docType) || "CASH_PAYOUT".equals(docType)) {
+            complianceGuard.assertRebatePayoutAllowed(ctx.tenantId(), dealerCode);
+        }
         SettlementDocumentEntity doc = new SettlementDocumentEntity();
         doc.setDocNo(String.valueOf(body.getOrDefault("docNo", "DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())));
         doc.setTenantId(ctx.tenantId());
-        doc.setDocType(String.valueOf(body.getOrDefault("docType", "CREDIT_MEMO")));
+        doc.setDocType(docType);
         doc.setReferenceNo(String.valueOf(body.getOrDefault("referenceNo", "MANUAL")));
-        doc.setDealerCode(String.valueOf(body.getOrDefault("dealerCode", "DLR-001")));
+        doc.setDealerCode(dealerCode);
         doc.setCurrency(String.valueOf(body.getOrDefault("currency", "CAD")));
         doc.setAmountCad(new BigDecimal(String.valueOf(body.getOrDefault("amountCad", "0.00"))));
         doc.setFxRateApplied(new BigDecimal(String.valueOf(body.getOrDefault("fxRateApplied", "1.0000"))));

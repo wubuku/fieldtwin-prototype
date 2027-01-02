@@ -7,6 +7,7 @@ import com.fieldtwin.domain.entity.AgreementVersionEntity;
 import com.fieldtwin.domain.entity.RebateLedgerEntryEntity;
 import com.fieldtwin.repository.AgreementVersionRepository;
 import com.fieldtwin.repository.RebateLedgerRepository;
+import com.fieldtwin.service.ChannelComplianceGuardService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -41,17 +42,20 @@ public class RebatesController {
     private final RebateLedgerRepository rebateRepository;
     private final AgreementVersionRepository agreementVersionRepository;
     private final ObjectMapper objectMapper;
+    private final ChannelComplianceGuardService complianceGuard;
     private final JdbcTemplate jdbcTemplate;
 
     public RebatesController(
             RebateLedgerRepository rebateRepository,
             AgreementVersionRepository agreementVersionRepository,
             ObjectMapper objectMapper,
+            ChannelComplianceGuardService complianceGuard,
             JdbcTemplate jdbcTemplate
     ) {
         this.rebateRepository = rebateRepository;
         this.agreementVersionRepository = agreementVersionRepository;
         this.objectMapper = objectMapper;
+        this.complianceGuard = complianceGuard;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -173,6 +177,7 @@ public class RebatesController {
             result.put("qualifiedVolumeCad", qualifiedVolume);
             result.put("accruedRebateCad", accruedRebate);
         }
+        result.put("complianceHolds", complianceGuard.getComplianceHoldStatus(effectiveTenant, null));
         result.put("ledger", entries.stream().map(e -> toLedgerDto(e, stripPricing)).toList());
         return result;
     }

@@ -7,6 +7,7 @@ import com.fieldtwin.domain.entity.TradeStateEntity;
 import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.TradeStateRepository;
 import com.fieldtwin.service.CanonicalDualWriteService;
+import com.fieldtwin.service.ChannelComplianceGuardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,17 +40,20 @@ public class TradeController {
     private final CanonicalDualWriteService dualWriteService;
     private final TelematicsAssetRepository assetRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final ChannelComplianceGuardService complianceGuard;
 
     public TradeController(
             TradeStateRepository tradeRepository,
             CanonicalDualWriteService dualWriteService,
             TelematicsAssetRepository assetRepository,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            ChannelComplianceGuardService complianceGuard
     ) {
         this.tradeRepository = tradeRepository;
         this.dualWriteService = dualWriteService;
         this.assetRepository = assetRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.complianceGuard = complianceGuard;
     }
 
     @GetMapping("/catalog")
@@ -413,6 +417,39 @@ public class TradeController {
         return tradeRepository.save(created);
     }
 
+    public record DispatchDealerRequest(String dealerCode, Integer quantity) {}
+
+    @PostMapping("/shipments/dispatch-dealer")
+    @Transactional
+    public Map<String, Object> dispatchWholeGoodsToDealer(@RequestBody(required = false) DispatchDealerRequest req) {
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
+        TradeStateEntity state = getTradeStateOrDefault();
+        if (!"CUSTOMS_CLEARED".equalsIgnoreCase(state.getCustomsStatus())) {
+            throw new ApiException(
+                    HttpStatus.PRECONDITION_FAILED,
+                    "CUSTOMS_HOLD_BLOCKED",
+                    "HTTP 412 CUSTOMS_HOLD_BLOCKED: Ocean container " + state.getContainerNo()
+                            + " must clear customs before outbound dealer dispatch."
+            );
+        }
+        String dealerCode = (req != null && req.dealerCode() != null && !req.dealerCode().isBlank())
+                ? req.dealerCode().trim()
+                : "DLR-001";
+        // Wave 48: Server-authoritative AR_CREDIT_HOLD enforcement for outbound whole-goods shipments
+        complianceGuard.assertWholeGoodsShipmentAllowed(state.getTenantId(), dealerCode);
+        int quantity = (req != null && req.quantity() != null) ? Math.max(1, Math.min(50, req.quantity())) : 4;
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("dispatched", true);
+        res.put("tenantId", state.getTenantId());
+        res.put("dealerCode", dealerCode);
+        res.put("downstreamSoNo", state.getDownstreamSoNo());
+        res.put("containerNo", state.getContainerNo());
+        res.put("quantity", quantity);
+        res.put("complianceHolds", complianceGuard.getComplianceHoldStatus(state.getTenantId(), dealerCode));
+        res.put("dispatchedAt", Instant.now().toString());
+        return res;
+    }
+
     private Map<String, Object> toFullDto(TradeStateEntity s, boolean stripPricing) {
         Map<String, Object> dto = new LinkedHashMap<>();
         dto.put("doubleBlindIsolated", false);
@@ -430,6 +467,7 @@ public class TradeController {
         dto.put("customsStatus", s.getCustomsStatus());
         dto.put("intakeCompleted", s.isIntakeCompleted());
         dto.put("mintedSnRange", s.getMintedSnRange());
+        dto.put("complianceHolds", complianceGuard.getComplianceHoldStatus(s.getTenantId(), null));
         dto.put("updatedAt", s.getUpdatedAt().toString());
         return dto;
     }

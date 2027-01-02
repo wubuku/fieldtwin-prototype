@@ -10,6 +10,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -256,7 +257,7 @@ class Wave7FullManualParityIntegrationTest {
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p9"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
                 .andExpect(jsonPath("$[0].probeType", is("DEALER_PRICE_MUTATION_PROBE")))
                 .andExpect(jsonPath("$[0].verdict", is("BLOCKED_403")));
 

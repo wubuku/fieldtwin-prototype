@@ -157,9 +157,9 @@ public class RebatesController {
             result.put("ruleEngineTierCode", ruleEngineTierCode);
             result.put("ruleVersionRef", ruleVersionRef);
         }
-        result.put("rebateRatePct", rebateRate.multiply(new BigDecimal("100")).stripTrailingZeros());
         result.put("quotaProgressPct", quotaProgressPct);
         if (!stripPricing) {
+            result.put("rebateRatePct", rebateRate.multiply(new BigDecimal("100")).stripTrailingZeros());
             result.put("annualQuotaCad", annualQuota);
             result.put("wholegoodsNetCad", wholegoodsTotal);
             result.put("partsNetCad", partsTotal);

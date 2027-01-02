@@ -93,6 +93,7 @@ public class ServiceRmaPartsController {
             @PathVariable String pdiNo,
             @RequestBody Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p5", "p6", "p7", "ops");
         String tenantId = RequestContext.current().tenantId();
         PdiInspectionEntity pdi = pdiRepo.findById(pdiNo)
                 .filter(p -> tenantId.equals(p.getTenantId()))
@@ -123,6 +124,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/subcontractors/{assignmentId}/dispatch")
     public SubcontractorAssignmentEntity dispatchSubcontractor(@PathVariable String assignmentId) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p9", "ops");
         String tenantId = RequestContext.current().tenantId();
         SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
@@ -136,6 +138,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/subcontractors/{assignmentId}/revoke")
     public SubcontractorAssignmentEntity revokeSubcontractor(@PathVariable String assignmentId) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p9", "ops");
         String tenantId = RequestContext.current().tenantId();
         SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
@@ -149,8 +152,24 @@ public class ServiceRmaPartsController {
 
     // --- P8 Upstream Subrogation & Binding Arbitration ---
     @GetMapping("/subrogation/cases")
-    public List<SubrogationCaseEntity> listSubrogationCases() {
-        return subrogationRepo.findByTenantIdOrderByCaseNoAsc(RequestContext.current().tenantId());
+    public List<Map<String, Object>> listSubrogationCases() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        boolean stripPricing = ctx.isNoPricingPersona();
+        return subrogationRepo.findByTenantIdOrderByCaseNoAsc(ctx.tenantId()).stream().map(sc -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("caseNo", sc.getCaseNo());
+            m.put("tenantId", sc.getTenantId());
+            m.put("claimNo", sc.getClaimNo());
+            m.put("upstreamOemCode", sc.getUpstreamOemCode());
+            m.put("status", sc.getStatus());
+            m.put("pricingRedactedForOem", stripPricing || sc.isPricingRedactedForOem());
+            if (!stripPricing) {
+                m.put("claimedRecoveryCad", sc.getClaimedRecoveryCad());
+                m.put("counterOfferCad", sc.getCounterOfferCad());
+            }
+            m.put("updatedAt", sc.getUpdatedAt() == null ? null : sc.getUpdatedAt().toString());
+            return m;
+        }).toList();
     }
 
     @PostMapping("/subrogation/cases/{caseNo}/counter-offer")
@@ -158,6 +177,7 @@ public class ServiceRmaPartsController {
             @PathVariable String caseNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p8", "p10", "ops");
         String tenantId = RequestContext.current().tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
                 .filter(c -> tenantId.equals(c.getTenantId()))
@@ -177,6 +197,7 @@ public class ServiceRmaPartsController {
             @PathVariable String caseNo,
             @RequestBody Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p8", "p10", "ops");
         String tenantId = RequestContext.current().tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
                 .filter(c -> tenantId.equals(c.getTenantId()))
@@ -194,6 +215,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/subrogation/cases/{caseNo}/export-evidence")
     public Map<String, Object> exportEvidence(@PathVariable String caseNo) {
+        RequestContext.requirePersona("p1", "p8", "p10", "ops");
         String tenantId = RequestContext.current().tenantId();
         SubrogationCaseEntity sc = subrogationRepo.findById(caseNo)
                 .filter(c -> tenantId.equals(c.getTenantId()))
@@ -323,6 +345,7 @@ public class ServiceRmaPartsController {
             @PathVariable String rmaNo,
             @RequestBody Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p5", "p11", "oem_a", "ops");
         String tenantId = RequestContext.current().tenantId();
         RmaInspectionEntity rma = rmaRepo.findById(rmaNo)
                 .filter(r -> tenantId.equals(r.getTenantId()))
@@ -339,6 +362,7 @@ public class ServiceRmaPartsController {
             @PathVariable String rmaNo,
             @RequestBody Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p11", "oem_a", "ops");
         String tenantId = RequestContext.current().tenantId();
         RmaInspectionEntity rma = rmaRepo.findById(rmaNo)
                 .filter(r -> tenantId.equals(r.getTenantId()))
@@ -358,6 +382,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/parts/backorders/{orderNo}/aog")
     public PartsCoreBackorderEntity dispatchAog(@PathVariable String orderNo) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p12", "ops");
         PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
         p.setAogStatus("DISPATCHED_AOG");
         p.setUpdatedAt(Instant.now());
@@ -366,6 +391,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/parts/backorders/{orderNo}/core-refund")
     public PartsCoreBackorderEntity queueCoreRefund(@PathVariable String orderNo) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p12", "ops");
         PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
         p.setCoreRefundStatus("CORE_REFUND_PENDING_RMA");
         p.setUpdatedAt(Instant.now());
@@ -377,6 +403,7 @@ public class ServiceRmaPartsController {
             @PathVariable String orderNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p12", "ops");
         PartsCoreBackorderEntity p = getBackorderOr404(orderNo);
         p.setDisputeStatus("DISPUTED");
         p.setDisputeNote(body != null && body.get("note") != null

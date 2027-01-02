@@ -118,8 +118,30 @@ public class RuleEngineController {
     }
 
     @GetMapping("/rule-engine/logs")
-    public List<RuleEvaluationLogEntity> listEvaluationLogs() {
-        return evalLogRepo.findByTenantIdOrderByCreatedAtDesc(RequestContext.current().tenantId());
+    public List<Map<String, Object>> listEvaluationLogs() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        boolean stripPricing = ctx.isNoPricingPersona();
+        return evalLogRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId()).stream().map(log -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("evalId", log.getEvalId());
+            m.put("tenantId", log.getTenantId());
+            m.put("domainType", log.getDomainType());
+            m.put("aggregateRef", log.getAggregateRef());
+            m.put("agreementNo", log.getAgreementNo());
+            m.put("schemaVersion", log.getSchemaVersion());
+            m.put("verdict", log.getVerdict());
+            m.put("approvalTierRequired", log.getApprovalTierRequired());
+            m.put("evaluatedBy", log.getEvaluatedBy());
+            m.put("pricingRedacted", stripPricing);
+            if (!stripPricing) {
+                m.put("baseApprovedCad", log.getBaseApprovedCad());
+                m.put("overrideDeltaCad", log.getOverrideDeltaCad());
+                m.put("totalApprovedCad", log.getTotalApprovedCad());
+                m.put("traceJson", log.getTraceJson());
+            }
+            m.put("createdAt", log.getCreatedAt() == null ? null : log.getCreatedAt().toString());
+            return m;
+        }).toList();
     }
 
     // --- Append-Only Settlement Ledger ---

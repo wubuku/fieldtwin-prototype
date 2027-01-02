@@ -60,15 +60,21 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
   React.useEffect(() => {
     let active = true;
     void fieldtwinApi.listWarrantyClaims({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
-      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      if (!active || !res.ok || !res.data) return;
+      const rawClaims = Array.isArray(res.data)
+        ? (res.data as ReadonlyArray<Record<string, unknown>>)
+        : Array.isArray((res.data as { claims?: unknown }).claims)
+          ? ((res.data as { claims: ReadonlyArray<Record<string, unknown>> }).claims)
+          : [];
       const mapped: Record<string, { readonly status?: string; readonly approvedPayoutCad?: number }> = {};
-      for (const raw of res.data as ReadonlyArray<Record<string, unknown>>) {
-        const num = typeof raw.claimNumber === 'string' ? raw.claimNumber : '';
+      for (const raw of rawClaims) {
+        const num = typeof raw.claimNo === 'string' ? raw.claimNo : typeof raw.claimNumber === 'string' ? raw.claimNumber : '';
         if (!num) continue;
         const key = num.startsWith('#') ? num : `#${num}`;
+        const amt = typeof raw.approvedAmountCad === 'number' ? raw.approvedAmountCad : typeof raw.approvedPayoutCad === 'number' ? raw.approvedPayoutCad : undefined;
         mapped[key] = {
           status: typeof raw.status === 'string' ? raw.status : undefined,
-          approvedPayoutCad: typeof raw.approvedPayoutCad === 'number' ? raw.approvedPayoutCad : undefined,
+          approvedPayoutCad: amt,
         };
       }
       setLiveClaimsByNumber(mapped);
@@ -242,11 +248,14 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 variant={batchSettled ? 'secondary' : 'primary'}
                 disabled={!canBatchApprove || batchSettled || eligibleCount === 0}
                 onClick={() => {
-                  setBatchSettled(true);
-                  void fieldtwinApi.batchAutoApproveClaims({
-                    tenantId: tenant.id,
-                    personaId: persona.id,
-                  });
+                  void fieldtwinApi
+                    .batchAutoApproveClaims({
+                      tenantId: tenant.id,
+                      personaId: persona.id,
+                    })
+                    .then((res) => {
+                      if (res.ok) setBatchSettled(true);
+                    });
                 }}
                 data-testid="p1-batch-auto-approve-btn"
               >
@@ -365,7 +374,6 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 disabled={maskingPolicy.requirePhotoRedactionForUpstream && !photoRedacted}
                 onClick={() => {
                   const claimNo = scenario.claimNumber.replace('#', '');
-                  setProxySubmitted(true);
                   if (photoRedacted) {
                     void fieldtwinApi.redactMediaResource(
                       'DR-PHOTO-0891',
@@ -373,11 +381,15 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                       { tenantId: tenant.id, personaId: persona.id },
                     );
                   }
-                  void fieldtwinApi.submitUpstreamProxyClaim(
-                    claimNo,
-                    photoRedacted,
-                    { tenantId: tenant.id, personaId: persona.id },
-                  );
+                  void fieldtwinApi
+                    .submitUpstreamProxyClaim(
+                      claimNo,
+                      photoRedacted,
+                      { tenantId: tenant.id, personaId: persona.id },
+                    )
+                    .then((res) => {
+                      if (res.ok) setProxySubmitted(true);
+                    });
                   if (claimNo === 'WC-2026-0891' && liveClaimVersion !== null) {
                     void fieldtwinApi
                       .updateClaimNoteOptimistic(
@@ -464,33 +476,51 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
             coldWeatherOverride={coldWeatherOverride}
             onToggleOverride={() => {
               const nextVal = !coldWeatherOverride;
-              toggleColdWeatherOverride();
               if (nextVal) {
-                void fieldtwinApi.overrideWarrantyClaim(
-                  scenario.claimNumber.replace('#', ''),
-                  'EX_COLD_WEATHER_EXTRACTION (-28C)',
-                  scenario.standardPayout + scenario.overrideDelta,
-                  { tenantId: tenant.id, personaId: persona.id },
-                );
+                void fieldtwinApi
+                  .overrideWarrantyClaim(
+                    scenario.claimNumber.replace('#', ''),
+                    'EX_COLD_WEATHER_EXTRACTION (-28C)',
+                    scenario.standardPayout + scenario.overrideDelta,
+                    { tenantId: tenant.id, personaId: persona.id },
+                  )
+                  .then((res) => {
+                    if (res.ok) toggleColdWeatherOverride();
+                  });
+              } else {
+                toggleColdWeatherOverride();
               }
             }}
-            isSettled={Boolean(settledScenarios[scenario.id])}
+            isSettled={
+              Boolean(settledScenarios[scenario.id]) ||
+              liveClaimsByNumber[scenario.claimNumber]?.status === 'SETTLED' ||
+              liveClaimsByNumber[scenario.claimNumber]?.status === 'BATCH_SETTLED'
+            }
             onSettle={() => {
-              settleCurrentScenario();
-              void fieldtwinApi.settleWarrantyClaim(
-                scenario.claimNumber.replace('#', ''),
-                coldWeatherOverride ? scenario.standardPayout + scenario.overrideDelta : scenario.standardPayout,
-                { tenantId: tenant.id, personaId: persona.id },
-              );
+              void fieldtwinApi
+                .settleWarrantyClaim(
+                  scenario.claimNumber.replace('#', ''),
+                  coldWeatherOverride ? scenario.standardPayout + scenario.overrideDelta : scenario.standardPayout,
+                  { tenantId: tenant.id, personaId: persona.id },
+                )
+                .then((res) => {
+                  if (res.ok) settleCurrentScenario();
+                });
             }}
-            isAppealed={Boolean(appealedScenarios[scenario.id])}
+            isAppealed={
+              Boolean(appealedScenarios[scenario.id]) ||
+              liveClaimsByNumber[scenario.claimNumber]?.status === 'APPEAL_SUBMITTED'
+            }
             onSubmitAppeal={() => {
-              submitAppealCurrentScenario();
-              void fieldtwinApi.appealWarrantyClaim(
-                scenario.claimNumber.replace('#', ''),
-                'Attached MAINT-500H-2026-0612.pdf within 15-day appeal window',
-                { tenantId: tenant.id, personaId: persona.id },
-              );
+              void fieldtwinApi
+                .appealWarrantyClaim(
+                  scenario.claimNumber.replace('#', ''),
+                  'Attached MAINT-500H-2026-0612.pdf within 15-day appeal window',
+                  { tenantId: tenant.id, personaId: persona.id },
+                )
+                .then((res) => {
+                  if (res.ok) submitAppealCurrentScenario();
+                });
             }}
             canApproveOverride={persona.canApproveOverride}
             canSeePricing={persona.canSeePricing}

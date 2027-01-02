@@ -78,6 +78,7 @@ public class WarrantyController {
             @PathVariable String claimNo,
             @RequestBody(required = false) SettleRequest req
     ) {
+        RequestContext.requirePersona("p1", "p3", "p10", "ops");
         WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
         BigDecimal approved = (req != null && req.approvedAmountCad() != null)
                 ? req.approvedAmountCad() : claim.getClaimedAmountCad();
@@ -97,6 +98,7 @@ public class WarrantyController {
             @PathVariable String claimNo,
             @RequestBody OverrideRequest req
     ) {
+        RequestContext.requirePersona("p1", "p10", "ops");
         WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
         claim.setStatus("OVERRIDDEN_APPROVED");
         claim.setOverrideReason(req.reason() == null ? "Supervisor manual override" : req.reason().trim());
@@ -153,6 +155,7 @@ public class WarrantyController {
             @PathVariable String claimNo,
             @RequestBody AppealRequest req
     ) {
+        RequestContext.requirePersona("p1", "p5", "p7", "p10", "ops");
         WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
         claim.setStatus("APPEAL_SUBMITTED");
         claim.setAppealNote(req.note() == null ? "Dealer submitted supplemental teardown evidence" : req.note().trim());
@@ -290,7 +293,7 @@ public class WarrantyController {
     @PostMapping("/batch-auto-approve")
     @Transactional
     public Map<String, Object> batchAutoApprove() {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p10", "ops");
         String effectiveTenant = ctx.tenantId();
         List<WarrantyClaimEntity> claims = claimRepository.findByTenantIdOrderByClaimNoAsc(effectiveTenant);
         int approvedCount = 0;
@@ -318,6 +321,7 @@ public class WarrantyController {
             @PathVariable String claimNo,
             @RequestBody(required = false) ProxySubmitRequest req
     ) {
+        RequestContext.requirePersona("p1", "p7", "p10", "ops");
         WarrantyClaimEntity claim = findClaimOrThrow(claimNo);
         boolean requireRedaction = tenantRepository.findById(claim.getTenantId())
                 .map(TenantEntity::isRequirePhotoRedactionForUpstream)
@@ -362,12 +366,13 @@ public class WarrantyController {
     }
 
     private Map<String, Object> toClaimDto(WarrantyClaimEntity c, boolean stripPricing) {
+        boolean maskOem = RequestContext.current().isOemFactory();
         Map<String, Object> dto = new LinkedHashMap<>();
         dto.put("claimNo", c.getClaimNo());
         dto.put("serialNo", c.getSerialNo());
         dto.put("modelName", c.getModelName());
-        dto.put("dealerCode", c.getDealerCode());
-        dto.put("dealerName", c.getDealerName());
+        dto.put("dealerCode", maskOem ? "DLR-MASKED" : c.getDealerCode());
+        dto.put("dealerName", maskOem ? "MASKED_BY_DISTRIBUTOR" : c.getDealerName());
         dto.put("status", c.getStatus());
         dto.put("failureCode", c.getFailureCode());
         dto.put("summaryZh", c.getSummaryZh());

@@ -54,6 +54,7 @@ public class TradeController {
         RequestContext.ContextData ctx = RequestContext.current();
         String tenantId = ctx.tenantId();
         boolean dealerIsolated = ctx.isDealerScoped();
+        boolean oemIsolated = ctx.isOemFactory();
         boolean stripPricing = ctx.isNoPricingPersona();
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -61,12 +62,6 @@ public class TradeController {
                         "(SELECT pp.price FROM product_prices pp WHERE pp.tenant_id = sp.tenant_id AND pp.product_id = sp.product_id ORDER BY pp.from_date DESC LIMIT 1) AS dealer_quote_cad " +
                         "FROM supplier_products sp WHERE sp.tenant_id = ? AND sp.currency_uom_id = 'USD' ORDER BY sp.supplier_pref_order_id ASC, sp.product_id ASC",
                 tenantId);
-        if (rows.isEmpty()) {
-            rows = jdbcTemplate.queryForList(
-                    "SELECT sp.supplier_product_seq_id, sp.product_id, sp.party_id, sp.currency_uom_id, sp.last_price, sp.standard_lead_time_days, sp.supplier_product_name, " +
-                            "(SELECT pp.price FROM product_prices pp WHERE pp.tenant_id = sp.tenant_id AND pp.product_id = sp.product_id ORDER BY pp.from_date DESC LIMIT 1) AS dealer_quote_cad " +
-                            "FROM supplier_products sp WHERE sp.tenant_id = 'blueforce' AND sp.currency_uom_id = 'USD' ORDER BY sp.supplier_pref_order_id ASC, sp.product_id ASC");
-        }
 
         List<Map<String, Object>> items = new ArrayList<>();
         for (Map<String, Object> r : rows) {
@@ -102,7 +97,7 @@ public class TradeController {
                     item.put("fobUsd", String.format(java.util.Locale.US, "$%,.0f USD", fob.doubleValue()));
                 }
             }
-            if (!stripPricing && r.get("dealer_quote_cad") != null) {
+            if (!stripPricing && !oemIsolated && r.get("dealer_quote_cad") != null) {
                 java.math.BigDecimal dq = new java.math.BigDecimal(String.valueOf(r.get("dealer_quote_cad")));
                 item.put("dealerQuoteCad", String.format(java.util.Locale.US, "$%,.0f CAD", dq.doubleValue()));
             }
@@ -111,7 +106,7 @@ public class TradeController {
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("tenantId", tenantId);
-        res.put("doubleBlindIsolated", dealerIsolated);
+        res.put("doubleBlindIsolated", dealerIsolated || oemIsolated);
         res.put("pricingRedacted", stripPricing);
         res.put("source", "supplier_products");
         res.put("items", items);
@@ -123,7 +118,7 @@ public class TradeController {
         RequestContext.ContextData ctx = RequestContext.current();
         TradeStateEntity state = getTradeStateOrDefault();
 
-        // Double-blind isolation for downstream dealers (p3/p4/p5): hide upstream factory PO, FOB cost & FX margin
+        // Double-blind isolation for downstream dealers (p3/p4/p5/p7/p12): hide upstream factory PO, FOB cost & FX margin
         if (ctx.isDealerScoped()) {
             Map<String, Object> isolated = new LinkedHashMap<>();
             isolated.put("doubleBlindIsolated", true);
@@ -136,6 +131,20 @@ public class TradeController {
             return isolated;
         }
 
+        // Double-blind isolation for upstream OEMs (p8/p11/oem_a): hide downstream dealer RFQ/SO & FX margin
+        if (ctx.isOemFactory()) {
+            Map<String, Object> isolated = new LinkedHashMap<>();
+            isolated.put("doubleBlindIsolated", true);
+            isolated.put("upstreamPoNo", state.getUpstreamPoNo());
+            isolated.put("paymentMilestoneStep", state.getPaymentMilestoneStep());
+            isolated.put("oceanBlNo", state.getOceanBlNo());
+            isolated.put("containerNo", state.getContainerNo());
+            isolated.put("customsStatus", state.getCustomsStatus());
+            isolated.put("intakeCompleted", state.isIntakeCompleted());
+            isolated.put("notice", "Downstream dealer RFQ/SO, resale price, and distributor gross margin are double-blind masked.");
+            return isolated;
+        }
+
         return toFullDto(state, ctx.isNoPricingPersona());
     }
 
@@ -144,6 +153,7 @@ public class TradeController {
     @PostMapping("/rfq/convert")
     @Transactional
     public Map<String, Object> convertRfqToPoSo(@RequestBody(required = false) ConvertRfqRequest req) {
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         TradeStateEntity state = getTradeStateOrDefault();
         java.math.BigDecimal effectiveFx = (req != null && req.fxCadPerUsd() != null)
                 ? req.fxCadPerUsd()
@@ -176,6 +186,7 @@ public class TradeController {
     @PostMapping("/orders/milestone")
     @Transactional
     public Map<String, Object> advanceMilestone(@RequestBody(required = false) MilestoneRequest req) {
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         TradeStateEntity state = getTradeStateOrDefault();
         int nextStep = (req != null && req.step() != null)
                 ? Math.max(1, Math.min(4, req.step()))
@@ -263,6 +274,7 @@ public class TradeController {
     @PostMapping("/shipments/clear-customs")
     @Transactional
     public Map<String, Object> clearCustoms() {
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         TradeStateEntity state = getTradeStateOrDefault();
         state.setCustomsStatus("CUSTOMS_CLEARED");
         state.setUpdatedAt(Instant.now());
@@ -276,11 +288,10 @@ public class TradeController {
     @PostMapping("/shipments/intake")
     @Transactional
     public Map<String, Object> completeShipmentIntake(@RequestBody(required = false) IntakeRequest req) {
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         TradeStateEntity state = getTradeStateOrDefault();
-        if (req != null && Boolean.TRUE.equals(req.customsCleared())) {
-            state.setCustomsStatus("CUSTOMS_CLEARED");
-        }
-        if ("CUSTOMS_HOLD".equalsIgnoreCase(state.getCustomsStatus())) {
+        // Never allow request body to bypass server-persisted CUSTOMS_HOLD status
+        if (!"CUSTOMS_CLEARED".equalsIgnoreCase(state.getCustomsStatus())) {
             throw new ApiException(
                     HttpStatus.PRECONDITION_FAILED,
                     "CUSTOMS_HOLD_BLOCKED",

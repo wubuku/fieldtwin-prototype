@@ -4,6 +4,7 @@ import com.fieldtwin.domain.entity.UserLoginEntity;
 import com.fieldtwin.repository.UserLoginRepository;
 import com.fieldtwin.service.JwtTokenService;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -13,8 +14,10 @@ import java.util.List;
  * Wave 13: Seeds PBKDF2-HMAC-SHA256 password hashes on user_logins and adds
  * secondary-tenant 5-state lifecycle accounts (ACTIVE, LOCKED, DISABLED)
  * while keeping tenant "blueforce" at its canonical 4 seeded logins.
+ * Disabled under the "prod" Spring profile so production never seeds demo passwords.
  */
 @Component
+@Profile("!prod")
 @Order(6)
 public class Wave13AuthCredentialSeeder implements CommandLineRunner {
 

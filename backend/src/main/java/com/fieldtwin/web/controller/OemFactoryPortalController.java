@@ -3,7 +3,9 @@ package com.fieldtwin.web.controller;
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.OemFactoryPortalEntity;
+import com.fieldtwin.domain.entity.RlsSecurityAuditLogEntity;
 import com.fieldtwin.repository.OemFactoryPortalRepository;
+import com.fieldtwin.repository.RlsSecurityAuditLogRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,16 +19,23 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/oem-factory")
 public class OemFactoryPortalController {
 
     private final OemFactoryPortalRepository portalRepository;
+    private final RlsSecurityAuditLogRepository auditLogRepository;
     private final JdbcTemplate jdbcTemplate;
 
-    public OemFactoryPortalController(OemFactoryPortalRepository portalRepository, JdbcTemplate jdbcTemplate) {
+    public OemFactoryPortalController(
+            OemFactoryPortalRepository portalRepository,
+            RlsSecurityAuditLogRepository auditLogRepository,
+            JdbcTemplate jdbcTemplate
+    ) {
         this.portalRepository = portalRepository;
+        this.auditLogRepository = auditLogRepository;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -44,6 +53,7 @@ public class OemFactoryPortalController {
             @PathVariable String claimNo,
             @RequestBody ClaimDecisionRequest req
     ) {
+        RequestContext.requirePersona("p11", "oem_a", "p1", "ops");
         OemFactoryPortalEntity portal = getPortalOrDefault();
         if (!portal.getProxyClaimNo().equals(claimNo)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "PROXY_CLAIM_NOT_FOUND",
@@ -71,6 +81,7 @@ public class OemFactoryPortalController {
             @PathVariable String poNo,
             @RequestBody PoStageRequest req
     ) {
+        RequestContext.requirePersona("p11", "oem_a", "p1", "ops");
         OemFactoryPortalEntity portal = getPortalOrDefault();
         if (!portal.getPurchaseOrderNo().equals(poNo)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "PURCHASE_ORDER_NOT_FOUND",
@@ -94,7 +105,10 @@ public class OemFactoryPortalController {
     }
 
     @GetMapping("/probe/raw-exif")
+    @Transactional(noRollbackFor = ApiException.class)
     public Map<String, Object> probeRawExif() {
+        recordBlockedProbe("OEM_RAW_EXIF_PROBE", "DR-PHOTO-0891/EXIF", "AGENCY_ISOLATION_DENIED",
+                "Blocked upstream OEM attempt to read raw EXIF GPS and downstream dealer contacts.");
         throw new ApiException(
                 HttpStatus.FORBIDDEN,
                 "AGENCY_ISOLATION_DENIED",
@@ -103,12 +117,31 @@ public class OemFactoryPortalController {
     }
 
     @GetMapping("/probe/downstream-so")
+    @Transactional(noRollbackFor = ApiException.class)
     public Map<String, Object> probeDownstreamSo() {
+        recordBlockedProbe("OEM_DOWNSTREAM_SO_PROBE", "trade_order_links/SO", "TRADE_ISOLATION_DENIED",
+                "Blocked upstream OEM attempt to read downstream dealer SO and distributor gross margin.");
         throw new ApiException(
                 HttpStatus.FORBIDDEN,
                 "TRADE_ISOLATION_DENIED",
                 "HTTP 403 TRADE_ISOLATION_DENIED: Upstream OEM Factory Portal cannot read distributor downstream SO or resale margin."
         );
+    }
+
+    private void recordBlockedProbe(String probeType, String targetResource, String blockedBy, String detail) {
+        RequestContext.ContextData ctx = RequestContext.current();
+        RlsSecurityAuditLogEntity audit = new RlsSecurityAuditLogEntity();
+        audit.setAuditId("OEM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        audit.setTenantId(ctx.tenantId());
+        audit.setPersonaId(ctx.personaId());
+        audit.setProbeType(probeType);
+        audit.setTargetResource(targetResource);
+        audit.setRowsLeaked(0);
+        audit.setBlockedBy(blockedBy);
+        audit.setVerdict("BLOCKED_403");
+        audit.setDetailText(detail);
+        audit.setCreatedAt(Instant.now());
+        auditLogRepository.save(audit);
     }
 
     private OemFactoryPortalEntity getPortalOrDefault() {

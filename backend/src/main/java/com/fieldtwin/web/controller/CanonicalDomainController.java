@@ -134,6 +134,28 @@ public class CanonicalDomainController {
         return flags;
     }
 
+    private static final Set<String> AUTH_CONTROL_TABLES = Set.of(
+            "user_logins", "user_login_security_groups",
+            "platform_user_tenant_bindings", "platform_support_elevations",
+            "data_resource_blobs"
+    );
+
+    private static final Set<String> PRICING_SENSITIVE_TABLES = Set.of(
+            "product_prices", "supplier_products", "settlement_documents",
+            "erp_sync_outbox", "sales_transactions", "annual_quotas",
+            "trade_orders", "trade_order_links", "order_payment_milestones",
+            "trade_rfqs", "claim_line_items"
+    );
+
+    private static final Set<String> ALWAYS_STRIPPED_COLUMNS = Set.of(
+            "password_hash", "blob_bytes", "content_bytes", "secret_key"
+    );
+
+    private static final Set<String> OEM_MASKED_COLUMNS = Set.of(
+            "latitude", "longitude", "gps_lat", "gps_lng",
+            "dealer_code", "dealer_name", "site_name_zh", "site_name_en"
+    );
+
     @GetMapping("/tables/{tableName}")
     public Map<String, Object> getCanonicalTableRows(@PathVariable String tableName) {
         String normalized = tableName == null ? "" : tableName.trim().toLowerCase();
@@ -141,16 +163,61 @@ public class CanonicalDomainController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "NON_CANONICAL_TABLE",
                     "Table is not in the 100 canonical V6 whitelist: " + tableName);
         }
-        String tenantId = RequestContext.current().tenantId();
-        List<Map<String, Object>> rows = jdbc.queryForList(
+        RequestContext.ContextData ctx = RequestContext.current();
+        if (AUTH_CONTROL_TABLES.contains(normalized)
+                && !ctx.isPlatformOps()
+                && !"p9".equalsIgnoreCase(ctx.personaId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "AUTH_TABLE_ACCESS_DENIED",
+                    "Persona " + ctx.personaId() + " is not permitted to inspect sensitive table: " + normalized);
+        }
+        boolean stripPricing = ctx.isNoPricingPersona();
+        if (stripPricing && PRICING_SENSITIVE_TABLES.contains(normalized)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_TABLE_DENIED",
+                    "Commercial/pricing table " + normalized + " is blocked for NO PRICING persona: " + ctx.personaId());
+        }
+        boolean maskOem = ctx.isOemFactory();
+        String tenantId = ctx.tenantId();
+        List<Map<String, Object>> rawRows = jdbc.queryForList(
                 "SELECT * FROM " + normalized + " WHERE tenant_id = ? LIMIT 50", tenantId);
+        List<Map<String, Object>> rows = new ArrayList<>(rawRows.size());
+        for (Map<String, Object> raw : rawRows) {
+            Map<String, Object> sanitized = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : raw.entrySet()) {
+                String col = entry.getKey() == null ? "" : entry.getKey().toLowerCase();
+                if (ALWAYS_STRIPPED_COLUMNS.contains(col)) {
+                    continue;
+                }
+                if (stripPricing && isMonetaryColumn(col)) {
+                    continue;
+                }
+                if (maskOem && OEM_MASKED_COLUMNS.contains(col)) {
+                    continue;
+                }
+                sanitized.put(entry.getKey(), entry.getValue());
+            }
+            rows.add(sanitized);
+        }
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("tableName", normalized);
         res.put("tenantId", tenantId);
+        res.put("pricingRedacted", stripPricing);
+        res.put("oemMasked", maskOem);
         res.put("limit", 50);
         res.put("rowCount", rows.size());
         res.put("rows", rows);
         return res;
+    }
+
+    private boolean isMonetaryColumn(String col) {
+        return col.contains("amount")
+                || col.contains("price")
+                || col.contains("cost")
+                || col.contains("_cad")
+                || col.contains("_usd")
+                || col.contains("fx_rate")
+                || col.contains("margin")
+                || col.contains("rebate")
+                || col.contains("payout");
     }
 
     @GetMapping("/home-pulse")
@@ -158,10 +225,11 @@ public class CanonicalDomainController {
         RequestContext.ContextData ctx = RequestContext.current();
         String tenantId = ctx.tenantId();
         boolean stripPricing = ctx.isNoPricingPersona();
+        boolean maskOem = ctx.isOemFactory();
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("dealerContext", buildDealerContext(tenantId, stripPricing));
-        result.put("assets", buildAssets(tenantId));
+        result.put("dealerContext", buildDealerContext(tenantId, stripPricing, maskOem));
+        result.put("assets", buildAssets(tenantId, maskOem));
         result.put("actionQueue", buildActionQueue(tenantId));
         result.put("rebateSummary", buildRebateSummary(tenantId, stripPricing));
         result.put("twinHotspots", buildTwinHotspots(tenantId));
@@ -169,7 +237,7 @@ public class CanonicalDomainController {
         return result;
     }
 
-    private Map<String, Object> buildDealerContext(String tenantId, boolean stripPricing) {
+    private Map<String, Object> buildDealerContext(String tenantId, boolean stripPricing, boolean maskOem) {
         Map<String, Object> dealer = new LinkedHashMap<>();
         dealer.put("tenantId", tenantId);
         List<Map<String, Object>> dealerParties = jdbc.query(
@@ -185,9 +253,9 @@ public class CanonicalDomainController {
                     return row;
                 }, tenantId);
         if (!dealerParties.isEmpty()) {
-            dealer.put("dealerPartyId", dealerParties.get(0).get("partyId"));
-            dealer.put("dealerCode", dealerParties.get(0).get("partyCode"));
-            dealer.put("dealerName", dealerParties.get(0).get("displayName"));
+            dealer.put("dealerPartyId", maskOem ? "MASKED_BY_DISTRIBUTOR" : dealerParties.get(0).get("partyId"));
+            dealer.put("dealerCode", maskOem ? "DLR-MASKED" : dealerParties.get(0).get("partyCode"));
+            dealer.put("dealerName", maskOem ? "MASKED_BY_DISTRIBUTOR" : dealerParties.get(0).get("displayName"));
         } else {
             List<Map<String, Object>> tenantRows = jdbc.query(
                     "SELECT tenant_id, brand_name_en FROM tenants WHERE tenant_id = ?",
@@ -250,7 +318,7 @@ public class CanonicalDomainController {
         return dealer;
     }
 
-    private List<Map<String, Object>> buildAssets(String tenantId) {
+    private List<Map<String, Object>> buildAssets(String tenantId, boolean maskOem) {
         Map<String, Map<String, Object>> meters = new HashMap<>();
         jdbc.query("SELECT fixed_asset_id, meter_value, reading_source, reading_date FROM fixed_asset_meters WHERE tenant_id = ? ORDER BY reading_date ASC",
                 rs -> {
@@ -262,13 +330,15 @@ public class CanonicalDomainController {
                 }, tenantId);
 
         Map<String, Map<String, Object>> geo = new HashMap<>();
-        jdbc.query("SELECT gp.fixed_asset_id, g.latitude, g.longitude FROM fixed_asset_geo_points gp JOIN geo_points g ON g.geo_point_id = gp.geo_point_id AND g.tenant_id = gp.tenant_id WHERE gp.tenant_id = ? ORDER BY gp.from_date ASC",
-                rs -> {
-                    Map<String, Object> g = new LinkedHashMap<>();
-                    g.put("latitude", rs.getBigDecimal("latitude"));
-                    g.put("longitude", rs.getBigDecimal("longitude"));
-                    geo.put(rs.getString("fixed_asset_id"), g);
-                }, tenantId);
+        if (!maskOem) {
+            jdbc.query("SELECT gp.fixed_asset_id, g.latitude, g.longitude FROM fixed_asset_geo_points gp JOIN geo_points g ON g.geo_point_id = gp.geo_point_id AND g.tenant_id = gp.tenant_id WHERE gp.tenant_id = ? ORDER BY gp.from_date ASC",
+                    rs -> {
+                        Map<String, Object> g = new LinkedHashMap<>();
+                        g.put("latitude", rs.getBigDecimal("latitude"));
+                        g.put("longitude", rs.getBigDecimal("longitude"));
+                        geo.put(rs.getString("fixed_asset_id"), g);
+                    }, tenantId);
+        }
 
         Map<String, Map<String, Object>> devices = new HashMap<>();
         try {
@@ -292,8 +362,8 @@ public class CanonicalDomainController {
                         s.put("recordedAt", String.valueOf(rs.getTimestamp("recorded_at")));
                         s.put("onlineStatus", rs.getString("online_status"));
                         s.put("engineHours", rs.getBigDecimal("engine_hours"));
-                        s.put("latitude", rs.getBigDecimal("latitude"));
-                        s.put("longitude", rs.getBigDecimal("longitude"));
+                        s.put("latitude", maskOem ? null : rs.getBigDecimal("latitude"));
+                        s.put("longitude", maskOem ? null : rs.getBigDecimal("longitude"));
                         snapshots.put(rs.getString("fixed_asset_id"), s);
                     }, tenantId);
         } catch (Exception ignored) {
@@ -307,8 +377,8 @@ public class CanonicalDomainController {
                     a.put("serialNo", serial);
                     a.put("modelName", rs.getString("model_name"));
                     a.put("category", rs.getString("category"));
-                    a.put("dealerCode", rs.getString("dealer_code"));
-                    a.put("siteCode", rs.getString("site_code"));
+                    a.put("dealerCode", maskOem ? "MASKED_BY_DISTRIBUTOR" : rs.getString("dealer_code"));
+                    a.put("siteCode", maskOem ? "REGION_ONLY" : rs.getString("site_code"));
                     a.put("regionProvince", rs.getString("region_province"));
                     Map<String, Object> meter = meters.get(serial);
                     a.put("engineHours", meter != null ? meter.get("meterValue") : rs.getBigDecimal("engine_hours"));
@@ -318,8 +388,8 @@ public class CanonicalDomainController {
                     a.put("geofenceBreach", rs.getBoolean("geofence_breach"));
                     a.put("dispatchedClaimNo", rs.getString("dispatched_claim_no"));
                     Map<String, Object> g = geo.get(serial);
-                    a.put("latitude", g != null ? g.get("latitude") : null);
-                    a.put("longitude", g != null ? g.get("longitude") : null);
+                    a.put("latitude", maskOem ? null : (g != null ? g.get("latitude") : null));
+                    a.put("longitude", maskOem ? null : (g != null ? g.get("longitude") : null));
                     a.put("device", devices.get(serial));
                     a.put("latestSnapshot", snapshots.get(serial));
                     return a;

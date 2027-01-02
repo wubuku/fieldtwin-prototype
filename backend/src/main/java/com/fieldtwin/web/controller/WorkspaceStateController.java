@@ -151,7 +151,7 @@ public class WorkspaceStateController {
         state.put("subrogation", buildSubrogation(tenantId));
         state.put("identity", buildIdentity(tenantId));
         state.put("rma", buildRma(tenantId));
-        state.put("parts", buildParts(tenantId));
+        state.put("parts", buildParts(tenantId, ctx.isNoPricingPersona()));
         state.put("mobile", buildMobile(tenantId));
         state.put("fieldService", buildFieldService(tenantId));
         return state;
@@ -358,7 +358,7 @@ public class WorkspaceStateController {
         return m;
     }
 
-    private Map<String, Object> buildParts(String tenantId) {
+    private Map<String, Object> buildParts(String tenantId, boolean stripPricing) {
         int varianceCount = varianceRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).size();
         List<PartsCoreBackorderEntity> parts = partsRepo.findByTenantIdOrderByOrderNoAsc(tenantId);
         boolean hasReplenishmentPo = parts.stream().anyMatch(p -> "PO-REPL-2026-0412".equals(p.getOrderNo()));
@@ -368,13 +368,15 @@ public class WorkspaceStateController {
                 .anyMatch(d -> "AR_RECONCILIATION".equalsIgnoreCase(d.getDocType()));
 
         Map<String, Object> m = new LinkedHashMap<>();
-        java.math.BigDecimal currentPartsStock = jdbcTemplate.query(
-                "SELECT current_parts_stock_amount FROM annual_quotas WHERE tenant_id = ? AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
-                rs -> rs.next() ? rs.getBigDecimal(1) : null, tenantId);
         m.put("varianceCount", varianceCount);
         m.put("hasReplenishmentPo", hasReplenishmentPo);
         m.put("reconciledMemos", reconciledMemos);
-        m.put("currentPartsStockCad", currentPartsStock);
+        if (!stripPricing) {
+            java.math.BigDecimal currentPartsStock = jdbcTemplate.query(
+                    "SELECT current_parts_stock_amount FROM annual_quotas WHERE tenant_id = ? AND status_id = 'ACTIVE' ORDER BY period_start DESC LIMIT 1",
+                    rs -> rs.next() ? rs.getBigDecimal(1) : null, tenantId);
+            m.put("currentPartsStockCad", currentPartsStock);
+        }
         m.put("aogDispatched", trf != null && "DISPATCHED_AOG".equalsIgnoreCase(trf.getAogStatus()));
         m.put("coreRefundQueued", trf != null && "CORE_REFUND_PENDING_RMA".equalsIgnoreCase(trf.getCoreRefundStatus()));
         m.put("disputeSubmitted", trf != null && "DISPUTED".equalsIgnoreCase(trf.getDisputeStatus()));

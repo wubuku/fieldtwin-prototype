@@ -70,6 +70,7 @@ public class ChannelFinanceController {
 
     @PostMapping("/channel/agreements/{agreementNo}/verify-provenance")
     public ChannelAgreementEntity verifyProvenance(@PathVariable String agreementNo) {
+        RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         agr.setProvenanceVerified(true);
         agr.setStatus("PROVENANCE_VERIFIED");
@@ -79,6 +80,7 @@ public class ChannelFinanceController {
 
     @PostMapping("/channel/agreements/{agreementNo}/activate")
     public ChannelAgreementEntity activateAgreement(@PathVariable String agreementNo) {
+        RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         if (!agr.isProvenanceVerified()) {
             throw new ApiException(
@@ -97,6 +99,7 @@ public class ChannelFinanceController {
             @PathVariable String agreementNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         boolean hold = body != null && body.containsKey("hold")
                 ? Boolean.TRUE.equals(body.get("hold"))
@@ -111,6 +114,7 @@ public class ChannelFinanceController {
             @PathVariable String agreementNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         String code = body != null && body.get("code") != null
                 ? String.valueOf(body.get("code"))
@@ -126,6 +130,7 @@ public class ChannelFinanceController {
             @PathVariable String agreementNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         String successor = body != null && body.get("successorDealerCode") != null
                 ? String.valueOf(body.get("successorDealerCode"))
@@ -191,6 +196,7 @@ public class ChannelFinanceController {
             @PathVariable String agreementNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p2", "p10", "ops");
         ChannelAgreementEntity agr = getAgreementOr404(agreementNo);
         String action = body != null && body.get("action") != null
                 ? String.valueOf(body.get("action")).trim().toUpperCase()
@@ -212,6 +218,7 @@ public class ChannelFinanceController {
             @PathVariable String agreementNo,
             @RequestBody(required = false) Map<String, Object> body
     ) {
+        RequestContext.requirePersona("p1", "p2", "p7", "p10", "ops");
         String decision = body != null && body.get("decision") != null
                 ? String.valueOf(body.get("decision")).trim().toUpperCase()
                 : "DEALER_COUNTERSIGNED";
@@ -245,8 +252,25 @@ public class ChannelFinanceController {
     }
 
     @GetMapping("/finance/outbox")
-    public List<ErpOutboxEventEntity> listOutbox() {
-        return outboxRepo.findByTenantIdOrderByEventIdAsc(RequestContext.current().tenantId());
+    public List<Map<String, Object>> listOutbox() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        boolean stripPricing = ctx.isNoPricingPersona();
+        return outboxRepo.findByTenantIdOrderByEventIdAsc(ctx.tenantId()).stream().map(e -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("eventId", e.getEventId());
+            m.put("tenantId", e.getTenantId());
+            m.put("eventType", e.getEventType());
+            m.put("aggregateRef", e.getAggregateRef());
+            m.put("status", e.getStatus());
+            m.put("retryCount", e.getRetryCount());
+            m.put("pricingRedacted", stripPricing);
+            if (!stripPricing) {
+                m.put("amountCad", e.getAmountCad());
+                m.put("fxRateUsdCad", e.getFxRateUsdCad());
+            }
+            m.put("updatedAt", e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString());
+            return m;
+        }).toList();
     }
 
     @GetMapping(value = "/finance/outbox/export.csv", produces = "text/csv;charset=UTF-8")
@@ -300,6 +324,7 @@ public class ChannelFinanceController {
 
     @PostMapping("/finance/outbox/{eventId}/redrive")
     public ErpOutboxEventEntity redriveOutbox(@PathVariable String eventId) {
+        RequestContext.requirePersona("p1", "p3", "p10", "ops");
         ErpOutboxEventEntity event = outboxRepo.findById(eventId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OUTBOX_NOT_FOUND", "Outbox event not found: " + eventId));
         if (!RequestContext.current().tenantId().equals(event.getTenantId())) {

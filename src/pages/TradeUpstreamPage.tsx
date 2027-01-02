@@ -830,12 +830,12 @@ export const TradeUpstreamPage: React.FC = () => {
                 variant="primary"
                 data-testid="trade-intake-assets-btn"
                 disabled={customsHoldActive}
-                onClick={() => {
-                  void fieldtwinApi
-                    .completeTradeIntake(true, { tenantId: tenant.id, personaId: persona.id })
-                    .then((res) => {
-                      if (res.ok) setIntakedToAssets(true);
-                    });
+                onClick={async () => {
+                  const ctx = { tenantId: tenant.id, personaId: persona.id };
+                  const clearRes = await fieldtwinApi.clearTradeCustoms(ctx);
+                  if (!clearRes.ok) return;
+                  const intakeRes = await fieldtwinApi.completeTradeIntake(true, ctx);
+                  if (intakeRes.ok) setIntakedToAssets(true);
                 }}
               >
                 <Ship className="h-4 w-4" />

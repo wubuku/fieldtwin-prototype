@@ -51,7 +51,9 @@ public final class RequestContext {
         }
 
         public boolean isOemFactory() {
-            return "p11".equalsIgnoreCase(personaId) || "oem_a".equalsIgnoreCase(personaId);
+            return "p11".equalsIgnoreCase(personaId)
+                    || "oem_a".equalsIgnoreCase(personaId)
+                    || "p8".equalsIgnoreCase(personaId);
         }
 
         public boolean isPlatformOps() {

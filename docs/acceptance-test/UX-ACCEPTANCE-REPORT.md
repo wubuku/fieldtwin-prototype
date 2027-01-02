@@ -453,3 +453,29 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用（Desktop 666 / Mobile 19，**115** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用（Desktop 236 / Mobile 20，**102** 个唯一端点，含 UX-04 `GET /api/v1/trade/catalog` 200 实库断言），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`01-desktop-agent-drawer-6of6.png`（`PG16 agent_runs=6 · HTTP 412 · STALE_ROW_VERSION_CONFLICT`，清晰无 `[object Object]`）、`04-desktop-trade-principal-and-mn-links.png`（`API: LIVE · POSTGRESQL 16`、`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`）、`01-desktop-home-p1-live-pg16.png`（`PG16 100/100 tables`、`fixed_assets: 4 sampled`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`，0 CJK、0 `$`、0px 溢出）。
+
+---
+
+## 二十四、Wave 41 实施与验收记录（2027-01-02）
+
+### 24.1 本轮落地（生产安全基线 + 跨模块 RBAC/NO PRICING 硬隔离 + 双盲/清关防绕过 + 前端实库水合修复）
+- **生产凭据与默认密码加固**：
+  - `application-prod.yml` 移除硬编码默认数据库密码，强制读取 `${FIELDTWIN_DB_PASSWORD}`；`Wave13AuthCredentialSeeder.java` 添加 `@Profile("!prod")`，禁止生产环境自动植入演示账号密码。
+- **规范表浏览器与首页脉动权限收口**：
+  - `CanonicalDomainController.java` 对 `GET /api/v1/canonical/tables/{tableName}` 封锁敏感认证/凭据/大对象表（`user_logins`、`user_login_sessions`、`rls_security_audit_logs`、`platform_support_elevations`、`data_resource_blobs` 返回 `403 AUTH_TABLE_ACCESS_DENIED`），按角色施加表级白名单与 `NO PRICING` 列剥离；`GET /api/v1/canonical/home-pulse` 对无价格角色严格剔除金额字段。
+- **双向贸易清关守卫、双盲隔离与空租户隔离**：
+  - `RequestContext.java` 将 `p8` 纳入 `isOemFactory()`；`TradeController.java` 关闭 `completeShipmentIntake` 对 `CUSTOMS_HOLD` 状态的直接绕过（必须先经 `clearTradeCustoms` 放行），移除 `GET /api/v1/trade/catalog` 对空租户回退 `'blueforce'` 目录的数据串户，并在采购单/RFQ/M:N 关联与清关写接口补全角色 RBAC 及上游原厂双盲脱敏。
+- **全链路 RBAC、NO PRICING 脱敏与 403 探针审计提交**：
+  - 在 `WarrantyController.java`、`OemFactoryPortalController.java`（注解 `@Transactional(noRollbackFor = ApiException.class)` 确保 403 越权探针真实提交 `rls_security_audit_logs`）、`ChannelFinanceController.java`、`RuleEngineController.java`（脱敏 DTO 映射 `RuleEvaluationLogEntity` 真实字段 `evalId/domainType/aggregateRef/...`）、`WorkspaceStateController.java`、`RebatesController.java` 与 `ServiceRmaPartsController.java` 统一补齐服务端 RBAC 角色守卫与 `NO PRICING` 字段剥离。
+- **前端水合与假成功兜底清除**：
+  - `WarrantyWorkbenchPage.tsx` 修复 `listWarrantyClaims` 对象字段水合（`res.data.claims`、`claimNo`/`approvedAmountCad`），F5 刷新时由实库状态恢复 `isSettled`/`isAppealed`，全部 5 个变更按钮加 `if (res.ok)` 响应守卫。
+  - `TradeUpstreamPage.tsx` 将清关入库按钮改为顺序调用 `clearTradeCustoms` → `completeTradeIntake`；`OemFactoryPortalPage.tsx` 修复扁平键水合并移除全部 6 个按钮的 `|| res.networkError` 假成功回退。
+- 新增 `Wave41SecurityRbacAndHydrationTest.java`（5 项 MockMvc 集成测试），后端测试 56 → **61**；同步更新 `scripts/ux-live-backend-acceptance.mjs` UX-17 断言 `AGT` 调用协议核验写接口返回 `403`。
+
+### 24.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **61/61 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用（**115** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，含 UX-17 `AGT` 越权写协议条款 403 实库拦截验证），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`01-desktop-home-p1-live-pg16.png`（`PG16 100/100 tables · 99 populated`、`fixed_assets: 4 sampled`）、`03-desktop-warranty-rules-redaction-live.png`（`PG16 · 3` 实库队列水合、`#WC-2026-0920 BATCH_SETTLED`、`EXIF_STRIPPED`）、`04-desktop-trade-principal-and-mn-links.png`（`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`）、`05-desktop-oem-a-double-blind-po-qc.png`（`PG16 LIVE`、`双盲隔离 ON`、`EXIF GPS: STRIPPED`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`，0 CJK、0 `$`、0px 溢出）。

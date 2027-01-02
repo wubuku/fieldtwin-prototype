@@ -42,16 +42,22 @@ export const OemFactoryPortalPage: React.FC = () => {
       if (!active || !res.ok || !res.data) return;
       setLiveOverviewLoaded(true);
       const ov = res.data as {
+        purchaseOrderNo?: string;
+        poStage?: string;
+        proxyClaimNo?: string;
+        proxyClaimStatus?: string;
         purchaseOrder?: { poNo?: string; stage?: string };
         proxyClaim?: { claimNo?: string; decision?: string };
       };
-      if (ov.proxyClaim?.claimNo) setProxyClaimNo(ov.proxyClaim.claimNo);
-      if (ov.purchaseOrder?.poNo) setPurchaseOrderNo(ov.purchaseOrder.poNo);
-      const st = ov.purchaseOrder?.stage;
+      const claimNo = ov.proxyClaimNo ?? ov.proxyClaim?.claimNo;
+      const poNo = ov.purchaseOrderNo ?? ov.purchaseOrder?.poNo;
+      if (claimNo) setProxyClaimNo(claimNo);
+      if (poNo) setPurchaseOrderNo(poNo);
+      const st = ov.poStage ?? ov.purchaseOrder?.stage;
       if (st === 'PO_RECEIVED' || st === 'IN_PRODUCTION' || st === 'PRE_SHIP_QC_PASSED' || st === 'READY_TO_SHIP') {
         setPoStage(st);
       }
-      const dec = ov.proxyClaim?.decision;
+      const dec = ov.proxyClaimStatus ?? ov.proxyClaim?.decision;
       if (dec === 'PENDING_OEM_REVIEW' || dec === 'OEM_ACK_ACCEPTED' || dec === 'REQUEST_MORE_EVIDENCE') {
         setFactoryDecision(dec);
       }
@@ -246,7 +252,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-accept-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.decideOemProxyClaim(proxyClaimNo, 'OEM_ACK_ACCEPTED', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok || res.networkError) setFactoryDecision('OEM_ACK_ACCEPTED');
+                if (res.ok) setFactoryDecision('OEM_ACK_ACCEPTED');
               }}
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -257,7 +263,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-request-info-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.decideOemProxyClaim(proxyClaimNo, 'REQUEST_MORE_EVIDENCE', undefined, { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok || res.networkError) setFactoryDecision('REQUEST_MORE_EVIDENCE');
+                if (res.ok) setFactoryDecision('REQUEST_MORE_EVIDENCE');
               }}
             >
               <FileWarning className="h-4 w-4" />
@@ -268,7 +274,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-probe-unmasked-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.probeOemRawExif({ tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.status === 403 || res.networkError) setUnmaskedProbeBlocked(true);
+                if (res.status === 403) setUnmaskedProbeBlocked(true);
               }}
             >
               <Lock className="h-4 w-4" />
@@ -369,7 +375,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-po-start-prod-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'IN_PRODUCTION', { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok || res.networkError) setPoStage('IN_PRODUCTION');
+                if (res.ok) setPoStage('IN_PRODUCTION');
               }}
             >
               {isZh ? '1. 确认接单排产' : '1. Confirm Production'}
@@ -380,7 +386,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-po-qc-pass-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'PRE_SHIP_QC_PASSED', { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok || res.networkError) setPoStage('PRE_SHIP_QC_PASSED');
+                if (res.ok) setPoStage('PRE_SHIP_QC_PASSED');
               }}
             >
               <PackageCheck className="h-3.5 w-3.5" />
@@ -392,7 +398,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-po-ready-ship-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.advanceOemPoStage(purchaseOrderNo, 'READY_TO_SHIP', { tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.ok || res.networkError) setPoStage('READY_TO_SHIP');
+                if (res.ok) setPoStage('READY_TO_SHIP');
               }}
             >
               <Ship className="h-3.5 w-3.5" />
@@ -404,7 +410,7 @@ export const OemFactoryPortalPage: React.FC = () => {
               data-testid="oem-a-probe-downstream-so-btn"
               onClick={async () => {
                 const res = await fieldtwinApi.probeOemDownstreamSo({ tenantId: tenant.id, personaId: 'oem_a' });
-                if (res.status === 403 || res.networkError) setTradeProbeBlocked(true);
+                if (res.status === 403) setTradeProbeBlocked(true);
               }}
             >
               <Lock className="h-3.5 w-3.5" />

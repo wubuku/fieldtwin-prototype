@@ -750,7 +750,7 @@ async function main() {
       await switchDesktopPersona(dPage, 'AGT');
       await dPage.getByTestId('verify-clause-btn').scrollIntoViewIfNeeded();
       await Promise.all([
-        dPage.waitForResponse((r) => r.url().includes('/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance') && r.status() === 200, { timeout: 5000 }),
+        dPage.waitForResponse((r) => r.url().includes('/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance') && r.status() === 403, { timeout: 5000 }),
         dPage.getByTestId('verify-clause-btn').click(),
       ]);
       await Promise.all([
@@ -767,7 +767,7 @@ async function main() {
       await assertNoRealBrandLeaks(dPage, 'UX-17 Desktop EU');
       const overflowPx = await checkNoOverflow(dPage);
       const shot = await saveShot(dPage, '17-desktop-agt-and-eu-custody-no-pricing.png');
-      return { details: 'AGT MCP read-only sandbox + Desktop EU custody workspace (strict NO PRICING) verified', shot, overflowPx };
+      return { details: 'AGT agreement mutation denied 403 by RBAC + MCP read-only sandbox + Desktop EU custody workspace (strict NO PRICING) verified', shot, overflowPx };
     });
 
     await runCase('UX-18', 'Wave 13 Real Credential Login (HS256 JWT Bearer) — 5-State LOCKED 423, Wrong PW 401, F5 Reload & Logout Revocation', async () => {

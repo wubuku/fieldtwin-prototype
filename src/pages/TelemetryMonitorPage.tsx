@@ -26,9 +26,9 @@ interface TelematicsAsset {
   readonly sn: string;
   readonly modelZh: string;
   readonly modelEn: string;
-  readonly category: 'LIGHT_TOWER' | 'GENERATOR' | 'UTV' | 'TIRE';
-  readonly dealerCode: 'DLR-001' | 'DLR-002';
-  readonly siteCode: 'SITE-014B' | 'SITE-022N';
+  readonly category: string;
+  readonly dealerCode: string;
+  readonly siteCode: string;
   readonly lat: string;
   readonly lng: string;
   readonly mapX: number;
@@ -136,6 +136,29 @@ const TELEMATICS_ASSETS: readonly TelematicsAsset[] = [
   },
 ];
 
+const EMPTY_TELEMETRY_ASSET: TelematicsAsset = {
+  sn: '—',
+  modelZh: '暂无可查看设备',
+  modelEn: 'No authorized asset',
+  category: 'UNKNOWN',
+  dealerCode: '—',
+  siteCode: '—',
+  lat: '—',
+  lng: '—',
+  mapX: 50,
+  mapY: 50,
+  engineHours: null,
+  warrantyHoursCap: null,
+  warrantyMonthsUsed: 0,
+  warrantyMonthsCap: 0,
+  batteryV: '—',
+  onlineStatus: 'OFFLINE',
+  dtcCode: null,
+  dtcLabelZh: null,
+  dtcLabelEn: null,
+  lastHeartbeat: '—',
+};
+
 export const TelemetryMonitorPage: React.FC = () => {
   const { locale } = useLocale();
   const isZh = locale === 'zh';
@@ -170,6 +193,12 @@ export const TelemetryMonitorPage: React.FC = () => {
       const d = res.data as {
         assets?: Array<{
           serialNo?: string;
+          modelName?: string | null;
+          category?: string | null;
+          dealerCode?: string | null;
+          siteCode?: string | null;
+          siteNameZh?: string | null;
+          siteNameEn?: string | null;
           engineHours?: number | null;
           geofenceBreach?: boolean;
           dispatchedClaimNo?: string | null;
@@ -180,6 +209,7 @@ export const TelemetryMonitorPage: React.FC = () => {
           activeDtcDesc?: string | null;
           gpsLat?: number | null;
           gpsLng?: number | null;
+          updatedAt?: string | null;
         }>;
         alarms?: Array<unknown>;
       };
@@ -207,14 +237,18 @@ export const TelemetryMonitorPage: React.FC = () => {
             setClaimInfo({ claimNo: a.dispatchedClaimNo, serialNo: sn });
           }
           const base = metaBySn.get(sn);
+          const statusRaw = String(a.telemetryStatus ?? '').toUpperCase();
+          const onlineStatus: 'ONLINE' | 'ALARM' | 'OFFLINE' =
+            statusRaw === 'ALARM' ? 'ALARM' : statusRaw === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
+          const lat = typeof a.gpsLat === 'number' ? a.gpsLat : null;
+          const lng = typeof a.gpsLng === 'number' ? a.gpsLng : null;
+          const latLabel = lat === null ? '—' : `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? 'N' : 'S'}`;
+          const lngLabel = lng === null ? '—' : `${Math.abs(lng).toFixed(4)}°${lng >= 0 ? 'E' : 'W'}`;
           if (base) {
-            const statusRaw = String(a.telemetryStatus ?? '').toUpperCase();
-            const onlineStatus: 'ONLINE' | 'ALARM' | 'OFFLINE' =
-              statusRaw === 'ALARM' ? 'ALARM' : statusRaw === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
-            const lat = typeof a.gpsLat === 'number' ? a.gpsLat : null;
-            const lng = typeof a.gpsLng === 'number' ? a.gpsLng : null;
             mapped.push({
               ...base,
+              dealerCode: a.dealerCode || base.dealerCode,
+              siteCode: a.siteCode || base.siteCode,
               engineHours: base.engineHours === null ? null : (typeof a.engineHours === 'number' ? a.engineHours : base.engineHours),
               batteryV: typeof a.batteryVoltage === 'number' ? `${a.batteryVoltage.toFixed(1)}V` : base.batteryV,
               onlineStatus,
@@ -225,8 +259,43 @@ export const TelemetryMonitorPage: React.FC = () => {
               dtcLabelEn: a.activeDtcCode
                 ? (base.dtcCode === a.activeDtcCode ? base.dtcLabelEn : (a.activeDtcDesc ?? base.dtcLabelEn))
                 : null,
-              lat: lat === null ? '—' : `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? 'N' : 'S'}`,
-              lng: lng === null ? '—' : `${Math.abs(lng).toFixed(4)}°${lng >= 0 ? 'E' : 'W'}`,
+              lat: latLabel,
+              lng: lngLabel,
+            });
+          } else {
+            const cat = String(a.category ?? 'LIGHT_TOWER').toUpperCase();
+            const isTire = cat === 'TIRE';
+            let hash = 0;
+            for (let i = 0; i < sn.length; i += 1) {
+              hash = (hash * 31 + sn.charCodeAt(i)) % 10000;
+            }
+            const mapX = 18 + (hash % 64);
+            const mapY = 20 + ((Math.floor(hash / 64) * 17) % 60);
+            mapped.push({
+              sn,
+              modelZh: a.modelName || sn,
+              modelEn: a.modelName || sn,
+              category: cat,
+              dealerCode: a.dealerCode || 'DLR-001',
+              siteCode: a.siteCode || 'SITE-014B',
+              lat: latLabel,
+              lng: lngLabel,
+              mapX,
+              mapY,
+              engineHours: isTire ? null : (typeof a.engineHours === 'number' ? a.engineHours : 0),
+              warrantyHoursCap: isTire ? null : 2000,
+              warrantyMonthsUsed: 0,
+              warrantyMonthsCap: isTire ? 12 : 24,
+              batteryV: isTire
+                ? 'N/A'
+                : typeof a.batteryVoltage === 'number'
+                  ? `${a.batteryVoltage.toFixed(1)}V`
+                  : '12.8V',
+              onlineStatus,
+              dtcCode: a.activeDtcCode ?? null,
+              dtcLabelZh: a.activeDtcDesc ?? null,
+              dtcLabelEn: a.activeDtcDesc ?? null,
+              lastHeartbeat: a.updatedAt ? String(a.updatedAt) : 'LIVE PG16',
             });
           }
         }
@@ -272,7 +341,7 @@ export const TelemetryMonitorPage: React.FC = () => {
   }, [isDealerViewer, modules.gpsTelemetry, liveAssetsBySn, liveAssets]);
 
   const selected =
-    visibleAssets.find((a) => a.sn === selectedSn) ?? visibleAssets[0];
+    visibleAssets.find((a) => a.sn === selectedSn) ?? visibleAssets[0] ?? EMPTY_TELEMETRY_ASSET;
 
   const alarmCount = liveAlarmCount !== null && modules.gpsTelemetry
     ? liveAlarmCount

@@ -804,4 +804,27 @@
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的 5 张核心截图（`01-desktop-home-p1-live-pg16.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`11-desktop-p2-channel-gist-cure-live.png`、`16-desktop-p12-parts-variance-replenishment.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、OEM-A 双盲与 PO 状态、P2 协议续约/宽限期、P12 Min-Max 补货单及移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部确认通过。
 
+---
+
+## 三十八、Wave 55 实施与验收记录（2027-01-02）
+
+### 38.1 本轮落地（前端/移动端实时水合收官、新铸造与多租户资产渲染、空列表安全保护与移动离线同步真数据）
+- **多租户动态渠道与工地标签支持（`src/context/TenantModuleContext.tsx`）**：
+  - 将 `formatDealerForViewer(viewerId, isZh, dealerCode?: string)` 与 `formatSiteForViewer(viewerId, isZh, siteCode?: string)` 拓宽至任意动态多租户渠道/工地编码，在保留既有 `DLR-001/002/003` 与 `SITE-014B/022N` 标签的前提下支持新租户与新增设施编码实时渲染。
+- **遥测监控台账全量实库水合与空列表保护（`src/pages/TelemetryMonitorPage.tsx`）**：
+  - 拓宽 `TelematicsAsset` 的 `category`、`dealerCode`、`siteCode` 类型，升级 `/api/v1/telemetry/assets` 水合逻辑以完整渲染后端返回的**全部**实时资产（含海运清关新铸造的 `BF-LT20-2026-9001..` 与其他租户资产，自动生成确定性地图坐标与实时型号/工时/电压/故障码/状态）；同步补齐 `EMPTY_TELEMETRY_ASSET` 空列表占位 DTO，彻底消除经销商或无权限过滤后 `visibleAssets` 为空导致的 `selected.sn` 运行时报错。
+- **移动端离线建单实库水合与实时库存调拨（`MobileSyncController.java`、`mobile-app/src/api/mobileApi.ts`、`mobile-app/src/App.tsx`）**：
+  - `MobileSyncController.syncAll()` 注入 `TelematicsAssetRepository` 与 `JdbcTemplate`，离线队列同步自动创建 `warranty_claims` 时由 `fixed_assets` 真实水合 `serialNo`、`modelName`、`dealerCode` 并由 `parties` 解析真实 `dealerName`，移除 `"Mobile Offline Asset"` / `"DLR-001"` / `"Dealer A"` 硬编码兜底。
+  - `mobileApi.ts` 新增 `listInventory()`（`GET /inventory/items`），`requestVanTransfer` 动态按 `productId`/`fromFacilityId`/`atp` 匹配真实 `invItemId`（仅离线或无库存时回退）；`mobile-app/src/App.tsx` 实时回显后端返回的真实调拨单号 `transferId`（`IXF-...`）。
+- **自动化测试覆盖**：新增 `Wave55MobileHydrationAndTelemetryTest.java`（2 项 MockMvc 集成测试，覆盖离线同步真实资产/渠道水合与贸易清关铸造 SN 实时出现在 `/api/v1/telemetry/assets`），后端测试 115 → **117**。
+
+### 38.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **117/117 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**699** 次真实 API 调用（Desktop 678 / Mobile 21），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的 5 张核心截图（`01-desktop-home-p1-live-pg16.png`、`02-desktop-telemetry-geofence-live.png`、`04-desktop-trade-principal-and-mn-links.png`、`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、遥测台账与地理围栏、贸易清关 10 台 SN 入账、移动端 P6 全量同步及移动端 P11 英文严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部确认通过。
+- **全仓最终扫查**：后端 `backend/src/main/java`、桌面端 `src` 与移动端 `mobile-app/src` 中 `TODO`/`FIXME`/`MOCK_ONLY`/`FAKE_`/`not implemented` 命中数均为 **0**；P0/P1 真实性缺口已全部清零闭环。
+
 

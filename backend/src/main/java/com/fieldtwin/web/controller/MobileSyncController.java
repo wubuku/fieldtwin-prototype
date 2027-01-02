@@ -5,13 +5,16 @@ import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
 import com.fieldtwin.domain.entity.MobileFieldEventEntity;
 import com.fieldtwin.domain.entity.MobileOfflineQueueEntity;
+import com.fieldtwin.domain.entity.TelematicsAssetEntity;
 import com.fieldtwin.domain.entity.WarrantyClaimEntity;
 import com.fieldtwin.repository.MobileFieldEventRepository;
 import com.fieldtwin.repository.MobileOfflineQueueRepository;
+import com.fieldtwin.repository.TelematicsAssetRepository;
 import com.fieldtwin.repository.WarrantyClaimRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +40,8 @@ public class MobileSyncController {
     private final MobileOfflineQueueRepository mobileRepo;
     private final MobileFieldEventRepository fieldEventRepo;
     private final WarrantyClaimRepository warrantyClaimRepo;
+    private final TelematicsAssetRepository assetRepo;
+    private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final CanonicalWorkflowWriteService workflowWriter;
 
@@ -44,12 +49,16 @@ public class MobileSyncController {
             MobileOfflineQueueRepository mobileRepo,
             MobileFieldEventRepository fieldEventRepo,
             WarrantyClaimRepository warrantyClaimRepo,
+            TelematicsAssetRepository assetRepo,
+            JdbcTemplate jdbcTemplate,
             ObjectMapper objectMapper,
             CanonicalWorkflowWriteService workflowWriter
     ) {
         this.mobileRepo = mobileRepo;
         this.fieldEventRepo = fieldEventRepo;
         this.warrantyClaimRepo = warrantyClaimRepo;
+        this.assetRepo = assetRepo;
+        this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.workflowWriter = workflowWriter;
     }
@@ -149,10 +158,32 @@ public class MobileSyncController {
                     WarrantyClaimEntity claim = new WarrantyClaimEntity();
                     claim.setClaimNo(claimNo);
                     claim.setTenantId(tenantId);
-                    claim.setSerialNo(item.getSerialNo() != null ? item.getSerialNo() : "BF-G100-2024-88412");
-                    claim.setModelName("Mobile Offline Asset");
-                    claim.setDealerCode("DLR-001");
-                    claim.setDealerName("Dealer A");
+                    TelematicsAssetEntity resolvedAsset = null;
+                    if (item.getSerialNo() != null && !item.getSerialNo().isBlank()) {
+                        resolvedAsset = assetRepo.findById(item.getSerialNo())
+                                .filter(a -> tenantId.equals(a.getTenantId()))
+                                .orElse(null);
+                    }
+                    if (resolvedAsset == null) {
+                        List<TelematicsAssetEntity> tenantAssets = assetRepo.findByTenantIdOrderBySerialNoAsc(tenantId);
+                        if (!tenantAssets.isEmpty()) {
+                            resolvedAsset = tenantAssets.get(0);
+                        }
+                    }
+                    String serialNo = item.getSerialNo() != null && !item.getSerialNo().isBlank()
+                            ? item.getSerialNo()
+                            : (resolvedAsset != null ? resolvedAsset.getSerialNo() : "BF-G100-2024-88412");
+                    String modelName = resolvedAsset != null && resolvedAsset.getModelName() != null && !resolvedAsset.getModelName().isBlank()
+                            ? resolvedAsset.getModelName()
+                            : "Field Asset " + serialNo;
+                    String dealerCode = resolvedAsset != null && resolvedAsset.getDealerCode() != null && !resolvedAsset.getDealerCode().isBlank()
+                            ? resolvedAsset.getDealerCode()
+                            : "DLR-001";
+                    String dealerName = resolveDealerName(tenantId, dealerCode);
+                    claim.setSerialNo(serialNo);
+                    claim.setModelName(modelName);
+                    claim.setDealerCode(dealerCode);
+                    claim.setDealerName(dealerName);
                     claim.setStatus("SUBMITTED");
                     claim.setFailureCode("MOBILE_OFFLINE_SYNC");
                     String partNo = item.getPartNo() != null ? item.getPartNo() : "ST-4420-12V";
@@ -267,5 +298,22 @@ public class MobileSyncController {
         MobileFieldEventEntity savedEvent = fieldEventRepo.save(event);
         workflowWriter.recordFieldEvent(savedEvent);
         return savedEvent;
+    }
+
+    private String resolveDealerName(String tenantId, String dealerCode) {
+        try {
+            List<String> names = jdbcTemplate.queryForList(
+                    "SELECT display_name FROM parties WHERE tenant_id = ? AND party_code = ? FETCH FIRST 1 ROWS ONLY",
+                    String.class, tenantId, dealerCode);
+            if (!names.isEmpty() && names.get(0) != null && !names.get(0).isBlank()) {
+                return names.get(0);
+            }
+        } catch (Exception ignored) {
+            // Fall through to deterministic dealer label
+        }
+        if ("DLR-001".equalsIgnoreCase(dealerCode)) return "Dealer A";
+        if ("DLR-002".equalsIgnoreCase(dealerCode)) return "Dealer B";
+        if ("DLR-003".equalsIgnoreCase(dealerCode)) return "Dealer C";
+        return "Channel Dealer " + dealerCode;
     }
 }

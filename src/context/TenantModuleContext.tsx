@@ -183,13 +183,13 @@ export interface TenantModuleContextValue {
   readonly formatDealerForViewer: (
     viewerId: string,
     isZh: boolean,
-    dealerCode?: 'DLR-001' | 'DLR-002' | 'DLR-003',
+    dealerCode?: string,
   ) => string;
   /** Helper: returns masked or real site label depending on viewer role & policy */
   readonly formatSiteForViewer: (
     viewerId: string,
     isZh: boolean,
-    siteCode?: 'SITE-014B' | 'SITE-022N',
+    siteCode?: string,
   ) => string;
   /** Helper: returns masked or real upstream OEM label depending on viewer role & policy */
   readonly formatUpstreamOemForViewer: (
@@ -329,26 +329,28 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
   );
 
   const formatDealerForViewer = React.useCallback(
-    (viewerId: string, isZh: boolean, dealerCode: 'DLR-001' | 'DLR-002' | 'DLR-003' = 'DLR-001') => {
+    (viewerId: string, isZh: boolean, dealerCode: string = 'DLR-001') => {
       const isUpstreamViewer = viewerId === 'p8' || viewerId === 'oem_a';
       if (isUpstreamViewer && maskingPolicy.maskDownstreamToUpstream) {
         return isZh ? `渠道编号 ${dealerCode}（已屏蔽真名）` : `${dealerCode} (Masked)`;
       }
+      if (dealerCode === 'DLR-001') return isZh ? '经销商A（设备租赁）' : 'Dealer A (Equipment Rentals)';
       if (dealerCode === 'DLR-002') return isZh ? '经销商B（油服租赁）' : 'Dealer B (Field Rentals)';
       if (dealerCode === 'DLR-003') return isZh ? '经销商C（维保服务）' : 'Dealer C (Fleet Services)';
-      return isZh ? '经销商A（设备租赁）' : 'Dealer A (Equipment Rentals)';
+      return isZh ? `渠道 ${dealerCode}` : `Channel ${dealerCode}`;
     },
     [maskingPolicy.maskDownstreamToUpstream],
   );
 
   const formatSiteForViewer = React.useCallback(
-    (viewerId: string, isZh: boolean, siteCode: 'SITE-014B' | 'SITE-022N' = 'SITE-014B') => {
+    (viewerId: string, isZh: boolean, siteCode: string = 'SITE-014B') => {
       const isUpstreamViewer = viewerId === 'p8' || viewerId === 'oem_a';
       if (isUpstreamViewer && maskingPolicy.maskDownstreamToUpstream) {
         return isZh ? `工地编号 ${siteCode}（已脱敏）` : `${siteCode} (Redacted)`;
       }
+      if (siteCode === 'SITE-014B') return isZh ? '工地-14B（红鹿北区）' : 'Site-14B (North Red Deer)';
       if (siteCode === 'SITE-022N') return isZh ? '工地-22N（北岭作业区）' : 'Site-22N (Dealer C)';
-      return isZh ? '工地-14B（红鹿北区）' : 'Site-14B (North Red Deer)';
+      return siteCode;
     },
     [maskingPolicy.maskDownstreamToUpstream],
   );

@@ -146,20 +146,46 @@ export const mobileApi = {
       body: JSON.stringify({ labVerdict }),
     }),
 
-  requestVanTransfer: (payload: {
+  listInventory: () =>
+    mobileFetch<{
+      pricingRedacted: boolean;
+      items: Array<{
+        invItemId: string;
+        productCode: string;
+        facilityCode: string;
+        qoh: number;
+        atp: number;
+      }>;
+    }>('/inventory/items'),
+
+  requestVanTransfer: async (payload: {
+    invItemId?: string;
     fromFacilityId: string;
     toFacilityId: string;
     productId: string;
     quantity: number;
-  }) =>
-    mobileFetch<Record<string, unknown>>('/inventory/transfers', {
+  }) => {
+    let resolvedInvItemId = payload.invItemId;
+    if (!resolvedInvItemId) {
+      const invRes = await mobileApi.listInventory();
+      const candidates = invRes?.items ?? [];
+      const exactMatch = candidates.find(
+        (i) => i.productCode === payload.productId && i.facilityCode === payload.fromFacilityId && Number(i.atp) >= payload.quantity,
+      );
+      const productMatch = candidates.find(
+        (i) => i.productCode === payload.productId && Number(i.atp) >= payload.quantity,
+      );
+      resolvedInvItemId = exactMatch?.invItemId ?? productMatch?.invItemId ?? 'INV-DLR001-ST44';
+    }
+    return mobileFetch<Record<string, unknown>>('/inventory/transfers', {
       method: 'POST',
       body: JSON.stringify({
-        invItemId: 'INV-DLR001-ST44',
+        invItemId: resolvedInvItemId,
         toFacilityCode: payload.toFacilityId,
         quantity: payload.quantity,
       }),
-    }),
+    });
+  },
 
   recordFieldEvent: (payload: {
     eventType: 'CLOCK_IN_OUT' | 'PM_500H' | 'METER_REPLACED' | 'SUBCONTRACTOR_STATUS' | 'EU_PDI_SIGNOFF' | 'GEOFENCE_OVERRIDE';

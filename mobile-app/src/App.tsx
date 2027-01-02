@@ -84,6 +84,7 @@ const App: React.FC = () => {
   const [meterReplacedOpen, setMeterReplacedOpen] = React.useState(false);
   const [truckStockBlocked, setTruckStockBlocked] = React.useState(false);
   const [transferRequested, setTransferRequested] = React.useState(false);
+  const [transferDocNo, setTransferDocNo] = React.useState<string | null>(null);
   const [subJobStatus, setSubJobStatus] = React.useState<'PRTYASGN_ACCEPTED' | 'ON_SITE' | 'SUBCONTRACTOR_HANDOVER_READY'>('PRTYASGN_ACCEPTED');
   const [staleVersionStatus, setStaleVersionStatus] = React.useState<'STALE_CONFLICT_412' | 'REBASED_SYNCED'>('STALE_CONFLICT_412');
   const [mobileDockStatus, setMobileDockStatus] = React.useState<'DOCK_SCAN_PENDING' | 'SN_MISMATCH_BLOCKED' | 'HAZMAT_QUARANTINE'>('DOCK_SCAN_PENDING');
@@ -1958,6 +1959,9 @@ const App: React.FC = () => {
                           showToast(isZh ? '车对车调拨提交失败' : 'Failed to submit emergency van transfer');
                           return;
                         }
+                        if (typeof res.transferId === 'string' && res.transferId.trim()) {
+                          setTransferDocNo(res.transferId.trim());
+                        }
                       }
                       setTransferRequested(true);
                     }}
@@ -1973,7 +1977,9 @@ const App: React.FC = () => {
                       className="rounded-[6px] border border-moss/35 bg-moss-bg/60 px-2.5 py-2 font-mono text-[10px] text-moss"
                       data-testid="mobile-p6-van-transfer-result"
                     >
-                      XFER-EMG-2026-0915 (FAC-PH-TRK02 18 km · ATP=2 → FAC-PH-TRK04 · QUEUED_OFFLINE)
+                      {transferDocNo
+                        ? `${transferDocNo} (FAC-PH-TRK02 18 km → FAC-PH-TRK04 · IXF_COMPLETE)`
+                        : 'XFER-EMG-2026-0915 (FAC-PH-TRK02 18 km · ATP=2 → FAC-PH-TRK04 · QUEUED_OFFLINE)'}
                     </div>
                   )}
                   <p className="font-mono text-[10px] text-slate-muted">

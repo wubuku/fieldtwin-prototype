@@ -309,6 +309,26 @@ export const fieldtwinApi = {
     );
   },
 
+  getTradeCatalog(ctx?: ApiContextHeaders) {
+    return requestJson<{
+      tenantId: string;
+      doubleBlindIsolated: boolean;
+      pricingRedacted: boolean;
+      source: string;
+      items: Array<{
+        sku: string;
+        nameZh: string;
+        nameEn: string;
+        factoryZh?: string;
+        factoryEn?: string;
+        fobUsd?: string;
+        dealerQuoteCad?: string;
+        leadTime: string;
+        category: string;
+      }>;
+    }>('/trade/catalog', { method: 'GET' }, ctx);
+  },
+
   getTradeOverview(ctx?: ApiContextHeaders) {
     return requestJson<Record<string, unknown>>('/trade/overview', { method: 'GET' }, ctx);
   },

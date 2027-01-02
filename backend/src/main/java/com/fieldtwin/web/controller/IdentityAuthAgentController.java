@@ -225,6 +225,7 @@ public class IdentityAuthAgentController {
     }
 
     @PostMapping("/agent/sandbox-probe")
+    @Transactional(noRollbackFor = ApiException.class)
     public ResponseEntity<Map<String, Object>> evaluateAgentSandboxAction(@RequestBody Map<String, Object> body) {
         String tenantId = RequestContext.current().tenantId();
         String personaId = RequestContext.current().personaId();

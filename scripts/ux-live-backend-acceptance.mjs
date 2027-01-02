@@ -389,6 +389,8 @@ async function main() {
       await dPage.getByTestId('trade-live-overview-badge').waitFor({ state: 'visible', timeout: 5000 });
       const tradeOverviewSeen = observedApiCalls.some((c) => c.url === '/api/v1/trade/overview' && c.status === 200);
       if (!tradeOverviewSeen) throw new Error('TradeUpstreamPage did not hydrate from live GET /api/v1/trade/overview');
+      const tradeCatalogSeen = observedApiCalls.some((c) => c.url === '/api/v1/trade/catalog' && c.status === 200);
+      if (!tradeCatalogSeen) throw new Error('TradeUpstreamPage did not hydrate from live GET /api/v1/trade/catalog');
       await dPage.getByTestId('trade-tab-rfq').click();
       await dPage.getByTestId('trade-convert-rfq-btn').click();
       await dPage.getByTestId('trade-tab-orders').click();

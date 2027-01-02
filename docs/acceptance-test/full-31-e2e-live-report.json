@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T03:49:02.955Z",
+  "executedAt": "2027-01-02T04:13:26.943Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -20,12 +20,7 @@
     {
       "method": "POST",
       "url": "/api/v1/agent/sandbox-probe",
-      "status": 403
-    },
-    {
-      "method": "POST",
-      "url": "/api/v1/agent/sandbox-probe",
-      "status": 403
+      "status": 412
     },
     {
       "method": "POST",
@@ -115,17 +110,18 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 646,
+    "desktop": 666,
     "mobile": 19,
-    "total": 665,
-    "uniqueEndpoints": 114,
+    "total": 685,
+    "uniqueEndpoints": 115,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 639,
+      "200": 660,
       "201": 5,
       "400": 1,
-      "403": 15,
+      "403": 13,
       "409": 3,
+      "412": 1,
       "413": 1,
       "422": 1
     }
@@ -238,6 +234,7 @@
     "/api/v1/tenants/blueforce/masking",
     "/api/v1/tenants/blueforce/modules",
     "/api/v1/tenants/northstar-rental/status",
+    "/api/v1/trade/catalog",
     "/api/v1/trade/order-links",
     "/api/v1/trade/order-links/mode",
     "/api/v1/trade/orders/milestone",

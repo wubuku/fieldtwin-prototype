@@ -49,6 +49,75 @@ public class TradeController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    @GetMapping("/catalog")
+    public Map<String, Object> listTradeCatalog() {
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
+        boolean dealerIsolated = ctx.isDealerScoped();
+        boolean stripPricing = ctx.isNoPricingPersona();
+
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT sp.supplier_product_seq_id, sp.product_id, sp.party_id, sp.currency_uom_id, sp.last_price, sp.standard_lead_time_days, sp.supplier_product_name, " +
+                        "(SELECT pp.price FROM product_prices pp WHERE pp.tenant_id = sp.tenant_id AND pp.product_id = sp.product_id ORDER BY pp.from_date DESC LIMIT 1) AS dealer_quote_cad " +
+                        "FROM supplier_products sp WHERE sp.tenant_id = ? AND sp.currency_uom_id = 'USD' ORDER BY sp.supplier_pref_order_id ASC, sp.product_id ASC",
+                tenantId);
+        if (rows.isEmpty()) {
+            rows = jdbcTemplate.queryForList(
+                    "SELECT sp.supplier_product_seq_id, sp.product_id, sp.party_id, sp.currency_uom_id, sp.last_price, sp.standard_lead_time_days, sp.supplier_product_name, " +
+                            "(SELECT pp.price FROM product_prices pp WHERE pp.tenant_id = sp.tenant_id AND pp.product_id = sp.product_id ORDER BY pp.from_date DESC LIMIT 1) AS dealer_quote_cad " +
+                            "FROM supplier_products sp WHERE sp.tenant_id = 'blueforce' AND sp.currency_uom_id = 'USD' ORDER BY sp.supplier_pref_order_id ASC, sp.product_id ASC");
+        }
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            String sku = String.valueOf(r.get("product_id"));
+            String partyId = String.valueOf(r.get("party_id"));
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("sku", sku);
+            item.put("nameEn", String.valueOf(r.get("supplier_product_name")));
+            item.put("nameZh", switch (sku) {
+                case "BF-LT20-LED" -> "LT20-LED 20kW 极寒移动照明灯塔";
+                case "BF-UTV-800" -> "UTV-800 四驱油田作业车";
+                case "BF-OTR-24R" -> "OTR-24R 矿用全钢工程轮胎";
+                default -> String.valueOf(r.get("supplier_product_name"));
+            });
+            item.put("category", sku.contains("UTV") ? "UTV" : (sku.contains("OTR") ? "TIRE" : "LIGHT_TOWER"));
+            item.put("leadTime", (r.get("standard_lead_time_days") == null ? 30 : r.get("standard_lead_time_days")) + "d");
+            if (!dealerIsolated) {
+                item.put("factoryPartyId", partyId);
+                item.put("factoryEn", switch (partyId) {
+                    case "PARTY-OEM-A" -> "OEM Factory A (East China Plant)";
+                    case "PARTY-OEM-F" -> "OEM Factory F (Off-Road Vehicles)";
+                    case "PARTY-OEM-G" -> "OEM Factory G (Mining Tires)";
+                    default -> partyId;
+                });
+                item.put("factoryZh", switch (partyId) {
+                    case "PARTY-OEM-A" -> "原厂A（整机制造工厂 · 华东基地）";
+                    case "PARTY-OEM-F" -> "原厂F（非道路车辆制造厂）";
+                    case "PARTY-OEM-G" -> "原厂G（工程轮胎制造厂）";
+                    default -> partyId;
+                });
+                if (!stripPricing && r.get("last_price") != null) {
+                    java.math.BigDecimal fob = new java.math.BigDecimal(String.valueOf(r.get("last_price")));
+                    item.put("fobUsd", String.format(java.util.Locale.US, "$%,.0f USD", fob.doubleValue()));
+                }
+            }
+            if (!stripPricing && r.get("dealer_quote_cad") != null) {
+                java.math.BigDecimal dq = new java.math.BigDecimal(String.valueOf(r.get("dealer_quote_cad")));
+                item.put("dealerQuoteCad", String.format(java.util.Locale.US, "$%,.0f CAD", dq.doubleValue()));
+            }
+            items.add(item);
+        }
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("tenantId", tenantId);
+        res.put("doubleBlindIsolated", dealerIsolated);
+        res.put("pricingRedacted", stripPricing);
+        res.put("source", "supplier_products");
+        res.put("items", items);
+        return res;
+    }
+
     @GetMapping("/overview")
     public Map<String, Object> overview() {
         RequestContext.ContextData ctx = RequestContext.current();
@@ -244,7 +313,17 @@ public class TradeController {
             asset.setTenantId(tenantId);
             asset.setModelName("BlueForce LT20 Pro LED Light Tower");
             asset.setCategory("LIGHT_TOWER");
-            asset.setDealerCode("DLR-001");
+            String resolvedDealerCode = "DLR-001";
+            try {
+                var qRows = jdbcTemplate.queryForList(
+                        "SELECT channel_party_id FROM annual_quotas WHERE tenant_id = ? ORDER BY period_start DESC LIMIT 1",
+                        tenantId);
+                if (!qRows.isEmpty() && qRows.get(0).get("channel_party_id") != null) {
+                    resolvedDealerCode = String.valueOf(qRows.get(0).get("channel_party_id"));
+                }
+            } catch (Exception ignored) {
+            }
+            asset.setDealerCode(resolvedDealerCode);
             asset.setSiteCode("SITE-014B");
             asset.setSiteNameZh("阿尔伯塔北部油砂 14B 区块");
             asset.setSiteNameEn("Northern Alberta Oil Sands Pad 14B");

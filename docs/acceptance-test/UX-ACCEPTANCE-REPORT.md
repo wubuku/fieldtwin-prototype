@@ -432,4 +432,24 @@
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**252** 次真实 API 调用（Desktop 232 / Mobile 20，101 个唯一 URL，新增验证 `GET /api/v1/trade/order-links` 与 `POST /api/v1/trade/order-links/mode` 200 持久化），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`04-desktop-trade-principal-and-mn-links.png`（`API: LIVE · POSTGRESQL 16`、`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`、`fixed_assets BF-LT20-2026-9001..9010` 闭环确认），排版工整、0 溢出。
 
+---
 
+## 二十三、Wave 40 实施与验收记录（2027-01-02）
+
+### 23.1 本轮落地（多品类贸易目录实库查询 + Agent 403/412 审计事务修复 + 前端实时审计条）
+- **多品类贸易目录实库接口与双盲剥离**：
+  - `CanonicalV6TableSeeder.java` 新增按主键幂等植入 `seedIfMissing(...)`，向规范表 `supplier_products` 植入 3 条多品类上游 FOB 记录（`SP-TRADE-LT20` / `BF-LT20-LED`、`SP-TRADE-UTV800` / `BF-UTV-800`、`SP-TRADE-OTR24R` / `BF-OTR-24R`），向 `product_prices` 植入 3 条对应加元经销报价（`PP-LT20-DEALER-2026`、`PP-UTV800-DEALER-2026`、`PP-OTR24R-DEALER-2026`）。
+  - `TradeController.java` 新增 `GET /api/v1/trade/catalog` 联合查询 `supplier_products` + `product_prices`，对经销商视角服务端剥离 `fobUsd` / `factoryEn` / `factoryZh`，对无价格视角（`NO PRICING`）全量剥离价格字段；同时将 `completeShipmentIntake` 中硬编码 `"DLR-001"` 替换为动态查询 `annual_quotas.channel_party_id`。
+  - `src/api/fieldtwinApi.ts` 新增 `getTradeCatalog(ctx)`；`src/pages/TradeUpstreamPage.tsx` 的总代自营视角与经销商双盲隔离视角 Stage 1 商品目录均由 `GET /api/v1/trade/catalog` 实时水合。
+- **Agent 安全探针真实事务缺陷修复与前端实库审计条**：
+  - `IdentityAuthAgentController.java` 修复生产级事务回滚缺陷：为 `evaluateAgentSandboxAction`（`POST /api/v1/agent/sandbox-probe`）注解 `@Transactional(noRollbackFor = ApiException.class)`，确保 403 越权 / 412 乐观锁拦截探针在抛出 `ApiException` 时依然真实提交 `agent_runs` 审计行至 PostgreSQL 16。
+  - `src/components/layout/AgentAssistDrawer.tsx` 补齐 `draft_ok -> DRAFT_CREATE` 与 `block_stale_version -> STALE_VERSION_WRITE` 探针映射，打开抽屉与每次执行探针后回读 `GET /api/v1/agent/runs`，实时展示 `data-testid="agent-live-pg16-audit"`（精确收窄 `ApiErrorPayload.errorCode`，避免 `[object Object]` 渲染）。
+- 新增 `Wave40TradeCatalogAndAgentAuditTest`（2 项 MockMvc 集成测试，覆盖 P1 完整目录 / P7 双盲剥离 / P4 无价格剥离以及 Agent 200/412/403 探针真实落库 `agent_runs`），后端测试 54 → **56**；`scripts/ux-live-backend-acceptance.mjs` UX-04 新增 `GET /api/v1/trade/catalog` 200 断言。
+
+### 23.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **56/56 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用（Desktop 666 / Mobile 19，**115** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用（Desktop 236 / Mobile 20，**102** 个唯一端点，含 UX-04 `GET /api/v1/trade/catalog` 200 实库断言），**0 consoleErrors**，**0 pageErrors**。
+- 关键截图肉眼确认：`01-desktop-agent-drawer-6of6.png`（`PG16 agent_runs=6 · HTTP 412 · STALE_ROW_VERSION_CONFLICT`，清晰无 `[object Object]`）、`04-desktop-trade-principal-and-mn-links.png`（`API: LIVE · POSTGRESQL 16`、`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`）、`01-desktop-home-p1-live-pg16.png`（`PG16 100/100 tables`、`fixed_assets: 4 sampled`）、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`（纯英文 `NO PRICING`，0 CJK、0 `$`、0px 溢出）。

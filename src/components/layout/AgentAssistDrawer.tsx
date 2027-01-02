@@ -51,17 +51,26 @@ export const AgentAssistDrawer: React.FC = () => {
   const isZh = locale === 'zh';
   const [open, setOpen] = React.useState(false);
   const [outcome, setOutcome] = React.useState<ActionOutcome | null>(null);
+  const [liveAudit, setLiveAudit] = React.useState<{ status: number; runId?: string; errorCode?: string; totalRuns: number } | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
+    let active = true;
+    void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !Array.isArray(res.data)) return;
+      setLiveAudit((prev) => ({ ...(prev ?? { status: 200 }), totalRuns: res.data!.length }));
+    });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+    return () => {
+      active = false;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, tenant.id, persona.id]);
 
   React.useEffect(() => {
     setOpen(false);
@@ -70,17 +79,30 @@ export const AgentAssistDrawer: React.FC = () => {
 
   const runAction = (id: DemoActionId) => {
     const probeActionMap: Record<DemoActionId, string> = {
-      draft_ok: 'PREPARE_AGREEMENT_DRAFT',
+      draft_ok: 'DRAFT_CREATE',
       block_active: 'DIRECT_ACTIVE_ACTIVATION',
       block_overage: 'COLD_WEATHER_OVERAGE_CAP',
       block_second_appeal: 'SECOND_APPEAL_BLOCK',
-      block_stale_version: 'STALE_ROW_VERSION_412',
+      block_stale_version: 'STALE_VERSION_WRITE',
       block_double_blind_leak: 'CROSS_DOUBLE_BLIND_READ',
     };
-    void fieldtwinApi.runAgentSandboxProbe(probeActionMap[id], 'WC-2026-0891', {
-      tenantId: tenant.id,
-      personaId: persona.id,
-    });
+    void fieldtwinApi
+      .runAgentSandboxProbe(probeActionMap[id], 'WC-2026-0891', {
+        tenantId: tenant.id,
+        personaId: persona.id,
+      })
+      .then((probeRes) => {
+        const data = probeRes.data as { runId?: string; errorCode?: string } | null;
+        void fieldtwinApi.listAgentRuns({ tenantId: tenant.id, personaId: persona.id }).then((runsRes) => {
+          const totalRuns = runsRes.ok && Array.isArray(runsRes.data) ? runsRes.data.length : 1;
+          setLiveAudit({
+            status: probeRes.status,
+            runId: data?.runId,
+            errorCode: data?.errorCode || probeRes.error?.errorCode || probeRes.error?.message,
+            totalRuns,
+          });
+        });
+      });
     if (id === 'draft_ok') {
       const res = fieldtwin_prepare_agreement_draft_diff({
         agreement_code: 'OEM-PH-2026-V1',
@@ -402,6 +424,16 @@ export const AgentAssistDrawer: React.FC = () => {
                   <Badge tone={outcome.ok ? 'moss' : 'crimson'}>{outcome.code}</Badge>
                   <span className="text-slate-muted">→ {outcome.nextStatus}</span>
                 </div>
+                {liveAudit && (
+                  <div
+                    data-testid="agent-live-pg16-audit"
+                    className="rounded-[5px] border border-hairline/80 bg-paper/80 px-2 py-1 font-mono text-[9.5px] text-slate-muted dark:border-zinc-700 dark:bg-zinc-900/70"
+                  >
+                    PG16 agent_runs={liveAudit.totalRuns} · HTTP {liveAudit.status}
+                    {liveAudit.runId ? ` · ${liveAudit.runId}` : ''}
+                    {liveAudit.errorCode ? ` · ${liveAudit.errorCode}` : ''}
+                  </div>
+                )}
                 <p className="text-[11px] leading-relaxed text-slate-muted dark:text-zinc-300">
                   {isZh ? outcome.detailZh : outcome.detailEn}
                 </p>

@@ -90,6 +90,18 @@ public class CanonicalV6TableSeeder implements CommandLineRunner {
                 "GI-G100-SKU", "blueforce", "G100-T4F", "ERP_ITEM_NO", "NS-G100-T4F", ts);
         seed("supplier_products", "INSERT INTO supplier_products (supplier_product_seq_id, tenant_id, product_id, party_id, available_from_date, available_thru_date, supplier_pref_order_id, minimum_order_quantity, quantity_uom_id, currency_uom_id, last_price, shipping_price, standard_lead_time_days, supplier_product_id, supplier_product_name, can_drop_ship) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 "SP-ST44-OEMB", "blueforce", "ST-4420-12V", "PARTY-OEM-B", d2026, dEnd, 1, new BigDecimal("1.00"), "EA", "CAD", new BigDecimal("420.00"), new BigDecimal("25.00"), 5, "1G962-63012", "OEM-B Starter Motor", true);
+        seedIfMissing("supplier_products", "supplier_product_seq_id", "SP-TRADE-LT20", "INSERT INTO supplier_products (supplier_product_seq_id, tenant_id, product_id, party_id, available_from_date, available_thru_date, supplier_pref_order_id, minimum_order_quantity, quantity_uom_id, currency_uom_id, last_price, shipping_price, standard_lead_time_days, supplier_product_id, supplier_product_name, can_drop_ship) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "SP-TRADE-LT20", "blueforce", "BF-LT20-LED", "PARTY-OEM-A", d2026, dEnd, 1, new BigDecimal("4.00"), "EA", "USD", new BigDecimal("14800.00"), new BigDecimal("1280.00"), 35, "OEM-A-LT20-LED", "LT20-LED 20kW Arctic Mobile Light Tower", true);
+        seedIfMissing("supplier_products", "supplier_product_seq_id", "SP-TRADE-UTV800", "INSERT INTO supplier_products (supplier_product_seq_id, tenant_id, product_id, party_id, available_from_date, available_thru_date, supplier_pref_order_id, minimum_order_quantity, quantity_uom_id, currency_uom_id, last_price, shipping_price, standard_lead_time_days, supplier_product_id, supplier_product_name, can_drop_ship) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "SP-TRADE-UTV800", "blueforce", "BF-UTV-800", "PARTY-OEM-F", d2026, dEnd, 2, new BigDecimal("2.00"), "EA", "USD", new BigDecimal("9200.00"), new BigDecimal("850.00"), 28, "OEM-F-UTV-800", "UTV-800 4x4 Oilfield Utility Vehicle", true);
+        seedIfMissing("supplier_products", "supplier_product_seq_id", "SP-TRADE-OTR24R", "INSERT INTO supplier_products (supplier_product_seq_id, tenant_id, product_id, party_id, available_from_date, available_thru_date, supplier_pref_order_id, minimum_order_quantity, quantity_uom_id, currency_uom_id, last_price, shipping_price, standard_lead_time_days, supplier_product_id, supplier_product_name, can_drop_ship) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "SP-TRADE-OTR24R", "blueforce", "BF-OTR-24R", "PARTY-OEM-G", d2026, dEnd, 3, new BigDecimal("10.00"), "EA", "USD", new BigDecimal("680.00"), new BigDecimal("95.00"), 18, "OEM-G-OTR-24R", "OTR-24R Heavy-Duty Mining Tire", true);
+        seedIfMissing("product_prices", "product_price_id", "PP-LT20-DEALER-2026", "INSERT INTO product_prices (product_price_id, tenant_id, product_id, product_price_type_id, product_price_purpose_id, currency_uom_id, product_store_group_id, from_date, thru_date, price, term_uom_id, tax_in_price, created_by_user_login_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "PP-LT20-DEALER-2026", "blueforce", "BF-LT20-LED", "DEALER_QUOTE", "DEALER_NET", "CAD", "DLR-001", d2026, dEnd, new BigDecimal("28500.00"), "EA", false, "UL-P1-ADMIN", ts, ts);
+        seedIfMissing("product_prices", "product_price_id", "PP-UTV800-DEALER-2026", "INSERT INTO product_prices (product_price_id, tenant_id, product_id, product_price_type_id, product_price_purpose_id, currency_uom_id, product_store_group_id, from_date, thru_date, price, term_uom_id, tax_in_price, created_by_user_login_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "PP-UTV800-DEALER-2026", "blueforce", "BF-UTV-800", "DEALER_QUOTE", "DEALER_NET", "CAD", "DLR-001", d2026, dEnd, new BigDecimal("18900.00"), "EA", false, "UL-P1-ADMIN", ts, ts);
+        seedIfMissing("product_prices", "product_price_id", "PP-OTR24R-DEALER-2026", "INSERT INTO product_prices (product_price_id, tenant_id, product_id, product_price_type_id, product_price_purpose_id, currency_uom_id, product_store_group_id, from_date, thru_date, price, term_uom_id, tax_in_price, created_by_user_login_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "PP-OTR24R-DEALER-2026", "blueforce", "BF-OTR-24R", "DEALER_QUOTE", "DEALER_NET", "CAD", "DLR-001", d2026, dEnd, new BigDecimal("1450.00"), "EA", false, "UL-P1-ADMIN", ts, ts);
         seed("lots", "INSERT INTO lots (lot_id, tenant_id, lot_code, product_id, supplier_party_id, quantity, creation_date, expiration_date, recall_status, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 "LOT-CANON-001", "blueforce", "LOT-CANON-001", "ST-4420-12V", "PARTY-OEM-B", new BigDecimal("18.00"), d2026, Date.valueOf("2028-07-01"), "CLEAR", "FSB-2026-014 lot pending recall", ts);
         seed("document_number_generators", "INSERT INTO document_number_generators (generator_id, tenant_id, generator_code, prefix, date_format, time_zone_id, sequence_length, last_generated_date, current_sequence, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -212,6 +224,14 @@ public class CanonicalV6TableSeeder implements CommandLineRunner {
 
     private void seed(String table, String insertSql, Object... args) {
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+        if (count != null && count > 0) {
+            return;
+        }
+        jdbc.update(insertSql, args);
+    }
+
+    private void seedIfMissing(String table, String pkCol, String pkVal, String insertSql, Object... args) {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE " + pkCol + " = ?", Integer.class, pkVal);
         if (count != null && count > 0) {
             return;
         }

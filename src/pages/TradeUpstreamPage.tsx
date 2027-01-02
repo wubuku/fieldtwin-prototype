@@ -74,10 +74,17 @@ export const TradeUpstreamPage: React.FC = () => {
   const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
   const [liveOverview, setLiveOverview] = React.useState<{ doubleBlindIsolated?: boolean; fxCadPerUsd?: number; oceanBlNo?: string } | null>(null);
+  const [catalogItems, setCatalogItems] = React.useState<Array<{ sku: string; nameZh: string; nameEn: string; factoryZh?: string; factoryEn?: string; fobUsd?: string; dealerQuoteCad?: string; leadTime: string; category: string }>>([...SUPPLIER_CATALOG]);
+  const [catalogLiveSource, setCatalogLiveSource] = React.useState<string | null>(null);
 
   // Hydrate persisted PostgreSQL 16 trade state on mount / F5 reload
   React.useEffect(() => {
     let active = true;
+    void fieldtwinApi.getTradeCatalog({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
+      if (!active || !res.ok || !res.data?.items || res.data.items.length === 0) return;
+      setCatalogItems(res.data.items);
+      setCatalogLiveSource(res.data.source || 'supplier_products');
+    });
     void fieldtwinApi.getTradeOverview({ tenantId: tenant.id, personaId: persona.id }).then((res) => {
       if (!active || !res.ok || !res.data) return;
       const ov = res.data as {
@@ -277,12 +284,12 @@ export const TradeUpstreamPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline dark:divide-zinc-800">
-                  {SUPPLIER_CATALOG.map((item) => (
+                  {catalogItems.map((item) => (
                     <tr key={item.sku}>
                       <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">{item.sku}</td>
                       <td className="py-2.5 pr-3 font-medium text-ink dark:text-zinc-200">{isZh ? item.nameZh : item.nameEn}</td>
                       <td className="py-2.5 pr-3 text-slate-muted">{isZh ? tenant.nameZh : tenant.nameEn}</td>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">{item.dealerQuoteCad}</td>
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">{item.dealerQuoteCad ?? '—'}</td>
                       <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
                     </tr>
                   ))}
@@ -480,7 +487,7 @@ export const TradeUpstreamPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline dark:divide-zinc-800">
-                {SUPPLIER_CATALOG.map((item) => (
+                {catalogItems.map((item) => (
                   <tr key={item.sku}>
                     <td className="py-2.5 pr-3 font-mono font-semibold text-ink dark:text-zinc-100">
                       {item.sku}
@@ -489,13 +496,13 @@ export const TradeUpstreamPage: React.FC = () => {
                       {isZh ? item.nameZh : item.nameEn}
                     </td>
                     <td className="py-2.5 pr-3 text-slate-muted">
-                      {isZh ? item.factoryZh : item.factoryEn}
+                      {isZh ? (item.factoryZh ?? '—') : (item.factoryEn ?? '—')}
                     </td>
                     <td className="py-2.5 pr-3 font-mono text-amber-700 dark:text-amber-300">
-                      {item.fobUsd}
+                      {item.fobUsd ?? (catalogLiveSource ? 'REDACTED' : '—')}
                     </td>
                     <td className="py-2.5 pr-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                      {item.dealerQuoteCad}
+                      {item.dealerQuoteCad ?? '—'}
                     </td>
                     <td className="py-2.5 font-mono text-slate-muted">{item.leadTime}</td>
                   </tr>

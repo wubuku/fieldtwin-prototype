@@ -454,13 +454,14 @@ public class ChannelFinanceController {
         }
         Instant now = Instant.now();
 
+        String dealerCode = body != null && body.get("dealerCode") != null
+                ? String.valueOf(body.get("dealerCode")) : "DLR-001";
         SettlementDocumentEntity doc = new SettlementDocumentEntity();
         doc.setDocNo(docNo);
         doc.setTenantId(tenantId);
         doc.setDocType("REBATE_OFFSET");
         doc.setReferenceNo("REBATE_OFFSET_AGAINST_AR");
-        doc.setDealerCode(body != null && body.get("dealerCode") != null
-                ? String.valueOf(body.get("dealerCode")) : "DLR-001");
+        doc.setDealerCode(dealerCode);
         doc.setCurrency("CAD");
         doc.setAmountCad(offset.negate());
         doc.setFxRateApplied(new BigDecimal("1.0000"));
@@ -469,7 +470,7 @@ public class ChannelFinanceController {
                 + " -> " + remaining + " CAD; posted rows immutable");
         doc.setCreatedBy(ctx.personaId());
         doc.setCreatedAt(now);
-        SettlementDocumentEntity savedDoc = settlementRepo.save(doc);
+        SettlementDocumentEntity savedDoc = settlementRepo.saveAndFlush(doc);
         workflowWriter.recordSettlementOutbox(savedDoc);
 
         ErpOutboxEventEntity ledger = new ErpOutboxEventEntity();
@@ -484,11 +485,38 @@ public class ChannelFinanceController {
         ledger.setUpdatedAt(now);
         outboxRepo.save(ledger);
 
+        boolean arCreditHoldReleased = false;
+        String releaseDocNo = null;
+        if (remaining.compareTo(BigDecimal.ZERO) == 0 && complianceGuard.isArCreditHoldActive(tenantId, dealerCode)) {
+            SettlementDocumentEntity releaseDoc = new SettlementDocumentEntity();
+            releaseDocNo = "ARH-REL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            releaseDoc.setDocNo(releaseDocNo);
+            releaseDoc.setTenantId(tenantId);
+            releaseDoc.setDocType("AR_CREDIT_HOLD_RELEASE");
+            releaseDoc.setReferenceNo(docNo);
+            releaseDoc.setDealerCode(dealerCode);
+            releaseDoc.setCurrency("CAD");
+            releaseDoc.setAmountCad(new BigDecimal("0.00"));
+            releaseDoc.setFxRateApplied(new BigDecimal("1.0000"));
+            releaseDoc.setStatus("POSTED");
+            releaseDoc.setMemoNote("Auto-released AR_CREDIT_HOLD after rebate offset " + docNo + " cleared overdue AR to 0.00 CAD");
+            releaseDoc.setCreatedBy(ctx.personaId());
+            releaseDoc.setCreatedAt(now.plusMillis(1));
+            settlementRepo.saveAndFlush(releaseDoc);
+            arCreditHoldReleased = true;
+        }
+
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("offsetDocNo", docNo);
+        res.put("dealerCode", dealerCode);
         res.put("initialOverdueArCad", currentOverdue);
         res.put("rebateOffsetCad", offset);
         res.put("remainingOverdueArCad", remaining);
+        res.put("arCreditHoldReleased", arCreditHoldReleased);
+        if (releaseDocNo != null) {
+            res.put("releaseDocNo", releaseDocNo);
+        }
+        res.put("complianceHolds", complianceGuard.getComplianceHoldStatus(tenantId, dealerCode));
         res.put("appendOnly", true);
         return res;
     }
@@ -520,7 +548,7 @@ public class ChannelFinanceController {
                 : "credit_hold=false; shipment hold released; reason=" + reason);
         doc.setCreatedBy(ctx.personaId());
         doc.setCreatedAt(Instant.now());
-        SettlementDocumentEntity saved = settlementRepo.save(doc);
+        SettlementDocumentEntity saved = settlementRepo.saveAndFlush(doc);
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("docNo", saved.getDocNo());
@@ -529,6 +557,7 @@ public class ChannelFinanceController {
         res.put("creditHoldOpen", hold);
         res.put("shipmentHold", hold ? "WHOLE_GOODS" : "NONE");
         res.put("emergencyWarrantyClaims", "ALLOWED");
+        res.put("complianceHolds", complianceGuard.getComplianceHoldStatus(ctx.tenantId(), dealerCode));
         res.put("appendOnly", true);
         return res;
     }

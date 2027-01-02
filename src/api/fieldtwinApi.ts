@@ -389,9 +389,38 @@ export const fieldtwinApi = {
     );
   },
 
+  dispatchWholeGoodsToDealer(
+    payload: { dealerCode?: string; quantity?: number } = {},
+    ctx?: ApiContextHeaders,
+  ) {
+    return requestJson<{
+      dispatched?: boolean;
+      shipmentId?: string;
+      tenantId?: string;
+      dealerCode?: string;
+      downstreamSoNo?: string;
+      containerNo?: string;
+      quantity?: number;
+      complianceHolds?: Record<string, unknown>;
+      dispatchedAt?: string;
+    }>('/trade/shipments/dispatch-dealer', { method: 'POST', body: JSON.stringify(payload) }, ctx);
+  },
+
   // --- Wave 2: P2 Channel, P3 Finance, P5 PDI & Subcontractors, P8 Subrogation, P11 RMA, P12 Parts, EU, OPS, P6 Mobile ---
   listChannelAgreements(ctx?: ApiContextHeaders) {
     return requestJson<Array<Record<string, unknown>>>('/channel/agreements', { method: 'GET' }, ctx);
+  },
+
+  getComplianceHolds(dealerCode?: string, ctx?: ApiContextHeaders) {
+    const query = dealerCode ? `?dealerCode=${encodeURIComponent(dealerCode)}` : '';
+    return requestJson<{
+      wcbHoldActive?: boolean;
+      arCreditHoldActive?: boolean;
+      activeForceMajeureCode?: string | null;
+      claimPayoutBlocked?: boolean;
+      wholeGoodsShipmentBlocked?: boolean;
+      subcontractorDispatchBlocked?: boolean;
+    }>(`/channel/compliance-holds${query}`, { method: 'GET' }, ctx);
   },
 
   verifyAgreementProvenance(agreementNo: string, ctx?: ApiContextHeaders) {

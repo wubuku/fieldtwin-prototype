@@ -1,5 +1,6 @@
 package com.fieldtwin;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -8,9 +9,11 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,6 +33,9 @@ class Wave7FullManualParityIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void wave7ChannelGeoConflictCureAndCountersignFlows() throws Exception {
@@ -336,22 +342,27 @@ class Wave7FullManualParityIntegrationTest {
 
     @Test
     void wave7MobileFieldEventsSeedAndCreateCoverage() throws Exception {
+        Integer beforeEventCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM mobile_field_events WHERE tenant_id = 'blueforce'",
+                Integer.class);
+        assertTrue(beforeEventCount != null && beforeEventCount >= 5);
+
         // Seeded field events cover P6 time entry, 500h PM, meter replacement, subcontractor handover & EU PDI
         mockMvc.perform(get("/api/v1/mobile/field-events")
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p6"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pricingRedacted", is(true)))
-                .andExpect(jsonPath("$.count", is(5)))
-                .andExpect(jsonPath("$.events", hasSize(5)))
-                .andExpect(jsonPath("$.events[0].eventType", is("TIME_ENTRY_CHECKIN")))
-                .andExpect(jsonPath("$.events[1].eventType", is("PM_500H_COMPLIANT")))
-                .andExpect(jsonPath("$.events[2].eventType", is("METER_REPLACED")))
-                .andExpect(jsonPath("$.events[3].eventType", is("SUBCONTRACTOR_HANDOVER_READY")))
-                .andExpect(jsonPath("$.events[4].eventType", is("EU_PDI_SIGNED")));
+                .andExpect(jsonPath("$.count", is(beforeEventCount)))
+                .andExpect(jsonPath("$.events", hasSize(beforeEventCount)))
+                .andExpect(jsonPath("$.events[*].eventType", hasItem("TIME_ENTRY_CHECKIN")))
+                .andExpect(jsonPath("$.events[*].eventType", hasItem("PM_500H_COMPLIANT")))
+                .andExpect(jsonPath("$.events[*].eventType", hasItem("METER_REPLACED")))
+                .andExpect(jsonPath("$.events[*].eventType", hasItem("SUBCONTRACTOR_HANDOVER_READY")))
+                .andExpect(jsonPath("$.events[*].eventType", hasItem("EU_PDI_SIGNED")));
 
         // Creating new field event persists and increments store
-        mockMvc.perform(post("/api/v1/mobile/field-events")
+        MvcResult createRes = mockMvc.perform(post("/api/v1/mobile/field-events")
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p6")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -367,12 +378,15 @@ class Wave7FullManualParityIntegrationTest {
                 .andExpect(jsonPath("$.eventType", is("PM_500H_COMPLIANT")))
                 .andExpect(jsonPath("$.assetSerial", is("BF-G100-2024-88412")))
                 .andExpect(jsonPath("$.actorRole", is("p6")))
-                .andExpect(jsonPath("$.payloadJson", containsString("LOT-FLT-2026-09")));
+                .andExpect(jsonPath("$.payloadJson", containsString("LOT-FLT-2026-09")))
+                .andReturn();
+        String createdEventId = objectMapper.readTree(createRes.getResponse().getContentAsString())
+                .path("eventId").asText();
 
         Integer eventCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM mobile_field_events WHERE tenant_id = 'blueforce'",
                 Integer.class);
-        assertTrue(eventCount != null && eventCount == 6);
+        assertTrue(eventCount != null && eventCount == beforeEventCount + 1);
 
         mockMvc.perform(post("/api/v1/mobile/field-events")
                         .header("X-Tenant-Id", "blueforce")
@@ -381,5 +395,8 @@ class Wave7FullManualParityIntegrationTest {
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode", is("MISSING_FIELD_EVENT_TYPE")));
+
+        jdbcTemplate.update("DELETE FROM fixed_asset_maints WHERE maint_id = ?", "MNT-" + createdEventId);
+        jdbcTemplate.update("DELETE FROM mobile_field_events WHERE event_id = ?", createdEventId);
     }
 }

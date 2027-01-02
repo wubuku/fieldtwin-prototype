@@ -120,6 +120,9 @@ class Wave13AuthJwtIntegrationTest {
                 .andExpect(jsonPath("$.errorCode", is("ACCOUNT_DISABLED")));
 
         // Merge UL-EU-GUEST-01 -> login returns 409 ACCOUNT_MERGED
+        jdbcTemplate.update(
+                "UPDATE user_logins SET status = 'ACTIVE', superseded_by_user_login_id = NULL "
+                        + "WHERE tenant_id = 'blueforce' AND user_login_id = 'UL-EU-GUEST-01'");
         mockMvc.perform(post("/api/v1/identity/logins/UL-EU-GUEST-01/merge")
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p9")

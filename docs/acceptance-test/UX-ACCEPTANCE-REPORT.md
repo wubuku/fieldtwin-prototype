@@ -675,3 +675,28 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用，**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用，**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、贸易清关 10 台 SN 入账、原厂 A 双盲隔离与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。
+
+---
+
+## 三十三、Wave 50 实施与验收记录（2027-01-02）
+
+### 33.1 本轮落地（P1-8/9/10 合规冻结全链路接线、整机发运持久化、WCB 外协拦截、不可抗力 60 天窗口与 AR 抵扣自动解冻）
+- **WCB/COR 证照过期联动合规拦截与外协派工守卫（`ChannelComplianceGuardService.java` & `ServiceRmaPartsController.java`）**：
+  - `isWcbHoldActive` 同步检查 `party_identifications`（`party_id_type_code` 含 `WCB`/`COR` 且 `status = 'EXPIRED'` 或 `effective_thru < CURRENT_DATE`），实现证照过期实时触发合规冻结；新增 `assertSubcontractorDispatchAllowed`（命中返回 `409 WCB_HOLD_DISPATCH_BLOCKED`）并在 `getComplianceHoldStatus` 返回 `subcontractorDispatchBlocked`；`dispatchSubcontractor` 强制调用该守卫。
+- **不可抗力 60 天质保申报窗口动态延展（`WarrantyRuleEngineService.java`）**：
+  - 评估索赔申报窗口时实时查询 `findActiveForceMajeureCode(...)`：生效期间自动将提交窗口从 30 天延展至 60 天，写入规则轨迹 `WARRANTY_FORCE_MAJEURE_WINDOW`，并在响应返回 `effectiveSubmissionWindowDays` 与 `forceMajeureCode`。
+- **AR 返利抵扣清零自动解除信用冻结（`ChannelFinanceController.java`）**：
+  - `offsetArWithRebate` 在逾期应收 `remaining == 0` 且当前存在活跃 `AR_CREDIT_HOLD` 时，自动追加不可篡改释放凭证 `AR_CREDIT_HOLD_RELEASE`（`ARH-REL-...`）并返回 `arCreditHoldReleased`、`releaseDocNo` 与实时 `complianceHolds`；使用 `saveAndFlush` 确保同事务内即刻可见最新合规状态，`setArCreditHold` 同步返回实时 `complianceHolds`。
+- **整机发运经销商持久化（`TradeController.java`）**：
+  - `dispatchWholeGoodsToDealer` 校验海关放行与 AR 信用冻结后，真实持久化写入 `shipments`（`SHP-DLR-...`）与 `communication_events`（`COMM-SHP-...`）并返回 `shipmentId` 与 `commEventId`。
+- **前端实时合规横幅与整机发运按钮接线（`src/api/fieldtwinApi.ts`、`src/pages/RebatesQuotaPage.tsx`、`src/pages/TradeUpstreamPage.tsx`）**：
+  - 新增 `dispatchWholeGoodsToDealer` 与 `getComplianceHolds`；`RebatesQuotaPage` 挂载水合并渲染 `data-testid="rebates-compliance-holds-banner"`；`TradeUpstreamPage` 阶段 4 接线 `data-testid="trade-dispatch-dealer-btn"`，实时回显发运单号 `trade-dispatch-confirmed` 或 `409 AR_CREDIT_HOLD_SHIPMENT_BLOCKED` 拦截提示。
+- **自动化测试覆盖**：新增 `Wave50ComplianceWiringAndUnifiedHoldsTest.java`（3 项 MockMvc 集成测试，覆盖 WCB 过期证照拦截外协派工及 P9 复核放行、不可抗力 60 天申报窗口、全额返利抵扣自动解除 `AR_CREDIT_HOLD` 并持久化 `shipments`/`communication_events`），同步加固 `Wave7`/`Wave8`/`Wave9`/`Wave13` 测试夹具隔离，后端测试 95 → **98**。
+
+### 33.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **98/98 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**699** 次真实 API 调用（Desktop 680 / Mobile 19），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**261** 次真实 API 调用（Desktop 242 / Mobile 19），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`、`19-desktop-rebates-live-ledger.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、阶段 4 `发运整机至经销商 (DLR-001)` 按钮、返利台账实盘过账与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。

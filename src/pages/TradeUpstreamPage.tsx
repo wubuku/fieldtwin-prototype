@@ -73,6 +73,13 @@ export const TradeUpstreamPage: React.FC = () => {
   const [orderLinkType, setOrderLinkType] = React.useState<'BACK_TO_BACK' | 'SPLIT_ALLOCATION' | 'CONSOLIDATED_SOURCING' | 'DROPSHIP'>('BACK_TO_BACK');
   const [customsHoldActive, setCustomsHoldActive] = React.useState(false);
   const [intakedToAssets, setIntakedToAssets] = React.useState(false);
+  const [dispatchingDealer, setDispatchingDealer] = React.useState(false);
+  const [dealerDispatchResult, setDealerDispatchResult] = React.useState<{
+    shipmentId: string;
+    dealerCode: string;
+    quantity: number;
+  } | null>(null);
+  const [dealerDispatchError, setDealerDispatchError] = React.useState<string | null>(null);
   const [liveOverview, setLiveOverview] = React.useState<{ doubleBlindIsolated?: boolean; fxCadPerUsd?: number; oceanBlNo?: string } | null>(null);
   const [catalogItems, setCatalogItems] = React.useState<Array<{ sku: string; nameZh: string; nameEn: string; factoryZh?: string; factoryEn?: string; fobUsd?: string; dealerQuoteCad?: string; leadTime: string; category: string }>>([...SUPPLIER_CATALOG]);
   const [catalogLiveSource, setCatalogLiveSource] = React.useState<string | null>(null);
@@ -889,6 +896,41 @@ export const TradeUpstreamPage: React.FC = () => {
                       ? '清关放行并一键生成 SN 台账'
                       : 'Clear Customs & Mint SN Registry'}
               </Button>
+              <Button
+                variant="amber"
+                data-testid="trade-dispatch-dealer-btn"
+                disabled={customsHoldActive || dispatchingDealer}
+                onClick={async () => {
+                  setDispatchingDealer(true);
+                  setDealerDispatchError(null);
+                  const res = await fieldtwinApi.dispatchWholeGoodsToDealer(
+                    { dealerCode: 'DLR-001', quantity: 4 },
+                    { tenantId: tenant.id, personaId: persona.id },
+                  );
+                  setDispatchingDealer(false);
+                  if (res.ok && res.data?.shipmentId) {
+                    setDealerDispatchResult({
+                      shipmentId: res.data.shipmentId,
+                      dealerCode: res.data.dealerCode ?? 'DLR-001',
+                      quantity: res.data.quantity ?? 4,
+                    });
+                  } else {
+                    setDealerDispatchResult(null);
+                    setDealerDispatchError(
+                      `${res.error?.errorCode ?? `HTTP_${res.status}`}: ${res.error?.message ?? 'Dealer dispatch blocked'}`,
+                    );
+                  }
+                }}
+              >
+                <Package className="h-4 w-4" />
+                {dispatchingDealer
+                  ? isZh
+                    ? '发运校验中…'
+                    : 'Dispatching…'
+                  : isZh
+                    ? '发运整机至经销商 (DLR-001)'
+                    : 'Dispatch Whole Goods to Dealer (DLR-001)'}
+              </Button>
               <Link to="/telemetry">
                 <Button variant="secondary">
                   {isZh ? '查看 GPS 与台账' : 'Open GPS & Registry'}
@@ -909,6 +951,32 @@ export const TradeUpstreamPage: React.FC = () => {
                 {isZh
                   ? '集装箱 MSCU-774120-9 当前处于温哥华港海关查验状态（ocean_shipments.customs_status_id = CUSTOMS_HOLD），系统已禁止生成 fixed_assets 序列号台账及绑定 GPS 终端，防止未清关资产提前流入下游可售库存。'
                   : 'Container MSCU-774120-9 is under CBSA inspection (ocean_shipments.customs_status_id = CUSTOMS_HOLD). Minting fixed_assets SNs and binding GPS trackers is hard-blocked until customs release.'}
+              </div>
+            </div>
+          )}
+
+          {dealerDispatchError && (
+            <div
+              data-testid="trade-dispatch-error-alert"
+              className="mt-4 flex items-start gap-2 rounded-[8px] border border-crimson-alert/40 bg-crimson-alert/10 p-3.5 text-xs text-crimson-alert"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <span className="font-mono font-semibold">{dealerDispatchError}</span>
+              </div>
+            </div>
+          )}
+
+          {dealerDispatchResult && (
+            <div
+              data-testid="trade-dispatch-confirmed"
+              className="mt-4 rounded-[8px] border border-emerald-600/35 bg-emerald-600/10 p-3.5 text-xs text-emerald-800 dark:text-emerald-300"
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <CheckCircle2 className="h-4 w-4" />
+                {isZh
+                  ? `整机已发运并写入 PG16 shipments（${dealerDispatchResult.shipmentId}）：向 ${dealerDispatchResult.dealerCode} 发运 ${dealerDispatchResult.quantity} 台整机，同步记录发运通知事件。`
+                  : `Whole-Goods Dispatch Persisted to PG16 shipments (${dealerDispatchResult.shipmentId}): Dispatched ${dealerDispatchResult.quantity} units to ${dealerDispatchResult.dealerCode} with audit communication event.`}
               </div>
             </div>
           )}

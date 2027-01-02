@@ -422,7 +422,7 @@ public class TradeController {
     @PostMapping("/shipments/dispatch-dealer")
     @Transactional
     public Map<String, Object> dispatchWholeGoodsToDealer(@RequestBody(required = false) DispatchDealerRequest req) {
-        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         TradeStateEntity state = getTradeStateOrDefault();
         if (!"CUSTOMS_CLEARED".equalsIgnoreCase(state.getCustomsStatus())) {
             throw new ApiException(
@@ -435,18 +435,61 @@ public class TradeController {
         String dealerCode = (req != null && req.dealerCode() != null && !req.dealerCode().isBlank())
                 ? req.dealerCode().trim()
                 : "DLR-001";
-        // Wave 48: Server-authoritative AR_CREDIT_HOLD enforcement for outbound whole-goods shipments
+        // Wave 48/50: Server-authoritative AR_CREDIT_HOLD enforcement for outbound whole-goods shipments
         complianceGuard.assertWholeGoodsShipmentAllowed(state.getTenantId(), dealerCode);
         int quantity = (req != null && req.quantity() != null) ? Math.max(1, Math.min(50, req.quantity())) : 4;
+        Instant now = Instant.now();
+        Timestamp tsNow = Timestamp.from(now);
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String shipmentId = "SHP-DLR-" + suffix;
+        String commEventId = "COMM-SHP-" + suffix;
+        java.time.LocalDate today = java.time.LocalDate.now();
+        jdbcTemplate.update(
+                "INSERT INTO shipments (shipment_id, tenant_id, shipment_number, shipment_type_id, status_id, primary_return_id, origin_facility_id, destination_facility_id, from_party_id, to_party_id, estimated_ship_date, estimated_arrival_date, currency_uom_id, row_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                shipmentId,
+                state.getTenantId(),
+                shipmentId,
+                "SALES_SHIPMENT",
+                "SHIPMENT_SHIPPED",
+                null,
+                "FAC-VANCOUVER-PORT",
+                "FAC-AB-REDDEER-14",
+                "ORG-" + state.getTenantId().toUpperCase(),
+                dealerCode,
+                java.sql.Date.valueOf(today),
+                java.sql.Date.valueOf(today.plusDays(5)),
+                "CAD",
+                1,
+                tsNow,
+                tsNow
+        );
+        jdbcTemplate.update(
+                "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                commEventId,
+                state.getTenantId(),
+                "DEALER_WHOLE_GOODS_DISPATCH",
+                "SENT",
+                ctx.personaId(),
+                dealerCode,
+                "WHOLE_GOODS_DISPATCH:" + shipmentId,
+                "Dispatched " + quantity + " whole-goods units under " + state.getDownstreamSoNo()
+                        + " from container " + state.getContainerNo() + " to " + dealerCode,
+                "shipments",
+                shipmentId,
+                tsNow,
+                tsNow
+        );
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("dispatched", true);
+        res.put("shipmentId", shipmentId);
+        res.put("commEventId", commEventId);
         res.put("tenantId", state.getTenantId());
         res.put("dealerCode", dealerCode);
         res.put("downstreamSoNo", state.getDownstreamSoNo());
         res.put("containerNo", state.getContainerNo());
         res.put("quantity", quantity);
         res.put("complianceHolds", complianceGuard.getComplianceHoldStatus(state.getTenantId(), dealerCode));
-        res.put("dispatchedAt", Instant.now().toString());
+        res.put("dispatchedAt", now.toString());
         return res;
     }
 

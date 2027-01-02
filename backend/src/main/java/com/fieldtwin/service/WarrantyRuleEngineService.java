@@ -35,17 +35,20 @@ public class WarrantyRuleEngineService {
     private final RuleEvaluationLogRepository evalLogRepo;
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
+    private final ChannelComplianceGuardService complianceGuard;
 
     public WarrantyRuleEngineService(
             AgreementVersionRepository versionRepo,
             RuleEvaluationLogRepository evalLogRepo,
             ObjectMapper objectMapper,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            ChannelComplianceGuardService complianceGuard
     ) {
         this.versionRepo = versionRepo;
         this.evalLogRepo = evalLogRepo;
         this.objectMapper = objectMapper;
         this.jdbcTemplate = jdbcTemplate;
+        this.complianceGuard = complianceGuard;
     }
 
     @Transactional
@@ -143,8 +146,15 @@ public class WarrantyRuleEngineService {
                 pmPassed, pmPassed ? "PASS" : "MISSING_PM_LOG",
                 "hours=" + hoursLogged + "h vs threshold=" + pmThreshold + "h, present=" + hasMaintenanceLog));
 
-        // 3. Submission window
+        // 3. Submission window (Wave 50 P1-9: dynamically extended to 60d under active Force Majeure)
         int subWindowDays = clock.path("claim_submission_window_days").asInt(30);
+        String activeForceMajeureCode = complianceGuard.findActiveForceMajeureCode(ctx.tenantId(), null);
+        if (activeForceMajeureCode != null) {
+            subWindowDays = Math.max(subWindowDays, 60);
+            trace.add(traceItem("WARRANTY_FORCE_MAJEURE_WINDOW", "channel_agreements.force_majeure_active",
+                    true, "FORCE_MAJEURE_60D_EXTENDED",
+                    "Force Majeure " + activeForceMajeureCode + " active; submission window extended to " + subWindowDays + "d"));
+        }
         boolean subWindowPassed = daysSinceRepair == null || daysSinceRepair <= subWindowDays;
         if (daysSinceRepair != null) {
             trace.add(traceItem("WARRANTY_SUBMISSION_WINDOW", "warranty_policy.coverage_clock.claim_submission_window_days",
@@ -488,6 +498,10 @@ public class WarrantyRuleEngineService {
         result.put("verdict", verdict);
         result.put("approvalTierRequired", approvalTier);
         result.put("dualClockPassed", dualClockPassed);
+        result.put("effectiveSubmissionWindowDays", subWindowDays);
+        if (activeForceMajeureCode != null) {
+            result.put("forceMajeureCode", activeForceMajeureCode);
+        }
         result.put("pricingRedacted", stripPricing);
         if (!stripPricing) {
             result.put("baseApprovedAmount", baseApprovedAmount);

@@ -161,5 +161,8 @@ class Wave9FinalHydrationParityTest {
                 .andExpect(jsonPath("$.mobile.queueItems", hasSize(3)))
                 .andExpect(jsonPath("$.mobile.queueItems[2].queueId", is("OF-2026-022")))
                 .andExpect(jsonPath("$.mobile.queueItems[2].syncStatus", is("DRAFT")));
+
+        jdbcTemplate.update(
+                "DELETE FROM mobile_offline_queue WHERE tenant_id = 'blueforce' AND queue_id = 'OF-2026-022'");
     }
 }

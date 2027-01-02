@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T10:59:15.688Z",
+  "executedAt": "2027-01-02T11:24:56.802Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -130,13 +130,13 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 666,
+    "desktop": 680,
     "mobile": 19,
-    "total": 685,
-    "uniqueEndpoints": 117,
+    "total": 699,
+    "uniqueEndpoints": 118,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 656,
+      "200": 670,
       "201": 5,
       "400": 1,
       "403": 17,
@@ -170,6 +170,7 @@
     "/api/v1/channel/agreements/AGR-CA-2026-DLR001/verify-provenance",
     "/api/v1/channel/agreements/AGR-CA-2026-DLR001/wcb-hold",
     "/api/v1/channel/agreements/AGR-CA-2027-PH01/countersign",
+    "/api/v1/channel/compliance-holds",
     "/api/v1/end-user/tickets",
     "/api/v1/end-user/tickets/WO-2026-9914/custody",
     "/api/v1/end-user/tickets/dispatch",

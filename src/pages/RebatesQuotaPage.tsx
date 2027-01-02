@@ -68,10 +68,24 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
   const [serverEvalRebateCad, setServerEvalRebateCad] = React.useState<number | null>(null);
   const [postedLedgerNo, setPostedLedgerNo] = React.useState<string | null>(null);
   const [postingLedger, setPostingLedger] = React.useState(false);
+  const [complianceHolds, setComplianceHolds] = React.useState<{
+    readonly wcbHoldActive?: boolean;
+    readonly arCreditHoldActive?: boolean;
+    readonly activeForceMajeureCode?: string | null;
+    readonly wholeGoodsShipmentBlocked?: boolean;
+    readonly subcontractorDispatchBlocked?: boolean;
+  } | null>(null);
 
   const hydrateLiveSummary = React.useCallback(async () => {
     if (!modules.rebateQuota) return;
-    const res = await fieldtwinApi.getRebatesSummary({ tenantId: tenant.id, personaId: persona.id });
+    const ctx = { tenantId: tenant.id, personaId: persona.id };
+    const [res, holdsRes] = await Promise.all([
+      fieldtwinApi.getRebatesSummary(ctx),
+      fieldtwinApi.getComplianceHolds('DLR-001', ctx),
+    ]);
+    if (holdsRes.ok && holdsRes.data) {
+      setComplianceHolds(holdsRes.data);
+    }
     if (!res.ok || !res.data) return;
     const d = res.data as Record<string, unknown>;
     const rawLedger = Array.isArray(d.ledger)
@@ -410,6 +424,42 @@ export const RebatesQuotaPage: React.FC<RebatesQuotaPageProps> = ({
           </span>
           <Badge tone="amber">
             {persona.id === 'p3' ? 'FINANCE AUDIT' : 'DEALER RLS · READ-ONLY'}
+          </Badge>
+        </div>
+      )}
+
+      {complianceHolds && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-4 py-2.5 text-xs',
+            complianceHolds.wcbHoldActive || complianceHolds.arCreditHoldActive
+              ? 'border-crimson/40 bg-crimson-bg/70 text-crimson'
+              : complianceHolds.activeForceMajeureCode
+                ? 'border-amber-signal/40 bg-amber-tint/70 text-ink dark:text-zinc-100'
+                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+          )}
+          data-testid="rebates-compliance-holds-banner"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            {isZh
+              ? `PG16 实时合规门禁（DLR-001）：WCB ${complianceHolds.wcbHoldActive ? '已冻结（理赔与外包拦截）' : '正常'} · AR 信用冻结 ${complianceHolds.arCreditHoldActive ? '生效（整机发运拦截）' : '正常'}${complianceHolds.activeForceMajeureCode ? ` · 不可抗力 ${complianceHolds.activeForceMajeureCode}（质保窗口 60 天）` : ''}`
+              : `PG16 Live Compliance Holds (DLR-001): WCB ${complianceHolds.wcbHoldActive ? 'HOLD (Payout & Dispatch Blocked)' : 'CLEAR'} · AR Credit ${complianceHolds.arCreditHoldActive ? 'HOLD (Whole-Goods Blocked)' : 'CLEAR'}${complianceHolds.activeForceMajeureCode ? ` · Force Majeure ${complianceHolds.activeForceMajeureCode} (60d Warranty Window)` : ''}`}
+          </span>
+          <Badge
+            tone={
+              complianceHolds.wcbHoldActive || complianceHolds.arCreditHoldActive
+                ? 'crimson'
+                : complianceHolds.activeForceMajeureCode
+                  ? 'amber'
+                  : 'moss'
+            }
+          >
+            {complianceHolds.wcbHoldActive || complianceHolds.arCreditHoldActive
+              ? 'COMPLIANCE HOLD ACTIVE'
+              : complianceHolds.activeForceMajeureCode
+                ? `FM ${complianceHolds.activeForceMajeureCode}`
+                : 'COMPLIANCE CLEAR'}
           </Badge>
         </div>
       )}

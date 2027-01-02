@@ -5,12 +5,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Wave 48: Authoritative DB-backed compliance hold evaluator for WCB/COR holds,
+ * Wave 48 / Wave 50: Authoritative DB-backed compliance hold evaluator for WCB/COR holds
+ * (channel_agreements.wcb_hold + party_identifications WCB/COR expiry),
  * AR Credit Holds (WHOLE_GOODS shipment & cash payout blocks), and Force Majeure waivers.
  */
 @Service
@@ -36,6 +38,7 @@ public class ChannelComplianceGuardService {
         status.put("forceMajeureActive", forceMajeureActive);
         status.put("forceMajeureCode", forceMajeureCode);
         status.put("wholeGoodsShipmentBlocked", arCreditHold);
+        status.put("subcontractorDispatchBlocked", wcbHold);
         status.put("rebateCashPayoutBlocked", wcbHold || arCreditHold);
         status.put("emergencyWarrantyAllowed", true);
         status.put("claimWindowDays", forceMajeureActive ? 60 : 30);
@@ -55,7 +58,18 @@ public class ChannelComplianceGuardService {
                     (rs, i) -> rs.getBoolean("wcb_hold"),
                     tenantId);
         }
-        return rows.stream().anyMatch(Boolean.TRUE::equals);
+        if (rows.stream().anyMatch(Boolean.TRUE::equals)) {
+            return true;
+        }
+        String todayIso = LocalDate.now().toString();
+        String certExpirySql = "SELECT COUNT(*) FROM party_identifications WHERE tenant_id = ? "
+                + (dealerCode != null && !dealerCode.isBlank() ? "AND party_id = ? " : "")
+                + "AND (UPPER(party_id_type_code) LIKE '%WCB%' OR UPPER(party_id_type_code) LIKE '%COR%') "
+                + "AND (UPPER(status) = 'EXPIRED' OR (effective_thru IS NOT NULL AND effective_thru <> '' AND effective_thru < ?))";
+        Integer expiredCertCount = dealerCode != null && !dealerCode.isBlank()
+                ? jdbcTemplate.queryForObject(certExpirySql, Integer.class, tenantId, dealerCode, todayIso)
+                : jdbcTemplate.queryForObject(certExpirySql, Integer.class, tenantId, todayIso);
+        return expiredCertCount != null && expiredCertCount > 0;
     }
 
     public boolean isArCreditHoldActive(String tenantId, String dealerCode) {
@@ -107,6 +121,17 @@ public class ChannelComplianceGuardService {
                     "AR_CREDIT_HOLD_SHIPMENT_BLOCKED",
                     "Outbound whole-goods shipment blocked: dealer " + (dealerCode == null ? "DLR-001" : dealerCode)
                             + " is under active 60d+ AR_CREDIT_HOLD (emergency warranty claims remain allowed)."
+            );
+        }
+    }
+
+    public void assertSubcontractorDispatchAllowed(String tenantId, String dealerCode) {
+        if (isWcbHoldActive(tenantId, dealerCode)) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "WCB_HOLD_DISPATCH_BLOCKED",
+                    "Field subcontractor dispatch blocked: active WCB/COR compliance hold or expired certificate detected for tenant "
+                            + tenantId + "."
             );
         }
     }

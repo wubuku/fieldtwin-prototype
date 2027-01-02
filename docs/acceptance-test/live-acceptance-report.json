@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T11:00:32.677Z",
+  "executedAt": "2027-01-02T11:26:22.424Z",
   "backendHealth": {
     "status": "UP",
     "service": "fieldtwin-backend",
@@ -8,7 +8,7 @@
     "tenantCount": 4,
     "activeTenantId": "blueforce",
     "activePersonaId": "p1",
-    "serverTime": "2027-01-02T10:59:58.671339Z"
+    "serverTime": "2027-01-02T11:25:49.654372Z"
   },
   "zeroUrlJumpingGotoCount": 2,
   "total": 19,
@@ -16,9 +16,9 @@
   "failed": 0,
   "consoleErrors": [],
   "pageErrors": [],
-  "observedDesktopApiCallsCount": 237,
+  "observedDesktopApiCallsCount": 242,
   "observedMobileApiCallsCount": 19,
-  "observedApiCallsCount": 256,
+  "observedApiCallsCount": 261,
   "observedDesktopApiCalls": [
     {
       "method": "GET",
@@ -47,12 +47,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/schema-audit",
+      "url": "/api/v1/canonical/home-pulse",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/canonical/home-pulse",
+      "url": "/api/v1/canonical/schema-audit",
       "status": 200
     },
     {
@@ -167,7 +167,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
+      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
       "status": 200
     },
     {
@@ -177,7 +177,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/guardrails/claims/WC-2026-0891/version",
+      "url": "/api/v1/rule-engine/claims/WC-2026-0891/lines",
       "status": 200
     },
     {
@@ -322,17 +322,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/lots",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/products",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/products/bom-inbox",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/lots",
       "status": 200
     },
     {
@@ -342,7 +342,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/workspace/state",
+      "url": "/api/v1/products",
       "status": 200
     },
     {
@@ -357,7 +357,7 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/products",
+      "url": "/api/v1/workspace/state",
       "status": 200
     },
     {
@@ -412,22 +412,22 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/identity/party-identifications",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/guardrails/audit-logs",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/identity/logins",
+      "url": "/api/v1/identity/party-identifications",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/telemetry/assets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/identity/logins",
       "status": 200
     },
     {
@@ -537,17 +537,17 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/ops/elevations",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/auth/bindings",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/ops/elevations",
       "status": 200
     },
     {
@@ -613,7 +613,7 @@
     {
       "method": "POST",
       "url": "/api/v1/channel/agreements/AGR-CA-2026-DLR001/cure",
-      "status": 409
+      "status": 200
     },
     {
       "method": "GET",
@@ -707,12 +707,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/subcontractors",
+      "url": "/api/v1/pdi/inspections",
       "status": 200
     },
     {
       "method": "GET",
-      "url": "/api/v1/pdi/inspections",
+      "url": "/api/v1/subcontractors",
       "status": 200
     },
     {
@@ -902,11 +902,6 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/parts/backorders",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/inventory/items",
       "status": 200
     },
@@ -918,6 +913,11 @@
     {
       "method": "GET",
       "url": "/api/v1/inventory/items",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/parts/backorders",
       "status": 200
     },
     {
@@ -947,6 +947,21 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/parts/backorders",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/inventory/items",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/health",
       "status": 200
     },
@@ -957,27 +972,12 @@
     },
     {
       "method": "GET",
-      "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
       "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/tenants",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/parts/backorders",
-      "status": 200
-    },
-    {
-      "method": "GET",
-      "url": "/api/v1/inventory/items",
       "status": 200
     },
     {
@@ -1152,6 +1152,16 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/channel/compliance-holds",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/channel/compliance-holds",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/rebates/summary",
       "status": 200
     },
@@ -1172,6 +1182,11 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/channel/compliance-holds",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/rebates/summary",
       "status": 200
     },
@@ -1192,12 +1207,22 @@
     },
     {
       "method": "GET",
+      "url": "/api/v1/channel/compliance-holds",
+      "status": 200
+    },
+    {
+      "method": "GET",
       "url": "/api/v1/rebates/summary",
       "status": 200
     },
     {
       "method": "GET",
       "url": "/api/v1/tenants",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/channel/compliance-holds",
       "status": 200
     },
     {

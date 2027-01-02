@@ -19,6 +19,7 @@ import com.fieldtwin.repository.SubcontractorAssignmentRepository;
 import com.fieldtwin.repository.SubrogationCaseRepository;
 import com.fieldtwin.repository.TenantRepository;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
+import com.fieldtwin.service.ChannelComplianceGuardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,7 @@ public class ServiceRmaPartsController {
     private final EndUserTicketRepository euTicketRepo;
     private final TenantRepository tenantRepo;
     private final CanonicalWorkflowWriteService workflowWriter;
+    private final ChannelComplianceGuardService complianceGuard;
     private final JdbcTemplate jdbcTemplate;
 
     public ServiceRmaPartsController(
@@ -67,6 +69,7 @@ public class ServiceRmaPartsController {
             EndUserTicketRepository euTicketRepo,
             TenantRepository tenantRepo,
             CanonicalWorkflowWriteService workflowWriter,
+            ChannelComplianceGuardService complianceGuard,
             JdbcTemplate jdbcTemplate
     ) {
         this.pdiRepo = pdiRepo;
@@ -78,6 +81,7 @@ public class ServiceRmaPartsController {
         this.euTicketRepo = euTicketRepo;
         this.tenantRepo = tenantRepo;
         this.workflowWriter = workflowWriter;
+        this.complianceGuard = complianceGuard;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -125,6 +129,7 @@ public class ServiceRmaPartsController {
     public SubcontractorAssignmentEntity dispatchSubcontractor(@PathVariable String assignmentId) {
         RequestContext.requirePersona("p1", "p5", "p7", "p9", "ops");
         String tenantId = RequestContext.current().tenantId();
+        complianceGuard.assertSubcontractorDispatchAllowed(tenantId, null);
         SubcontractorAssignmentEntity sub = subcontractorRepo.findById(assignmentId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SUBCONTRACTOR_NOT_FOUND", "Assignment not found: " + assignmentId));

@@ -72,21 +72,35 @@ public class MobileSyncController {
             @PathVariable String queueId,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .filter(i -> tenantId.equals(i.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
         String resolution = body != null && body.get("resolution") != null
                 ? String.valueOf(body.get("resolution")).trim().toUpperCase()
                 : "KEEP_LOCAL";
-        item.setSyncStatus("ACCEPT_SERVER".equals(resolution) ? "RESOLVED_SERVER" : "DRAFT_RESOLVED");
+        boolean keepServer = "ACCEPT_SERVER".equals(resolution) || "KEEP_HISTORY".equals(resolution);
+        item.setSyncStatus(keepServer ? "RESOLVED_SERVER" : "DRAFT_RESOLVED");
         item.setUpdatedAt(Instant.now());
-        return mobileRepo.save(item);
+        MobileOfflineQueueEntity saved = mobileRepo.save(item);
+
+        MobileFieldEventEntity auditEvent = new MobileFieldEventEntity();
+        auditEvent.setEventId("MFE-409-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        auditEvent.setTenantId(tenantId);
+        auditEvent.setEventType("SYNC_CONFLICT_409_RESOLVED");
+        auditEvent.setAssetSerial(saved.getSerialNo() != null ? saved.getSerialNo() : "BF-G100-2024-88412");
+        auditEvent.setActorRole(ctx.personaId());
+        auditEvent.setPayloadJson("{\"queueId\":\"" + queueId + "\",\"resolution\":\"" + resolution + "\",\"syncStatus\":\"" + saved.getSyncStatus() + "\"}");
+        auditEvent.setCreatedAt(Instant.now());
+        workflowWriter.recordFieldEvent(fieldEventRepo.save(auditEvent));
+        return saved;
     }
 
     @PostMapping("/queue/{queueId}/rebase-412")
     public MobileOfflineQueueEntity rebaseStaleVersion412(@PathVariable String queueId) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .filter(i -> tenantId.equals(i.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUEUE_ITEM_NOT_FOUND", "Queue item not found: " + queueId));
@@ -95,7 +109,18 @@ public class MobileSyncController {
         item.setServerVersion(nextVersion);
         item.setSyncStatus("REBASED_SYNCED");
         item.setUpdatedAt(Instant.now());
-        return mobileRepo.save(item);
+        MobileOfflineQueueEntity saved = mobileRepo.save(item);
+
+        MobileFieldEventEntity auditEvent = new MobileFieldEventEntity();
+        auditEvent.setEventId("MFE-412-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        auditEvent.setTenantId(tenantId);
+        auditEvent.setEventType("SYNC_REBASE_412_COMPLETED");
+        auditEvent.setAssetSerial(saved.getSerialNo() != null ? saved.getSerialNo() : "BF-G100-2024-88412");
+        auditEvent.setActorRole(ctx.personaId());
+        auditEvent.setPayloadJson("{\"queueId\":\"" + queueId + "\",\"rebasedVersion\":" + nextVersion + "}");
+        auditEvent.setCreatedAt(Instant.now());
+        workflowWriter.recordFieldEvent(fieldEventRepo.save(auditEvent));
+        return saved;
     }
 
     @PostMapping("/queue/sync-all")

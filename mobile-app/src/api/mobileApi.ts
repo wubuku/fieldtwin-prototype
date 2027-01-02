@@ -53,9 +53,10 @@ export const mobileApi = {
       method: 'POST',
     }),
 
-  resolveQueue409: (queueItemId: string, _resolution?: 'ADOPT_NEW' | 'KEEP_HISTORY') =>
+  resolveQueue409: (queueItemId: string, resolution: 'ADOPT_NEW' | 'KEEP_HISTORY' = 'ADOPT_NEW') =>
     mobileFetch<Record<string, unknown>>(`/mobile/queue/${encodeURIComponent(queueItemId)}/resolve-409`, {
       method: 'POST',
+      body: JSON.stringify({ resolution }),
     }),
 
   rebaseQueue412: (queueItemId: string, expectedVersion: number) =>

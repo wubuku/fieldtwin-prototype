@@ -66,6 +66,11 @@ public class RebateRuleEngineService {
         List<Map<String, Object>> trace = new ArrayList<>();
         double combinedBenefit = 0.0;
 
+        boolean persistToQuota = Boolean.TRUE.equals(input.get("persistToQuota"))
+                || "true".equalsIgnoreCase(String.valueOf(input.get("persistToQuota")));
+        if (persistToQuota) {
+            RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
+        }
         for (Map<String, Object> rp : reqPrograms) {
             String programCode = String.valueOf(rp.get("programCode"));
             JsonNode programNode = findProgram(tierPrograms, programCode);
@@ -74,9 +79,11 @@ public class RebateRuleEngineService {
             }
             double amount = Math.max(0.0, toDouble(rp.get("qualifyingAmount"), 0.0));
             Integer units = rp.get("qualifyingUnits") == null ? null : toInt(rp.get("qualifyingUnits"), 0);
-            String method = rp.get("calcMethodOverride") != null
+            String contractMethod = programNode.path("tier_calc_method").asText("CLIFF_RETROACTIVE");
+            // Never allow client calcMethodOverride when persisting authoritative quota mutations
+            String method = (!persistToQuota && rp.get("calcMethodOverride") != null)
                     ? String.valueOf(rp.get("calcMethodOverride"))
-                    : programNode.path("tier_calc_method").asText("CLIFF_RETROACTIVE");
+                    : contractMethod;
 
             List<JsonNode> sortedTiers = new ArrayList<>();
             programNode.path("tiers").forEach(sortedTiers::add);
@@ -177,8 +184,6 @@ public class RebateRuleEngineService {
         log.setCreatedAt(Instant.now());
         evalLogRepo.save(log);
 
-        boolean persistToQuota = Boolean.TRUE.equals(input.get("persistToQuota"))
-                || "true".equalsIgnoreCase(String.valueOf(input.get("persistToQuota")));
         boolean persistedToQuota = false;
         boolean duplicateRequest = false;
         if (persistToQuota) {

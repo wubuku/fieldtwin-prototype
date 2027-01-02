@@ -163,24 +163,23 @@ public class TradeController {
                 : (req != null && Boolean.TRUE.equals(req.fxShockActive())
                         ? new java.math.BigDecimal("1.4850")
                         : (state.getFxCadPerUsd() != null ? state.getFxCadPerUsd() : new java.math.BigDecimal("1.3650")));
-        java.math.BigDecimal fobUsd = new java.math.BigDecimal("11000");
-        java.math.BigDecimal dealerSellCad = new java.math.BigDecimal("19200");
-        try {
-            var spRows = jdbcTemplate.queryForList(
-                    "SELECT last_price FROM supplier_products WHERE tenant_id = ? AND product_id = 'BF-LT20-LED' AND currency_uom_id = 'USD' ORDER BY supplier_pref_order_id ASC LIMIT 1",
-                    state.getTenantId());
-            if (!spRows.isEmpty() && spRows.get(0).get("last_price") != null) {
-                fobUsd = new java.math.BigDecimal(String.valueOf(spRows.get(0).get("last_price")));
-            }
-            var ppRows = jdbcTemplate.queryForList(
-                    "SELECT price FROM product_prices WHERE tenant_id = ? AND product_id = 'BF-LT20-LED' ORDER BY from_date DESC LIMIT 1",
-                    state.getTenantId());
-            if (!ppRows.isEmpty() && ppRows.get(0).get("price") != null) {
-                dealerSellCad = new java.math.BigDecimal(String.valueOf(ppRows.get(0).get("price")));
-            }
-        } catch (Exception ex) {
-            log.warn("Failed to resolve trade margin prices for tenant {}: {}", state.getTenantId(), ex.getMessage());
+        var spRows = jdbcTemplate.queryForList(
+                "SELECT product_id, last_price FROM supplier_products WHERE tenant_id = ? AND currency_uom_id = 'USD' AND last_price IS NOT NULL ORDER BY CASE WHEN product_id = 'BF-LT20-LED' THEN 0 ELSE 1 END, supplier_pref_order_id ASC LIMIT 1",
+                state.getTenantId());
+        if (spRows.isEmpty() || spRows.get(0).get("last_price") == null) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "TRADE_PRICING_MISSING",
+                    "Missing USD supplier_products FOB price for tenant: " + state.getTenantId());
         }
+        String pricedProductId = String.valueOf(spRows.get(0).get("product_id"));
+        java.math.BigDecimal fobUsd = new java.math.BigDecimal(String.valueOf(spRows.get(0).get("last_price")));
+        var ppRows = jdbcTemplate.queryForList(
+                "SELECT price FROM product_prices WHERE tenant_id = ? AND product_id = ? AND price IS NOT NULL ORDER BY from_date DESC LIMIT 1",
+                state.getTenantId(), pricedProductId);
+        if (ppRows.isEmpty() || ppRows.get(0).get("price") == null) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "TRADE_PRICING_MISSING",
+                    "Missing CAD product_prices dealer quote for product " + pricedProductId + " in tenant: " + state.getTenantId());
+        }
+        java.math.BigDecimal dealerSellCad = new java.math.BigDecimal(String.valueOf(ppRows.get(0).get("price")));
         java.math.BigDecimal landedCostCad = fobUsd.multiply(effectiveFx).add(new java.math.BigDecimal("1280"));
         java.math.BigDecimal grossMarginPct = dealerSellCad.subtract(landedCostCad)
                 .multiply(new java.math.BigDecimal("100"))
@@ -223,6 +222,7 @@ public class TradeController {
         RequestContext.ContextData ctx = RequestContext.current();
         String tenantId = ctx.tenantId();
         boolean dealerIsolated = ctx.isDealerScoped();
+        boolean oemIsolated = ctx.isOemFactory();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT link_id, source_order_id, target_order_id, link_type_id, allocated_qty, min_gross_margin_pct, created_at FROM trade_order_links WHERE tenant_id = ? ORDER BY link_id ASC",
                 tenantId);
@@ -236,10 +236,12 @@ public class TradeController {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("linkId", row.get("link_id"));
             item.put("sourceOrderId", dealerIsolated ? "REDACTED_UPSTREAM_PO" : row.get("source_order_id"));
-            item.put("targetOrderId", row.get("target_order_id"));
+            item.put("targetOrderId", oemIsolated ? "REDACTED_DOWNSTREAM_SO" : row.get("target_order_id"));
             item.put("linkType", lt);
-            item.put("allocatedQty", row.get("allocated_qty"));
-            if (!dealerIsolated && !ctx.isNoPricingPersona()) {
+            if (!oemIsolated) {
+                item.put("allocatedQty", row.get("allocated_qty"));
+            }
+            if (!dealerIsolated && !oemIsolated && !ctx.isNoPricingPersona()) {
                 item.put("minGrossMarginPct", row.get("min_gross_margin_pct"));
             }
             item.put("createdAt", row.get("created_at") == null ? null : String.valueOf(row.get("created_at")));
@@ -247,7 +249,7 @@ public class TradeController {
         }
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("tenantId", tenantId);
-        res.put("doubleBlindIsolated", dealerIsolated);
+        res.put("doubleBlindIsolated", dealerIsolated || oemIsolated);
         res.put("activeLinkType", activeLinkType);
         res.put("links", links);
         return res;

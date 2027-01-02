@@ -296,7 +296,7 @@ class Wave8HydrationAndReloadPersistenceTest {
                 .andExpect(jsonPath("$.parts.disputeSubmitted", is(true)))
                 .andExpect(jsonPath("$.mobile.pendingQueueCount", is(0)))
                 .andExpect(jsonPath("$.mobile.queueItems[0].syncStatus", is("SUBMITTED")))
-                .andExpect(jsonPath("$.mobile.fieldEventTypes", hasSize(6)))
+                .andExpect(jsonPath("$.mobile.fieldEventTypes", hasSize(8)))
                 .andExpect(jsonPath("$.mobile.euPdiSigned", is(true)));
 
         // Direct DB confirmation of persisted state used by the snapshot

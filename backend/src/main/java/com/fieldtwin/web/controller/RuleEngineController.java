@@ -114,6 +114,11 @@ public class RuleEngineController {
 
     @PostMapping("/rule-engine/rebates/evaluate")
     public Map<String, Object> evaluateRebates(@RequestBody Map<String, Object> payload) {
+        boolean persistToQuota = payload != null && (Boolean.TRUE.equals(payload.get("persistToQuota"))
+                || "true".equalsIgnoreCase(String.valueOf(payload.get("persistToQuota"))));
+        if (persistToQuota) {
+            RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
+        }
         return rebateEngine.evaluate(payload);
     }
 

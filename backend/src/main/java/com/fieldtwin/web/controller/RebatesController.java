@@ -213,26 +213,22 @@ public class RebatesController {
         entry.setHouseAccountCarveout(req.houseAccountCarveout());
         entry.setPostingDate(LocalDate.now());
         RebateLedgerEntryEntity saved = rebateRepository.save(entry);
-        try {
-            boolean partsTrack = "PARTS_FY26".equalsIgnoreCase(saved.getTrack());
-            boolean carveout = saved.isHouseAccountCarveout();
-            BigDecimal qualifyingDelta = carveout ? BigDecimal.ZERO : saved.getAmountCad();
-            int unitDelta = (!partsTrack && !carveout) ? 1 : 0;
-            int updated = jdbcTemplate.update(
-                    "UPDATE annual_quotas SET ytd_qualifying_amount = ytd_qualifying_amount + ?, ytd_qualifying_units = ytd_qualifying_units + ?, current_parts_stock_amount = current_parts_stock_amount + ? WHERE tenant_id = ?",
-                    qualifyingDelta, unitDelta, partsTrack && !carveout ? saved.getAmountCad() : BigDecimal.ZERO, ctx.tenantId());
-            if (updated == 0) {
-                String quotaId = "AQ-" + ctx.tenantId() + "-FY26";
-                if (quotaId.length() > 64) quotaId = quotaId.substring(0, 64);
-                jdbcTemplate.update("INSERT INTO annual_quotas (quota_id, tenant_id, agreement_id, channel_party_id, period_label, period_start, period_end, minimum_target_amount, minimum_target_units, minimum_parts_stock_amount, current_parts_stock_amount, ytd_qualifying_amount, ytd_qualifying_units, current_tier_term_id, status_id, cure_deadline) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        quotaId, ctx.tenantId(), "AGR-CA-2026-DLR001", resolvedDealerCode, "FY26",
-                        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                        ANNUAL_QUOTA_CAD, 24, new BigDecimal("75000.00"),
-                        partsTrack && !carveout ? saved.getAmountCad() : BigDecimal.ZERO, qualifyingDelta, unitDelta,
-                        "T2_GOLD_4PCT", "ACTIVE", LocalDate.of(2026, 12, 31));
-            }
-        } catch (Exception ex) {
-            log.warn("Failed to synchronize annual_quotas after rebate ledger insert for tenant {}: {}", ctx.tenantId(), ex.getMessage());
+        boolean partsTrack = "PARTS_FY26".equalsIgnoreCase(saved.getTrack());
+        boolean carveout = saved.isHouseAccountCarveout();
+        BigDecimal qualifyingDelta = carveout ? BigDecimal.ZERO : saved.getAmountCad();
+        int unitDelta = (!partsTrack && !carveout) ? 1 : 0;
+        int updated = jdbcTemplate.update(
+                "UPDATE annual_quotas SET ytd_qualifying_amount = ytd_qualifying_amount + ?, ytd_qualifying_units = ytd_qualifying_units + ?, current_parts_stock_amount = current_parts_stock_amount + ? WHERE tenant_id = ?",
+                qualifyingDelta, unitDelta, partsTrack && !carveout ? saved.getAmountCad() : BigDecimal.ZERO, ctx.tenantId());
+        if (updated == 0) {
+            String quotaId = "AQ-" + ctx.tenantId() + "-FY26";
+            if (quotaId.length() > 64) quotaId = quotaId.substring(0, 64);
+            jdbcTemplate.update("INSERT INTO annual_quotas (quota_id, tenant_id, agreement_id, channel_party_id, period_label, period_start, period_end, minimum_target_amount, minimum_target_units, minimum_parts_stock_amount, current_parts_stock_amount, ytd_qualifying_amount, ytd_qualifying_units, current_tier_term_id, status_id, cure_deadline) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    quotaId, ctx.tenantId(), "AGR-CA-2026-DLR001", resolvedDealerCode, "FY26",
+                    LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+                    ANNUAL_QUOTA_CAD, 24, new BigDecimal("75000.00"),
+                    partsTrack && !carveout ? saved.getAmountCad() : BigDecimal.ZERO, qualifyingDelta, unitDelta,
+                    "T2_GOLD_4PCT", "ACTIVE", LocalDate.of(2026, 12, 31));
         }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toLedgerDto(saved, ctx.isNoPricingPersona()));

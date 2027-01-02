@@ -605,3 +605,29 @@
 - 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用，**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用，**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**。
+
+---
+
+## 三十、Wave 47 实施与验收记录（2027-01-02）
+
+### 30.1 本轮落地（P0 安全守卫与业务完整性修复 + 移动端 409 审计闭环）
+- **四眼复核 $250 CAD 阈值强制执行**：
+  - `WarrantyController.java`：`settleClaim` 强制要求超额核准（`approved - claimed > $250.00 CAD`）必须由 `p10`/`ops` 审批，否则拦截返回 `403 FOUR_EYES_REQUIRED`；`reviewDecision` 在 `OVERTURNED_APPROVED` 涉及 `EX_EMERGENCY_NO_PREAUTH` 或超额 > `$250.00 CAD` 时同步强制 `p10`/`ops` 四眼复核。
+- **上游 OEM 代理转报脱敏绑定与动态遥测水合**：
+  - `WarrantyController.java`：`submitUpstreamProxy` 改为按当前 `claimNo` 关联的 `claim_contents` 资源（或单号后缀）精确绑定 `EXIF_STRIPPED` 脱敏记录，不再借用同租户任意脱敏记录；同步注入 `TelematicsAssetRepository` 与 `JdbcTemplate`，从 `telematics_assets` 与 `products` 动态水合 `siteCode`、`engineHours`、`meterSource` 及 `warranty_obligor_code`，消除硬编码工地与小时数。
+- **上游 OEM 贸易订单关联双盲隔离与定价 Fail-Closed**：
+  - `TradeController.java`：`listOrderLinks` 对上游原厂角色（`isOemFactory()`）开启双盲隔离，将 `targetOrderId` 脱敏为 `REDACTED_DOWNSTREAM_SO` 并省略 `allocatedQty` 与 `minGrossMarginPct`；`convertRfqToPoSo` 移除 `11000` / `19200` 硬编码兜底价，缺失 `supplier_products`（USD）或 `product_prices`（CAD）时直接 Fail-Closed 返回 `422 TRADE_PRICING_MISSING`。
+- **返利规则引擎持久化 RBAC 与算法锁定 + 台账原子事务**：
+  - `RuleEngineController.java` & `RebateRuleEngineService.java`：`persistToQuota=true` 时强制校验 `p1/p2/p3/p10/ops` 角色，且忽略客户端 `calcMethodOverride`，始终使用合同 `agreement_versions.rule_json` 中的权威 `tier_calc_method`。
+  - `RebatesController.java`：移除 `addLedgerEntry` 内吞掉 `annual_quotas` 同步异常的 `try/catch`，确保返利台账与年度配额在 `@Transactional` 中原子提交或整体回滚。
+- **移动端 409 冲突策略透传与只追加审计事件**：
+  - `mobile-app/src/api/mobileApi.ts` & `MobileSyncController.java`：`resolveQueue409` 显式传递 `resolution` 负载；后端支持 `ACCEPT_SERVER` / `KEEP_HISTORY` 并写入只追加 `SYNC_CONFLICT_409_RESOLVED` 事件，`rebaseStaleVersion412` 同步写入 `SYNC_REBASE_412_COMPLETED` 事件。
+- **自动化测试覆盖**：新增 `Wave47P0SecurityAndBusinessIntegrityTest.java`（5 项 MockMvc 集成测试）并同步更新 `Wave8HydrationAndReloadPersistenceTest.java` 的事件类型集合断言（6 → 8），后端测试 81 → **86**。
+
+### 30.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **86/86 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用（Desktop 666 / Mobile 19），**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用（Desktop 237 / Mobile 19），**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`03-desktop-warranty-rules-redaction-live.png`、`05-desktop-oem-a-double-blind-po-qc.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、双盲脱敏与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）均通过。

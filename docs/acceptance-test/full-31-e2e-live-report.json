@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T11:24:56.802Z",
+  "executedAt": "2027-01-02T11:55:40.112Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -111,16 +111,6 @@
       "method": "GET",
       "url": "/api/v1/oem-factory/probe/downstream-so",
       "status": 403
-    },
-    {
-      "method": "POST",
-      "url": "/api/v1/end-user/tickets/dispatch",
-      "status": 403
-    },
-    {
-      "method": "POST",
-      "url": "/api/v1/end-user/tickets/dispatch",
-      "status": 403
     }
   ],
   "total": 31,
@@ -130,16 +120,16 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 680,
-    "mobile": 19,
+    "desktop": 678,
+    "mobile": 21,
     "total": 699,
     "uniqueEndpoints": 118,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 670,
+      "200": 672,
       "201": 5,
       "400": 1,
-      "403": 17,
+      "403": 15,
       "409": 3,
       "412": 1,
       "413": 1,

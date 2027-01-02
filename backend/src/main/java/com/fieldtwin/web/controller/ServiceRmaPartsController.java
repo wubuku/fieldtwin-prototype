@@ -561,7 +561,8 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/end-user/tickets/dispatch")
     public EndUserTicketEntity dispatchEndUserTicket(@RequestBody Map<String, Object> body) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "eu", "ops");
+        String tenantId = ctx.tenantId();
         String scenarioType = String.valueOf(body.getOrDefault("scenarioType", "IN_WARRANTY")).toUpperCase();
         TenantEntity tenant = tenantRepo.findById(tenantId).orElse(null);
         if ("HOUSE_ACCOUNT".equals(scenarioType)
@@ -595,7 +596,7 @@ public class ServiceRmaPartsController {
         jdbcTemplate.update(
                 "INSERT INTO communication_events (communication_event_id, tenant_id, communication_event_type_id, status_id, party_id_from, party_id_to, subject, content, related_entity_type, related_entity_id, datetime_started, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 auditId, tenantId, "EU_TICKET_DISPATCH", "DISPATCHED",
-                RequestContext.current().personaId(), saved.getSerialNo(),
+                ctx.personaId(), saved.getSerialNo(),
                 saved.getTicketNo() + " · " + scenarioType,
                 "Dispatched end-user service ticket " + saved.getTicketNo() + " (" + scenarioType + ") for serial " + saved.getSerialNo(),
                 "end_user_tickets", saved.getTicketNo(), now, now);
@@ -607,7 +608,8 @@ public class ServiceRmaPartsController {
             @PathVariable String ticketNo,
             @RequestBody Map<String, Object> body
     ) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "eu", "ops");
+        String tenantId = ctx.tenantId();
         EndUserTicketEntity ticket = euTicketRepo.findById(ticketNo)
                 .filter(t -> tenantId.equals(t.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found: " + ticketNo));

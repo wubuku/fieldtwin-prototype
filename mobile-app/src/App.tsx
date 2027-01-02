@@ -64,11 +64,13 @@ const App: React.FC = () => {
   const [euOfflineMode, setEuOfflineMode] = React.useState(false);
   const [euGuestMerged, setEuGuestMerged] = React.useState(false);
   const [p6ZeroLoginProxy, setP6ZeroLoginProxy] = React.useState(false);
+  const [rmaNo, setRmaNo] = React.useState<string>('RMA-2026-0318');
   const [rmaVerdict, setRmaVerdict] = React.useState<MobileRmaVerdict>('VERIFIED_DEFECTIVE');
   const [tab, setTab] = React.useState<TabId>('capture');
   const [networkMode, setNetworkMode] = React.useState<'offline' | 'lte' | 'wifi'>('offline');
   const [wifiOnly, setWifiOnly] = React.useState(true);
   const isOnline = networkMode !== 'offline';
+  const isBrowserOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
   const [assetIdx, setAssetIdx] = React.useState(0);
   const [partId, setPartId] = React.useState<CutawayPart['id']>('07');
   const [freeformPart, setFreeformPart] = React.useState('IGN-MOD-750');
@@ -146,10 +148,34 @@ const App: React.FC = () => {
   React.useEffect(() => {
     let active = true;
     void mobileApi.getHealth();
+    void mobileApi.listRmaInspections().then((rmaRes) => {
+      if (!active || !rmaRes?.inspections?.length) return;
+      const primary = rmaRes.inspections[0];
+      if (primary.rmaNo) setRmaNo(primary.rmaNo);
+      if (
+        primary.labVerdict === 'VERIFIED_DEFECTIVE' ||
+        primary.labVerdict === 'INSPECTION_ON_HOLD' ||
+        primary.labVerdict === 'NO_FAULT_FOUND' ||
+        primary.labVerdict === 'NON_OEM_PART' ||
+        primary.labVerdict === 'SN_MISMATCH'
+      ) {
+        setRmaVerdict(primary.labVerdict);
+      }
+      if (
+        primary.dockStatus === 'SN_MISMATCH_BLOCKED' ||
+        primary.dockStatus === 'HAZMAT_QUARANTINE' ||
+        primary.dockStatus === 'DOCK_SCAN_PENDING'
+      ) {
+        setMobileDockStatus(primary.dockStatus);
+      }
+    });
     void mobileApi.getWorkspaceState().then((state) => {
       if (!active || !state) return;
       if (state.identity?.guestLoginStatus === 'MERGED') {
         setEuGuestMerged(true);
+      }
+      if (state.rma?.rmaNo) {
+        setRmaNo(state.rma.rmaNo);
       }
       const verdict = state.rma?.labVerdict;
       if (
@@ -175,6 +201,7 @@ const App: React.FC = () => {
       if (eventTypes.includes('PM_500H')) {
         setPm500hLogged(true);
       }
+      const remoteQueueItems = state.mobile?.queueItems ?? [];
       if (state.mobile?.pendingQueueCount === 0) {
         setQueue((prev) =>
           prev.map((item) => ({
@@ -184,14 +211,26 @@ const App: React.FC = () => {
           })),
         );
         setStaleVersionStatus('REBASED_SYNCED');
-      } else if (
-        (state.mobile?.queueItems ?? []).some(
-          (q) =>
-            (q as { syncStatus?: string; status?: string }).syncStatus === 'REBASED_SYNCED' ||
-            q.status === 'REBASED_SYNCED',
-        )
-      ) {
-        setStaleVersionStatus('REBASED_SYNCED');
+      } else if (remoteQueueItems.length > 0) {
+        const remoteStatusById = new Map(
+          remoteQueueItems.map((q) => [q.queueId, q.syncStatus ?? q.status ?? '']),
+        );
+        setQueue((prev) =>
+          prev.map((item) => {
+            const remoteSt = remoteStatusById.get(item.id);
+            if (remoteSt === 'SUBMITTED' || remoteSt === 'REBASED_SYNCED' || remoteSt === 'RESOLVED_SERVER') {
+              return { ...item, status: 'synced', custRequestStatus: 'SUBMITTED' };
+            }
+            return item;
+          }),
+        );
+        if (
+          remoteQueueItems.some(
+            (q) => q.syncStatus === 'REBASED_SYNCED' || q.status === 'REBASED_SYNCED',
+          )
+        ) {
+          setStaleVersionStatus('REBASED_SYNCED');
+        }
       }
     });
     return () => {
@@ -268,7 +307,7 @@ const App: React.FC = () => {
     return sum + (match ? Number.parseFloat(match[1]) : 0);
   }, 0);
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     const nextNum = 20 + queue.length;
     const newId = `OF-2026-0${nextNum}`;
     const l0LabelEn = freeformPart.trim()
@@ -279,6 +318,16 @@ const App: React.FC = () => {
       : `L0 整机直接报修（${asset.model}）`;
     const issuanceSuffixEn = issueFromTruck ? ` · ItemIssuance ${asset.truckBin}` : '';
     const issuanceSuffixZh = issueFromTruck ? ` · 领料 ${asset.truckBin}` : '';
+    let persistedOnline = false;
+    if (isOnline && isBrowserOnline()) {
+      const res = await mobileApi.saveOfflineDraft({
+        queueId: newId,
+        serialNo: asset.serial,
+        partNo: asset.hasBom ? part.code : (freeformPart.trim() || asset.model),
+        coldOverride: coldFlag,
+      });
+      persistedOnline = Boolean(res);
+    }
     const newItem: SyncQueueItem = {
       id: newId,
       assetSerial: asset.serial,
@@ -291,7 +340,7 @@ const App: React.FC = () => {
       detailEn: `${3 + extraPhotos} photos + 1 voice memo${issuanceSuffixEn}`,
       detailZh: `${3 + extraPhotos} 张照片 + 1 条语音${issuanceSuffixZh}`,
       sizeLabel: `${(3.8 + extraPhotos * 0.9).toFixed(1)} MB`,
-      status: isOnline ? 'ready' : 'waiting',
+      status: persistedOnline ? 'ready' : 'waiting',
       custRequestStatus: 'DRAFT',
       itemIssuanceBin: issueFromTruck ? asset.truckBin : undefined,
       createdAt: new Date().toLocaleTimeString([], {
@@ -300,14 +349,6 @@ const App: React.FC = () => {
       }),
     };
     setQueue((prev) => [newItem, ...prev]);
-    if (isOnline) {
-      void mobileApi.saveOfflineDraft({
-        queueId: newId,
-        serialNo: asset.serial,
-        partNo: asset.hasBom ? part.code : (freeformPart.trim() || asset.model),
-        coldOverride: coldFlag,
-      });
-    }
     showToast(
       isZh
         ? `已存入离线队列 · ${newId} (DRAFT)`
@@ -750,18 +791,24 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-eu-dispatch-btn"
                     disabled={euScenario === 'HOUSE_ACCOUNT' && euBusinessMode === 'MASTER_DISTRIBUTOR'}
-                    onClick={() => {
-                      void mobileApi.dispatchEndUserTicket({
-                        assetSerial:
-                          euScenario === 'OUT_OF_WARRANTY'
-                            ? 'PH-G100-2022-51009'
-                            : euScenario === 'HOUSE_ACCOUNT'
-                              ? 'Key Account Y-G250-2025-00412'
-                              : 'PH-G100-2024-88412',
-                        scenario: euScenario,
-                        businessMode: euBusinessMode,
-                        offlineQueued: euOfflineMode,
-                      });
+                    onClick={async () => {
+                      if (!euOfflineMode && isBrowserOnline()) {
+                        const res = await mobileApi.dispatchEndUserTicket({
+                          assetSerial:
+                            euScenario === 'OUT_OF_WARRANTY'
+                              ? 'PH-G100-2022-51009'
+                              : euScenario === 'HOUSE_ACCOUNT'
+                                ? 'Key Account Y-G250-2025-00412'
+                                : 'PH-G100-2024-88412',
+                          scenario: euScenario,
+                          businessMode: euBusinessMode,
+                          offlineQueued: euOfflineMode,
+                        });
+                        if (!res) {
+                          showToast(isZh ? '派单失败：后端校验未通过或服务不可达' : 'Dispatch failed: backend rejected or unreachable');
+                          return;
+                        }
+                      }
                       setEuDispatched((v) => !v);
                       showToast(
                         euScenario === 'OUT_OF_WARRANTY'
@@ -803,14 +850,21 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-eu-sign-pdi-btn"
                       disabled={euPdiReceiptSigned}
-                      onClick={() => {
+                      onClick={async () => {
+                        if (!euOfflineMode && isBrowserOnline()) {
+                          const res = await mobileApi.recordFieldEvent({
+                            eventType: 'EU_PDI_SIGNOFF',
+                            assetSerial: 'BF-G100-2024-88412',
+                            actorRole: 'eu',
+                            personaHeader: 'eu',
+                            payloadJson: JSON.stringify({ status: 'WE_COMPLETED', warrantyActivated: true }),
+                          });
+                          if (!res) {
+                            showToast(isZh ? 'PDI 签收落库失败，请稍后重试' : 'Failed to persist PDI sign-off');
+                            return;
+                          }
+                        }
                         setEuPdiReceiptSigned(true);
-                        void mobileApi.recordFieldEvent({
-                          eventType: 'EU_PDI_SIGNOFF',
-                          assetSerial: 'BF-G100-2024-88412',
-                          actorRole: 'eu',
-                          payloadJson: JSON.stringify({ status: 'WE_COMPLETED', warrantyActivated: true }),
-                        });
                         showToast(isZh ? 'PDI 交付启保已签署 · WE_COMPLETED' : 'PDI signed · WE_COMPLETED');
                       }}
                       className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[8px] border text-xs font-semibold ${
@@ -944,14 +998,16 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-eu-queue-btn"
                     disabled={!euOfflineMode || euTicketStatus === 'QUEUED_OFFLINE'}
-                    onClick={() => {
+                    onClick={async () => {
+                      if (isBrowserOnline()) {
+                        await mobileApi.saveOfflineDraft({
+                          queueId: 'EU-OFFLINE-9914',
+                          serialNo: 'BF-G100-2024-88412',
+                          partNo: 'ST-4420-12V',
+                          coldOverride: false,
+                        });
+                      }
                       setEuTicketStatus('QUEUED_OFFLINE');
-                      void mobileApi.saveOfflineDraft({
-                        queueId: 'EU-OFFLINE-9914',
-                        serialNo: 'BF-G100-2024-88412',
-                        partNo: 'ST-4420-12V',
-                        coldOverride: false,
-                      });
                     }}
                     className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -963,15 +1019,21 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-eu-sync-btn"
                     disabled={euOfflineMode || euTicketStatus !== 'QUEUED_OFFLINE'}
-                    onClick={() => {
+                    onClick={async () => {
+                      const [dispatchRes, syncRes] = await Promise.all([
+                        mobileApi.dispatchEndUserTicket({
+                          assetSerial: 'BF-G100-2024-88412',
+                          scenario: euScenario,
+                          businessMode: euBusinessMode,
+                          offlineQueued: false,
+                        }),
+                        mobileApi.syncAllQueue(),
+                      ]);
+                      if (!dispatchRes || !syncRes) {
+                        showToast(isZh ? '联网同步失败：后端暂不可达，已保留离线队列' : 'Sync failed: backend unreachable — kept queued');
+                        return;
+                      }
                       setEuTicketStatus('SYNCED_DISPATCHED');
-                      void mobileApi.dispatchEndUserTicket({
-                        assetSerial: 'BF-G100-2024-88412',
-                        scenario: euScenario,
-                        businessMode: euBusinessMode,
-                        offlineQueued: false,
-                      });
-                      void mobileApi.syncAllQueue();
                     }}
                     className="min-h-[40px] rounded-[7px] border border-moss bg-moss px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -1019,11 +1081,14 @@ const App: React.FC = () => {
                   type="button"
                   data-testid="mobile-eu-guest-merge-btn"
                   disabled={euGuestMerged}
-                  onClick={() => {
+                  onClick={async () => {
                     if (euGuestMerged) return;
-                    void mobileApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-EU-CORP-01').then((res) => {
-                      if (res) setEuGuestMerged(true);
-                    });
+                    const res = await mobileApi.mergeGuestLogin('UL-EU-GUEST-01', 'UL-EU-CORP-01');
+                    if (!res) {
+                      showToast(isZh ? '账号合并失败，请检查后端状态' : 'Account merge failed — backend rejected');
+                      return;
+                    }
+                    setEuGuestMerged(true);
                   }}
                   className="flex min-h-[42px] w-full items-center justify-center rounded-[8px] border border-rail bg-rail px-3 font-mono text-[10.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-55"
                 >
@@ -1048,7 +1113,7 @@ const App: React.FC = () => {
                     <span className="font-mono text-[10px] uppercase text-slate-muted">
                       {isZh ? '移动 RMA 扫码验真 · ReturnItem' : 'Mobile RMA Core Scan · ReturnItem'}
                     </span>
-                    <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">RMA-2026-4418</div>
+                    <div className="mt-0.5 font-mono text-[15px] font-bold text-ink" data-testid="mobile-p11-rma-no">{rmaNo}</div>
                     <p className="text-xs text-slate-muted">
                       ST-4420-12V · {isZh ? '启动马达总成 · 经销商A' : 'Starter Motor Assembly · Dealer A'}
                     </p>
@@ -1066,8 +1131,12 @@ const App: React.FC = () => {
                       key={v}
                       type="button"
                       data-testid={v === 'SN_MISMATCH' ? 'mobile-p11-verdict-sn-mismatch' : undefined}
-                      onClick={() => {
-                        void mobileApi.recordRmaLabVerdict('RMA-2026-0318', v);
+                      onClick={async () => {
+                        const res = await mobileApi.recordRmaLabVerdict(rmaNo, v);
+                        if (!res) {
+                          showToast(isZh ? '验真结果提交失败：后端拒绝或不可达' : 'Failed to log lab verdict');
+                          return;
+                        }
                         setRmaVerdict(v);
                         showToast(isZh ? `已提交验真结果：${v}` : `Verdict logged: ${v}`);
                       }}
@@ -1184,8 +1253,12 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-p11-sn-mismatch-btn"
                     disabled={mobileDockStatus === 'SN_MISMATCH_BLOCKED'}
-                    onClick={() => {
-                      void mobileApi.recordRmaDockScan('RMA-2026-0318', 'SN_MISMATCH_BLOCKED');
+                    onClick={async () => {
+                      const res = await mobileApi.recordRmaDockScan(rmaNo, 'SN_MISMATCH_BLOCKED');
+                      if (!res) {
+                        showToast(isZh ? '码头扫码落库失败' : 'Failed to persist dock scan');
+                        return;
+                      }
                       setMobileDockStatus('SN_MISMATCH_BLOCKED');
                     }}
                     className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-1.5 font-mono text-[9px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
@@ -1196,8 +1269,12 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-p11-hazmat-btn"
                     disabled={mobileDockStatus === 'HAZMAT_QUARANTINE'}
-                    onClick={() => {
-                      void mobileApi.recordRmaDockScan('RMA-2026-0318', 'HAZMAT_QUARANTINE');
+                    onClick={async () => {
+                      const res = await mobileApi.recordRmaDockScan(rmaNo, 'HAZMAT_QUARANTINE');
+                      if (!res) {
+                        showToast(isZh ? '危废隔离落库失败' : 'Failed to persist hazmat quarantine');
+                        return;
+                      }
                       setMobileDockStatus('HAZMAT_QUARANTINE');
                     }}
                     className="min-h-[40px] rounded-[7px] border border-amber-signal bg-amber-signal px-1.5 font-mono text-[9px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
@@ -1208,8 +1285,12 @@ const App: React.FC = () => {
                     type="button"
                     data-testid="mobile-p11-dock-reset-btn"
                     disabled={mobileDockStatus === 'DOCK_SCAN_PENDING'}
-                    onClick={() => {
-                      void mobileApi.recordRmaDockScan('RMA-2026-0318', 'DOCK_SCAN_PENDING');
+                    onClick={async () => {
+                      const res = await mobileApi.recordRmaDockScan(rmaNo, 'DOCK_SCAN_PENDING');
+                      if (!res) {
+                        showToast(isZh ? '重置扫码状态失败' : 'Failed to reset dock scan');
+                        return;
+                      }
                       setMobileDockStatus('DOCK_SCAN_PENDING');
                     }}
                     className="min-h-[40px] rounded-[7px] border border-hairline bg-canvas px-1.5 font-mono text-[9px] font-semibold text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-40"
@@ -1272,14 +1353,21 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-sub-checkin-btn"
                       disabled={subJobStatus !== 'PRTYASGN_ACCEPTED'}
-                      onClick={() => {
+                      onClick={async () => {
+                        if (isBrowserOnline()) {
+                          const res = await mobileApi.recordFieldEvent({
+                            eventType: 'SUBCONTRACTOR_STATUS',
+                            assetSerial: 'BF-G100-2024-88412',
+                            actorRole: 'p6_sub',
+                            personaHeader: 'p6',
+                            payloadJson: JSON.stringify({ subJobStatus: 'ON_SITE' }),
+                          });
+                          if (!res) {
+                            showToast(isZh ? '外协签到落库失败' : 'Failed to record on-site check-in');
+                            return;
+                          }
+                        }
                         setSubJobStatus('ON_SITE');
-                        void mobileApi.recordFieldEvent({
-                          eventType: 'SUBCONTRACTOR_STATUS',
-                          assetSerial: 'BF-G100-2024-88412',
-                          actorRole: 'p6_sub',
-                          payloadJson: JSON.stringify({ subJobStatus: 'ON_SITE' }),
-                        });
                       }}
                       className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[10px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -1291,14 +1379,21 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-sub-handover-btn"
                       disabled={subJobStatus !== 'ON_SITE'}
-                      onClick={() => {
+                      onClick={async () => {
+                        if (isBrowserOnline()) {
+                          const res = await mobileApi.recordFieldEvent({
+                            eventType: 'SUBCONTRACTOR_STATUS',
+                            assetSerial: 'BF-G100-2024-88412',
+                            actorRole: 'p6_sub',
+                            personaHeader: 'p6',
+                            payloadJson: JSON.stringify({ subJobStatus: 'SUBCONTRACTOR_HANDOVER_READY' }),
+                          });
+                          if (!res) {
+                            showToast(isZh ? '完工移交落库失败' : 'Failed to record handover sign-off');
+                            return;
+                          }
+                        }
                         setSubJobStatus('SUBCONTRACTOR_HANDOVER_READY');
-                        void mobileApi.recordFieldEvent({
-                          eventType: 'SUBCONTRACTOR_STATUS',
-                          assetSerial: 'BF-G100-2024-88412',
-                          actorRole: 'p6_sub',
-                          payloadJson: JSON.stringify({ subJobStatus: 'SUBCONTRACTOR_HANDOVER_READY' }),
-                        });
                       }}
                       className="min-h-[40px] rounded-[7px] border border-moss bg-moss px-2 font-mono text-[10px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -1351,9 +1446,15 @@ const App: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const next = !photoRedactionEnabled;
-                      void mobileApi.redactMediaExif('DR-PHOTO-0891', next);
+                      if (isBrowserOnline()) {
+                        const res = await mobileApi.redactMediaExif('DR-PHOTO-0891', next);
+                        if (!res) {
+                          showToast(isZh ? '照片脱敏状态同步失败' : 'Failed to sync photo redaction');
+                          return;
+                        }
+                      }
                       setPhotoRedactionEnabled(next);
                     }}
                     data-testid="mobile-v6-redaction-toggle"
@@ -1497,14 +1598,21 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-geofence-btn"
-                onClick={() => {
+                onClick={async () => {
+                  if (isOnline && isBrowserOnline()) {
+                    const res = await mobileApi.recordFieldEvent({
+                      eventType: 'GEOFENCE_OVERRIDE',
+                      assetSerial: 'BF-G100-2024-88412',
+                      actorRole: 'p6',
+                      personaHeader: 'p6',
+                      payloadJson: JSON.stringify({ distanceMeters: 420, overrideLogged: true }),
+                    });
+                    if (!res) {
+                      showToast(isZh ? '围栏偏离事件同步失败' : 'Failed to sync geofence override');
+                      return;
+                    }
+                  }
                   setGeofenceMismatch((v) => !v);
-                  void mobileApi.recordFieldEvent({
-                    eventType: 'GEOFENCE_OVERRIDE',
-                    assetSerial: 'BF-G100-2024-88412',
-                    actorRole: 'p6',
-                    payloadJson: JSON.stringify({ distanceMeters: 420, overrideLogged: true }),
-                  });
                 }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   geofenceMismatch ? 'border-crimson/45 bg-crimson-bg' : 'border-amber-signal/40 bg-amber-tint/50'
@@ -1568,14 +1676,21 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-time-entries-btn"
-                onClick={() => {
+                onClick={async () => {
+                  if (isOnline && isBrowserOnline()) {
+                    const res = await mobileApi.recordFieldEvent({
+                      eventType: 'CLOCK_IN_OUT',
+                      assetSerial: 'BF-G100-2024-88412',
+                      actorRole: 'p6',
+                      personaHeader: 'p6',
+                      payloadJson: JSON.stringify({ laborHours: 2.5, travelHours: 0.75 }),
+                    });
+                    if (!res) {
+                      showToast(isZh ? '实干工时同步失败' : 'Failed to sync labor time entry');
+                      return;
+                    }
+                  }
                   setTimeEntriesLogged((v) => !v);
-                  void mobileApi.recordFieldEvent({
-                    eventType: 'CLOCK_IN_OUT',
-                    assetSerial: 'BF-G100-2024-88412',
-                    actorRole: 'p6',
-                    payloadJson: JSON.stringify({ laborHours: 2.5, travelHours: 0.75 }),
-                  });
                 }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   timeEntriesLogged ? 'border-moss/45 bg-moss-bg/60' : 'border-hairline bg-paper'
@@ -1637,14 +1752,21 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-pm-mode-btn"
-                onClick={() => {
+                onClick={async () => {
+                  if (isOnline && isBrowserOnline()) {
+                    const res = await mobileApi.recordFieldEvent({
+                      eventType: 'PM_500H',
+                      assetSerial: 'BF-G100-2024-88412',
+                      actorRole: 'p6',
+                      personaHeader: 'p6',
+                      payloadJson: JSON.stringify({ intervalHours: 500, filtersReplaced: true }),
+                    });
+                    if (!res) {
+                      showToast(isZh ? '500h 保养记录同步失败' : 'Failed to sync 500h PM record');
+                      return;
+                    }
+                  }
                   setPm500hLogged((v) => !v);
-                  void mobileApi.recordFieldEvent({
-                    eventType: 'PM_500H',
-                    assetSerial: 'BF-G100-2024-88412',
-                    actorRole: 'p6',
-                    payloadJson: JSON.stringify({ intervalHours: 500, filtersReplaced: true }),
-                  });
                 }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   pm500hLogged ? 'border-moss/45 bg-moss-bg/60' : 'border-hairline bg-paper'
@@ -1706,14 +1828,21 @@ const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="mobile-p6-meter-replaced-btn"
-                onClick={() => {
+                onClick={async () => {
+                  if (isOnline && isBrowserOnline()) {
+                    const res = await mobileApi.recordFieldEvent({
+                      eventType: 'METER_REPLACED',
+                      assetSerial: 'BF-G100-2024-88412',
+                      actorRole: 'p6',
+                      personaHeader: 'p6',
+                      payloadJson: JSON.stringify({ oldMeterHours: 1842, newMeterHours: 0 }),
+                    });
+                    if (!res) {
+                      showToast(isZh ? '换表结转记录同步失败' : 'Failed to sync meter replacement');
+                      return;
+                    }
+                  }
                   setMeterReplacedOpen((v) => !v);
-                  void mobileApi.recordFieldEvent({
-                    eventType: 'METER_REPLACED',
-                    assetSerial: 'BF-G100-2024-88412',
-                    actorRole: 'p6',
-                    payloadJson: JSON.stringify({ oldMeterHours: 1842, newMeterHours: 0 }),
-                  });
                 }}
                 className={`flex w-full items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
                   meterReplacedOpen ? 'border-sky-400/50 bg-sky-50' : 'border-hairline bg-paper'
@@ -1817,13 +1946,19 @@ const App: React.FC = () => {
                   <button
                     type="button"
                     data-testid="mobile-p6-van-transfer-btn"
-                    onClick={() => {
-                      void mobileApi.requestVanTransfer({
-                        fromFacilityId: 'FAC-PH-TRK02',
-                        toFacilityId: 'FAC-PH-TRK04',
-                        productId: 'ST-4420-12V',
-                        quantity: 1,
-                      });
+                    onClick={async () => {
+                      if (isOnline && isBrowserOnline()) {
+                        const res = await mobileApi.requestVanTransfer({
+                          fromFacilityId: 'FAC-PH-TRK02',
+                          toFacilityId: 'FAC-PH-TRK04',
+                          productId: 'ST-4420-12V',
+                          quantity: 1,
+                        });
+                        if (!res) {
+                          showToast(isZh ? '车对车调拨提交失败' : 'Failed to submit emergency van transfer');
+                          return;
+                        }
+                      }
                       setTransferRequested(true);
                     }}
                     className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold ${
@@ -2792,8 +2927,14 @@ const App: React.FC = () => {
                       type="button"
                       data-testid="mobile-p6-rebase-btn"
                       disabled={staleVersionStatus === 'REBASED_SYNCED'}
-                      onClick={() => {
-                        void mobileApi.rebaseQueue412('OF-2026-021', 3);
+                      onClick={async () => {
+                        if (isOnline && isBrowserOnline()) {
+                          const res = await mobileApi.rebaseQueue412('OF-2026-021', 3);
+                          if (!res) {
+                            showToast(isZh ? '412 重基重试失败，请检查后端状态' : '412 rebase retry failed');
+                            return;
+                          }
+                        }
                         setStaleVersionStatus('REBASED_SYNCED');
                       }}
                       className="min-h-[40px] rounded-[7px] border border-rail bg-rail px-2 font-mono text-[9.5px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"

@@ -72,7 +72,7 @@ public class MobileSyncController {
             @PathVariable String queueId,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "p11", "eu", "ops");
         String tenantId = ctx.tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .filter(i -> tenantId.equals(i.getTenantId()))
@@ -99,7 +99,7 @@ public class MobileSyncController {
 
     @PostMapping("/queue/{queueId}/rebase-412")
     public MobileOfflineQueueEntity rebaseStaleVersion412(@PathVariable String queueId) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "p11", "eu", "ops");
         String tenantId = ctx.tenantId();
         MobileOfflineQueueEntity item = mobileRepo.findById(queueId)
                 .filter(i -> tenantId.equals(i.getTenantId()))
@@ -125,7 +125,7 @@ public class MobileSyncController {
 
     @PostMapping("/queue/sync-all")
     public Map<String, Object> syncAll() {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "p11", "eu", "ops");
         String tenantId = ctx.tenantId();
         List<MobileOfflineQueueEntity> items = mobileRepo.findByTenantIdOrderByQueueIdAsc(tenantId);
         Instant now = Instant.now();
@@ -195,7 +195,7 @@ public class MobileSyncController {
     public ResponseEntity<MobileOfflineQueueEntity> createOfflineDraft(
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "p11", "eu", "ops");
         Map<String, Object> b = body != null ? body : Map.of();
         String queueId = b.get("queueId") != null ? String.valueOf(b.get("queueId")).trim() : "";
         if (queueId.isBlank()) {
@@ -232,7 +232,7 @@ public class MobileSyncController {
 
     @PostMapping("/field-events")
     public MobileFieldEventEntity createFieldEvent(@RequestBody(required = false) Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p5", "p6", "p7", "p11", "eu", "ops");
         Map<String, Object> b = body != null ? body : Map.of();
         String eventType = b.get("eventType") == null ? null : String.valueOf(b.get("eventType")).trim();
         if (eventType == null || eventType.isBlank()) {
@@ -241,8 +241,7 @@ public class MobileSyncController {
         }
         String assetSerial = b.get("assetSerial") != null
                 ? String.valueOf(b.get("assetSerial")) : "BF-G100-2024-88412";
-        String actorRole = b.get("actorRole") != null
-                ? String.valueOf(b.get("actorRole")) : ctx.personaId();
+        String actorRole = ctx.personaId();
         Object payloadObj = b.get("payloadJson") != null ? b.get("payloadJson") : b.get("payload_json");
         String payloadJson;
         if (payloadObj == null) {

@@ -700,3 +700,26 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**699** 次真实 API 调用（Desktop 680 / Mobile 19），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**261** 次真实 API 调用（Desktop 242 / Mobile 19），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`、`19-desktop-rebates-live-ledger.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、阶段 4 `发运整机至经销商 (DLR-001)` 按钮、返利台账实盘过账与移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏、0px 横向溢出）全部通过。
+
+---
+
+## 三十四、Wave 51 实施与验收记录（2027-01-02）
+
+### 34.1 本轮落地（移动端全写接口 RBAC、真异步持久化、实时 RMA 水合与 PG16 结算序列并发锁修复）
+- **移动端与 EU 派单/合并服务端 RBAC 收口（`MobileSyncController.java`、`ServiceRmaPartsController.java`、`IdentityAuthAgentController.java`）**：
+  - `MobileSyncController` 全部 5 个写端点（`createDraft`、`syncAll`、`resolve409`、`rebase412`、`createFieldEvent`）补齐 `RequestContext.requirePersona("p1", "p5", "p6", "p7", "p11", "eu", "ops")`，并在 `createFieldEvent` 强制以服务端会话角色 `ctx.personaId()` 写入 `actorRole`（防客户端伪造操作角色）。
+  - `ServiceRmaPartsController` 为 `dispatchEndUserTicket` 与 `updateCustody` 补齐 `RequestContext.requirePersona("p1", "p5", "p6", "p7", "eu", "ops")`。
+  - `IdentityAuthAgentController.mergeGuestLogin` 收紧 `eu` 角色边界：仅允许将 EU 游客账号（`personaCode=eu` 且 `userLoginId` 含 `GUEST`）合并至 EU 企业账号（`personaCode=eu`），越权尝试跨角色合并返回 `403 RBAC_PERSONA_DENIED`。
+- **PG16 并发结算序列 `FOR UPDATE` 行锁修复（`CanonicalWorkflowWriteService.java` & `RuleEngineController.java`）**：
+  - 修复 `batch-netting` 与 `fx-settlement` 并发首次创建 `document_number_generators` 结算序列行时触发 PostgreSQL 事务中止 500 竞态，在事务边界内施加 `lockTenantSettlementSequence`（`SELECT ... FOR UPDATE`），压测验证 `batch:200` + `fx:200` 零 500。
+- **移动端 PWA 真异步持久化、实时 RMA 单号与离线队列状态水合（`mobile-app/src/api/mobileApi.ts` & `mobile-app/src/App.tsx`）**：
+  - 新增 `listQueue()`、`listRmaInspections()`、`listTelemetryAssets()`；EU `DIRECT_OEM` 派单显式传递 `X-Tenant-Id: oem_direct`；`recordFieldEvent` 显式传递 `X-Persona-Id`；将写死的 `RMA-2026-4418` 替换为实库水合 `rmaNo`（`RMA-2026-0318`）；队列条目状态从 `state.mobile?.queueItems` 真实水合；将全部 fire-and-forget `void mobileApi.*` 写调用改为 `async/await` 校验后端响应，同时完整保留真离线队列能力。
+- **自动化测试覆盖**：新增 `Wave51MobileRbacAndRealnessTest.java`（3 项 MockMvc 集成测试），同步升级 `scripts/ux-e2e-acceptance.mjs` M04 等待实盘异步 HTTP 回写状态，后端测试 98 → **101**。
+
+### 34.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **101/101 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**（M01–M06 全绿），**699** 次真实 API 调用（Desktop 678 / Mobile 21），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**（UX-09 & UX-10 全绿），**265** 次真实 API 调用（Desktop 242 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的核心截图（`01-desktop-home-p1-live-pg16.png`、`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`）：PG16 实时徽章、P6 真离线全量同步（`0 待同步 · 全部已同步`、4 条 `SUBMITTED`、0 `$`）与 P11 英文 RMA 标题已与 PG16 统一为 `RMA-2026-0318`（严格 `NO PRICING` 0 `$`、0 CJK 泄漏、0px 横向溢出），全部通过。

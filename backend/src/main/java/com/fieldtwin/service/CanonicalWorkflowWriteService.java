@@ -7,7 +7,6 @@ import com.fieldtwin.domain.entity.PdiInspectionEntity;
 import com.fieldtwin.domain.entity.RmaInspectionEntity;
 import com.fieldtwin.domain.entity.SettlementDocumentEntity;
 import com.fieldtwin.domain.entity.SubcontractorAssignmentEntity;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -413,18 +412,19 @@ public class CanonicalWorkflowWriteService {
         jdbc.update("INSERT INTO erp_sync_outbox (outbox_id, tenant_id, settlement_doc_id, erp_target, sync_status, attempt_count, next_retry_at, external_erp_doc_id, erp_reconciled_amount, discrepancy_amount, last_error_message, row_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 outboxId, doc.getTenantId(), doc.getDocNo(), "NETSUITE", "PENDING", 0, null, null,
                 BigDecimal.ZERO, doc.getAmountCad() == null ? BigDecimal.ZERO : doc.getAmountCad(), null, 1, now, now);
+        // Serialize first-time generator creation across concurrent settlement writers (e.g.
+        // batch-netting + FX settlement). Acquiring a PostgreSQL/transaction row lock before
+        // INSERT prevents an aborted transaction after a primary-key race.
+        jdbc.queryForList(
+                "SELECT tenant_id FROM tenants WHERE tenant_id = ? FOR UPDATE",
+                doc.getTenantId());
         String generatorId = mk("DNG-" + doc.getTenantId() + "-SETTLEMENT", 64);
         int updatedGenerator = jdbc.update("UPDATE document_number_generators SET current_sequence = current_sequence + 1, last_generated_date = ?, updated_at = ? WHERE tenant_id = ? AND generator_id = ?",
                 Date.valueOf(LocalDate.now()), now, doc.getTenantId(), generatorId);
         if (updatedGenerator == 0) {
-            try {
-                jdbc.update("INSERT INTO document_number_generators (generator_id, tenant_id, generator_code, prefix, date_format, time_zone_id, sequence_length, last_generated_date, current_sequence, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                        generatorId, doc.getTenantId(), "SETTLEMENT", "STL", "yyyyMMdd", "America/Edmonton", 6,
-                        Date.valueOf(LocalDate.now()), 1, now);
-            } catch (DataIntegrityViolationException raced) {
-                jdbc.update("UPDATE document_number_generators SET current_sequence = current_sequence + 1, last_generated_date = ?, updated_at = ? WHERE tenant_id = ? AND generator_id = ?",
-                        Date.valueOf(LocalDate.now()), now, doc.getTenantId(), generatorId);
-            }
+            jdbc.update("INSERT INTO document_number_generators (generator_id, tenant_id, generator_code, prefix, date_format, time_zone_id, sequence_length, last_generated_date, current_sequence, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    generatorId, doc.getTenantId(), "SETTLEMENT", "STL", "yyyyMMdd", "America/Edmonton", 6,
+                    Date.valueOf(LocalDate.now()), 1, now);
         }
     }
 

@@ -1873,10 +1873,26 @@ async function main() {
       await mPage.getByTestId('mobile-p11-dock-parity-card').scrollIntoViewIfNeeded();
       await mPage.getByTestId('mobile-p11-dock-parity-card').waitFor({ state: 'visible', timeout: 3000 });
       await mPage.getByTestId('mobile-p11-sn-mismatch-btn').tap();
+      await mPage.waitForFunction(
+        () =>
+          (document.querySelector('[data-testid="mobile-p11-dock-status"]')?.textContent || '').includes(
+            'SN_MISMATCH_BLOCKED',
+          ),
+        null,
+        { timeout: 3000 },
+      );
       if (!(await mPage.getByTestId('mobile-p11-dock-status').innerText()).includes('SN_MISMATCH_BLOCKED')) {
         throw new Error('Mobile P11 dock status missing SN_MISMATCH_BLOCKED');
       }
       await mPage.getByTestId('mobile-p11-hazmat-btn').tap();
+      await mPage.waitForFunction(
+        () =>
+          (document.querySelector('[data-testid="mobile-p11-dock-status"]')?.textContent || '').includes(
+            'HAZMAT_QUARANTINE',
+          ),
+        null,
+        { timeout: 3000 },
+      );
       if (!(await mPage.getByTestId('mobile-p11-dock-status').innerText()).includes('HAZMAT_QUARANTINE')) {
         throw new Error('Mobile P11 dock status missing HAZMAT_QUARANTINE');
       }
@@ -1885,6 +1901,14 @@ async function main() {
         throw new Error('Mobile P11 dock parity contains forbidden $ symbol');
       }
       await mPage.getByTestId('mobile-p11-dock-reset-btn').tap();
+      await mPage.waitForFunction(
+        () =>
+          (document.querySelector('[data-testid="mobile-p11-dock-status"]')?.textContent || '').includes(
+            'DOCK_SCAN_PENDING',
+          ),
+        null,
+        { timeout: 3000 },
+      );
       if (!(await mPage.getByTestId('mobile-p11-dock-status').innerText()).includes('DOCK_SCAN_PENDING')) {
         throw new Error('Mobile P11 dock reset not DOCK_SCAN_PENDING');
       }

@@ -88,8 +88,8 @@ public class IdentityAuthAgentController {
             @PathVariable String userLoginId,
             @RequestBody Map<String, Object> body
     ) {
-        RequestContext.requirePersona("p9", "eu");
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p9", "eu");
+        String tenantId = ctx.tenantId();
         String targetLoginId = String.valueOf(body.getOrDefault("supersededByUserLoginId", "UL-EU-CORP-01"));
         UserLoginEntity source = userLoginRepository.findByTenantIdAndUserLoginId(tenantId, userLoginId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOGIN_NOT_FOUND", "Login not found: " + userLoginId));
@@ -100,9 +100,19 @@ public class IdentityAuthAgentController {
         if (targetLoginId.equals(userLoginId)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MERGE_TARGET", "Cannot merge a login into itself: " + userLoginId);
         }
-        userLoginRepository.findByTenantIdAndUserLoginId(tenantId, targetLoginId)
+        UserLoginEntity target = userLoginRepository.findByTenantIdAndUserLoginId(tenantId, targetLoginId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TARGET_LOGIN_NOT_FOUND",
                         "Superseding target login not found in tenant: " + targetLoginId));
+        if ("eu".equalsIgnoreCase(ctx.personaId())) {
+            boolean sourceIsEuGuest = "eu".equalsIgnoreCase(source.getPersonaCode())
+                    && source.getUserLoginId() != null
+                    && source.getUserLoginId().toUpperCase().contains("GUEST");
+            boolean targetIsEu = "eu".equalsIgnoreCase(target.getPersonaCode());
+            if (!sourceIsEuGuest || !targetIsEu) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "RBAC_PERSONA_DENIED",
+                        "End-user persona may only merge an EU guest login into an EU corporate login.");
+            }
+        }
         source.setStatus("MERGED");
         source.setSupersededByUserLoginId(targetLoginId);
         source.setUpdatedAt(Instant.now());

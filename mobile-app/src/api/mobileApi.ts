@@ -37,6 +37,40 @@ export const mobileApi = {
   getHealth: () =>
     mobileFetch<{ status: string; service: string; dbEngine: string }>('/health'),
 
+  listQueue: () =>
+    mobileFetch<{
+      pricingRedacted: boolean;
+      pendingCount: number;
+      items: Array<{
+        queueId: string;
+        serialNo?: string;
+        partNo?: string;
+        syncStatus: string;
+        clientVersion?: number;
+        serverVersion?: number;
+      }>;
+    }>('/mobile/queue'),
+
+  listRmaInspections: () =>
+    mobileFetch<{
+      pricingRedacted: boolean;
+      inspections: Array<{
+        rmaNo: string;
+        serialNo?: string;
+        partNo?: string;
+        dockStatus?: string;
+        labVerdict?: string;
+      }>;
+    }>('/rma/inspections'),
+
+  listTelemetryAssets: () =>
+    mobileFetch<Array<{
+      serialNo: string;
+      modelCode?: string;
+      currentHours?: number;
+      status?: string;
+    }>>('/telemetry/assets'),
+
   saveOfflineDraft: (payload: {
     queueId: string;
     serialNo: string;
@@ -76,15 +110,20 @@ export const mobileApi = {
     scenario: string;
     businessMode?: string;
     offlineQueued?: boolean;
-  }) =>
-    mobileFetch<Record<string, unknown>>('/end-user/tickets/dispatch', {
+  }) => {
+    const headers: Record<string, string> = { 'X-Persona-Id': 'eu' };
+    if (payload.businessMode === 'DIRECT_OEM') {
+      headers['X-Tenant-Id'] = 'oem_direct';
+    }
+    return mobileFetch<Record<string, unknown>>('/end-user/tickets/dispatch', {
       method: 'POST',
-      headers: { 'X-Persona-Id': 'eu' },
+      headers,
       body: JSON.stringify({
         scenarioType: payload.scenario,
         serialNo: payload.assetSerial,
       }),
-    }),
+    });
+  },
 
   mergeGuestLogin: (loginId: string, targetLoginId: string) =>
     mobileFetch<Record<string, unknown>>(`/identity/logins/${encodeURIComponent(loginId)}/merge`, {
@@ -127,21 +166,32 @@ export const mobileApi = {
     assetSerial: string;
     actorRole: string;
     payloadJson: string;
-  }) =>
-    mobileFetch<Record<string, unknown>>('/mobile/field-events', {
+    personaHeader?: string;
+  }) => {
+    const persona =
+      payload.personaHeader ??
+      (payload.eventType === 'EU_PDI_SIGNOFF' ? 'eu' : 'p6');
+    return mobileFetch<Record<string, unknown>>('/mobile/field-events', {
       method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+      headers: { 'X-Persona-Id': persona },
+      body: JSON.stringify({
+        eventType: payload.eventType,
+        assetSerial: payload.assetSerial,
+        payloadJson: payload.payloadJson,
+      }),
+    });
+  },
 
   getWorkspaceState: () =>
     mobileFetch<{
       identity?: { guestLoginStatus?: string };
-      rma?: { dockStatus?: string; labVerdict?: string };
+      rma?: { rmaNo?: string; dockStatus?: string; labVerdict?: string };
       mobile?: {
         pendingQueueCount?: number;
         queueItems?: Array<{
           queueId: string;
-          status: string;
+          status?: string;
+          syncStatus?: string;
           localVersion?: number;
           serverVersion?: number;
         }>;

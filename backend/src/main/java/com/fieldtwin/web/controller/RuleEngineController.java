@@ -239,6 +239,7 @@ public class RuleEngineController {
                     "Cannot create settlement document as restricted persona: " + ctx.personaId());
         }
         RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
+        lockTenantSettlementSequence(ctx.tenantId());
         List<SettlementDocumentEntity> tenantDocs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(ctx.tenantId());
         for (SettlementDocumentEntity existing : tenantDocs) {
             if ("BATCH_NETTING".equalsIgnoreCase(existing.getDocType())) {
@@ -304,6 +305,7 @@ public class RuleEngineController {
         }
         RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         String tenantId = ctx.tenantId();
+        lockTenantSettlementSequence(tenantId);
         List<SettlementDocumentEntity> tenantDocs = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId);
         for (SettlementDocumentEntity existing : tenantDocs) {
             if ("FX_REALIZED_VARIANCE".equalsIgnoreCase(existing.getDocType())) {
@@ -354,6 +356,12 @@ public class RuleEngineController {
             doc.setCreatedAt(Instant.now());
             return saveSettlement(doc);
         });
+    }
+
+    private void lockTenantSettlementSequence(String tenantId) {
+        jdbcTemplate.queryForList(
+                "SELECT tenant_id FROM tenants WHERE tenant_id = ? FOR UPDATE",
+                tenantId);
     }
 
     @PostMapping("/settlements/{docNo}/reconcile")

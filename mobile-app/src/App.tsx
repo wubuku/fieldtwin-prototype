@@ -389,21 +389,37 @@ const App: React.FC = () => {
           );
           return;
         }
-        setQueue((prev) =>
-          prev.map((item) =>
-            item.status === 'conflict'
-              ? item
-              : { ...item, status: 'synced', custRequestStatus: 'SUBMITTED' },
-          ),
+        const failedIds = new Set(
+          (res.failedItems ?? []).map((f) => f.queueId),
         );
+        const remoteStatusById = new Map(
+          (res.items ?? []).map((it) => [it.queueId, it.syncStatus ?? '']),
+        );
+        setQueue((prev) =>
+          prev.map((item) => {
+            if (item.status === 'conflict' || failedIds.has(item.id)) {
+              return item;
+            }
+            const remoteSt = remoteStatusById.get(item.id);
+            if (remoteSt === 'CONFLICT_409' || remoteSt === 'STALE_CONFLICT_412') {
+              return { ...item, status: 'conflict' };
+            }
+            return { ...item, status: 'synced', custRequestStatus: 'SUBMITTED' };
+          }),
+        );
+        const skippedCount = failedIds.size;
         showToast(
-          networkMode === 'wifi'
+          skippedCount > 0
             ? isZh
-              ? '已通过 Wi-Fi 同步草稿，状态跃迁至 SUBMITTED'
-              : 'Synced drafts over Wi-Fi → CustRequestStatus SUBMITTED'
-            : isZh
-              ? '已通过 LTE 同步草稿，状态跃迁至 SUBMITTED'
-              : 'Synced drafts over LTE → CustRequestStatus SUBMITTED',
+              ? `已同步就绪草稿；${skippedCount} 条冲突项已保留待裁决`
+              : `Synced ready drafts; ${skippedCount} conflict item(s) kept pending`
+            : networkMode === 'wifi'
+              ? isZh
+                ? '已通过 Wi-Fi 同步草稿，状态跃迁至 SUBMITTED'
+                : 'Synced drafts over Wi-Fi → CustRequestStatus SUBMITTED'
+              : isZh
+                ? '已通过 LTE 同步草稿，状态跃迁至 SUBMITTED'
+                : 'Synced drafts over LTE → CustRequestStatus SUBMITTED',
         );
       });
   };
@@ -470,8 +486,15 @@ const App: React.FC = () => {
     };
 
     if (canSyncNow) {
+      const selectedMeterHours = adoptNew
+        ? (currentItem.localHours ?? 2104)
+        : (currentItem.serverHours ?? 2118);
       void mobileApi
-        .resolveQueue409(currentItem.id, adoptNew ? 'ADOPT_NEW' : 'KEEP_HISTORY')
+        .resolveQueue409(
+          currentItem.id,
+          adoptNew ? 'ADOPT_NEW' : 'KEEP_HISTORY',
+          selectedMeterHours,
+        )
         .then((res) => {
           if (!res) {
             showToast(

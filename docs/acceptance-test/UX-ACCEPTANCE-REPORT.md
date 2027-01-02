@@ -855,4 +855,26 @@
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**267** 次真实 API 调用（Desktop 244 / Mobile 23），**103** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，最终 canonical 审计 **100/100/100/100/100**。
 - 目视复核刷新后的 5 张核心截图全部通过；验收截图、JSON 报告与用户手册资产已同步刷新。
 
+---
+
+## 四十、Wave 57 实施与验收记录（2027-01-02）
+
+### 40.1 本轮落地（移动端离线同步真实化与多租户规范双写去硬编码）
+- **Audit #4 — 移动端离线队列同步真实化（`MobileSyncController.java`、`mobile-app/src/api/mobileApi.ts`、`mobile-app/src/App.tsx`）**：
+  - `POST /api/v1/mobile/queue/{queueId}/resolve-409` 支持 `selectedMeterHours` / `meterHours`，按当前租户解析 `PH-` / `BF-` 前缀归一化后的资产；`ADOPT_NEW` / `KEEP_LOCAL` 在读数不低于当前 `engine_hours` 时真实更新并持久化资产，倒拨读数被单调递增守卫拒绝；审计事件与接口响应记录 `selectedMeterHours`、`assetMeterUpdated`，并兼容 `KEEP_SERVER` 保留服务端读数语义。
+  - `POST /api/v1/mobile/queue/sync-all` 仅对维修/理赔类草稿创建 `WC-MOB-*` 理赔单，跳过 `EU-`、`PM-`、`PDI-` 非理赔草稿；未决 `CONFLICT_409` / `STALE_CONFLICT_412` 通过 `failedItems` 返回 `queueId`、`syncStatus`、`reason`，保留既有 `syncedCount`、`createdClaimNos`、`items` 字段兼容。
+  - 移动端 `mobileApi.ts` 透传裁决小时值，`App.tsx` 按后端 `failedItems` / `items` 保留未决冲突真实状态；`ux-live-backend-acceptance.mjs` UX-09 对齐真实联网顺序：先切 Wi‑Fi，再串行等待 412 重基、409 裁决与 sync-all 响应。
+- **Audit #5 — 多租户规范双写去硬编码（`CanonicalDualWriteService.java`、`CanonicalWorkflowWriteService.java`）**：
+  - `syncTradeState` 的 `trade_rfqs` 渠道方、OEM、产品改为 `resolveChannelPartyId` / `resolveOemPartyId` / `resolvePrimaryProductId`，优先查询当前租户 `parties`、`products`、`fixed_assets`，非 BlueForce 使用租户派生 ID，BlueForce 保留精确既有兜底契约。
+  - PDI、RMA Dock/Lab、分包关系、理赔方、Field Event 工作单与盘点改为 `resolveProductId` / `resolveDealerPartyId` / `resolveFacilityId`，移除 `G100-T4F`、`DLR-001`、`FAC-AB-REDDEER-14`、`FAC-OEM-RMA-EDM` 的业务写死值，并保持 BlueForce 精确既有契约。
+- **自动化测试覆盖**：新增 `Wave57P1MobileSyncAndCanonicalMultiTenantTest.java`（4 项集成测试，覆盖 409 单调小时更新与审计、sync-all 非理赔跳过/失败明细、非 BlueForce 规范双写作用域、BlueForce 既有契约），后端测试 121 → **125**。
+
+### 40.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **125/125 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与移动端：Desktop `typecheck`、`build` 通过，Vitest **34/34 PASS**；Mobile `typecheck`、`build` 通过。
+- 真 PG16 双套件验收（Flyway **17/17**，`GET /api/v1/health` 返回 `dbEngine=POSTGRESQL_16`；新库初始 canonical 为 100/100/99/100/100，业务流完成后最终 **100/100/100/100/100**；`PORTS_18081_15179_15181=NO_LISTENER`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**699** 次真实 API 调用（Desktop 679 / Mobile 20），**118** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，`zeroUrlJumpingGotoCount=2`，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**268** 次真实 API 调用（Desktop 244 / Mobile 24），**104** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，`zeroUrlJumpingGotoCount=2`，最终 canonical 审计 **100/100/100/100/100**。
+- 目视复核刷新后的 4 张核心截图（`09-mobile-p6-real-offline-sync-and-proxy.png`、`10-mobile-eu-qr-and-p11-rma-en-no-pricing.png`、`01-desktop-home-p1-live-pg16.png`、`04-desktop-trade-principal-and-mn-links.png`）：PG16 实时徽章、0 待同步与 409/412 裁决同步、移动端 EN 严格 `NO PRICING`（0 `$`、0 CJK 泄漏）、0px 横向溢出全部通过。
+
 

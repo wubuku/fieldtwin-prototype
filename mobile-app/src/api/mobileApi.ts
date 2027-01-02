@@ -83,14 +83,26 @@ export const mobileApi = {
     }),
 
   syncAllQueue: (_payload?: { networkMode: string; wifiOnly: boolean; itemCount: number }) =>
-    mobileFetch<Record<string, unknown>>('/mobile/queue/sync-all', {
+    mobileFetch<{
+      syncedCount?: number;
+      createdClaimNos?: string[];
+      failedItems?: Array<{ queueId: string; syncStatus?: string; reason?: string }>;
+      items?: Array<{ queueId: string; syncStatus?: string }>;
+      [key: string]: unknown;
+    }>('/mobile/queue/sync-all', {
       method: 'POST',
     }),
 
-  resolveQueue409: (queueItemId: string, resolution: 'ADOPT_NEW' | 'KEEP_HISTORY' = 'ADOPT_NEW') =>
+  resolveQueue409: (
+    queueItemId: string,
+    resolution: 'ADOPT_NEW' | 'KEEP_HISTORY' = 'ADOPT_NEW',
+    selectedMeterHours?: number,
+  ) =>
     mobileFetch<Record<string, unknown>>(`/mobile/queue/${encodeURIComponent(queueItemId)}/resolve-409`, {
       method: 'POST',
-      body: JSON.stringify({ resolution }),
+      body: JSON.stringify(
+        selectedMeterHours !== undefined ? { resolution, selectedMeterHours } : { resolution },
+      ),
     }),
 
   rebaseQueue412: (queueItemId: string, expectedVersion: number) =>

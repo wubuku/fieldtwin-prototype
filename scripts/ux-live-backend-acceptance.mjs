@@ -922,12 +922,21 @@ async function main() {
       await mCtx.setOffline(false);
       await mPage.locator('nav button', { hasText: /同步队列|队列|Queue/ }).first().tap();
       await mPage.waitForTimeout(250);
-      await mPage.getByTestId('mobile-p6-rebase-btn').tap();
+      await mPage.locator('button', { hasText: /^Wi-Fi$/ }).first().tap();
+      await Promise.all([
+        mPage.waitForResponse((r) => r.url().includes('/api/v1/mobile/queue/OF-2026-021/rebase-412') && r.status() === 200, { timeout: 5000 }),
+        mPage.getByTestId('mobile-p6-rebase-btn').tap(),
+      ]);
       await mPage.getByTestId('queue-resolve-OF-2026-018').tap();
       await mPage.getByTestId('conflict-choice-new').tap();
-      await mPage.getByTestId('conflict-confirm-btn').tap();
-      await mPage.locator('button', { hasText: /^Wi-Fi$/ }).first().tap();
-      await mPage.locator('button', { hasText: /立即重试|重试全部|Sync|Retry/ }).first().tap();
+      await Promise.all([
+        mPage.waitForResponse((r) => r.url().includes('/api/v1/mobile/queue/OF-2026-018/resolve-409') && r.status() === 200, { timeout: 5000 }),
+        mPage.getByTestId('conflict-confirm-btn').tap(),
+      ]);
+      await Promise.all([
+        mPage.waitForResponse((r) => r.url().includes('/api/v1/mobile/queue/sync-all') && r.status() === 200, { timeout: 5000 }),
+        mPage.locator('button', { hasText: /立即重试|重试全部|Sync|Retry/ }).first().tap(),
+      ]);
       await mPage.getByTestId('queue-zero-synced-badge').waitFor({ state: 'visible', timeout: 3000 });
       await checkNoPricing(mPage, 'UX-09 Mobile P6');
       await assertNoRealBrandLeaks(mPage, 'UX-09 Mobile P6');

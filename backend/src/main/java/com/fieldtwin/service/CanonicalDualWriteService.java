@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -49,6 +51,89 @@ public class CanonicalDualWriteService {
         return raw.length() > 64 ? raw.substring(0, 64) : raw;
     }
 
+    private String tenantSlug(String tenantId) {
+        String slug = tenantId == null ? ""
+                : tenantId.trim().replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+        return slug.isBlank() ? "TENANT" : slug;
+    }
+
+    private String boundedId(String raw, int maxLength) {
+        return raw.length() > maxLength ? raw.substring(0, maxLength) : raw;
+    }
+
+    private String resolveChannelPartyId(String tenantId) {
+        List<String> channelParties = jdbc.queryForList(
+                "SELECT party_id FROM parties WHERE tenant_id = ? "
+                        + "AND (UPPER(party_class) = 'CHANNEL_PARTNER' OR UPPER(party_code) LIKE 'DLR-%') "
+                        + "ORDER BY party_id",
+                String.class, tenantId);
+        if (!channelParties.isEmpty()) {
+            return channelParties.get(0);
+        }
+        List<String> tenantParties = jdbc.queryForList(
+                "SELECT party_id FROM parties WHERE tenant_id = ? ORDER BY party_id",
+                String.class, tenantId);
+        if (!tenantParties.isEmpty()) {
+            return tenantParties.get(0);
+        }
+        return "blueforce".equalsIgnoreCase(tenantId)
+                ? "PARTY-DLR-001"
+                : boundedId("PARTY-" + tenantSlug(tenantId) + "-CHANNEL", 64);
+    }
+
+    private String resolveOemPartyId(String tenantId) {
+        List<String> oemParties = jdbc.queryForList(
+                "SELECT party_id FROM parties WHERE tenant_id = ? "
+                        + "AND (UPPER(party_class) LIKE '%OEM%' OR UPPER(party_code) LIKE 'OEM%' "
+                        + "OR UPPER(display_name) LIKE '%OEM%') ORDER BY party_id",
+                String.class, tenantId);
+        if (!oemParties.isEmpty()) {
+            return oemParties.get(0);
+        }
+        List<String> relationshipOems = jdbc.queryForList(
+                "SELECT party_id_from FROM party_relationships WHERE tenant_id = ? "
+                        + "AND UPPER(role_type_id_from) = 'OEM' ORDER BY party_id_from",
+                String.class, tenantId);
+        if (!relationshipOems.isEmpty()) {
+            return relationshipOems.get(0);
+        }
+        return "blueforce".equalsIgnoreCase(tenantId)
+                ? "PARTY-OEM-A"
+                : boundedId("PARTY-" + tenantSlug(tenantId) + "-OEM", 64);
+    }
+
+    private String resolvePrimaryProductId(String tenantId) {
+        List<String> tenantProducts = jdbc.queryForList(
+                "SELECT p.product_code FROM products p WHERE p.tenant_id = ? "
+                        + "ORDER BY CASE WHEN EXISTS ("
+                        + "SELECT 1 FROM fixed_assets f WHERE f.tenant_id = p.tenant_id "
+                        + "AND (UPPER(f.model_name) = UPPER(p.product_code) "
+                        + "OR UPPER(f.model_name) LIKE UPPER(p.product_code) || '%')"
+                        + ") THEN 0 ELSE 1 END, "
+                        + "CASE WHEN UPPER(p.product_code) = 'G100-T4F' THEN 0 ELSE 1 END, p.product_code",
+                String.class, tenantId);
+        if (!tenantProducts.isEmpty()) {
+            if ("blueforce".equalsIgnoreCase(tenantId) && tenantProducts.contains("G100-T4F")) {
+                return "G100-T4F";
+            }
+            return tenantProducts.get(0);
+        }
+        if ("blueforce".equalsIgnoreCase(tenantId)) {
+            return "G100-T4F";
+        }
+        List<String> assetModels = jdbc.queryForList(
+                "SELECT model_name FROM fixed_assets WHERE tenant_id = ? "
+                        + "AND model_name IS NOT NULL AND model_name <> '' ORDER BY serial_no",
+                String.class, tenantId);
+        if (!assetModels.isEmpty()) {
+            String modelSlug = assetModels.get(0).replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+            if (!modelSlug.isBlank()) {
+                return boundedId("PROD-" + tenantSlug(tenantId) + "-" + modelSlug, 64);
+            }
+        }
+        return boundedId("PROD-" + tenantSlug(tenantId) + "-PRIMARY", 64);
+    }
+
     public void syncTradeState(String tenantId, TradeStateEntity state) {
         syncTradeState(tenantId, state, state.isIntakeCompleted() ? 10 : 0);
     }
@@ -58,12 +143,17 @@ public class CanonicalDualWriteService {
 
         String rfqId = state.getDownstreamRfqNo();
         String rfqStatus = state.isRfqConverted() ? "CONVERTED" : "OPEN";
+        String fromPartyId = resolveChannelPartyId(tenantId);
+        String toPartyId = resolveOemPartyId(tenantId);
+        String productId = resolvePrimaryProductId(tenantId);
         if (existsForTenant("trade_rfqs", tenantId, "rfq_id", rfqId)) {
-            jdbc.update("UPDATE trade_rfqs SET status_id = ?, quantity = ?, quoted_unit_amount = ? WHERE tenant_id = ? AND rfq_id = ?",
-                    rfqStatus, new BigDecimal("12.00"), new BigDecimal("42500.00"), tenantId, rfqId);
+            jdbc.update("UPDATE trade_rfqs SET from_party_id = ?, to_party_id = ?, product_id = ?, status_id = ?, quantity = ?, quoted_unit_amount = ? WHERE tenant_id = ? AND rfq_id = ?",
+                    fromPartyId, toPartyId, productId, rfqStatus, new BigDecimal("12.00"),
+                    new BigDecimal("42500.00"), tenantId, rfqId);
         } else {
             jdbc.update("INSERT INTO trade_rfqs (rfq_id, tenant_id, from_party_id, to_party_id, product_id, quantity, currency_uom_id, quoted_unit_amount, status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    rfqId, tenantId, "PARTY-DLR-001", "PARTY-OEM-A", "G100-T4F", new BigDecimal("12.00"), "CAD", new BigDecimal("42500.00"), rfqStatus, now);
+                    rfqId, tenantId, fromPartyId, toPartyId, productId, new BigDecimal("12.00"),
+                    "CAD", new BigDecimal("42500.00"), rfqStatus, now);
         }
 
         String linkId = scopedTradeId("TOL", tenantId, "TOL-2026-001");

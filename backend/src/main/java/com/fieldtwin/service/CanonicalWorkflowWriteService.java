@@ -16,6 +16,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -57,17 +58,164 @@ public class CanonicalWorkflowWriteService {
         return (c == null ? 0 : c) + 1;
     }
 
+    private String tenantSlug(String tenantId) {
+        String slug = tenantId == null ? ""
+                : tenantId.trim().replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+        return slug.isBlank() ? "TENANT" : slug;
+    }
+
+    private String boundedId(String raw, int maxLength) {
+        return raw.length() > maxLength ? raw.substring(0, maxLength) : raw;
+    }
+
+    private String normalizeSerial(String serialNo) {
+        if (serialNo == null) return "";
+        String normalized = serialNo.trim().toUpperCase(Locale.ROOT);
+        if (normalized.startsWith("PH-") || normalized.startsWith("BF-")) {
+            return normalized.substring(3);
+        }
+        return normalized;
+    }
+
+    private String resolveProductId(String tenantId, String serialNo) {
+        String modelName = null;
+        if (serialNo != null && !serialNo.isBlank()) {
+            String normalizedSerial = normalizeSerial(serialNo);
+            List<Map<String, Object>> assets = jdbc.queryForList(
+                    "SELECT serial_no, model_name FROM fixed_assets WHERE tenant_id = ? ORDER BY serial_no",
+                    tenantId);
+            for (Map<String, Object> asset : assets) {
+                Object assetSerial = asset.get("serial_no");
+                if (assetSerial != null
+                        && normalizedSerial.equals(normalizeSerial(String.valueOf(assetSerial)))) {
+                    modelName = asset.get("model_name") == null ? null : String.valueOf(asset.get("model_name"));
+                    break;
+                }
+            }
+        }
+        if (modelName != null && !modelName.isBlank()) {
+            List<String> matchedProducts = jdbc.queryForList(
+                    "SELECT product_code FROM products WHERE tenant_id = ? "
+                            + "AND (UPPER(product_code) = UPPER(?) "
+                            + "OR UPPER(?) LIKE UPPER(product_code) || '%') "
+                            + "ORDER BY LENGTH(product_code) DESC, product_code",
+                    String.class, tenantId, modelName, modelName);
+            if (!matchedProducts.isEmpty()) {
+                return matchedProducts.get(0);
+            }
+        }
+        List<String> tenantProducts = jdbc.queryForList(
+                "SELECT product_code FROM products WHERE tenant_id = ? "
+                        + "ORDER BY CASE WHEN UPPER(product_code) = 'G100-T4F' THEN 0 ELSE 1 END, product_code",
+                String.class, tenantId);
+        if (!tenantProducts.isEmpty()) {
+            if ("blueforce".equalsIgnoreCase(tenantId) && tenantProducts.contains("G100-T4F")) {
+                return "G100-T4F";
+            }
+            return tenantProducts.get(0);
+        }
+        if ("blueforce".equalsIgnoreCase(tenantId)) {
+            return "G100-T4F";
+        }
+        String basis = modelName != null && !modelName.isBlank() ? modelName : serialNo;
+        String basisSlug = basis == null ? "PRIMARY"
+                : basis.trim().replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+        if (basisSlug.isBlank()) basisSlug = "PRIMARY";
+        return boundedId("PROD-" + tenantSlug(tenantId) + "-" + basisSlug, 64);
+    }
+
+    private String resolveDealerPartyId(String tenantId, String preferredDealer) {
+        if (preferredDealer != null && !preferredDealer.isBlank()) {
+            List<String> exact = jdbc.queryForList(
+                    "SELECT party_id FROM parties WHERE tenant_id = ? "
+                            + "AND (UPPER(party_id) = UPPER(?) OR UPPER(party_code) = UPPER(?)) "
+                            + "ORDER BY party_id",
+                    String.class, tenantId, preferredDealer.trim(), preferredDealer.trim());
+            if (!exact.isEmpty()) {
+                return exact.get(0);
+            }
+        }
+        List<String> channelParties = jdbc.queryForList(
+                "SELECT party_id FROM parties WHERE tenant_id = ? "
+                        + "AND (UPPER(party_class) = 'CHANNEL_PARTNER' OR UPPER(party_code) LIKE 'DLR-%') "
+                        + "ORDER BY party_id",
+                String.class, tenantId);
+        if (!channelParties.isEmpty()) {
+            return channelParties.get(0);
+        }
+        List<String> tenantParties = jdbc.queryForList(
+                "SELECT party_id FROM parties WHERE tenant_id = ? ORDER BY party_id",
+                String.class, tenantId);
+        if (!tenantParties.isEmpty()) {
+            return tenantParties.get(0);
+        }
+        if ("blueforce".equalsIgnoreCase(tenantId)) {
+            return "PARTY-DLR-001";
+        }
+        String preferredSlug = preferredDealer == null ? ""
+                : preferredDealer.trim().replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+        return boundedId("PARTY-" + tenantSlug(tenantId) + "-"
+                + (preferredSlug.isBlank() ? "CHANNEL" : preferredSlug), 64);
+    }
+
+    private String resolveFacilityId(String tenantId, String preferredCode) {
+        if (preferredCode != null && !preferredCode.isBlank()) {
+            List<String> exact = jdbc.queryForList(
+                    "SELECT facility_id FROM facilities WHERE tenant_id = ? "
+                            + "AND (UPPER(facility_id) = UPPER(?) OR UPPER(facility_code) = UPPER(?)) "
+                            + "ORDER BY facility_id",
+                    String.class, tenantId, preferredCode.trim(), preferredCode.trim());
+            if (!exact.isEmpty()) {
+                return exact.get(0);
+            }
+        }
+        if ("blueforce".equalsIgnoreCase(tenantId)
+                && preferredCode != null && !preferredCode.isBlank()) {
+            return preferredCode.trim();
+        }
+        String preferredUpper = preferredCode == null ? "" : preferredCode.toUpperCase(Locale.ROOT);
+        boolean oemOrRmaPreferred = preferredUpper.contains("OEM") || preferredUpper.contains("RMA");
+        String tenantFacilitySql = oemOrRmaPreferred
+                ? "SELECT facility_id FROM facilities WHERE tenant_id = ? "
+                    + "ORDER BY CASE WHEN UPPER(facility_id) LIKE '%OEM%' "
+                    + "OR UPPER(facility_code) LIKE '%RMA%' OR UPPER(facility_name) LIKE '%RMA%' "
+                    + "OR UPPER(facility_code) LIKE '%OEM%' OR UPPER(facility_name) LIKE '%OEM%' "
+                    + "THEN 0 ELSE 1 END, facility_id"
+                : "SELECT facility_id FROM facilities WHERE tenant_id = ? "
+                    + "ORDER BY CASE WHEN UPPER(facility_id) LIKE '%RMA%' "
+                    + "OR UPPER(facility_code) LIKE '%RMA%' OR UPPER(facility_name) LIKE '%RMA%' "
+                    + "THEN 1 ELSE 0 END, facility_id";
+        List<String> tenantFacilities = jdbc.queryForList(
+                tenantFacilitySql, String.class, tenantId);
+        if (!tenantFacilities.isEmpty()) {
+            return tenantFacilities.get(0);
+        }
+        if ("blueforce".equalsIgnoreCase(tenantId)) {
+            return "FAC-AB-REDDEER-14";
+        }
+        String suffix = preferredUpper.contains("OEM") || preferredUpper.contains("RMA")
+                ? "OEM-RMA"
+                : preferredUpper.contains("REDDEER")
+                    ? "PRIMARY"
+                    : preferredUpper.replaceAll("[^A-Za-z0-9]", "");
+        if (suffix.isBlank()) suffix = "PRIMARY";
+        return boundedId("FAC-" + tenantSlug(tenantId) + "-" + suffix, 64);
+    }
+
     public void recordPdiSubmitted(PdiInspectionEntity pdi, String personaId) {
         Timestamp now = Timestamp.from(Instant.now());
         Date today = Date.valueOf(LocalDate.now());
         Date oneYearLater = Date.valueOf(LocalDate.now().plusYears(1));
+        String productId = resolveProductId(pdi.getTenantId(), pdi.getSerialNo());
+        String dealerPartyId = resolveDealerPartyId(pdi.getTenantId(), pdi.getDealerCode());
+        String facilityId = resolveFacilityId(pdi.getTenantId(), "FAC-AB-REDDEER-14");
 
         String weId = mk("WE-PDI-" + pdi.getPdiNo(), 64);
         if (!exists("work_efforts", "work_effort_id", weId)) {
             jdbc.update("INSERT INTO work_efforts (work_effort_id, tenant_id, work_effort_code, work_effort_type_id, current_status_id, work_effort_name, description, servicing_party_id, fixed_asset_id, facility_id, estimated_start_date, estimated_completion_date, actual_start_date, actual_completion_date, estimated_milli_seconds, actual_milli_seconds, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     weId, pdi.getTenantId(), pdi.getPdiNo(), "PDI_COMMISSIONING", "CLOSED",
                     "PDI commissioning " + pdi.getSerialNo(), "Pre-delivery inspection commissioning checklist",
-                    pdi.getDealerCode(), pdi.getSerialNo(), null, today, today, today, pdi.getActivatedAt() == null ? today : Date.valueOf(pdi.getActivatedAt().atZone(java.time.ZoneOffset.UTC).toLocalDate()),
+                    dealerPartyId, pdi.getSerialNo(), facilityId, today, today, today, pdi.getActivatedAt() == null ? today : Date.valueOf(pdi.getActivatedAt().atZone(java.time.ZoneOffset.UTC).toLocalDate()),
                     18_000_000L, 18_000_000L, now);
         }
         String statusId = shortId("WES-PDI");
@@ -78,9 +226,9 @@ public class CanonicalWorkflowWriteService {
         if (!exists("fixed_asset_maints", "maint_id", maintId)) {
             int seq = nextSeq("fixed_asset_maints", "maint_id", "fixed_asset_id", pdi.getSerialNo());
             jdbc.update("INSERT INTO fixed_asset_maints (maint_id, tenant_id, fixed_asset_id, maint_hist_seq_id, servicing_party_id, product_maint_type_id, product_maint_seq_id, schedule_work_effort_id, status_id, interval_meter_type_id, interval_quantity, interval_uom_id, actual_meter_reading, performed_at, performed_by_party_id, recorded_by_user_login_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    maintId, pdi.getTenantId(), pdi.getSerialNo(), seq, pdi.getDealerCode(),
+                    maintId, pdi.getTenantId(), pdi.getSerialNo(), seq, dealerPartyId,
                     "PDI_INSPECTION", seq, weId, "FAM_COMPLETED", "ENGINE_HOURS", BigDecimal.ZERO, "HRS",
-                    BigDecimal.ZERO, now, pdi.getDealerCode(), personaId, now);
+                    BigDecimal.ZERO, now, dealerPartyId, personaId, now);
         }
 
         String coverageId = mk("AWC-" + pdi.getSerialNo(), 64);
@@ -93,12 +241,12 @@ public class CanonicalWorkflowWriteService {
         String goodId = mk("GID-" + pdi.getSerialNo(), 64);
         if (!exists("good_identifications", "ident_id", goodId)) {
             jdbc.update("INSERT INTO good_identifications (ident_id, tenant_id, product_id, good_identification_type_id, id_value, created_at) VALUES (?,?,?,?,?,?)",
-                    goodId, pdi.getTenantId(), "G100-T4F", "SERIAL_NUMBER", pdi.getSerialNo(), now);
+                    goodId, pdi.getTenantId(), productId, "SERIAL_NUMBER", pdi.getSerialNo(), now);
         }
         String wegsId = mk("WEGS-PDI-" + pdi.getPdiNo(), 64);
         if (!exists("work_effort_good_standards", "work_effort_good_standard_id", wegsId)) {
             jdbc.update("INSERT INTO work_effort_good_standards (work_effort_good_standard_id, tenant_id, work_effort_id, product_id, work_effort_good_std_type_id, from_date, thru_date, status_id, estimated_quantity, estimated_cost, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    wegsId, pdi.getTenantId(), weId, "G100-T4F", "REQUIRED_PART", today, null, "CLOSED",
+                    wegsId, pdi.getTenantId(), weId, productId, "REQUIRED_PART", today, null, "CLOSED",
                     new BigDecimal("1.00"), BigDecimal.ZERO, now);
         }
         String catId = mk("PC-" + pdi.getTenantId() + "-SERIALIZED", 64);
@@ -107,19 +255,19 @@ public class CanonicalWorkflowWriteService {
                     catId, pdi.getTenantId(), "SERIALIZED_GOODS", "CATALOG", null, "Serialized Equipment",
                     "Commissioned serialized equipment with warranty coverage", true, now);
         }
-        String memberId = mk("PCM-" + pdi.getTenantId() + "-G100-T4F", 64);
+        String memberId = mk("PCM-" + pdi.getTenantId() + "-" + productId, 64);
         if (!exists("product_category_members", "product_category_member_id", memberId)) {
             jdbc.update("INSERT INTO product_category_members (product_category_member_id, tenant_id, product_category_id, product_id, from_date, thru_date, sequence_num, quantity, comments, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    memberId, pdi.getTenantId(), catId, "G100-T4F", today, null, 1, new BigDecimal("1.00"), "Auto-linked on PDI commissioning", now);
+                    memberId, pdi.getTenantId(), catId, productId, today, null, 1, new BigDecimal("1.00"), "Auto-linked on PDI commissioning", now);
         }
         String[] pmTypes = {"PREVENTIVE_250H", "PREVENTIVE_500H", "PREVENTIVE_1000H"};
         String[] pmNames = {"250h PM Service", "500h PM Service", "1000h PM Service"};
         int[] pmIntervals = {250, 500, 1000};
         for (int i = 0; i < pmTypes.length; i++) {
-            String pmId = mk("PMT-" + pdi.getTenantId() + "-G100-" + pmTypes[i], 64);
+            String pmId = mk("PMT-" + pdi.getTenantId() + "-" + productId + "-" + pmTypes[i], 64);
             if (!exists("product_maints", "product_maint_id", pmId)) {
                 jdbc.update("INSERT INTO product_maints (product_maint_id, tenant_id, product_id, product_maint_seq_id, product_maint_type_id, maint_name, interval_quantity, interval_uom_id, interval_meter_type_id, repeat_count, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                        pmId, pdi.getTenantId(), "G100-T4F", i + 1, pmTypes[i], pmNames[i],
+                        pmId, pdi.getTenantId(), productId, i + 1, pmTypes[i], pmNames[i],
                         new BigDecimal(pmIntervals[i]), "HRS", "ENGINE_HOURS", 4, now);
             }
         }
@@ -129,10 +277,10 @@ public class CanonicalWorkflowWriteService {
                     wptId, pdi.getTenantId(), "STANDARD_24M_2000H", 24, 2000, 6,
                     "{\"wear_items\":[\"BRAKE_PAD\",\"FILTER\"]}", "{\"oems\":[\"OEM-A\",\"OEM-B\"]}", now);
         }
-        String pfId = mk("PF-" + pdi.getTenantId() + "-G100-REDDEER", 64);
+        String pfId = mk("PF-" + pdi.getTenantId() + "-" + productId + "-" + facilityId, 64);
         if (!exists("product_facilities", "product_facility_id", pfId)) {
             jdbc.update("INSERT INTO product_facilities (product_facility_id, tenant_id, product_id, facility_id, minimum_stock, reorder_quantity, days_to_ship, replenish_method_enum_id, last_inventory_count, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    pfId, pdi.getTenantId(), "G100-T4F", "FAC-AB-REDDEER-14",
+                    pfId, pdi.getTenantId(), productId, facilityId,
                     new BigDecimal("5.00"), new BigDecimal("4.00"), 2, "MIN_MAX", today, now);
         }
     }
@@ -141,6 +289,7 @@ public class CanonicalWorkflowWriteService {
         Timestamp now = Timestamp.from(Instant.now());
         Date today = Date.valueOf(LocalDate.now());
         Date thru = Date.valueOf(LocalDate.now().plusDays(2));
+        String dealerPartyId = resolveDealerPartyId(sub.getTenantId(), null);
         String weId = mk("WE-" + sub.getWorkOrderNo(), 64);
         if (!exists("work_efforts", "work_effort_id", weId)) {
             jdbc.update("INSERT INTO work_efforts (work_effort_id, tenant_id, work_effort_code, work_effort_type_id, current_status_id, work_effort_name, description, servicing_party_id, fixed_asset_id, facility_id, estimated_start_date, estimated_completion_date, actual_start_date, actual_completion_date, estimated_milli_seconds, actual_milli_seconds, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -178,7 +327,7 @@ public class CanonicalWorkflowWriteService {
         String relId = mk("REL-SUB-" + sub.getAssignmentId(), 64);
         if (!exists("party_relationships", "relationship_id", relId)) {
             jdbc.update("INSERT INTO party_relationships (relationship_id, tenant_id, party_id_from, party_id_to, role_type_id_from, role_type_id_to, party_relationship_type_id, is_subcontractor, from_date, thru_date, status_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                    relId, sub.getTenantId(), "DLR-001", sub.getSubcontractorName(), "DEALER", "SUBCONTRACTOR",
+                    relId, sub.getTenantId(), dealerPartyId, sub.getSubcontractorName(), "DEALER", "SUBCONTRACTOR",
                     "SUBCONTRACTOR", true, today, thru, "ACTIVE", now);
         }
     }
@@ -186,11 +335,15 @@ public class CanonicalWorkflowWriteService {
     public void recordRmaDock(RmaInspectionEntity rma, String personaId) {
         Timestamp now = Timestamp.from(Instant.now());
         Date today = Date.valueOf(LocalDate.now());
+        String productId = resolveProductId(rma.getTenantId(), rma.getSerialNo());
+        String dealerPartyId = resolveDealerPartyId(rma.getTenantId(), null);
+        String originFacilityId = resolveFacilityId(rma.getTenantId(), "FAC-AB-REDDEER-14");
+        String destinationFacilityId = resolveFacilityId(rma.getTenantId(), "FAC-OEM-RMA-EDM");
         String returnId = mk("RET-" + rma.getRmaNo(), 64);
         if (!exists("return_headers", "return_id", returnId)) {
             jdbc.update("INSERT INTO return_headers (return_id, tenant_id, return_number, return_header_type_id, claim_id, from_party_id, to_party_id, destination_facility_id, status_id, supplier_rma_id, tracking_no, rma_due_date, currency_uom_id, created_by_user_login_id, row_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     returnId, rma.getTenantId(), rma.getRmaNo(), "CUSTOMER_RETURN", rma.getClaimNo(),
-                    "DLR-001", "ORG-" + rma.getTenantId().toUpperCase(), "FAC-OEM-RMA-EDM", rma.getDockStatus(),
+                    dealerPartyId, "ORG-" + rma.getTenantId().toUpperCase(), destinationFacilityId, rma.getDockStatus(),
                     "SUP-RMA-" + rma.getRmaNo(), "UPS 1Z999AA101", Date.valueOf(LocalDate.now().plusDays(30)),
                     "CAD", personaId, 1, now);
         } else {
@@ -200,7 +353,7 @@ public class CanonicalWorkflowWriteService {
         String itemId = mk("RIT-" + rma.getRmaNo(), 64);
         if (!exists("return_items", "return_item_id", itemId)) {
             jdbc.update("INSERT INTO return_items (return_item_id, tenant_id, return_id, claim_line_id, product_id, return_reason_id, return_type_id, return_quantity, received_quantity, inspection_status, inspected_by_party_id, recorded_by_user_login_id, inspected_at, notes, row_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    itemId, rma.getTenantId(), returnId, "LI-" + rma.getClaimNo(), "G100-T4F", "DEFECTIVE",
+                    itemId, rma.getTenantId(), returnId, "LI-" + rma.getClaimNo(), productId, "DEFECTIVE",
                     "RMA_RETURN", new BigDecimal("1.00"), new BigDecimal("1.00"), rma.getDockStatus(), personaId, personaId, now,
                     "RMA dock status " + rma.getDockStatus(), 1, now);
         } else {
@@ -211,7 +364,7 @@ public class CanonicalWorkflowWriteService {
         if (!exists("shipments", "shipment_id", shipId)) {
             jdbc.update("INSERT INTO shipments (shipment_id, tenant_id, shipment_number, shipment_type_id, status_id, primary_return_id, origin_facility_id, destination_facility_id, from_party_id, to_party_id, estimated_ship_date, estimated_arrival_date, currency_uom_id, row_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     shipId, rma.getTenantId(), "SHP-" + rma.getRmaNo(), "RMA_RETURN", rma.getDockStatus(), returnId,
-                    "FAC-AB-REDDEER-14", "FAC-OEM-RMA-EDM", "DLR-001", "ORG-" + rma.getTenantId().toUpperCase(),
+                    originFacilityId, destinationFacilityId, dealerPartyId, "ORG-" + rma.getTenantId().toUpperCase(),
                     today, Date.valueOf(LocalDate.now().plusDays(3)), "CAD", 1, now, now);
         } else {
             jdbc.update("UPDATE shipments SET status_id = ?, updated_at = ? WHERE tenant_id = ? AND shipment_id = ?",
@@ -220,20 +373,20 @@ public class CanonicalWorkflowWriteService {
         String segId = mk("SRS-" + rma.getRmaNo() + "-1", 64);
         if (!exists("shipment_route_segments", "shipment_route_segment_id", segId)) {
             jdbc.update("INSERT INTO shipment_route_segments (shipment_route_segment_id, tenant_id, shipment_id, route_segment_seq_id, origin_facility_id, dest_facility_id, carrier_party_id, shipment_method_type_id, tracking_id_number, actual_start_date, actual_arrival_date, billing_weight, actual_transport_cost, currency_uom_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    segId, rma.getTenantId(), shipId, 1, "FAC-AB-REDDEER-14", "FAC-OEM-RMA-EDM",
+                    segId, rma.getTenantId(), shipId, 1, originFacilityId, destinationFacilityId,
                     "UPS", "GROUND", "UPS 1Z999AA101", now, null, new BigDecimal("12.50"), new BigDecimal("48.00"), "CAD", now);
         }
         String receiptId = mk("SRC-" + rma.getRmaNo(), 64);
         if (!exists("shipment_receipts", "receipt_id", receiptId)) {
             jdbc.update("INSERT INTO shipment_receipts (receipt_id, tenant_id, inventory_item_id, product_id, return_id, return_item_id, shipment_id, shipment_item_id, facility_id, lot_id, location_seq_id, rejection_id, received_by_party_id, recorded_by_user_login_id, datetime_received, item_description) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    receiptId, rma.getTenantId(), null, "G100-T4F", returnId, itemId, shipId, null,
-                    "FAC-OEM-RMA-EDM", null, 1, null, personaId, personaId, now,
+                    receiptId, rma.getTenantId(), null, productId, returnId, itemId, shipId, null,
+                    destinationFacilityId, null, 1, null, personaId, personaId, now,
                     "RMA dock receipt " + rma.getRmaNo() + " (" + rma.getDockStatus() + ")");
         }
         String shipItemId = mk("SI-" + rma.getRmaNo() + "-1", 64);
         if (!exists("shipment_items", "shipment_item_id", shipItemId)) {
             jdbc.update("INSERT INTO shipment_items (shipment_item_id, tenant_id, shipment_id, shipment_item_seq_id, product_id, quantity, fixed_asset_id, lot_id, shipment_content_description, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    shipItemId, rma.getTenantId(), shipId, 1, "G100-T4F", new BigDecimal("1.00"), rma.getSerialNo(), null,
+                    shipItemId, rma.getTenantId(), shipId, 1, productId, new BigDecimal("1.00"), rma.getSerialNo(), null,
                     "RMA return item " + rma.getSerialNo(), now);
         }
         jdbc.update("INSERT INTO shipment_statuses (shipment_status_id, tenant_id, shipment_id, status_id, status_date, change_by_user_login_id, notes) VALUES (?,?,?,?,?,?,?)",
@@ -244,6 +397,7 @@ public class CanonicalWorkflowWriteService {
 
     public void recordRmaLab(RmaInspectionEntity rma, String personaId) {
         Timestamp now = Timestamp.from(Instant.now());
+        String facilityId = resolveFacilityId(rma.getTenantId(), "FAC-OEM-RMA-EDM");
         String itemId = mk("RIT-" + rma.getRmaNo(), 64);
         if (exists("return_items", "return_item_id", itemId)) {
             jdbc.update("UPDATE return_items SET inspection_status = ?, inspected_by_party_id = ?, inspected_at = ?, notes = ? WHERE tenant_id = ? AND return_item_id = ?",
@@ -254,7 +408,7 @@ public class CanonicalWorkflowWriteService {
             jdbc.update("INSERT INTO work_efforts (work_effort_id, tenant_id, work_effort_code, work_effort_type_id, current_status_id, work_effort_name, description, servicing_party_id, fixed_asset_id, facility_id, estimated_start_date, estimated_completion_date, actual_start_date, actual_completion_date, estimated_milli_seconds, actual_milli_seconds, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     weId, rma.getTenantId(), "LAB-" + rma.getRmaNo(), "RMA_LAB_INSPECTION", rma.getLabVerdict(),
                     "RMA lab inspection " + rma.getRmaNo(), "Lab verdict " + rma.getLabVerdict(),
-                    "P11_LAB_EDM", rma.getSerialNo(), "FAC-OEM-RMA-EDM", null, null, Date.valueOf(LocalDate.now()), null,
+                    "P11_LAB_EDM", rma.getSerialNo(), facilityId, null, null, Date.valueOf(LocalDate.now()), null,
                     null, 7_200_000L, now);
         }
     }
@@ -358,9 +512,10 @@ public class CanonicalWorkflowWriteService {
         String weId = mk("WE-" + serial, 64);
         if (!exists("work_efforts", "work_effort_id", weId)) {
             Date today = Date.valueOf(now.toInstant().atZone(java.time.ZoneOffset.UTC).toLocalDate());
+            String facilityId = resolveFacilityId(tenantId, "FAC-AB-REDDEER-14");
             jdbc.update("INSERT INTO work_efforts (work_effort_id, tenant_id, work_effort_code, work_effort_type_id, current_status_id, work_effort_name, description, servicing_party_id, fixed_asset_id, facility_id, estimated_start_date, estimated_completion_date, actual_start_date, actual_completion_date, estimated_milli_seconds, actual_milli_seconds, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     weId, tenantId, "WE-" + serial, type, status, "Field operation " + serial,
-                    "Canonical work effort for mobile field events", party, serial, "FAC-AB-REDDEER-14",
+                    "Canonical work effort for mobile field events", party, serial, facilityId,
                     today, today, today, "CLOSED".equals(status) || "FAM_COMPLETED".equals(status) ? today : null,
                     3_600_000L, null, now);
         } else {
@@ -440,12 +595,13 @@ public class CanonicalWorkflowWriteService {
     public void recordClaimStatus(String tenantId, String claimNo, String statusId, String persona, String reasonCode, String notes) {
         Timestamp now = Timestamp.from(Instant.now());
         Date today = Date.valueOf(LocalDate.now());
+        String dealerPartyId = resolveDealerPartyId(tenantId, null);
         jdbc.update("INSERT INTO cust_request_statuses (cust_request_status_id, tenant_id, claim_id, claim_line_id, status_id, status_date, change_by_user_login_id, reason_code, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 shortId("CRS"), tenantId, claimNo, null, statusId, now, persona, reasonCode, notes, now);
-        String partyId = mk("CRP-" + claimNo + "-DLR001", 64);
+        String partyId = mk("CRP-" + claimNo + "-" + dealerPartyId, 64);
         if (!exists("cust_request_parties", "cust_request_party_id", partyId)) {
             jdbc.update("INSERT INTO cust_request_parties (cust_request_party_id, tenant_id, claim_id, party_id, role_type_id, from_date, thru_date, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                    partyId, tenantId, claimNo, "DLR-001", "DEALER_SERVICE_MGR", today, null, now);
+                    partyId, tenantId, claimNo, dealerPartyId, "DEALER_SERVICE_MGR", today, null, now);
         }
         String partyOrgId = mk("CRP-" + claimNo + "-ORG", 64);
         if (!exists("cust_request_parties", "cust_request_party_id", partyOrgId)) {
@@ -476,8 +632,9 @@ public class CanonicalWorkflowWriteService {
         if (countPlanNo == null || countPlanNo.isBlank()) return;
         if (exists("physical_inventories", "physical_inventory_id", countPlanNo)) return;
         Timestamp now = Timestamp.from(Instant.now());
+        String facilityId = resolveFacilityId(tenantId, "FAC-AB-REDDEER-14");
         jdbc.update("INSERT INTO physical_inventories (physical_inventory_id, tenant_id, physical_inventory_code, facility_id, physical_inventory_date, party_id, general_comments, created_at) VALUES (?,?,?,?,?,?,?,?)",
-                countPlanNo, tenantId, countPlanNo, "FAC-AB-REDDEER-14", Date.valueOf(LocalDate.now()), operatorParty,
+                countPlanNo, tenantId, countPlanNo, facilityId, Date.valueOf(LocalDate.now()), operatorParty,
                 "P12 cycle count for " + invItemId, now);
     }
 

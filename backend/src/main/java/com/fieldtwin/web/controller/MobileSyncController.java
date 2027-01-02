@@ -23,9 +23,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -77,7 +80,7 @@ public class MobileSyncController {
     }
 
     @PostMapping("/queue/{queueId}/resolve-409")
-    public MobileOfflineQueueEntity resolveConflict409(
+    public Map<String, Object> resolveConflict409(
             @PathVariable String queueId,
             @RequestBody(required = false) Map<String, Object> body
     ) {
@@ -89,7 +92,25 @@ public class MobileSyncController {
         String resolution = body != null && body.get("resolution") != null
                 ? String.valueOf(body.get("resolution")).trim().toUpperCase()
                 : "KEEP_LOCAL";
-        boolean keepServer = "ACCEPT_SERVER".equals(resolution) || "KEEP_HISTORY".equals(resolution);
+        boolean keepServer = "ACCEPT_SERVER".equals(resolution)
+                || "KEEP_HISTORY".equals(resolution)
+                || "KEEP_SERVER".equals(resolution);
+        Object rawMeterHours = body == null ? null
+                : (body.get("selectedMeterHours") != null
+                        ? body.get("selectedMeterHours") : body.get("meterHours"));
+        BigDecimal selectedMeterHours = parseOptionalDecimal(rawMeterHours);
+        boolean assetMeterUpdated = false;
+        if (!keepServer && selectedMeterHours != null && selectedMeterHours.compareTo(BigDecimal.ZERO) > 0) {
+            TelematicsAssetEntity asset = resolveAssetForMeterUpdate(tenantId, item.getSerialNo());
+            if (asset != null) {
+                BigDecimal currentEngineHours = BigDecimal.valueOf(asset.getEngineHours());
+                if (selectedMeterHours.compareTo(currentEngineHours) >= 0) {
+                    asset.setEngineHours(selectedMeterHours.doubleValue());
+                    assetRepo.save(asset);
+                    assetMeterUpdated = true;
+                }
+            }
+        }
         item.setSyncStatus(keepServer ? "RESOLVED_SERVER" : "DRAFT_RESOLVED");
         item.setUpdatedAt(Instant.now());
         MobileOfflineQueueEntity saved = mobileRepo.save(item);
@@ -100,10 +121,28 @@ public class MobileSyncController {
         auditEvent.setEventType("SYNC_CONFLICT_409_RESOLVED");
         auditEvent.setAssetSerial(saved.getSerialNo() != null ? saved.getSerialNo() : "BF-G100-2024-88412");
         auditEvent.setActorRole(ctx.personaId());
-        auditEvent.setPayloadJson("{\"queueId\":\"" + queueId + "\",\"resolution\":\"" + resolution + "\",\"syncStatus\":\"" + saved.getSyncStatus() + "\"}");
+        Map<String, Object> auditPayload = new LinkedHashMap<>();
+        auditPayload.put("queueId", queueId);
+        auditPayload.put("resolution", resolution);
+        auditPayload.put("syncStatus", saved.getSyncStatus());
+        auditPayload.put("selectedMeterHours", selectedMeterHours);
+        auditPayload.put("assetMeterUpdated", assetMeterUpdated);
+        auditEvent.setPayloadJson(writeAuditPayload(auditPayload));
         auditEvent.setCreatedAt(Instant.now());
         workflowWriter.recordFieldEvent(fieldEventRepo.save(auditEvent));
-        return saved;
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("queueId", saved.getQueueId());
+        res.put("tenantId", saved.getTenantId());
+        res.put("serialNo", saved.getSerialNo());
+        res.put("partNo", saved.getPartNo());
+        res.put("syncStatus", saved.getSyncStatus());
+        res.put("clientVersion", saved.getClientVersion());
+        res.put("serverVersion", saved.getServerVersion());
+        res.put("updatedAt", saved.getUpdatedAt());
+        res.put("selectedMeterHours", selectedMeterHours);
+        res.put("assetMeterUpdated", assetMeterUpdated);
+        return res;
     }
 
     @PostMapping("/queue/{queueId}/rebase-412")
@@ -140,11 +179,17 @@ public class MobileSyncController {
         Instant now = Instant.now();
         int synced = 0;
         int skipped = 0;
-        java.util.List<String> createdClaimNos = new java.util.ArrayList<>();
+        List<String> createdClaimNos = new ArrayList<>();
+        List<Map<String, Object>> failedItems = new ArrayList<>();
         for (MobileOfflineQueueEntity item : items) {
             String st = item.getSyncStatus() == null ? "" : item.getSyncStatus().toUpperCase();
             if (st.contains("CONFLICT_409") || st.contains("STALE_CONFLICT_412")) {
                 skipped++;
+                Map<String, Object> failed = new LinkedHashMap<>();
+                failed.put("queueId", item.getQueueId());
+                failed.put("syncStatus", item.getSyncStatus());
+                failed.put("reason", "UNRESOLVED_" + st);
+                failedItems.add(failed);
                 continue;
             }
             if (!"SUBMITTED".equalsIgnoreCase(st)) {
@@ -152,6 +197,9 @@ public class MobileSyncController {
                 item.setClientVersion(Math.max(item.getClientVersion(), item.getServerVersion()));
                 item.setUpdatedAt(now);
                 synced++;
+                if (isNonClaimDraft(item.getQueueId())) {
+                    continue;
+                }
                 String claimNo = "WC-MOB-" + item.getQueueId().replaceAll("[^A-Za-z0-9_-]", "_");
                 if (claimNo.length() > 48) claimNo = claimNo.substring(0, 48);
                 if (!warrantyClaimRepo.existsById(claimNo)) {
@@ -217,6 +265,7 @@ public class MobileSyncController {
         res.put("pendingCount", pending);
         res.put("syncedCount", synced);
         res.put("skippedUnresolvedCount", skipped);
+        res.put("failedItems", failedItems);
         res.put("createdClaimNos", createdClaimNos);
         res.put("items", items);
         return res;
@@ -298,6 +347,69 @@ public class MobileSyncController {
         MobileFieldEventEntity savedEvent = fieldEventRepo.save(event);
         workflowWriter.recordFieldEvent(savedEvent);
         return savedEvent;
+    }
+
+    private BigDecimal parseOptionalDecimal(Object raw) {
+        if (raw == null) return null;
+        if (raw instanceof BigDecimal value) return value;
+        if (raw instanceof Number number) {
+            try {
+                return new BigDecimal(number.toString());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        String text = String.valueOf(raw).trim();
+        if (text.isEmpty()) return null;
+        try {
+            return new BigDecimal(text);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private TelematicsAssetEntity resolveAssetForMeterUpdate(String tenantId, String serialNo) {
+        if (serialNo == null || serialNo.isBlank()) return null;
+        String requestedSerial = serialNo.trim();
+        TelematicsAssetEntity exact = assetRepo.findById(requestedSerial)
+                .filter(a -> tenantId.equals(a.getTenantId()))
+                .orElse(null);
+        if (exact != null) return exact;
+        String normalized = normalizeSerial(requestedSerial);
+        for (TelematicsAssetEntity candidate : assetRepo.findByTenantIdOrderBySerialNoAsc(tenantId)) {
+            if (normalized.equals(normalizeSerial(candidate.getSerialNo()))) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private String normalizeSerial(String serialNo) {
+        if (serialNo == null) return "";
+        String normalized = serialNo.trim().toUpperCase(Locale.ROOT);
+        if (normalized.startsWith("PH-") || normalized.startsWith("BF-")) {
+            return normalized.substring(3);
+        }
+        return normalized;
+    }
+
+    private boolean isNonClaimDraft(String queueId) {
+        if (queueId == null) return false;
+        String normalized = queueId.trim().toUpperCase(Locale.ROOT);
+        return normalized.startsWith("EU-")
+                || normalized.startsWith("PM-")
+                || normalized.startsWith("PDI-");
+    }
+
+    private String writeAuditPayload(Map<String, Object> payload) {
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception ex) {
+            return "{\"queueId\":\"" + payload.getOrDefault("queueId", "")
+                    + "\",\"resolution\":\"" + payload.getOrDefault("resolution", "")
+                    + "\",\"selectedMeterHours\":" + payload.get("selectedMeterHours")
+                    + ",\"assetMeterUpdated\":" + payload.getOrDefault("assetMeterUpdated", false) + "}";
+        }
     }
 
     private String resolveDealerName(String tenantId, String dealerCode) {

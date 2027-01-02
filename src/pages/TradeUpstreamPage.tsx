@@ -807,15 +807,16 @@ export const TradeUpstreamPage: React.FC = () => {
                 variant="secondary"
                 data-testid="trade-sim-customs-hold-btn"
                 onClick={() => {
-                  setCustomsHoldActive((v) => {
-                    const next = !v;
-                    if (next) {
-                      setIntakedToAssets(false);
-                    } else {
-                      void fieldtwinApi.clearTradeCustoms({ tenantId: tenant.id, personaId: persona.id });
-                    }
-                    return next;
-                  });
+                  if (!customsHoldActive) {
+                    setCustomsHoldActive(true);
+                    setIntakedToAssets(false);
+                  } else {
+                    void fieldtwinApi
+                      .clearTradeCustoms({ tenantId: tenant.id, personaId: persona.id })
+                      .then((res) => {
+                        if (res.ok) setCustomsHoldActive(false);
+                      });
+                  }
                 }}
               >
                 {customsHoldActive

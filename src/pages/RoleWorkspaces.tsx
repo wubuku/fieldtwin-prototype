@@ -205,7 +205,15 @@ export const ChannelManagerView: React.FC = () => {
             <Button
               size="sm"
               variant={geoConflictBlocked ? 'primary' : 'danger'}
-              onClick={() => { setGeoConflictBlocked((v) => !v); void fieldtwinApi.checkChannelGeoConflict({ tenantId: tenant.id, personaId: 'p2' }); }}
+              onClick={() => {
+                if (geoConflictBlocked) {
+                  setGeoConflictBlocked(false);
+                  return;
+                }
+                void fieldtwinApi.checkChannelGeoConflict({ tenantId: tenant.id, personaId: 'p2' }).then((res) => {
+                  if (res.ok || res.status === 409) setGeoConflictBlocked(true);
+                });
+              }}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
               {geoConflictBlocked
@@ -256,10 +264,13 @@ export const ChannelManagerView: React.FC = () => {
               size="sm"
               variant={dealerTerminationOpen ? 'secondary' : 'danger'}
               onClick={() => {
-                if (!dealerTerminationOpen) {
-                  void fieldtwinApi.terminateDealerAgreement('AGR-CA-2026-DLR001', 'DLR-NORTHERN-RIDGE', { tenantId: tenant.id, personaId: 'p2' });
+                if (dealerTerminationOpen) {
+                  setDealerTerminationOpen(false);
+                  return;
                 }
-                setDealerTerminationOpen((v) => !v);
+                void fieldtwinApi.terminateDealerAgreement('AGR-CA-2026-DLR001', 'DLR-NORTHERN-RIDGE', { tenantId: tenant.id, personaId: 'p2' }).then((res) => {
+                  if (res.ok) setDealerTerminationOpen(true);
+                });
               }}
               data-testid="p2-dealer-termination-btn"
             >
@@ -569,10 +580,13 @@ export const ChannelManagerView: React.FC = () => {
             size="sm"
             variant={forceMajeureActive ? 'secondary' : 'danger'}
             onClick={() => {
-              if (!forceMajeureActive) {
-                void fieldtwinApi.activateForceMajeure('AGR-CA-2026-DLR001', 'FM-2026-AB-COLD', { tenantId: tenant.id, personaId: 'p2' });
+              if (forceMajeureActive) {
+                setForceMajeureActive(false);
+                return;
               }
-              setForceMajeureActive((v) => !v);
+              void fieldtwinApi.activateForceMajeure('AGR-CA-2026-DLR001', 'FM-2026-AB-COLD', { tenantId: tenant.id, personaId: 'p2' }).then((res) => {
+                if (res.ok) setForceMajeureActive(true);
+              });
             }}
             data-testid="p2-force-majeure-btn"
           >
@@ -1283,7 +1297,15 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => { setLedgerGuardMode((m) => (m === 'MUTATION_BLOCKED' ? 'NONE' : 'MUTATION_BLOCKED')); void fieldtwinApi.attemptSettlementMutation('CM-2026-4418', { tenantId: tenant.id, personaId: 'p3' }); }}
+              onClick={() => {
+                if (ledgerGuardMode === 'MUTATION_BLOCKED') {
+                  setLedgerGuardMode('NONE');
+                  return;
+                }
+                void fieldtwinApi.attemptSettlementMutation('CM-2026-4418', { tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+                  if (res.ok || res.status === 403 || res.status === 409) setLedgerGuardMode('MUTATION_BLOCKED');
+                });
+              }}
             >
               <Lock className="h-3.5 w-3.5" />
               {isZh ? '测试历史账本防篡改拦截' : 'Test Ledger Mutation Block'}
@@ -1291,7 +1313,15 @@ export const FinanceLedgerView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => { setLedgerGuardMode((m) => (m === 'REVERSAL_POSTED' ? 'NONE' : 'REVERSAL_POSTED')); void fieldtwinApi.reverseSettlement('CM-2026-4418', { tenantId: tenant.id, personaId: 'p3' }); }}
+              onClick={() => {
+                if (ledgerGuardMode === 'REVERSAL_POSTED') {
+                  setLedgerGuardMode('NONE');
+                  return;
+                }
+                void fieldtwinApi.reverseSettlement('CM-2026-4418', { tenantId: tenant.id, personaId: 'p3' }).then((res) => {
+                  if (res.ok) setLedgerGuardMode('REVERSAL_POSTED');
+                });
+              }}
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {ledgerGuardMode === 'REVERSAL_POSTED'
@@ -2858,7 +2888,15 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => { setP5AppealGuard((s) => (s === 'APPEALED' ? 'NONE' : 'APPEALED')); void fieldtwinApi.appealWarrantyClaim('WC-2026-0891', 'Dealer 15d appeal submitted via P5 workbench', { tenantId: tenant.id, personaId: 'p5' }); }}
+              onClick={() => {
+                if (p5AppealGuard === 'APPEALED') {
+                  setP5AppealGuard('NONE');
+                  return;
+                }
+                void fieldtwinApi.appealWarrantyClaim('WC-2026-0891', 'Dealer 15d appeal submitted via P5 workbench', { tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+                  if (res.ok) setP5AppealGuard('APPEALED');
+                });
+              }}
             >
               <UploadCloud className="h-3.5 w-3.5" />
               {p5AppealGuard === 'APPEALED'
@@ -2868,7 +2906,15 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => { setP5AppealGuard((s) => (s === 'TAMPER_BLOCKED' ? 'NONE' : 'TAMPER_BLOCKED')); void fieldtwinApi.probeDealerTamper({ tenantId: tenant.id, personaId: 'p5' }); }}
+              onClick={() => {
+                if (p5AppealGuard === 'TAMPER_BLOCKED') {
+                  setP5AppealGuard('NONE');
+                  return;
+                }
+                void fieldtwinApi.probeDealerTamper({ tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+                  if (res.ok || res.status === 403 || res.status === 409) setP5AppealGuard('TAMPER_BLOCKED');
+                });
+              }}
             >
               <Lock className="h-3.5 w-3.5" />
               {isZh ? '测试越权改价触发器拦截' : 'Test Dealer Tamper Block'}
@@ -2876,7 +2922,15 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant={resaleTransferred ? 'primary' : 'danger'}
-              onClick={() => { setResaleTransferred((v) => !v); void fieldtwinApi.transferAssetResale('BF-G100-2024-88412', 'Northern Basin Rentals', { tenantId: tenant.id, personaId: 'p5' }); }}
+              onClick={() => {
+                if (resaleTransferred) {
+                  setResaleTransferred(false);
+                  return;
+                }
+                void fieldtwinApi.transferAssetResale('BF-G100-2024-88412', 'Northern Basin Rentals', { tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+                  if (res.ok) setResaleTransferred(true);
+                });
+              }}
               data-testid="p5-resale-transfer-btn"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -2887,7 +2941,15 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant={blobCapBlocked ? 'primary' : 'secondary'}
-              onClick={() => { setBlobCapBlocked((v) => !v); void fieldtwinApi.uploadMediaResource({ resourceId: 'DR-4K-VIDEO-68MB', mimeType: 'video/mp4', byteSize: 71722598, sha256Hex: 'deadbeef0068mb' }, { tenantId: tenant.id, personaId: 'p5' }); }}
+              onClick={() => {
+                if (blobCapBlocked) {
+                  setBlobCapBlocked(false);
+                  return;
+                }
+                void fieldtwinApi.uploadMediaResource({ resourceId: 'DR-4K-VIDEO-68MB', mimeType: 'video/mp4', byteSize: 71722598, sha256Hex: 'deadbeef0068mb' }, { tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+                  if (res.ok || res.status === 413 || res.status === 422) setBlobCapBlocked(true);
+                });
+              }}
               data-testid="p5-blob-cap-btn"
             >
               <UploadCloud className="h-3.5 w-3.5" />
@@ -2898,7 +2960,15 @@ export const DealerServiceView: React.FC = () => {
             <Button
               size="sm"
               variant={dupClaimBlocked ? 'primary' : 'danger'}
-              onClick={() => { setDupClaimBlocked((v) => !v); void fieldtwinApi.submitClaimIdempotent('SUB-PH-2026-0891-DUP', 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'p5' }); }}
+              onClick={() => {
+                if (dupClaimBlocked) {
+                  setDupClaimBlocked(false);
+                  return;
+                }
+                void fieldtwinApi.submitClaimIdempotent('SUB-PH-2026-0891-DUP', 'BF-G100-2024-88412', { tenantId: tenant.id, personaId: 'p5' }).then((res) => {
+                  if (res.ok || res.status === 409) setDupClaimBlocked(true);
+                });
+              }}
               data-testid="p5-dup-claim-btn"
             >
               <Lock className="h-3.5 w-3.5" />
@@ -3287,12 +3357,15 @@ export const DealerServiceView: React.FC = () => {
                   disabled={isWholeUnitBlocked}
                   data-testid="p5-submit-claim-draft-btn"
                   onClick={() => {
-                    setDraftSubmitted(true);
-                    void fieldtwinApi.submitClaimIdempotent(
-                      `P5-DRAFT-WC-0935-${Date.now()}`,
-                      'BF-G100-2024-88412',
-                      { tenantId: tenant.id, personaId: 'p5' },
-                    );
+                    void fieldtwinApi
+                      .submitClaimIdempotent(
+                        `P5-DRAFT-WC-0935-${Date.now()}`,
+                        'BF-G100-2024-88412',
+                        { tenantId: tenant.id, personaId: 'p5' },
+                      )
+                      .then((res) => {
+                        if (res.ok) setDraftSubmitted(true);
+                      });
                   }}
                 >
                   {isWholeUnitBlocked
@@ -4167,7 +4240,11 @@ export const DealerExecView: React.FC = () => {
             <Button
               size="sm"
               variant={renewalStatus === 'DEALER_COUNTERSIGNED' ? 'secondary' : 'primary'}
-              onClick={() => { setRenewalStatus('DEALER_COUNTERSIGNED'); void fieldtwinApi.countersignChannelAgreement('AGR-CA-2027-PH01', 'DEALER_COUNTERSIGNED', { tenantId: tenant.id, personaId: 'p7' }); }}
+              onClick={() => {
+                void fieldtwinApi.countersignChannelAgreement('AGR-CA-2027-PH01', 'DEALER_COUNTERSIGNED', { tenantId: tenant.id, personaId: 'p7' }).then((res) => {
+                  if (res.ok) setRenewalStatus('DEALER_COUNTERSIGNED');
+                });
+              }}
               data-testid="p7-renewal-countersign-btn"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -4179,8 +4256,9 @@ export const DealerExecView: React.FC = () => {
               size="sm"
               variant="secondary"
               onClick={() => {
-                setRenewalStatus('AMENDMENT_REQUESTED');
-                void fieldtwinApi.countersignChannelAgreement('AGR-CA-2027-PH01', 'AMENDMENT_REQUESTED', { tenantId: tenant.id, personaId: 'p7' });
+                void fieldtwinApi.countersignChannelAgreement('AGR-CA-2027-PH01', 'AMENDMENT_REQUESTED', { tenantId: tenant.id, personaId: 'p7' }).then((res) => {
+                  if (res.ok) setRenewalStatus('AMENDMENT_REQUESTED');
+                });
               }}
               data-testid="p7-renewal-amend-btn"
             >

@@ -65,7 +65,7 @@ class Wave39TradeLinksRebatesAndTelemetryClaimTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"linkType\":\"DROPSHIP\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode", is("TRADE_ISOLATION_DENIED")));
+                .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
 
         // Restore default BACK_TO_BACK for subsequent tests
         mockMvc.perform(post("/api/v1/trade/order-links/mode")

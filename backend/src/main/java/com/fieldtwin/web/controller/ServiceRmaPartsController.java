@@ -304,11 +304,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/parts/stock-covenant")
     public Map<String, Object> updateStockCovenant(@RequestBody(required = false) Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
-        if (ctx.isNoPricingPersona()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_STOCK_COVENANT_DENIED",
-                    "Stock covenant mutations are blocked for persona: " + ctx.personaId());
-        }
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         BigDecimal stock = body != null && body.get("currentStockCad") != null
                 ? new BigDecimal(String.valueOf(body.get("currentStockCad")))
                 : new BigDecimal("62400.00");
@@ -473,7 +469,7 @@ public class ServiceRmaPartsController {
 
     @PostMapping("/parts/replenishment")
     public Map<String, Object> generateMinMaxReplenishment(@RequestBody(required = false) Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p5", "p7", "p10", "p12", "ops");
         String tenantId = ctx.tenantId();
         List<InventoryItemEntity> inventory = inventoryItemRepo.findByTenantIdOrderByInvItemIdAsc(tenantId);
         Map<String, BigDecimal> deficitByProduct = new LinkedHashMap<>();

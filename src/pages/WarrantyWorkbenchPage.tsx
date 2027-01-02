@@ -348,13 +348,18 @@ export const WarrantyWorkbenchPage: React.FC<WarrantyWorkbenchPageProps> = ({
                 data-testid="warranty-toggle-redaction-btn"
                 onClick={() => {
                   const next = !photoRedacted;
-                  setPhotoRedacted(next);
                   if (next) {
-                    void fieldtwinApi.redactMediaResource(
-                      'DR-PHOTO-0891',
-                      '{"regions":[{"type":"LOGO","x":12,"y":18}]}',
-                      { tenantId: tenant.id, personaId: persona.id },
-                    );
+                    void fieldtwinApi
+                      .redactMediaResource(
+                        'DR-PHOTO-0891',
+                        '{"regions":[{"type":"LOGO","x":12,"y":18}]}',
+                        { tenantId: tenant.id, personaId: persona.id },
+                      )
+                      .then((res) => {
+                        if (res.ok) setPhotoRedacted(true);
+                      });
+                  } else {
+                    setPhotoRedacted(false);
                   }
                 }}
               >

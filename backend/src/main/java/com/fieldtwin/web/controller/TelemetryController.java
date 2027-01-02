@@ -102,18 +102,28 @@ public class TelemetryController {
                 .filter(a -> tenantId.equals(a.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset not found: " + serialNo));
 
-        String claimPrefix = "OCR".equalsIgnoreCase(req.sourceMode())
+        String basePrefix = "OCR".equalsIgnoreCase(req.sourceMode())
                 ? "WC-OCR-2026-" : "WC-GPS-2026-";
+        String tenantSlug = "blueforce".equalsIgnoreCase(asset.getTenantId())
+                ? "" : asset.getTenantId().replaceAll("[^A-Za-z0-9]", "").toUpperCase() + "-";
+        if (tenantSlug.length() > 12) tenantSlug = tenantSlug.substring(0, 12) + "-";
+        String claimPrefix = basePrefix + tenantSlug;
         Integer usedClaims = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM fixed_assets WHERE tenant_id = ? AND dispatched_claim_no LIKE ?",
                 Integer.class, asset.getTenantId(), claimPrefix + "%");
         String claimNo = claimPrefix + String.format("%04d", 942 + (usedClaims == null ? 0 : usedClaims));
+        WarrantyClaimEntity existingClaim = warrantyClaimRepository.findById(claimNo).orElse(null);
+        if (existingClaim != null && !asset.getTenantId().equals(existingClaim.getTenantId())) {
+            claimNo = claimPrefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            existingClaim = null;
+        }
         Instant now = Instant.now();
         asset.setDispatchedClaimNo(claimNo);
         assetRepository.save(asset);
         dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "CLAIM", "CLAIM_DISPATCHED");
 
-        if (!warrantyClaimRepository.existsById(claimNo)) {
+        boolean persisted = false;
+        if (existingClaim == null) {
             WarrantyClaimEntity claim = new WarrantyClaimEntity();
             claim.setClaimNo(claimNo);
             claim.setTenantId(asset.getTenantId());
@@ -136,6 +146,9 @@ public class TelemetryController {
             claim.setUpdatedAt(now);
             claim.setRowVersion(1);
             warrantyClaimRepository.save(claim);
+            persisted = true;
+        } else {
+            persisted = true;
         }
 
         Map<String, Object> response = new LinkedHashMap<>();
@@ -143,7 +156,7 @@ public class TelemetryController {
         response.put("claimNo", claimNo);
         response.put("sourceMode", req.sourceMode() == null ? "GPS" : req.sourceMode());
         response.put("status", "DISPATCHED");
-        response.put("warrantyClaimPersisted", true);
+        response.put("warrantyClaimPersisted", persisted);
         response.put("dispatchedAt", now.toString());
         return response;
     }
@@ -165,6 +178,14 @@ public class TelemetryController {
                 "SELECT COUNT(*) FROM telematics_alarms WHERE tenant_id = ? AND alarm_type = 'GEOFENCE_BREACH'",
                 Integer.class, asset.getTenantId());
         int seq = 418 + (existingGeofence == null ? 0 : existingGeofence);
+        String tenantSlug = "blueforce".equalsIgnoreCase(asset.getTenantId())
+                ? "" : asset.getTenantId().replaceAll("[^A-Za-z0-9]", "").toUpperCase() + "-";
+        if (tenantSlug.length() > 12) tenantSlug = tenantSlug.substring(0, 12) + "-";
+        String candidateAlarmId = "ALM-GEO-2026-" + tenantSlug + String.format("%04d", seq);
+        if (alarmRepository.existsById(candidateAlarmId)) {
+            candidateAlarmId = "ALM-GEO-2026-" + tenantSlug + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        }
+        final String finalAlarmId = candidateAlarmId;
         TelematicsAlarmEntity alarm;
         String workOrderNo;
         if (asset.getRecoveryWorkOrderNo() != null && !asset.getRecoveryWorkOrderNo().isBlank()) {
@@ -175,7 +196,7 @@ public class TelemetryController {
                     .findFirst()
                     .orElseGet(() -> {
                         TelematicsAlarmEntity created = new TelematicsAlarmEntity();
-                        created.setAlarmId("ALM-GEO-2026-" + String.format("%04d", seq));
+                        created.setAlarmId(finalAlarmId);
                         created.setTenantId(asset.getTenantId());
                         created.setSerialNo(asset.getSerialNo());
                         created.setAlarmType("GEOFENCE_BREACH");
@@ -187,14 +208,14 @@ public class TelemetryController {
                         return alarmRepository.save(created);
                     });
         } else {
-            workOrderNo = String.format("RECOVERY-2026-%04d", seq);
+            workOrderNo = "RECOVERY-2026-" + tenantSlug + String.format("%04d", seq);
             asset.setGeofenceBreach(true);
             asset.setRecoveryWorkOrderNo(workOrderNo);
             assetRepository.save(asset);
             dualWriteService.syncTelemetrySnapshot(asset.getTenantId(), asset, "GEO", "GEOFENCE_BREACH");
 
             alarm = new TelematicsAlarmEntity();
-            alarm.setAlarmId("ALM-GEO-2026-" + String.format("%04d", seq));
+            alarm.setAlarmId(finalAlarmId);
             alarm.setTenantId(asset.getTenantId());
             alarm.setSerialNo(asset.getSerialNo());
             alarm.setAlarmType("GEOFENCE_BREACH");

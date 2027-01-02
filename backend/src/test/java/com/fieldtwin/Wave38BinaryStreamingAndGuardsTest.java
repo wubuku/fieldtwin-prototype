@@ -165,7 +165,7 @@ class Wave38BinaryStreamingAndGuardsTest {
                         .header("X-Tenant-Id", TENANT)
                         .header("X-Persona-Id", "p1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fxShockActive\":true}"))
+                        .content("{\"fxCadPerUsd\":1.6000}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errorCode", is("MARGIN_FLOOR_BREACHED")));
 

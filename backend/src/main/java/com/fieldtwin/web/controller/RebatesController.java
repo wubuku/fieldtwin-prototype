@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,6 +35,7 @@ import java.util.Map;
 @RequestMapping("/api/v1/rebates")
 public class RebatesController {
 
+    private static final Logger log = LoggerFactory.getLogger(RebatesController.class);
     private static final BigDecimal ANNUAL_QUOTA_CAD = new BigDecimal("1800000.00");
 
     private final RebateLedgerRepository rebateRepository;
@@ -123,7 +126,8 @@ public class RebatesController {
                         resolvedFromRuleJson = true;
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.warn("Failed to parse agreement_versions.rule_json for tenant {}: {}", effectiveTenant, ex.getMessage());
             }
         }
         if (!resolvedFromRuleJson) {
@@ -143,7 +147,8 @@ public class RebatesController {
             if (!quotaRows.isEmpty() && quotaRows.get(0).get("minimum_target_amount") != null) {
                 annualQuota = new BigDecimal(String.valueOf(quotaRows.get(0).get("minimum_target_amount")));
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load annual_quotas target for tenant {}: {}", ctx.tenantId(), ex.getMessage());
         }
         BigDecimal accruedRebate = qualifiedVolume.multiply(rebateRate).setScale(2, RoundingMode.HALF_UP);
         BigDecimal quotaProgressPct = qualifiedVolume.multiply(new BigDecimal("100"))
@@ -184,11 +189,7 @@ public class RebatesController {
     @PostMapping("/ledger")
     @Transactional
     public ResponseEntity<Map<String, Object>> addLedgerEntry(@Valid @RequestBody CreateLedgerRequest req) {
-        RequestContext.ContextData ctx = RequestContext.current();
-        if (ctx.isNoPricingPersona()) {
-            throw new com.fieldtwin.config.ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_REBATE_LEDGER_DENIED",
-                    "Rebate ledger mutation is blocked for persona: " + ctx.personaId());
-        }
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         String resolvedDealerCode = "DLR-001";
         try {
             var qRows = jdbcTemplate.queryForList(
@@ -197,7 +198,8 @@ public class RebatesController {
             if (!qRows.isEmpty() && qRows.get(0).get("channel_party_id") != null) {
                 resolvedDealerCode = String.valueOf(qRows.get(0).get("channel_party_id"));
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to resolve dealer code from annual_quotas for tenant {}: {}", ctx.tenantId(), ex.getMessage());
         }
         RebateLedgerEntryEntity entry = new RebateLedgerEntryEntity();
         entry.setInvoiceNo(req.invoiceNo().trim());
@@ -229,7 +231,8 @@ public class RebatesController {
                         partsTrack && !carveout ? saved.getAmountCad() : BigDecimal.ZERO, qualifyingDelta, unitDelta,
                         "T2_GOLD_4PCT", "ACTIVE", LocalDate.of(2026, 12, 31));
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to synchronize annual_quotas after rebate ledger insert for tenant {}: {}", ctx.tenantId(), ex.getMessage());
         }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toLedgerDto(saved, ctx.isNoPricingPersona()));

@@ -26,6 +26,8 @@ import com.fieldtwin.repository.ProductRepository;
 import com.fieldtwin.repository.StandardRepairTimeRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fieldtwin.service.CanonicalWorkflowWriteService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -69,6 +71,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class CatalogInventoryMediaController {
 
+    private static final Logger log = LoggerFactory.getLogger(CatalogInventoryMediaController.class);
     private static final long MAX_CATALOG_BYTES = 52_428_800L; // 50 MiB
     private static final long MAX_CLAIM_BYTES = 20_971_520L;   // 20 MiB
 
@@ -521,7 +524,7 @@ public class CatalogInventoryMediaController {
     @PostMapping("/media/resources")
     @Transactional
     public ResponseEntity<DataResourceEntity> uploadMediaResource(@RequestBody Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p4", "p5", "p6", "p7", "p9", "p10", "p11", "p12", "eu", "ops");
         String scope = String.valueOf(body.getOrDefault("resourceScope", "CLAIM_SCOPED")).toUpperCase();
         String name = String.valueOf(body.getOrDefault("resourceName", "evidence.jpg"));
         String mime = String.valueOf(body.getOrDefault("mimeType", "image/jpeg"));
@@ -595,10 +598,12 @@ public class CatalogInventoryMediaController {
             @PathVariable String resourceId,
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch
     ) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
         DataResourceEntity dr = resourceRepo.findById(resourceId)
                 .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
+        enforceOemMediaRedaction(ctx, dr);
         String etag = "\"" + dr.getContentSha256().substring(0, 16) + "\"";
         if (etag.equals(ifNoneMatch)) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
@@ -611,10 +616,12 @@ public class CatalogInventoryMediaController {
             @PathVariable String resourceId,
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch
     ) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.current();
+        String tenantId = ctx.tenantId();
         DataResourceEntity dr = resourceRepo.findById(resourceId)
                 .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
+        enforceOemMediaRedaction(ctx, dr);
         String etag = "\"" + dr.getContentSha256().substring(0, 16) + "\"";
         if (etag.equals(ifNoneMatch)) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
@@ -722,7 +729,8 @@ public class CatalogInventoryMediaController {
                 try {
                     Map<?, ?> parsed = objectMapper.readValue(String.valueOf(body.get("blurRegionsJson")), Map.class);
                     if (parsed.get("regions") instanceof List<?> parsedRegions) raw = parsedRegions;
-                } catch (Exception ignored) {
+                } catch (Exception ex) {
+                    log.warn("Failed to parse blurRegionsJson: {}", ex.getMessage());
                 }
             }
         }
@@ -740,8 +748,16 @@ public class CatalogInventoryMediaController {
         return regions;
     }
 
+    private void enforceOemMediaRedaction(RequestContext.ContextData ctx, DataResourceEntity dr) {
+        if (ctx.isOemFactory() && "CLAIM_SCOPED".equalsIgnoreCase(dr.getResourceScope()) && !dr.isExifStripped()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "REDACTION_REQUIRED",
+                    "Upstream OEM cannot access unredacted CLAIM_SCOPED media: " + dr.getResourceId());
+        }
+    }
+
     private byte[] redactMediaBytes(DataResourceEntity src, List<Map<String, Object>> regions) {
         byte[] source = blobRepo.findById(src.getResourceId())
+                .filter(b -> src.getTenantId().equals(b.getTenantId()))
                 .map(DataResourceBlobEntity::getContentBytes)
                 .orElse(null);
         if (source == null || source.length == 0 || source.length > 20_971_520) {

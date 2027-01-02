@@ -278,40 +278,54 @@ export const TenantModuleProvider: React.FC<{ readonly children: React.ReactNode
 
   const applyPreset = React.useCallback(
     (nextPreset: ProductPresetId) => {
-      setPresetId(nextPreset);
       const found = PRODUCT_PRESETS.find((p) => p.id === nextPreset);
-      if (found) {
-        setModules(found.flags);
-        void fieldtwinApi.updateTenantModules(tenantId, { ...found.flags }, { tenantId });
-      }
+      if (!found) return;
+      const prevPreset = presetId;
+      const prevModules = modules;
+      setPresetId(nextPreset);
+      setModules(found.flags);
+      void fieldtwinApi.updateTenantModules(tenantId, { ...found.flags }, { tenantId }).then((res) => {
+        if (!res.ok) {
+          setPresetId(prevPreset);
+          setModules(prevModules);
+        }
+      });
     },
-    [tenantId],
+    [tenantId, presetId, modules],
   );
 
   const toggleModule = React.useCallback(
     (key: keyof ModuleFlags) => {
-      setModules((prev) => {
-        const nextVal = !prev[key];
-        const updated =
-          key === 'gpsTelemetry'
-            ? { ...prev, gpsTelemetry: nextVal, requiresGpsHours: nextVal }
-            : { ...prev, [key]: nextVal };
-        void fieldtwinApi.updateTenantModules(tenantId, { ...updated }, { tenantId });
-        return updated;
+      const prevModules = modules;
+      const nextVal = !prevModules[key];
+      const updated =
+        key === 'gpsTelemetry'
+          ? { ...prevModules, gpsTelemetry: nextVal, requiresGpsHours: nextVal }
+          : { ...prevModules, [key]: nextVal };
+      setModules(updated);
+      void fieldtwinApi.updateTenantModules(tenantId, { ...updated }, { tenantId }).then((res) => {
+        if (!res.ok) {
+          setModules(prevModules);
+        }
       });
     },
-    [tenantId],
+    [tenantId, modules],
   );
 
   const toggleMasking = React.useCallback(
     (key: keyof IdentityMaskingPolicy) => {
-      setMaskingPolicy((prev) => {
-        const updated = { ...prev, [key]: !prev[key] };
-        void fieldtwinApi.updateTenantMasking(tenantId, { ...updated }, { tenantId, personaId: 'p9' });
-        return updated;
-      });
+      const prevPolicy = maskingPolicy;
+      const updated = { ...prevPolicy, [key]: !prevPolicy[key] };
+      setMaskingPolicy(updated);
+      void fieldtwinApi
+        .updateTenantMasking(tenantId, { ...updated }, { tenantId, personaId: 'p9' })
+        .then((res) => {
+          if (!res.ok) {
+            setMaskingPolicy(prevPolicy);
+          }
+        });
     },
-    [tenantId],
+    [tenantId, maskingPolicy],
   );
 
   const formatDealerForViewer = React.useCallback(

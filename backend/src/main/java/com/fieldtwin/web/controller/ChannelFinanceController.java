@@ -398,11 +398,7 @@ public class ChannelFinanceController {
 
     @PostMapping("/finance/credit-hold/offset")
     public Map<String, Object> offsetArWithRebate(@RequestBody(required = false) Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
-        if (ctx.isNoPricingPersona()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_CREDIT_HOLD_DENIED",
-                    "Credit hold mutations are blocked for persona: " + ctx.personaId());
-        }
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p3", "p10", "ops");
         String tenantId = ctx.tenantId();
         List<ErpOutboxEventEntity> outboxEvents = outboxRepo.findByTenantIdOrderByEventIdAsc(tenantId);
         BigDecimal creditHoldAr = outboxEvents.stream()
@@ -435,12 +431,17 @@ public class ChannelFinanceController {
         }
         BigDecimal remaining = currentOverdue.subtract(offset);
 
+        String tenantSlug = "blueforce".equalsIgnoreCase(tenantId)
+                ? "" : tenantId.replaceAll("[^A-Za-z0-9]", "").toUpperCase() + "-";
+        if (tenantSlug.length() > 12) tenantSlug = tenantSlug.substring(0, 12) + "-";
+        String offsetPrefix = "OFFSET-2026-" + tenantSlug;
         long existingOffsets = settlementRepo.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
-                .filter(d -> d.getDocNo() != null && d.getDocNo().startsWith("OFFSET-2026-12"))
+                .filter(d -> d.getDocNo() != null && d.getDocNo().startsWith(offsetPrefix))
                 .count();
-        String docNo = existingOffsets == 0
-                ? "OFFSET-2026-1201"
-                : "OFFSET-2026-" + String.format("%04d", 1201 + existingOffsets);
+        String docNo = offsetPrefix + String.format("%04d", 1201 + existingOffsets);
+        if (settlementRepo.existsById(docNo)) {
+            docNo = offsetPrefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        }
         Instant now = Instant.now();
 
         SettlementDocumentEntity doc = new SettlementDocumentEntity();
@@ -485,11 +486,7 @@ public class ChannelFinanceController {
     @PostMapping("/finance/credit-hold")
     @Transactional
     public Map<String, Object> setArCreditHold(@RequestBody(required = false) Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
-        if (ctx.isNoPricingPersona()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_CREDIT_HOLD_DENIED",
-                    "Credit hold mutations are blocked for persona: " + ctx.personaId());
-        }
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p3", "p10", "ops");
         boolean hold = body == null || !body.containsKey("hold") || Boolean.TRUE.equals(body.get("hold"));
         String dealerCode = body != null && body.get("dealerCode") != null
                 ? String.valueOf(body.get("dealerCode"))

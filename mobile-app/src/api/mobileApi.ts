@@ -5,14 +5,24 @@
 
 const API_BASE = '/api/v1';
 
+function getMobileContextDefaults(): { tenantId: string; personaId: string } {
+  if (typeof window === 'undefined') return { tenantId: 'blueforce', personaId: 'p6' };
+  const params = new URLSearchParams(window.location.search);
+  return {
+    tenantId: params.get('tenant') || 'blueforce',
+    personaId: params.get('persona') || 'p6',
+  };
+}
+
 async function mobileFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
+  const defaults = getMobileContextDefaults();
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
-        'X-Tenant-Id': 'blueforce',
-        'X-Persona-Id': 'p6',
+        'X-Tenant-Id': defaults.tenantId,
+        'X-Persona-Id': defaults.personaId,
         ...(init?.headers ?? {}),
       },
     });

@@ -553,7 +553,6 @@
 - 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`，17/17 Flyway 迁移，`dbEngine=POSTGRESQL_16`）：
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。
-- 关键截图肉眼确认：`02-desktop-telemetry-geofence-live.png`（`API: LIVE · POSTGRESQL 16`、`GEOFENCE_BREACH · CRITICAL`、`#RECOVERY-2026-0418`、`4 台/件`、`1,842.4h / 2000h`）、`03-desktop-warranty-rules-redaction-live.png`（`PG16 LIVE · 2 行 · v2 · 证据已验`、`media_redaction_records · EXIF_STRIPPED`、`#UP-WC-2026-0891`）、`04-desktop-trade-principal-and-mn-links.png`（`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`、`BF-LT20-2026-9001..9010`）、`14-desktop-p7-p8-countersign-subrogation.png`（`PG16 LIVE · 1 追偿案`、`RECOVERY_APPROVED`、`PRICING REDACTED`，P8 全屏 0 `$`、0px 溢出）。
 
 ---
 
@@ -575,3 +574,34 @@
 - 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`，17/17 Flyway 迁移，`dbEngine=POSTGRESQL_16`）：
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。
+
+---
+
+## 二十九、Wave 46 实施与验收记录（2027-01-02）
+
+### 29.1 本轮落地（后端 7 控制器 RBAC / 跨租户主键隔离 / OEM 媒体脱敏守卫 + 前端乐观更新与假成功修复）
+- **遥测派单与地理围栏主键租户隔离**：
+  - `TelemetryController.java`：`dispatchClaim` 与 `dispatchGeofenceRecovery` 增加租户 slug 前缀与主键冲突回退，并在响应中返回真实 `warrantyClaimPersisted` 布尔值。
+- **渠道财务与返利写接口 RBAC 收口**：
+  - `ChannelFinanceController.java`：`offsetArWithRebate` / `setArCreditHold` 收口至 `p1/p3/p10/ops`，`OFFSET-2026-*` 单号增加租户前缀与冲突回退。
+  - `RebatesController.java`：`addLedgerEntry` 收口至 `p1/p2/p3/p10/ops`，4 处静默 `catch` 改为 `log.warn`。
+- **贸易真实定价、订单关联 RBAC 与入库型号水合**：
+  - `TradeController.java`：`convertRfqToPoSo` 改为读取租户 `supplier_products.last_price` 与 `product_prices.price` 真实定价；`updateOrderLinkMode` 改为显式 RBAC 白名单 `p1/p2/p3/p10/ops`；`completeShipmentIntake` 动态查询 `products.product_name` 并记录 `log.warn`。
+  - `ServiceRmaPartsController.java`：`updateStockCovenant` 收口至 `p1/p2/p3/p10/ops`；`generateMinMaxReplenishment` 收口 RBAC，拦截 `p4/p6/p8/p11/eu` 等全部 `NO PRICING` 角色。
+- **OEM 媒体脱敏硬守卫与规范域异常可观测性**：
+  - `CatalogInventoryMediaController.java`：`uploadMediaResource` 收口 RBAC；新增 `enforceOemMediaRedaction`，拦截 OEM 读取/下载未打码 `CLAIM_SCOPED` 媒体并返回 `403 REDACTION_REQUIRED`；`redactMediaBytes` 补充 `tenant_id` 过滤。
+  - `CanonicalDomainController.java`：7 处静默 `catch` 改为 `log.warn`，避免规范表与视图加载异常被静默吞掉。
+- **前端乐观更新、响应校验与移动端同步修复（桌面 4 文件 + 移动 2 文件）**：
+  - `src/context/TenantModuleContext.tsx`：`applyPreset` / `toggleModule` / `toggleMasking` 失败时回滚本地状态。
+  - `src/pages/WarrantyWorkbenchPage.tsx`：脱敏按钮等待 `redactMediaResource` 成功后切换状态。
+  - `src/pages/TradeUpstreamPage.tsx`：解除海关扣留等待 `clearTradeCustoms` 成功后切换状态。
+  - `src/pages/RoleWorkspaces.tsx`：13 处写操作与守卫探针改为等待后端响应（`res.ok` 或预期 4xx 拦截码）后再更新 UI 状态。
+  - `mobile-app/src/api/mobileApi.ts` 与 `mobile-app/src/App.tsx`：支持 URL 查询参数读取租户/角色请求头，并修复 `handleSyncAll` 与 `handleResolveConflict` 的无条件成功提示，只有后端响应成功才标记 `synced`。
+- **自动化测试覆盖**：新增 `Wave46HardeningAndTenantPkIsolationTest.java`（4 项 MockMvc 集成测试，覆盖渠道财务/返利 RBAC、贸易/备件 RBAC、跨租户遥测主键冲突与 OEM 未脱敏媒体拦截），后端测试 77 → **81**。
+
+### 29.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **81/81 PASS**（0 Failures，0 Errors，0 Skipped）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：桌面端 `npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过；移动端 `npm run typecheck` 与 `npm run build` 均通过。
+- 真 PG16 零旁门左道双套件验收（Flyway **17/17**，`dbEngine=POSTGRESQL_16`，`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**685** 次真实 API 调用，**117** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**256** 次真实 API 调用，**102** 个唯一端点，**0 5xx**，**0 consoleErrors**，**0 pageErrors**。

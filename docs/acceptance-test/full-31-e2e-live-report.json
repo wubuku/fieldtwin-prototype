@@ -1,5 +1,5 @@
 {
-  "executedAt": "2027-01-02T06:23:33.605Z",
+  "executedAt": "2027-01-02T06:53:03.200Z",
   "zeroUrlJumpingGotoCount": 2,
   "non2xxCalls": [
     {
@@ -40,6 +40,21 @@
     {
       "method": "POST",
       "url": "/api/v1/guardrails/four-eyes-check",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/media/resources/DR-PHOTO-0891",
       "status": 403
     },
     {
@@ -115,16 +130,16 @@
   "pageErrors": [],
   "server5xx": 0,
   "liveBackendApiCalls": {
-    "desktop": 668,
+    "desktop": 666,
     "mobile": 19,
-    "total": 687,
+    "total": 685,
     "uniqueEndpoints": 117,
     "server5xx": 0,
     "statusDistribution": {
-      "200": 661,
+      "200": 656,
       "201": 5,
       "400": 1,
-      "403": 14,
+      "403": 17,
       "409": 3,
       "412": 1,
       "413": 1,

@@ -1168,7 +1168,7 @@ class FieldTwinApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"offsetCad\": 1000.00}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode", is("NO_PRICING_CREDIT_HOLD_DENIED")));
+                .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
 
         // --- OEM factory portal binds path business keys and updates canonical upstream submission ---
         mockMvc.perform(post("/api/v1/oem-factory/claims/UP-WC-2026-0891/decision")
@@ -1398,7 +1398,7 @@ class FieldTwinApiIntegrationTest {
         // stock covenant persists into annual_quotas and hydrates workspace snapshot
         mockMvc.perform(post("/api/v1/parts/stock-covenant")
                         .header("X-Tenant-Id", "blueforce")
-                        .header("X-Persona-Id", "p12")
+                        .header("X-Persona-Id", "p3")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentStockCad\": 62400.00}"))
                 .andExpect(status().isOk())
@@ -1413,7 +1413,7 @@ class FieldTwinApiIntegrationTest {
                         .header("X-Tenant-Id", "blueforce")
                         .header("X-Persona-Id", "p11"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode", is("NO_PRICING_STOCK_COVENANT_DENIED")));
+                .andExpect(jsonPath("$.errorCode", is("RBAC_PERSONA_DENIED")));
 
         // EU desktop dispatch + custody writes persist through workspace state
         mockMvc.perform(post("/api/v1/end-user/tickets/dispatch")

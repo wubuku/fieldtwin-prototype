@@ -22,12 +22,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/trade")
 public class TradeController {
 
+    private static final Logger log = LoggerFactory.getLogger(TradeController.class);
     private static final Set<String> VALID_LINK_TYPES = Set.of(
             "BACK_TO_BACK", "SPLIT_ALLOCATION", "CONSOLIDATED_SOURCING", "DROPSHIP"
     );
@@ -160,8 +163,25 @@ public class TradeController {
                 : (req != null && Boolean.TRUE.equals(req.fxShockActive())
                         ? new java.math.BigDecimal("1.4850")
                         : (state.getFxCadPerUsd() != null ? state.getFxCadPerUsd() : new java.math.BigDecimal("1.3650")));
-        java.math.BigDecimal landedCostCad = new java.math.BigDecimal("11000").multiply(effectiveFx).add(new java.math.BigDecimal("1280"));
+        java.math.BigDecimal fobUsd = new java.math.BigDecimal("11000");
         java.math.BigDecimal dealerSellCad = new java.math.BigDecimal("19200");
+        try {
+            var spRows = jdbcTemplate.queryForList(
+                    "SELECT last_price FROM supplier_products WHERE tenant_id = ? AND product_id = 'BF-LT20-LED' AND currency_uom_id = 'USD' ORDER BY supplier_pref_order_id ASC LIMIT 1",
+                    state.getTenantId());
+            if (!spRows.isEmpty() && spRows.get(0).get("last_price") != null) {
+                fobUsd = new java.math.BigDecimal(String.valueOf(spRows.get(0).get("last_price")));
+            }
+            var ppRows = jdbcTemplate.queryForList(
+                    "SELECT price FROM product_prices WHERE tenant_id = ? AND product_id = 'BF-LT20-LED' ORDER BY from_date DESC LIMIT 1",
+                    state.getTenantId());
+            if (!ppRows.isEmpty() && ppRows.get(0).get("price") != null) {
+                dealerSellCad = new java.math.BigDecimal(String.valueOf(ppRows.get(0).get("price")));
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to resolve trade margin prices for tenant {}: {}", state.getTenantId(), ex.getMessage());
+        }
+        java.math.BigDecimal landedCostCad = fobUsd.multiply(effectiveFx).add(new java.math.BigDecimal("1280"));
         java.math.BigDecimal grossMarginPct = dealerSellCad.subtract(landedCostCad)
                 .multiply(new java.math.BigDecimal("100"))
                 .divide(dealerSellCad, 2, java.math.RoundingMode.HALF_UP);
@@ -238,11 +258,7 @@ public class TradeController {
     @PostMapping("/order-links/mode")
     @Transactional
     public Map<String, Object> updateOrderLinkMode(@RequestBody OrderLinkModeRequest req) {
-        RequestContext.ContextData ctx = RequestContext.current();
-        if (ctx.isDealerScoped() || ctx.isOemFactory()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "TRADE_ISOLATION_DENIED",
-                    "Upstream/downstream order link topology mutation is restricted to distributor principal roles.");
-        }
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         String linkType = req != null && req.linkType() != null ? req.linkType().trim().toUpperCase() : "";
         if (!VALID_LINK_TYPES.contains(linkType)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ORDER_LINK_TYPE",
@@ -322,7 +338,20 @@ public class TradeController {
             TelematicsAssetEntity asset = new TelematicsAssetEntity();
             asset.setSerialNo(serial);
             asset.setTenantId(tenantId);
-            asset.setModelName("BlueForce LT20 Pro LED Light Tower");
+            String modelName = "blueforce".equalsIgnoreCase(tenantId)
+                    ? "BlueForce LT20 Pro LED Light Tower"
+                    : tenantId.toUpperCase() + " LT20 Pro LED Light Tower";
+            try {
+                var pRows = jdbcTemplate.queryForList(
+                        "SELECT product_name FROM products WHERE tenant_id = ? AND product_code = 'BF-LT20-LED' LIMIT 1",
+                        tenantId);
+                if (!pRows.isEmpty() && pRows.get(0).get("product_name") != null) {
+                    modelName = String.valueOf(pRows.get(0).get("product_name"));
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to resolve product_name for BF-LT20-LED in tenant {}: {}", tenantId, ex.getMessage());
+            }
+            asset.setModelName(modelName);
             asset.setCategory("LIGHT_TOWER");
             String resolvedDealerCode = "DLR-001";
             try {
@@ -332,7 +361,8 @@ public class TradeController {
                 if (!qRows.isEmpty() && qRows.get(0).get("channel_party_id") != null) {
                     resolvedDealerCode = String.valueOf(qRows.get(0).get("channel_party_id"));
                 }
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.warn("Failed to resolve channel_party_id from annual_quotas for tenant {}: {}", tenantId, ex.getMessage());
             }
             asset.setDealerCode(resolvedDealerCode);
             asset.setSiteCode("SITE-014B");

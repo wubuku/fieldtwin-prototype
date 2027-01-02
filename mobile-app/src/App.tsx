@@ -332,27 +332,38 @@ const App: React.FC = () => {
       );
       return;
     }
-    void mobileApi.syncAllQueue({
-      networkMode,
-      wifiOnly,
-      itemCount: pendingCount,
-    });
-    setQueue((prev) =>
-      prev.map((item) =>
-        item.status === 'conflict'
-          ? item
-          : { ...item, status: 'synced', custRequestStatus: 'SUBMITTED' },
-      ),
-    );
-    showToast(
-      networkMode === 'wifi'
-        ? isZh
-          ? '已通过 Wi-Fi 同步草稿，状态跃迁至 SUBMITTED'
-          : 'Synced drafts over Wi-Fi → CustRequestStatus SUBMITTED'
-        : isZh
-          ? '已通过 LTE 同步草稿，状态跃迁至 SUBMITTED'
-          : 'Synced drafts over LTE → CustRequestStatus SUBMITTED',
-    );
+    void mobileApi
+      .syncAllQueue({
+        networkMode,
+        wifiOnly,
+        itemCount: pendingCount,
+      })
+      .then((res) => {
+        if (!res) {
+          showToast(
+            isZh
+              ? '同步失败：后端暂不可达，已保留本地待同步队列'
+              : 'Sync failed: backend unreachable — drafts kept in local queue',
+          );
+          return;
+        }
+        setQueue((prev) =>
+          prev.map((item) =>
+            item.status === 'conflict'
+              ? item
+              : { ...item, status: 'synced', custRequestStatus: 'SUBMITTED' },
+          ),
+        );
+        showToast(
+          networkMode === 'wifi'
+            ? isZh
+              ? '已通过 Wi-Fi 同步草稿，状态跃迁至 SUBMITTED'
+              : 'Synced drafts over Wi-Fi → CustRequestStatus SUBMITTED'
+            : isZh
+              ? '已通过 LTE 同步草稿，状态跃迁至 SUBMITTED'
+              : 'Synced drafts over LTE → CustRequestStatus SUBMITTED',
+        );
+      });
   };
 
   const canSyncNow = networkMode === 'wifi' || (networkMode === 'lte' && !wifiOnly);
@@ -360,59 +371,79 @@ const App: React.FC = () => {
   const handleResolveConflict = (choice: 'adopt_new' | 'keep_history') => {
     if (!conflictItem) return;
     const adoptNew = choice === 'adopt_new';
-    void mobileApi.resolveQueue409(conflictItem.id, adoptNew ? 'ADOPT_NEW' : 'KEEP_HISTORY');
-    const localH = (conflictItem.localHours ?? 2104).toLocaleString('en-US');
-    const serverH = (conflictItem.serverHours ?? 2118).toLocaleString('en-US');
-    setQueue((prev) =>
-      prev.map((item) =>
-        item.id === conflictItem.id
-          ? {
-              ...item,
-              status: canSyncNow ? 'synced' : 'ready',
-              custRequestStatus: canSyncNow ? 'SUBMITTED' : 'DRAFT',
-              summaryEn: adoptNew
-                ? canSyncNow
-                  ? `Adjudicated & Synced · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
-                  : `Adjudicated · Queued for Upload · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
-                : canSyncNow
-                  ? `Adjudicated & Synced · System historical reading ${serverH}h retained`
-                  : `Adjudicated · Queued for Upload · System historical reading ${serverH}h retained`,
-              summaryZh: adoptNew
-                ? canSyncNow
-                  ? `已裁决同步 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
-                  : `已裁决·待联网上传 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
-                : canSyncNow
-                  ? `已裁决同步 · 保留系统历史读数 ${serverH}h`
-                  : `已裁决·待联网上传 · 保留系统历史读数 ${serverH}h`,
-              detailEn: adoptNew
-                ? `409 conflict resolved · HOUR_METER_PHOTO evidence attached`
-                : `409 conflict resolved · historical reading kept`,
-              detailZh: adoptNew
-                ? '409 冲突已裁决 · 已附 HOUR_METER_PHOTO 小时表照片凭证'
-                : '409 冲突已裁决 · 保留系统历史读数',
-            }
-          : item,
-      ),
-    );
-    setConflictItem(null);
-    setConflictChoice(null);
-    showToast(
-      canSyncNow
-        ? adoptNew
-          ? isZh
-            ? '已裁决并同步：采纳新读数并附小时表照片凭证 · SUBMITTED'
-            : 'Adjudicated & synced: new reading adopted with photo evidence · SUBMITTED'
-          : isZh
-            ? '已裁决并同步：保留系统历史读数 · SUBMITTED'
-            : 'Adjudicated & synced: system historical reading retained · SUBMITTED'
-        : adoptNew
-          ? isZh
-            ? '已裁决并暂存本地（DRAFT）：采纳新读数，联网后自动上传'
-            : 'Adjudicated & queued locally (DRAFT): new reading will upload when online'
-          : isZh
-            ? '已裁决并暂存本地（DRAFT）：保留历史读数，联网后自动上传'
-            : 'Adjudicated & queued locally (DRAFT): historical reading will upload when online',
-    );
+    const currentItem = conflictItem;
+    const applyLocalResolution = (synced: boolean) => {
+      const localH = (currentItem.localHours ?? 2104).toLocaleString('en-US');
+      const serverH = (currentItem.serverHours ?? 2118).toLocaleString('en-US');
+      setQueue((prev) =>
+        prev.map((item) =>
+          item.id === currentItem.id
+            ? {
+                ...item,
+                status: synced ? 'synced' : 'ready',
+                custRequestStatus: synced ? 'SUBMITTED' : 'DRAFT',
+                summaryEn: adoptNew
+                  ? synced
+                    ? `Adjudicated & Synced · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
+                    : `Adjudicated · Queued for Upload · New reading ${localH}h adopted (HOUR_METER_PHOTO attached)`
+                  : synced
+                    ? `Adjudicated & Synced · System historical reading ${serverH}h retained`
+                    : `Adjudicated · Queued for Upload · System historical reading ${serverH}h retained`,
+                summaryZh: adoptNew
+                  ? synced
+                    ? `已裁决同步 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
+                    : `已裁决·待联网上传 · 采纳新读数 ${localH}h（已附小时表照片凭证）`
+                  : synced
+                    ? `已裁决同步 · 保留系统历史读数 ${serverH}h`
+                    : `已裁决·待联网上传 · 保留系统历史读数 ${serverH}h`,
+                detailEn: adoptNew
+                  ? `409 conflict resolved · HOUR_METER_PHOTO evidence attached`
+                  : `409 conflict resolved · historical reading kept`,
+                detailZh: adoptNew
+                  ? '409 冲突已裁决 · 已附 HOUR_METER_PHOTO 小时表照片凭证'
+                  : '409 冲突已裁决 · 保留系统历史读数',
+              }
+            : item,
+        ),
+      );
+      setConflictItem(null);
+      setConflictChoice(null);
+      showToast(
+        synced
+          ? adoptNew
+            ? isZh
+              ? '已裁决并同步：采纳新读数并附小时表照片凭证 · SUBMITTED'
+              : 'Adjudicated & synced: new reading adopted with photo evidence · SUBMITTED'
+            : isZh
+              ? '已裁决并同步：保留系统历史读数 · SUBMITTED'
+              : 'Adjudicated & synced: system historical reading retained · SUBMITTED'
+          : adoptNew
+            ? isZh
+              ? '已裁决并暂存本地（DRAFT）：采纳新读数，联网后自动上传'
+              : 'Adjudicated & queued locally (DRAFT): new reading will upload when online'
+            : isZh
+              ? '已裁决并暂存本地（DRAFT）：保留历史读数，联网后自动上传'
+              : 'Adjudicated & queued locally (DRAFT): historical reading will upload when online',
+      );
+    };
+
+    if (canSyncNow) {
+      void mobileApi
+        .resolveQueue409(currentItem.id, adoptNew ? 'ADOPT_NEW' : 'KEEP_HISTORY')
+        .then((res) => {
+          if (!res) {
+            showToast(
+              isZh
+                ? '冲突裁决同步失败：后端暂不可达，已保留本地待处理'
+                : 'Conflict resolution failed: backend unreachable — kept pending',
+            );
+            return;
+          }
+          applyLocalResolution(true);
+        });
+    } else {
+      applyLocalResolution(false);
+    }
   };
 
   const filteredAssets = visibleAssets.filter((a) => {

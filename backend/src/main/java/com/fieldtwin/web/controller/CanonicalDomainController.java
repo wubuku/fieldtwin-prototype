@@ -2,6 +2,8 @@ package com.fieldtwin.web.controller;
 
 import com.fieldtwin.config.ApiException;
 import com.fieldtwin.config.RequestContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +30,7 @@ import java.util.Set;
 @RequestMapping("/api/v1/canonical")
 public class CanonicalDomainController {
 
+    private static final Logger log = LoggerFactory.getLogger(CanonicalDomainController.class);
     private static final List<String> CANONICAL_TABLES = List.of(
             "agent_runs", "agreement_geographical_appls", "agreement_product_appls", "agreement_terms",
             "agreement_versions", "agreements", "annual_quotas", "asset_warranty_coverages",
@@ -115,7 +118,8 @@ public class CanonicalDomainController {
                     rs -> {
                         scoped.add(rs.getString("table_name"));
                     });
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load tenant-scoped table metadata: {}", ex.getMessage());
         }
         return scoped;
     }
@@ -129,7 +133,8 @@ public class CanonicalDomainController {
                     rs -> {
                         flags.put(rs.getString("table_name"), rs.getBoolean("rls_enabled"));
                     });
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load PostgreSQL FORCE RLS flags: {}", ex.getMessage());
         }
         return flags;
     }
@@ -351,7 +356,8 @@ public class CanonicalDomainController {
                         d.put("status", rs.getString("status_id"));
                         devices.put(rs.getString("fixed_asset_id"), d);
                     }, tenantId);
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load telematics_devices for tenant {}: {}", tenantId, ex.getMessage());
         }
 
         Map<String, Map<String, Object>> snapshots = new HashMap<>();
@@ -366,7 +372,8 @@ public class CanonicalDomainController {
                         s.put("longitude", maskOem ? null : rs.getBigDecimal("longitude"));
                         snapshots.put(rs.getString("fixed_asset_id"), s);
                     }, tenantId);
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load telematics_snapshots for tenant {}: {}", tenantId, ex.getMessage());
         }
 
         return jdbc.query(
@@ -459,7 +466,8 @@ public class CanonicalDomainController {
                     summary.put("currentPartsStockCad", q.get("currentPartsStockAmount"));
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load annual_quotas summary for tenant {}: {}", tenantId, ex.getMessage());
         }
         try {
             jdbc.query("SELECT COUNT(*) AS tx_count, COALESCE(SUM(amount_cad), 0) AS net_total FROM sales_transactions WHERE tenant_id = ? AND house_account_carveout = ?",
@@ -469,7 +477,8 @@ public class CanonicalDomainController {
                             summary.put("salesNetTotalCad", rs.getBigDecimal("net_total"));
                         }
                     }, tenantId, false);
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("Failed to load sales_transactions summary for tenant {}: {}", tenantId, ex.getMessage());
         }
         return summary;
     }
@@ -527,7 +536,8 @@ public class CanonicalDomainController {
                 Integer c = jdbc.queryForObject(
                         "SELECT COUNT(*) FROM " + layer[1] + " WHERE tenant_id = ?", Integer.class, tenantId);
                 count = c == null ? 0 : c;
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.warn("Failed to count semantic layer table {} for tenant {}: {}", layer[1], tenantId, ex.getMessage());
             }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("layer", layer[0]);

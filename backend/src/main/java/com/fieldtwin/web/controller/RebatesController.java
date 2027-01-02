@@ -223,10 +223,10 @@ public class RebatesController {
                 String quotaId = "AQ-" + ctx.tenantId() + "-FY26";
                 if (quotaId.length() > 64) quotaId = quotaId.substring(0, 64);
                 jdbcTemplate.update("INSERT INTO annual_quotas (quota_id, tenant_id, agreement_id, channel_party_id, period_label, period_start, period_end, minimum_target_amount, minimum_target_units, minimum_parts_stock_amount, current_parts_stock_amount, ytd_qualifying_amount, ytd_qualifying_units, current_tier_term_id, status_id, cure_deadline) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        quotaId, ctx.tenantId(), "AGR-CA-2026-DLR001", "DLR-001", "FY26",
+                        quotaId, ctx.tenantId(), "AGR-CA-2026-DLR001", resolvedDealerCode, "FY26",
                         LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
                         ANNUAL_QUOTA_CAD, 24, new BigDecimal("75000.00"),
-                        partsTrack ? saved.getAmountCad() : BigDecimal.ZERO, saved.getAmountCad(), 1,
+                        partsTrack && !carveout ? saved.getAmountCad() : BigDecimal.ZERO, qualifyingDelta, unitDelta,
                         "T2_GOLD_4PCT", "ACTIVE", LocalDate.of(2026, 12, 31));
             }
         } catch (Exception ignored) {

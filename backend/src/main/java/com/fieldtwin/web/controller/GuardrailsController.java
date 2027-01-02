@@ -87,7 +87,8 @@ public class GuardrailsController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p3", "p5", "p6", "p7", "p9", "p10", "ops");
+        String tenantId = ctx.tenantId();
 
         // 1. Idempotency-Key guard (HTTP 409 on replay)
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {

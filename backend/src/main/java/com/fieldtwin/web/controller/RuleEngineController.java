@@ -350,6 +350,11 @@ public class RuleEngineController {
     @Transactional
     public SettlementDocumentEntity reverseSettlement(@PathVariable String docNo) {
         RequestContext.ContextData ctx = RequestContext.current();
+        if (ctx.isNoPricingPersona()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NO_PRICING_LEDGER_DENIED",
+                    "Settlement ledger contains commercial amounts and is blocked for persona: " + ctx.personaId());
+        }
+        RequestContext.requirePersona("p1", "p2", "p3", "p10", "ops");
         SettlementDocumentEntity orig = settlementRepo.findById(docNo)
                 .filter(d -> ctx.tenantId().equals(d.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SETTLEMENT_NOT_FOUND", "Document not found: " + docNo));

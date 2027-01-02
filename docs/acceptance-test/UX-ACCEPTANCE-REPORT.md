@@ -554,3 +554,24 @@
   - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
   - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。
 - 关键截图肉眼确认：`02-desktop-telemetry-geofence-live.png`（`API: LIVE · POSTGRESQL 16`、`GEOFENCE_BREACH · CRITICAL`、`#RECOVERY-2026-0418`、`4 台/件`、`1,842.4h / 2000h`）、`03-desktop-warranty-rules-redaction-live.png`（`PG16 LIVE · 2 行 · v2 · 证据已验`、`media_redaction_records · EXIF_STRIPPED`、`#UP-WC-2026-0891`）、`04-desktop-trade-principal-and-mn-links.png`（`PG16 · BL-2026-88412`、`已入库并生成 10 台 SN 台账`、`BF-LT20-2026-9001..9010`）、`14-desktop-p7-p8-countersign-subrogation.png`（`PG16 LIVE · 1 追偿案`、`RECOVERY_APPROVED`、`PRICING REDACTED`，P8 全屏 0 `$`、0px 溢出）。
+
+---
+
+## 二十八、Wave 45 实施与验收记录（2027-01-02）
+
+### 28.1 本轮落地（全 18 控制器 RBAC 收口 + 新租户返利直采剔除修复）
+- **全控制器写接口 RBAC 收口**：
+  - `RuleEngineController.java`：`POST /api/v1/settlements/{docNo}/reverse` 补齐 `NO PRICING` 拦截（`403 NO_PRICING_LEDGER_DENIED`）与 RBAC 角色守卫（`p1/p2/p3/p10/ops`）。
+  - `IdentityAuthAgentController.java`：`POST /api/v1/finance/outbox/reconcile-all` 补齐 RBAC 角色守卫（`p1/p3/p9/p10/ops`）。
+  - `GuardrailsController.java`：`PATCH /api/v1/guardrails/claims/{claimNo}/note` 补齐 RBAC 角色守卫（`p1/p3/p5/p6/p7/p9/p10/ops`）。
+  - `CatalogInventoryMediaController.java`：为 `applyEcnCutover`、`acknowledgeFsbCampaign`、`resetLotAck`、`setLotRecall`、`decideBomInboxCandidate`、`recordInventoryVariance`、`createInventoryTransfer`、`redactMediaResource` 全部 8 个写接口补齐精确 RBAC 角色守卫。
+- **新租户返利直采剔除修复**：
+  - `RebatesController.java`：修复 `POST /api/v1/rebates/ledger` 在新租户首次插入 `annual_quotas` 时未应用 `houseAccountCarveout` 剔除（`qualifyingDelta` / `unitDelta` / `partsTrack && !carveout`）的缺陷。
+- 新增 `Wave45ControllerWideRbacAndRebateCarveoutTest.java`（4 项 MockMvc 集成测试），后端测试 73 → **77**。
+
+### 28.2 验收结果
+- 后端：`mvn -f backend/pom.xml test` **77/77 PASS**（0 Failures，0 Errors）；`mvn -f backend/pom.xml -DskipTests package` BUILD SUCCESS。
+- 前端与单测：`npm run typecheck`（0 错误）、`npm test`（**34/34 PASS**）、`npm run build`（BUILD SUCCESS）全部通过。
+- 真 PG16 零旁门左道双套件验收（`zeroUrlJumpingGotoCount=2`，`REMAINING_JAVA=0`，17/17 Flyway 迁移，`dbEngine=POSTGRESQL_16`）：
+  - **Suite A (`ux-e2e-acceptance.mjs`)**：**31/31 PASS**，**687** 次真实 API 调用（Desktop 668 / Mobile 19，**117** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**，canonical 审计 **100/100/100/100/100**。
+  - **Suite B (`ux-live-backend-acceptance.mjs`)**：**19/19 PASS**，**257** 次真实 API 调用（Desktop 237 / Mobile 20，**103** 个唯一端点，0 5xx），**0 consoleErrors**，**0 pageErrors**。

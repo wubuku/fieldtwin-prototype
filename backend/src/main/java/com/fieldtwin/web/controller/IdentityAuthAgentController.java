@@ -282,7 +282,8 @@ public class IdentityAuthAgentController {
 
     @PostMapping("/finance/outbox/reconcile-all")
     public Map<String, Object> reconcileAllErpOutbox() {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p3", "p9", "p10", "ops");
+        String tenantId = ctx.tenantId();
         List<ErpOutboxEventEntity> events = erpOutboxEventRepository.findByTenantIdOrderByEventIdAsc(tenantId);
         int reconciled = 0;
         for (ErpOutboxEventEntity ev : events) {

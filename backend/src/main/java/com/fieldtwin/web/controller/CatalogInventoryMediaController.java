@@ -182,7 +182,7 @@ public class CatalogInventoryMediaController {
     @PostMapping("/products/{productCode}/ecn-cutover")
     @Transactional
     public Map<String, Object> applyEcnCutover(@PathVariable String productCode, @RequestBody Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p10", "ops");
         String oldChild = String.valueOf(body.getOrDefault("oldChildProductCode", "ST-4420-12V"));
         String newChild = String.valueOf(body.getOrDefault("newChildProductCode", "ST-4420-12V-R2"));
         String ecnCode = String.valueOf(body.getOrDefault("ecnCode", "ECN-2026-019"));
@@ -232,7 +232,8 @@ public class CatalogInventoryMediaController {
     @PostMapping("/lots/{lotCode}/acknowledge")
     @Transactional
     public ProductLotEntity acknowledgeFsbCampaign(@PathVariable String lotCode) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p5", "p6", "p7", "p10", "ops");
+        String tenantId = ctx.tenantId();
         ProductLotEntity lot = lotRepo.findById(lotCode)
                 .filter(l -> tenantId.equals(l.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
@@ -273,7 +274,8 @@ public class CatalogInventoryMediaController {
     @PostMapping("/lots/{lotCode}/ack-reset")
     @Transactional
     public ProductLotEntity resetLotAck(@PathVariable String lotCode) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p7", "p10", "ops");
+        String tenantId = ctx.tenantId();
         ProductLotEntity lot = lotRepo.findById(lotCode)
                 .filter(l -> tenantId.equals(l.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
@@ -289,7 +291,8 @@ public class CatalogInventoryMediaController {
             @PathVariable String lotCode,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p10", "ops");
+        String tenantId = ctx.tenantId();
         ProductLotEntity lot = lotRepo.findById(lotCode)
                 .filter(l -> tenantId.equals(l.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOT_NOT_FOUND", "Lot not found: " + lotCode));
@@ -330,7 +333,7 @@ public class CatalogInventoryMediaController {
             @PathVariable String candidateId,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p10", "ops");
         String decision = body != null && body.get("decision") != null
                 ? String.valueOf(body.get("decision")).trim().toUpperCase()
                 : "";
@@ -393,7 +396,7 @@ public class CatalogInventoryMediaController {
     public InventoryVarianceEntity recordInventoryVariance(
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p5", "p6", "p7", "p12", "ops");
         Map<String, Object> b = body != null ? body : Map.of();
         String countPlanNo = stringOrDefault(b.get("countPlanNo"),
                 stringOrDefault(b.get("count_plan_no"), "PI-2026-Q4-PH01"));
@@ -452,7 +455,7 @@ public class CatalogInventoryMediaController {
     @PostMapping("/inventory/transfers")
     @Transactional
     public InventoryTransferEntity createInventoryTransfer(@RequestBody Map<String, Object> body) {
-        RequestContext.ContextData ctx = RequestContext.current();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p5", "p6", "p7", "p12", "ops");
         String invItemId = String.valueOf(body.getOrDefault("invItemId", "INV-DLR001-ST44"));
         String toFacility = String.valueOf(body.getOrDefault("toFacilityCode", "FAC-AB-VAN-04"));
         BigDecimal qty = new BigDecimal(String.valueOf(body.getOrDefault("quantity", "1.00")));
@@ -643,8 +646,8 @@ public class CatalogInventoryMediaController {
             @PathVariable String resourceId,
             @RequestBody(required = false) Map<String, Object> body
     ) {
-        RequestContext.ContextData ctx = RequestContext.current();
-        String tenantId = RequestContext.current().tenantId();
+        RequestContext.ContextData ctx = RequestContext.requirePersona("p1", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "ops");
+        String tenantId = ctx.tenantId();
         DataResourceEntity src = resourceRepo.findById(resourceId)
                 .filter(r -> tenantId.equals(r.getTenantId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "Resource not found: " + resourceId));
